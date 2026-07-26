@@ -130,16 +130,211 @@ public sealed class LiquidRenderer : IDisposable
     // HasAuthoredColors must both be true before the shader looks at them, and
     // when either is false the shader arithmetic reduces to exactly what shipped.
 
-    /// <summary>The A/B for PLAN_12. Off is bit-identical to the pre-PLAN_12 look.</summary>
-    public bool UseAuthoredColors { get; set; } = true;
+    /// <summary>
+    /// The A/B for PLAN_12. Off is bit-identical to the pre-PLAN_12 look.
+    ///
+    /// **DEFAULTS OFF as of 2026-07-26, and should stay off.** On, this ruins the
+    /// river: water.frag MULTIPLIES the animated liquid texture by the band
+    /// colour, and Azeroth's authored river-close is (0.000, 0.114, 0.161) -- red
+    /// exactly zero. Vanilla's lake_a.N.blp frames ARE the bright animated
+    /// highlight layer, so multiplying them by near-black leaves a dark,
+    /// monocolour, apparently-static surface.
+    ///
+    /// The band indexing is CORRECT and the values are REAL -- the interpretation
+    /// is what is wrong. These bands are not a texture tint. WoWee loads all 18
+    /// colour bands, consumes seven, and hardcodes water colour per liquid type
+    /// instead. SYSTEM_WATER.md section 5 has the full evidence.
+    /// </summary>
+    public bool UseAuthoredColors { get; set; }
 
     /// <summary>Set from WorldAtmosphere.AuthoredWaterReady - see ApplyAtmosphere.</summary>
     public bool HasAuthoredColors { get; set; }
 
+    // ── The AUTHORED inbox ──────────────────────────────────────────────────
+    // Program.cs overwrites these from WorldAtmosphere every frame with the
+    // Light.dbc bands. They only reach the shader when AuthoredColorsActive.
     public Vector3 OceanClose { get; set; } = new(0.06f, 0.20f, 0.28f);
     public Vector3 OceanFar   { get; set; } = new(0.02f, 0.09f, 0.16f);
     public Vector3 RiverClose { get; set; } = new(0.10f, 0.26f, 0.26f);
     public Vector3 RiverFar   { get; set; } = new(0.05f, 0.15f, 0.16f);
+
+    // ── The TUNED body colours — the shipping look ──────────────────────────
+    //
+    // THE WATER TEXTURE CARRIES NO COLOUR. Measured 2026-07-26: lake_a.1.blp is
+    // mean RGB (0.014, 0.014, 0.014), ocean_h.1.blp (0.016, 0.016, 0.016) — both
+    // near-black GREYSCALE highlight masks. (Controls decoded with the same code:
+    // lava.1.blp (0.688, 0.089, 0.000), slime.1.blp (0.268, 0.517, 0.074),
+    // ElwynnGrassBase (0.365, 0.412, 0.009) — so the decoder is sound and those
+    // three really are coloured.)
+    //
+    // That is why magma and slime have always looked right and water has always
+    // looked black: the shader was using the mask AS the colour. These two are
+    // where the river and the sea actually get their colour from now.
+    //
+    // Starting values are WoWee's, which is the same conclusion reached
+    // independently after reading the same DBCs — WaterRenderer::getLiquidColor,
+    // "inland: richer blue" and "ocean: deep blue".
+    // RIVERS ARE ESSENTIALLY COLOURLESS in 1.12 - Nico, 2026-07-26, after seeing
+    // the blue version in game. The blue below was WoWee's "inland: richer blue",
+    // which turned out to be WoWee's own look rather than vanilla's. A river reads
+    // as the riverbed seen through a faint cool wash, not as a blue sheet.
+    // The OCEAN keeps its blue - that part was never wrong.
+    public Vector3 RiverBody { get; set; } = new(0.13f, 0.16f, 0.17f);
+    public Vector3 OceanBody { get; set; } = new(0.04f, 0.16f, 0.38f);
+
+    // Shallow/deep are derived from the body rather than authored separately, so
+    // there is ONE colour to dial per liquid instead of four. Factors are WoWee's
+    // (shallowColor = base * 1.2, deepColor = base * vec3(0.3, 0.5, 0.7)) — deep
+    // water gets darker and shifts blue, which is what absorption does.
+    private static Vector3 Shallow(Vector3 body) => body * 1.2f;
+    private static Vector3 Deep(Vector3 body) => body * new Vector3(0.3f, 0.5f, 0.7f);
+
+    /// <summary>
+    /// How hard the animated liquid texture is added on top of the body colour.
+    ///
+    /// The mask peaks at 0.158 luminance, so this lifts it into a visible
+    /// sparkle. 0 gives a completely still surface — useful for seeing the body
+    /// colour on its own while tuning.
+    /// </summary>
+    public float HighlightGain { get; set; } = 4.0f;
+
+    // -- The walking wake (PLAN_16) ------------------------------------------
+    //
+    // A single V-shaped bow wave anchored at the player and extending backward.
+    //
+    // The first version kept a ring of eight recent positions and stamped the
+    // mask at each. That was wrong, and the reason is worth keeping: decoding
+    // XTextures\splash\wake.blp shows its alpha channel IS ALREADY A V - a narrow
+    // wedge that splits into two diverging arms. Stamping it eight times drew
+    // eight overlapping Vs, which read as a chain of blobs. THE TEXTURE IS THE
+    // TRAIL; it only needs placing once.
+    //
+    // The lesson, which this project keeps paying for: LOOK AT THE ASSET before
+    // deciding how to use it. One alpha dump would have settled the shape before
+    // any of the trail machinery was written.
+    private Texture? _texWakeMask, _dummy2D;
+    private bool _hasWakeTex;
+
+    private Vector2 _wakePos;
+    private Vector2 _wakeDir = new(1f, 0f);
+    private float _wakeAmount;
+    private Vector3 _lastWakeSample;
+    private bool _haveLastSample;
+    private float _wakeScroll;
+
+    /// <summary>Master switch. Off is a bit-identical image to pre-PLAN_16 water.</summary>
+    public bool WakeEnabled { get; set; } = true;
+
+    /// <summary>Overall visibility. 0 is the kill switch.</summary>
+    public float WakeStrength { get; set; } = 0.9f;
+
+    /// <summary>Yards the V extends behind you.</summary>
+    public float WakeLength { get; set; } = 4.5f;
+
+    /// <summary>Yards across at its widest.</summary>
+    public float WakeWidth { get; set; } = 2.6f;
+
+    /// <summary>Yards the apex sits ahead of the feet, so the churn starts at the body.</summary>
+    public float WakeAhead { get; set; } = 0.6f;
+
+    /// <summary>Speed, in yards/sec, at which the wake reaches full strength.</summary>
+    public float WakeFullSpeed { get; set; } = 2.5f;
+
+    /// <summary>Seconds the wake takes to fade out once you stop.</summary>
+    public float WakeFade { get; set; } = 0.45f;
+
+    /// <summary>How many wavefronts fit along the length. 1 = a single chevron.</summary>
+    public float WakeRepeat { get; set; } = 2.5f;
+
+    /// <summary>
+    /// How world-locked the crests are. 1.0 = exactly locked: the wake sits still
+    /// in the river and you move through it, which is what the real client does.
+    /// Below 1 the pattern drags along with you; above 1 it streams backward
+    /// faster than you move.
+    /// </summary>
+    public float WakeWorldLock { get; set; } = 1.0f;
+
+    /// <summary>Colour ADDED where the water is churned. Added, so keep it modest.</summary>
+    public Vector3 WakeColor { get; set; } = new(0.30f, 0.36f, 0.42f);
+
+    /// <summary>
+    /// How much the wake also lifts surface alpha. Not decoration: a wake happens
+    /// in SHALLOW water, which is exactly where ShoreFade has already pulled alpha
+    /// down, so colour alone barely shows where the effect lives.
+    /// </summary>
+    public float WakeOpacity { get; set; } = 0.40f;
+
+    /// <summary>Current wake intensity 0..1, for the HUD.</summary>
+    public float WakeAmount => _wakeAmount;
+
+    /// <summary>True when wake.blp resolved out of the MPQs.</summary>
+    public bool HasWakeTexture => _hasWakeTex;
+
+    /// <summary>
+    /// Advance the wake. Call once per frame BEFORE <see cref="Render"/>.
+    ///
+    /// inWater is the caller's gate - it is the only place that knows where the
+    /// feet are relative to the surface.
+    ///
+    /// Direction comes from actual TRAVEL, not body yaw, so strafing or backing
+    /// up lays the V along the way you are really moving. Body yaw only seeds it.
+    /// The direction is HELD when you stop rather than zeroed, so the V fades out
+    /// pointing the way it was instead of snapping to an axis on the last frame.
+    /// </summary>
+    public void UpdateWake(Vector3 playerPos, float bodyYawRadians, float dt, bool inWater)
+    {
+        if (!WakeEnabled) { _wakeAmount = 0f; _haveLastSample = false; return; }
+        if (dt <= 0f) return;
+
+        _wakePos = new Vector2(playerPos.X, playerPos.Y);
+
+        float speed = 0f;
+        if (_haveLastSample)
+        {
+            var delta = new Vector2(playerPos.X - _lastWakeSample.X, playerPos.Y - _lastWakeSample.Y);
+            float moved = delta.Length();
+            speed = moved / dt;
+            // Ignore sub-millimetre jitter, which would otherwise spin the
+            // direction vector wildly while standing still.
+            if (moved > 0.001f) _wakeDir = Vector2.Normalize(delta);
+        }
+        else
+        {
+            _wakeDir = new Vector2(MathF.Cos(bodyYawRadians), MathF.Sin(bodyYawRadians));
+        }
+        // Advance the propagation phase by DISTANCE, not time. That is what makes
+        // the crests stay put in the water while the character moves through
+        // them; a time-based scroll would slide the whole V along with you and
+        // look exactly as stuck as the first version did.
+        if (_haveLastSample && WakeLength > 0.01f)
+        {
+            var mv = new Vector2(playerPos.X - _lastWakeSample.X, playerPos.Y - _lastWakeSample.Y);
+            _wakeScroll -= mv.Length() / WakeLength * WakeRepeat * WakeWorldLock;
+            // Keep it in 0..1 so float precision does not drift after a long walk.
+            _wakeScroll -= MathF.Floor(_wakeScroll);
+        }
+
+        _lastWakeSample = playerPos;
+        _haveLastSample = true;
+
+        float target = 0f;
+        if (inWater && WakeFullSpeed > 0.01f)
+            target = Math.Clamp(speed / WakeFullSpeed, 0f, 1f);
+
+        // Attack fast, release slow: the churn appears the moment you move and
+        // lingers a beat after you stop, which is what disturbed water does.
+        float rate = target > _wakeAmount ? (dt / 0.08f) : (dt / MathF.Max(WakeFade, 0.01f));
+        _wakeAmount += Math.Clamp(target - _wakeAmount, -rate, rate);
+        _wakeAmount = Math.Clamp(_wakeAmount, 0f, 1f);
+    }
+
+    /// <summary>Drop the wake - on teleport, map change or a settings change.</summary>
+    public void ClearWake()
+    {
+        _wakeAmount = 0f;
+        _haveLastSample = false;
+        _wakeScroll = 0f;
+    }
 
     public float OceanAlphaShallow { get; set; } = 0.85f;
     public float OceanAlphaDeep    { get; set; } = 1.00f;
@@ -161,6 +356,15 @@ public sealed class LiquidRenderer : IDisposable
         DepthDarken = 0.78f; DepthRate = 0.12f;
         Brightness = 0.90f; AmbientAmount = 0.6f; SunAmount = 0.30f; SkySheen = 0.14f;
         WaveAmplitude = 0f; WaveSpeed = 1.0f;
+        RiverBody = new Vector3(0.13f, 0.16f, 0.17f);
+        OceanBody = new Vector3(0.04f, 0.16f, 0.38f);
+        HighlightGain = 4.0f;
+        WakeEnabled = true; WakeStrength = 0.9f;
+        WakeLength = 4.5f; WakeWidth = 2.6f; WakeAhead = 0.6f;
+        WakeFullSpeed = 2.5f; WakeFade = 0.45f; WakeOpacity = 0.40f;
+        WakeRepeat = 2.5f; WakeWorldLock = 1.0f;
+        WakeColor = new Vector3(0.30f, 0.36f, 0.42f);
+        ClearWake();
     }
 
     // Shared time-of-day environment, pushed each frame from WorldAtmosphere.
@@ -234,6 +438,20 @@ public sealed class LiquidRenderer : IDisposable
         _dummyTex = Texture.Array2D(_gl, new List<byte[]> { new byte[] { 0, 0, 0, 0 } },
             1, 1, mipmaps: false);
 
+        // The walking wake mask (PLAN_16). XTextures\splash\ holds exactly two
+        // files, wake.blp and splash.blp - Blizzard authored this effect and we
+        // are wiring it, not inventing it.
+        //
+        // CLAMPED, not repeated: it is stamped once per trail sample, and a
+        // wrapping mask would tile the disturbance across the whole river.
+        LoadWakeTexture(clientDataPath);
+
+        // A 1x1 2D dummy so the wake sampler always has something bound even
+        // when wake.blp is missing. Different target from _dummyTex above -
+        // sampler2D and sampler2DArray cannot share a binding.
+        _dummy2D = Texture.From2D(_gl, new byte[] { 0, 0, 0, 0 }, 1, 1,
+            mipmaps: false, repeat: false);
+
         if (_framesWater == 0)
             Console.WriteLine("[liquid-tex] water texture NOT found - the river falls back to the " +
                 "procedural surface. Auto-discovering real paths from the MPQ (listfile) below.");
@@ -243,6 +461,44 @@ public sealed class LiquidRenderer : IDisposable
         // instead of guessing. Harmless (and quiet) when every type loaded.
         if (_framesWater == 0 || _framesOcean == 0 || _framesSlime == 0 || _framesMagma == 0)
             DiscoverLiquidTexturePaths(clientDataPath);
+    }
+
+    /// <summary>
+    /// Load XTextures\splash\wake.blp — the mask the walking wake is stamped
+    /// with. Logs what it found, including the MAX ALPHA, because that number is
+    /// the one that decides whether this works at all.
+    ///
+    /// Only the ALPHA channel is used: wake.blp is a near-black greyscale mask
+    /// (measured mean RGB 0.024, mean alpha 0.451), exactly like the liquid
+    /// frames. If the decoded max alpha comes back as 1 rather than 255 this is
+    /// the 1-bit-alpha trap from handbook section 3.19 and the wake will be
+    /// invisible — the log says so rather than leaving it a mystery.
+    /// </summary>
+    private void LoadWakeTexture(string clientDataPath)
+    {
+        const string path = @"XTextures\splash\wake.blp";
+        var px = AdtTerrainReader.ReadBlpPixels(clientDataPath, path);
+        if (px is null)
+        {
+            _hasWakeTex = false;
+            Console.WriteLine($"[wake] '{path}' not found - falling back to a procedural ring. " +
+                              "The trail will still show, but it is not Blizzard's shape.");
+            return;
+        }
+
+        var (bgra, w, h) = (px.Value.bgra, px.Value.width, px.Value.height);
+        byte maxAlpha = 0;
+        for (int i = 3; i < bgra.Length; i += 4) if (bgra[i] > maxAlpha) maxAlpha = bgra[i];
+
+        _texWakeMask = Texture.From2D(_gl, bgra, w, h, mipmaps: true, repeat: false);
+        _hasWakeTex = maxAlpha > 1;
+
+        Console.WriteLine($"[wake] {path} {w}x{h}, max alpha {maxAlpha}");
+        if (maxAlpha == 0)
+            Console.WriteLine("[wake] max alpha 0 - the mask is empty, using the procedural ring instead.");
+        else if (maxAlpha == 1)
+            Console.WriteLine("[wake] max alpha 1 - 1-bit alpha decoded as 0/1 (handbook 3.19). " +
+                              "Using the procedural ring; the proper fix belongs in BlpDecoder.");
     }
 
     /// <summary>
@@ -322,6 +578,7 @@ public sealed class LiquidRenderer : IDisposable
     {
         foreach (var mesh in _tiles.Values) mesh.Dispose();
         _tiles.Clear();
+        ClearWake();   // a trail must not survive a map change
     }
 
     /// <summary>Build/keep liquid meshes for exactly the resident tiles; dispose the rest.</summary>
@@ -496,11 +753,33 @@ public sealed class LiquidRenderer : IDisposable
         _shader.Set("uSkySheen", SkySheen);
         // PLAN_12. One float decides it: 0 leaves every authored term mixed out
         // and the shader reduces to the constants it shipped with.
-        _shader.Set("uAuthoredWater", AuthoredColorsActive ? 1f : 0f);
-        _shader.Set("uOceanClose", OceanClose);
-        _shader.Set("uOceanFar", OceanFar);
-        _shader.Set("uRiverClose", RiverClose);
-        _shader.Set("uRiverFar", RiverFar);
+        // uAuthoredWater now only selects the ALPHA source. The COLOUR is always
+        // the body uniforms below; this class decides what goes in them, so the
+        // shader never has to branch on it.
+        bool authored = AuthoredColorsActive;
+        _shader.Set("uAuthoredWater", authored ? 1f : 0f);
+        _shader.Set("uOceanClose", authored ? OceanClose : Shallow(OceanBody));
+        _shader.Set("uOceanFar",   authored ? OceanFar   : Deep(OceanBody));
+        _shader.Set("uRiverClose", authored ? RiverClose : Shallow(RiverBody));
+        _shader.Set("uRiverFar",   authored ? RiverFar   : Deep(RiverBody));
+        _shader.Set("uHighlightGain", MathF.Max(HighlightGain, 0f));
+
+        // The walking wake (PLAN_16). One float is the kill switch: at 0 the
+        // shader's wakeAt() returns immediately and the image is bit-identical
+        // to the pre-PLAN_16 water.
+        float wakeAmt = WakeEnabled ? _wakeAmount * WakeStrength : 0f;
+        _shader.Set("uWakePos", _wakePos);
+        _shader.Set("uWakeDir", _wakeDir);
+        _shader.Set("uWakeAmount", Math.Clamp(wakeAmt, 0f, 1f));
+        _shader.Set("uWakeLength", MathF.Max(WakeLength, 0.1f));
+        _shader.Set("uWakeWidth", MathF.Max(WakeWidth, 0.1f));
+        _shader.Set("uWakeAhead", WakeAhead);
+        _shader.Set("uWakeRepeat", MathF.Max(WakeRepeat, 0.1f));
+        _shader.Set("uWakeScroll", _wakeScroll);
+        _shader.Set("uWakeColor", WakeColor);
+        _shader.Set("uWakeOpacity", WakeOpacity);
+        _shader.Set("uHasWakeTex", _hasWakeTex ? 1 : 0);
+
         _shader.Set("uOceanAlphaShallow", OceanAlphaShallow);
         _shader.Set("uOceanAlphaDeep", OceanAlphaDeep);
         _shader.Set("uRiverAlphaShallow", RiverAlphaShallow);
@@ -512,6 +791,10 @@ public sealed class LiquidRenderer : IDisposable
         BindLiquidTexture("uTexOcean", _texOcean, 1, "uFramesOcean", _framesOcean);
         BindLiquidTexture("uTexSlime", _texSlime, 2, "uFramesSlime", _framesSlime);
         BindLiquidTexture("uTexMagma", _texMagma, 3, "uFramesMagma", _framesMagma);
+        // Unit 4: the wake mask. Always bound - a sampler2D left dangling is
+        // undefined behaviour even when the shader never reads it.
+        (_texWakeMask ?? _dummy2D)?.Bind(4);
+        _shader.Set("uTexWake", 4);
         _gl.ActiveTexture(TextureUnit.Texture0);
 
         // Transparent surface: blend, TEST depth so hills and the near side of the
@@ -631,6 +914,7 @@ public sealed class LiquidRenderer : IDisposable
         _tiles.Clear();
         _texWater?.Dispose(); _texOcean?.Dispose(); _texSlime?.Dispose(); _texMagma?.Dispose();
         _dummyTex?.Dispose();
+        _texWakeMask?.Dispose(); _dummy2D?.Dispose();
         if (_overlayVao != 0) { _gl.DeleteVertexArray(_overlayVao); _overlayVao = 0; }
     }
 }

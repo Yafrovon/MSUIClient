@@ -148,6 +148,16 @@ public sealed partial class GameLoop : IDisposable
     private WmoRenderer? _wmo;
     private DoodadRenderer? _doodads;
     private LiquidRenderer? _liquid;
+
+    /// <summary>
+    /// Deepest water, in yards above the feet, that still counts as WADING for
+    /// the wake (PLAN_16 D3). Past this the character is swimming rather than
+    /// walking through it, and a surface trail is the wrong effect.
+    ///
+    /// Set a little above the eventual swim threshold so the two do not fight at
+    /// the margin; PLAN_16 D4 puts that entry around 1.4 yd.
+    /// </summary>
+    private const float WakeMaxWadeDepth = 1.8f;
     private FoliageRenderer? _foliage;
     private AdtCache? _adts;
     private CollisionDebugRenderer? _collisionDebug;
@@ -1657,6 +1667,33 @@ public sealed partial class GameLoop : IDisposable
         if (_liquid is not null)
         {
             _liquid.Time += dt;
+
+            // The walking wake (PLAN_16). The gate lives HERE rather than inside
+            // LiquidRenderer because this is the only place that knows where the
+            // player's feet are.
+            //
+            // "In water" means a liquid surface sits ABOVE the feet and the feet
+            // are not far below it - so wading leaves a trail, walking a bridge
+            // over a river does not, and a swimmer well under the surface does
+            // not either. Three cases, one test.
+            if (_controller is not null)
+            {
+                var feet = _controller.Position;
+
+                // NOTE the 2-argument overload. PLAN_16 section 4.3 claimed a
+                // 3-argument TryGetSurface taking a query Z; that was added by
+                // PLAN_15 and went away with its revert. The plan was wrong, not
+                // the code. The height test below does the same job for this gate,
+                // and using the existing overload means the shared water query is
+                // not touched at all.
+                bool inWater =
+                    _liquid.TryGetSurface(feet.X, feet.Y, out float wakeZ, out _)
+                    && wakeZ > feet.Z
+                    && wakeZ - feet.Z < WakeMaxWadeDepth;
+
+                _liquid.UpdateWake(feet, _controller.Yaw, dt, inWater);
+            }
+
             _liquid.Render(_window.Camera);
 
             var eye = _window.Camera.Position;
