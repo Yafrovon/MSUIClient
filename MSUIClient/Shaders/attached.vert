@@ -74,18 +74,24 @@ void main()
     vec2 mappedUV = aUV;
     if (uEnvironmentMap != 0)
     {
-        // Vanilla's -1 texture-unit lookup requests camera-space sphere mapping.
-        // The reflected view vector makes the highlight move across the weapon as
-        // either the weapon or camera turns, instead of pinning the effect bitmap.
+        // Exact build-5875 Model2 generated coordinate. The original client
+        // computes this from view-space position and normal PER VERTEX, then
+        // lets the rasterizer interpolate it across the blade. That positional
+        // variation is what turns ArmorReflect3's narrow diagonal streak into
+        // a line that travels along the Warglaive instead of making a whole
+        // low-poly face brighten and dim together.
         vec3 viewPosition = (uView * world).xyz;
         vec3 viewNormal = normalize(mat3(uView) * vNormal);
-        vec3 reflected = reflect(normalize(viewPosition), viewNormal);
-        float denominator = 2.0 * sqrt(max(0.000001,
-            reflected.x * reflected.x + reflected.y * reflected.y +
-            (reflected.z + 1.0) * (reflected.z + 1.0)));
-        mappedUV = reflected.xy / denominator + vec2(0.5);
+        vec3 reflected = viewPosition
+            - 2.0 * dot(viewPosition, viewNormal) * viewNormal;
+        float reflectedLength = length(reflected);
+        mappedUV = reflectedLength > 0.000001
+            ? reflected.xy / reflectedLength * 0.5 + vec2(0.5)
+            : vec2(0.5);
     }
-    vUV = mappedUV + uUvOffset;
+
+    // Generated coordinates never inherit an authored texture transform.
+    vUV = mappedUV + (uEnvironmentMap != 0 ? vec2(0.0) : uUvOffset);
 
     gl_Position = uModelViewProjection * vec4(p, 1.0);
 }

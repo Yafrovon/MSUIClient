@@ -102,6 +102,8 @@ void main()
         ? clamp((mu + uShadowWrap) / (1.0 + uShadowWrap), 0.0, 1.0)
         : model2SunResponse(mu);
     vec3 light = vec3(1.0);
+    // Generated coordinates only change where a texture is sampled. The
+    // renderer supplies the final lighting policy separately through uUnlit.
     if (uUnlit == 0)
     {
         light = uAmbientColor * uAmbientIntensity
@@ -112,7 +114,11 @@ void main()
         if (uShadowWrap <= 0.0001)
             light += vec3(WorldModelSelfFill);
         light += carriedPointLight(normal, vWorldPos);
-        light = max(light, vec3(0.0));
+        // The 1.12 Model2 lane saturates the complete instance tint/light sum
+        // before multiplying the texture. Leaving the upper side unbounded
+        // lets booth key light + self-fill + carried lights turn pale weapon
+        // textures into the neon sheet seen in the failed Warglaive capture.
+        light = clamp(light, vec3(0.0), vec3(1.0));
     }
     vec3 lit = albedo.rgb * uBodyTint * light;
 
