@@ -74,8 +74,8 @@ touching the code:
 - `shared_docs/QUEST_TABLETOP.md` — the Quest Tabletop (spec 2026-10-14, built P1-P4): Creator Mode's raised-relief quest view, the client port of the web Quest Atlas: visual law, the `/QuestAtlas/Zone` data contract, the far/near rendering split, overlay semantics, the living board (live SuperUI bots) and §12 the LIVE table (opened from the Command View: the real world, spells included, on the table), phases, acceptance and the as-built log.
 - `shared_docs/RAID_TACTIC_SCOPE_LAW.md` — binding (owner 2026-11-15): every raid tactic in the bot AI/autopilot is scoped to its raid and its boss/pack
   in `SuiBots/SuiTacticScope.h` and gated by `SuiTactic::On`; no generic raid logic. Enforced by `bash tools/raid-tactic-scope-check.sh` (Core, over ssh).
-- `shared_docs/RAID_MAP.md` — GENERATED (never hand-edit; `bash tools/raidmap/regen.sh`): Molten Core and Onyxia's Lair as
-  a map — every pack with a stable id (`P<lowest spawn guid>`), patrol routes and what they pass near, bosses and their
+- `shared_docs/RAID_MAP.md` — GENERATED (never hand-edit; `bash tools/raidmap/regen.sh`): Molten Core, Onyxia's Lair and
+  (from 2026-11-30, judge ruling 185) Blackwing Lair as a map — every pack with a stable id (`P<lowest spawn guid>`), patrol routes and what they pass near, bosses and their
   adds, Onyxia's script positions, playbook camps/lures and the tactic rows attached to each; SVGs in `shared_docs/raid-map/`
   (added 2026-11-18, owner: "establish the full raid as a map - such that we know what happens where, the patrols").
 - `shared_docs/RAID_TACTIC_LEDGER.md` — binding anti-ping-pong ledger (owner 2026-11-18): per raid area, every tactic

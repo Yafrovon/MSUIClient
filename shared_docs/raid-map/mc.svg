@@ -1095,6 +1095,10 @@
 <text x="755.4" y="844.5" font-size="9" fill="#1e8449">PositionOfLavaBursts</text>
 <text x="742.3" y="845.5" font-size="9" fill="#1e8449">PositionOfAdds</text>
 <text x="1423.5" y="945.7" font-size="9" fill="#1e8449">summon MAJORDOMO</text>
+<rect x="602.6" y="1040.8" width="8" height="8" fill="none" stroke="#9a7d0a" stroke-width="2"/>
+<text x="613.6" y="1039.8" font-size="9" fill="#9a7d0a">core SuiAutopilot.cpp:4715</text>
+<rect x="583.9" y="1059.6" width="8" height="8" fill="none" stroke="#9a7d0a" stroke-width="2"/>
+<text x="594.9" y="1058.6" font-size="9" fill="#9a7d0a">core SuiAutopilot.cpp:6606</text>
 <path d="M721.2,1075.4 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
 <text x="730.2" y="1086.4" font-size="11" fill="#7d3c98" font-weight="bold">Geddon lure.at</text>
 <path d="M1417.5,928.7 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
@@ -1103,8 +1107,8 @@
 <text x="778.1" y="789.1" font-size="11" fill="#7d3c98" font-weight="bold">Ragnaros summonAt</text>
 <path d="M740.3,761.5 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
 <text x="749.3" y="772.5" font-size="11" fill="#7d3c98" font-weight="bold">Ragnaros summonGossip.at</text>
-<path d="M781.3,821.8 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
-<text x="790.3" y="832.8" font-size="11" fill="#7d3c98" font-weight="bold">Ragnaros summonGossip.standAt</text>
+<path d="M788.8,833.1 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
+<text x="797.8" y="844.1" font-size="11" fill="#7d3c98" font-weight="bold">Ragnaros summonGossip.standAt</text>
 <path d="M982.3,474.4 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>
 <text x="991.3" y="485.4" font-size="11" fill="#7d3c98" font-weight="bold">Lucifron lure.at</text>
 <path d="M950.3,558.9 l7,7 l-7,7 l-7,-7 z" fill="#7d3c98" stroke="#fff" stroke-width="1"/>

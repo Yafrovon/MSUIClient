@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the raid map: shared_docs/RAID_MAP.md + shared_docs/raid-map/{mc,onyxia}.{svg,json}.
+# Regenerates the raid map: shared_docs/RAID_MAP.md + shared_docs/raid-map/{mc,onyxia,bwl}.{svg,json}.
 # Runs tools/raidmap/raid_map.py on the VMaNGOS box (READ-ONLY: SELECTs and file reads), then unpacks its JSON
 # bundle into this repo. Never hand-edit the outputs; change raid_map.py and run this again.
 #   bash tools/raidmap/regen.sh            (RAIDMAP_HOST overrides the ssh target)

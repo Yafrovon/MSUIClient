@@ -24,24 +24,176 @@
  ],
  "corePositions": [
   {
+   "code": "float const kOnyW4X = -21.8f, kOnyW4Y = -216.7f, kOnyW4Deg = 135.0f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 3993,
+   "x": -21.8,
+   "y": -216.7,
+   "z": 135.0
+  },
+  {
+   "code": "static float const kOnyWhelpSpawn[2][2] = { { -30.127f, -254.463f }, { -30.817f, -177.106f } };",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5255,
+   "x": -30.127,
+   "y": -254.463,
+   "z": -30.817
+  },
+  {
+   "code": "{ 10.2191f, -247.912f, 18617 }, { -31.4963f, -250.123f, 18576 }, { -63.5156f, -240.096f, 18564 },",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5397,
+   "x": 10.2191,
+   "y": -247.912,
+   "z": -31.4963
+  },
+  {
+   "code": "{ -65.8444f, -213.809f, 18351 }, { -58.2509f, -189.020f, 18596 }, { -33.5561f, -182.682f, 18609 },",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5398,
+   "x": -65.8444,
+   "y": -213.809,
+   "z": -58.2509
+  },
+  {
+   "code": "{ 6.8951f, -180.246f, 18584 }, { 22.8763f, -217.152f, 17086 } };",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5399,
+   "x": 6.8951,
+   "y": -180.246,
+   "z": 22.8763
+  },
+  {
+   "code": "float const cx = -8.860f - p[0], cy = -212.752f - p[1], cn = std::sqrt(cx * cx + cy * cy);",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5594,
+   "x": -8.86,
+   "y": -212.752,
+   "z": null
+  },
+  {
+   "code": "me->GetMap()->isInLineOfSight(x, y, z + 2.0f, -8.860f, -212.752f, -85.5f))",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 5611,
+   "x": -8.86,
+   "y": -212.752,
+   "z": -85.5
+  },
+  {
    "code": "float const lx = -8.860f, ly = -212.752f, lz = -87.482f;",
    "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
-   "line": 4698,
+   "line": 6429,
    "x": -8.86,
    "y": -212.752,
    "z": -87.482
+  },
+  {
+   "code": "{ 'A', -9.0f, -180.0f, -58.0f, -256.0f }, { 'B', 20.0f, -221.0f, -73.0f, -201.0f },",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 6542,
+   "x": -9.0,
+   "y": -180.0,
+   "z": -58.0
+  },
+  {
+   "code": "{ 'C', 5.0f, -194.0f, -68.0f, -228.0f }, { 'D', 3.0f, -209.0f, -70.0f, -220.0f } };",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 6543,
+   "x": 5.0,
+   "y": -194.0,
+   "z": -68.0
+  },
+  {
+   "code": "s.x[0] = -56.0f; s.y[0] = -241.0f; s.x[1] = -61.0f; s.y[1] = -191.0f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 6611,
+   "x": -56.0,
+   "y": -241.0,
+   "z": -61.0
+  },
+  {
+   "code": "s.x[0] = -9.0f; s.y[0] = -238.0f; s.x[1] = -9.0f; s.y[1] = -188.0f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 6615,
+   "x": -9.0,
+   "y": -238.0,
+   "z": -9.0
+  },
+  {
+   "code": "float dx = -21.0f - sx, dy = -215.0f - sy;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 6779,
+   "x": -21.0,
+   "y": -215.0,
+   "z": null
+  },
+  {
+   "code": "float const sx = side == 0 ? -30.1f : -30.8f, sy = side == 0 ? -254.5f : -177.1f, sz = -89.4f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 7784,
+   "x": -30.8,
+   "y": -254.5,
+   "z": -177.1
+  },
+  {
+   "code": "float const cx = -21.0f, cy = -215.0f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 7785,
+   "x": -21.0,
+   "y": -215.0,
+   "z": null
+  },
+  {
+   "code": "far = boss->GetDistance2d(-8.860f, -212.752f) > 12.0f && SuiTactic::On(me, SuiTactic::PairMeetsHer, boss);",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 8182,
+   "x": -8.86,
+   "y": -212.752,
+   "z": 12.0
+  },
+  {
+   "code": "boss->GetName(), boss->GetPositionX(), boss->GetPositionY(), boss->GetDistance2d(-8.860f, -212.752f),",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 8253,
+   "x": -8.86,
+   "y": -212.752,
+   "z": null
+  },
+  {
+   "code": "boss->GetDistance2d(-59.895f, -214.876f), meetTank ? meetTank->GetName() : \"-\", rank, mine);",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 8254,
+   "x": -59.895,
+   "y": -214.876,
+   "z": null
+  },
+  {
+   "code": "me->GetName(), boss->GetName(), boss->GetDistance2d(-8.860f, -212.752f), me->GetDistance2d(boss));",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 8278,
+   "x": -8.86,
+   "y": -212.752,
+   "z": null
+  },
+  {
+   "code": "x = -59.895f; y = -214.876f; z = -84.855f;",
+   "file": "game/SuperUiContent/SuiBots/AiBotAICombat.cpp",
+   "line": 8293,
+   "x": -59.895,
+   "y": -214.876,
+   "z": -84.855
   }
  ],
  "counts": {
   "bosses": 1,
-  "corePositions": 1,
+  "corePositions": 20,
   "elitePacks": 1,
   "gameobjectsDrawn": 223,
   "lonePatrols": 4,
   "objects": 6,
   "packs": 1,
   "playbookSpots": 0,
-  "registryRows": 12,
+  "registryRows": 45,
   "routes": 4,
   "scriptPositions": 17,
   "spawns": 6,
@@ -130,7 +282,27 @@
     "wall-away-from-raid",
     "save-taunt-for-landing",
     "tanks-stage-for-landing",
-    "onyxia-threat-discipline"
+    "onyxia-threat-discipline",
+    "deep-breath-escape",
+    "whelp-posts-at-spawns",
+    "landing-head-spot",
+    "flanks-off-head-direction",
+    "landing-descent-hold",
+    "pair-meets-her",
+    "whelp-spawn-keep-out",
+    "healer-lane-clear",
+    "onyxia-main-tank",
+    "onyxia-landing-taunt",
+    "one-taunter-per-target",
+    "onyxia-healer-spots",
+    "whelp-group-guards",
+    "challenging-shout-for-p2",
+    "onyxia-p1-drag",
+    "onyxia-p3-in-place",
+    "onyxia-p3-threat-delay",
+    "onyxia-p3-pair-from-liftoff",
+    "onyxia-guard-spot-first",
+    "onyxia-breath-pre-move"
    ]
   },
   {
@@ -143,7 +315,7 @@
    "eventAI": [],
    "learned": [
     "pulse 20 yd",
-    "burst rhythm 16.3 s"
+    "burst rhythm 18.6 s"
    ],
    "name": "Onyxian Warder",
    "rank": 1,
@@ -161,20 +333,22 @@
    "script": "",
    "speedRun": 1.14286,
    "speedWalk": 0.888888,
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   }
  ],
  "entrySwaps": {},
  "fights": {
-  "attached": 285,
+  "attached": 860,
   "available": true,
   "byOutcome": {
-   "win": 202,
-   "wipe": 83
+   "win": 690,
+   "wipe": 170
   },
   "entryMismatch": 0,
-  "latest": "2026-11-18 18:43:16",
-  "records": 285,
+  "latest": "2026-11-30 04:45:01",
+  "records": 860,
   "unattached": 0
  },
  "gameobjectCounts": {
@@ -3167,8 +3341,8 @@
     "R52048",
     "P52053"
    ],
-   "score": 88.0,
-   "text": "fight records: P52053 (Onyxian Warder) joined 16 of 40 fights on R52048 (Onyxian Warder); 0 of those were wipes, 13 times it struck first (unprovoked)",
+   "score": 172.0,
+   "text": "fight records: P52053 (Onyxian Warder) joined 44 of 135 fights on R52048 (Onyxian Warder); 0 of those were wipes, 34 times it struck first (unprovoked)",
    "type": "fight-joiner"
   },
   {
@@ -3229,31 +3403,35 @@
     10184
    ],
    "fights": {
-    "deaths": 3395,
-    "fights": 101,
-    "joinedBy": {},
+    "deaths": 6830,
+    "fights": 229,
+    "joinedBy": {
+     "R52050": 1
+    },
     "joinedByUnprovoked": {},
-    "joinedByWipe": {},
+    "joinedByWipe": {
+     "R52050": 1
+    },
     "joinedInto": {},
     "joinedOthers": 0,
     "joinedOthersUnprovoked": 0,
     "last": {
-     "deaths": 40,
-     "outcome": "wipe",
-     "secs": 194,
-     "t": "2026-11-18 18:43:16"
+     "deaths": 5,
+     "outcome": "win",
+     "secs": 532,
+     "t": "2026-11-30 04:45:01"
     },
     "other": 0,
-    "recentFights": 101,
-    "recentWin": 18,
-    "recentWipe": 83,
+    "recentFights": 36,
+    "recentWin": 19,
+    "recentWipe": 17,
     "summoned": {
-     "Cat": 75,
-     "Imp": 64,
-     "Onyxian Whelp": 9835
+     "Cat": 131,
+     "Imp": 114,
+     "Onyxian Whelp": 20924
     },
-    "win": 18,
-    "wipe": 83
+    "win": 59,
+    "wipe": 170
    },
    "groupFlags": [],
    "groupLeaders": [],
@@ -3307,7 +3485,27 @@
     "wall-away-from-raid",
     "save-taunt-for-landing",
     "tanks-stage-for-landing",
-    "onyxia-threat-discipline"
+    "onyxia-threat-discipline",
+    "deep-breath-escape",
+    "whelp-posts-at-spawns",
+    "landing-head-spot",
+    "flanks-off-head-direction",
+    "landing-descent-hold",
+    "pair-meets-her",
+    "whelp-spawn-keep-out",
+    "healer-lane-clear",
+    "onyxia-main-tank",
+    "onyxia-landing-taunt",
+    "one-taunter-per-target",
+    "onyxia-healer-spots",
+    "whelp-group-guards",
+    "challenging-shout-for-p2",
+    "onyxia-p1-drag",
+    "onyxia-p3-in-place",
+    "onyxia-p3-threat-delay",
+    "onyxia-p3-pair-from-liftoff",
+    "onyxia-guard-spot-first",
+    "onyxia-breath-pre-move"
    ]
   },
   "P52053": {
@@ -3324,27 +3522,27 @@
    ],
    "fights": {
     "deaths": 0,
-    "fights": 24,
+    "fights": 91,
     "joinedBy": {},
     "joinedByUnprovoked": {},
     "joinedByWipe": {},
     "joinedInto": {
-     "R52048": 16
+     "R52048": 44
     },
-    "joinedOthers": 16,
-    "joinedOthersUnprovoked": 13,
+    "joinedOthers": 44,
+    "joinedOthersUnprovoked": 34,
     "last": {
      "deaths": 0,
      "outcome": "win",
-     "secs": 11,
-     "t": "2026-11-18 18:38:26"
+     "secs": 10,
+     "t": "2026-11-30 04:22:42"
     },
     "other": 0,
-    "recentFights": 24,
-    "recentWin": 24,
+    "recentFights": 22,
+    "recentWin": 22,
     "recentWipe": 0,
     "summoned": {},
-    "win": 24,
+    "win": 91,
     "wipe": 0
    },
    "groupFlags": [],
@@ -3354,7 +3552,7 @@
    "learned": {
     "Onyxian Warder": [
      "pulse 20 yd",
-     "burst rhythm 16.3 s"
+     "burst rhythm 18.6 s"
     ]
    },
    "linkedAcross": null,
@@ -3399,7 +3597,9 @@
     ]
    ],
    "routes": [],
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   },
   "R52048": {
    "area": "A-Onyxia",
@@ -3414,13 +3614,13 @@
     12129
    ],
    "fights": {
-    "deaths": 0,
-    "fights": 40,
+    "deaths": 2,
+    "fights": 135,
     "joinedBy": {
-     "P52053": 16
+     "P52053": 44
     },
     "joinedByUnprovoked": {
-     "P52053": 13
+     "P52053": 34
     },
     "joinedByWipe": {},
     "joinedInto": {},
@@ -3429,15 +3629,15 @@
     "last": {
      "deaths": 0,
      "outcome": "win",
-     "secs": 21,
-     "t": "2026-11-18 18:37:38"
+     "secs": 12,
+     "t": "2026-11-30 04:21:56"
     },
     "other": 0,
-    "recentFights": 40,
-    "recentWin": 40,
+    "recentFights": 26,
+    "recentWin": 26,
     "recentWipe": 0,
     "summoned": {},
-    "win": 40,
+    "win": 135,
     "wipe": 0
    },
    "groupFlags": [],
@@ -3447,7 +3647,7 @@
    "learned": {
     "Onyxian Warder": [
      "pulse 20 yd",
-     "burst rhythm 16.3 s"
+     "burst rhythm 18.6 s"
     ]
    },
    "linkedAcross": null,
@@ -3486,7 +3686,9 @@
    "routes": [
     "R52048"
    ],
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   },
   "R52049": {
    "area": "A-Entrance",
@@ -3502,7 +3704,7 @@
    ],
    "fights": {
     "deaths": 0,
-    "fights": 40,
+    "fights": 135,
     "joinedBy": {},
     "joinedByUnprovoked": {},
     "joinedByWipe": {},
@@ -3513,14 +3715,14 @@
      "deaths": 0,
      "outcome": "win",
      "secs": 13,
-     "t": "2026-11-18 18:36:00"
+     "t": "2026-11-30 04:19:40"
     },
     "other": 0,
-    "recentFights": 40,
-    "recentWin": 40,
+    "recentFights": 26,
+    "recentWin": 26,
     "recentWipe": 0,
     "summoned": {},
-    "win": 40,
+    "win": 135,
     "wipe": 0
    },
    "groupFlags": [],
@@ -3530,7 +3732,7 @@
    "learned": {
     "Onyxian Warder": [
      "pulse 20 yd",
-     "burst rhythm 16.3 s"
+     "burst rhythm 18.6 s"
     ]
    },
    "linkedAcross": null,
@@ -3569,7 +3771,9 @@
    "routes": [
     "R52049"
    ],
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   },
   "R52050": {
    "area": "A-Entrance",
@@ -3584,26 +3788,28 @@
     12129
    ],
    "fights": {
-    "deaths": 0,
-    "fights": 40,
+    "deaths": 1,
+    "fights": 135,
     "joinedBy": {},
     "joinedByUnprovoked": {},
     "joinedByWipe": {},
-    "joinedInto": {},
-    "joinedOthers": 0,
+    "joinedInto": {
+     "B-Onyxia": 1
+    },
+    "joinedOthers": 1,
     "joinedOthersUnprovoked": 0,
     "last": {
      "deaths": 0,
      "outcome": "win",
-     "secs": 14,
-     "t": "2026-11-18 18:34:38"
+     "secs": 12,
+     "t": "2026-11-30 04:18:50"
     },
     "other": 0,
-    "recentFights": 40,
-    "recentWin": 40,
+    "recentFights": 26,
+    "recentWin": 26,
     "recentWipe": 0,
     "summoned": {},
-    "win": 40,
+    "win": 135,
     "wipe": 0
    },
    "groupFlags": [],
@@ -3613,7 +3819,7 @@
    "learned": {
     "Onyxian Warder": [
      "pulse 20 yd",
-     "burst rhythm 16.3 s"
+     "burst rhythm 18.6 s"
     ]
    },
    "linkedAcross": null,
@@ -3652,7 +3858,9 @@
    "routes": [
     "R52050"
    ],
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   },
   "R52052": {
    "area": "A-Onyxia",
@@ -3668,7 +3876,7 @@
    ],
    "fights": {
     "deaths": 0,
-    "fights": 40,
+    "fights": 135,
     "joinedBy": {},
     "joinedByUnprovoked": {},
     "joinedByWipe": {},
@@ -3678,15 +3886,15 @@
     "last": {
      "deaths": 0,
      "outcome": "win",
-     "secs": 21,
-     "t": "2026-11-18 18:36:48"
+     "secs": 11,
+     "t": "2026-11-30 04:20:56"
     },
     "other": 0,
-    "recentFights": 40,
-    "recentWin": 40,
+    "recentFights": 26,
+    "recentWin": 26,
     "recentWipe": 0,
     "summoned": {},
-    "win": 40,
+    "win": 135,
     "wipe": 0
    },
    "groupFlags": [],
@@ -3696,7 +3904,7 @@
    "learned": {
     "Onyxian Warder": [
      "pulse 20 yd",
-     "burst rhythm 16.3 s"
+     "burst rhythm 18.6 s"
     ]
    },
    "linkedAcross": null,
@@ -3735,7 +3943,9 @@
    "routes": [
     "R52052"
    ],
-   "tactics": []
+   "tactics": [
+    "challenging-shout-for-p2"
+   ]
   }
  },
  "playbook": [],
@@ -3877,13 +4087,411 @@
    ],
    "origin": "2026-11-14 Onyxia dev rounds (taunt-immune boss, threat wipes, landing); generic until 11-15, held MC bosses and trash back",
    "what": "the 11-14 threat rules: tanks-first windows, backup tank, 75/80 % caps, healer holds"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "DeepBreathEscape",
+   "key": "deep-breath-escape",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-18 R4W0 Onyxia att. 1 39 %: one Deep Breath at +126 s killed 5 mages + a priest; its 12 forecast impacts (30 yd, spell_target_position) were known 6 s ahead, but the step-out rings stopped at 25 yd, refused paths into the next circle, and the facing-based line step re-aimed bots onto the centre line",
+   "what": "a forecast Deep Breath is escaped once to the nearest spot outside every impact, held"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "WhelpPostsAtSpawns",
+   "key": "whelp-posts-at-spawns",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-18 R4W0 Onyxia att. 1 39 %: 30 of 40 deaths took whelp melee; the six tanks chased whelps one at a time across the lair (focus switches 36-40 each), 132 Taunts refused for reach, 330 Mocking Blows for stance, 0 Challenging Shouts; the script sends each new whelp at a random member from two fixed spawn points",
+   "what": "the off-tanks hold posts at the two whelp spawn points and take the whelps there"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "LandingHeadSpot",
+   "key": "landing-head-spot",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-18 R4W0 Onyxia drill, 3 kills in 12: after the landing her target stayed a ranged member from the air for 4-38 s (11 of 12 pulls); that member stepped out of her front, she followed and her Flame Breath swept the raid (10-25 hit by one breath in 9 pulls); her two staged tanks left the head spot (out of her front, not her victim) and a whelp-post tank chased her and walked her back to its post",
+   "what": "landed, her two tanks hold her head spot and anyone else she turns on brings her there"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "FlanksOffHeadDirection",
+   "key": "flanks-off-head-direction",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 2 pull 3 17 %: her pair tank held her at the head spot, her Knock Away moved him 6 yd and she turned with him; 21 members re-picked flank spots from her new facing in the same second, walked through her front and one Flame Breath hit them (-25..-32 deg, all moving)",
+   "what": "landed, the raid's flanks are measured from her fixed head direction, not her facing"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "LandingDescentHold",
+   "key": "landing-descent-hold",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 2, 3 kills in 12: her script resets threat (DoResetThreat) as she turns to land at < 40 %; the casters fired through the descent and a caster held her at touch-down in 4 of 6 pulls (pull 9: a mage 1348, her pair tank 744); her breath on him and the next killed 13-26",
+   "what": "airborne under 40 % (her script resets threat as she turns to land): tanks first"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "PairMeetsHer",
+   "key": "pair-meets-her",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 2 pulls 7/9/10: at < 40 % west of x -40 she lands at her south point and fights from 25-40 yd west of her landing spot; her pair stood at the head spot 25-36 yd from her, a whelp-post tank kept whelps, she stayed on casters 10-20 s",
+   "what": "landed away from her landing spot: the main pair tank takes her there and walks her home"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "WhelpsWalkedToTanks",
+   "key": "whelps-walked-to-tanks",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 3 pulls 3-6: whelps killed 24/27/33/31 of 40 in phase 2 - each whelp attacks a random member, and the healers and casters it chose stayed where they were while the post tanks waited at the spawn points",
+   "what": "a whelp on a healer/caster: it walks the whelp to the nearest tank outside her pair"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "NoSplashOnLooseWhelps",
+   "key": "no-splash-on-loose-whelps",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 3 pulls 4-6: mages' Arcane Explosion / Frost Nova were the first hit on 42-47 whelps a pull that were on no tank yet (the splash rule treats a mob on a non-tank as loose); the whelps turned on the 3.2k-health mages, then on the healers beside them",
+   "what": "no area spell of a non-tank reaches a whelp no tank holds"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "WhelpSpawnKeepOut",
+   "key": "whelp-spawn-keep-out",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0 Onyxia drill 3 pull 8 40 %: a wave of 8 whelps all went for two priests standing 10-13 yd from the east spawn point (lane spot, heal walk, peel to the post tank there) - both dead in 2 s, then two more priests; whelps 32 of 40 deaths",
+   "what": "healers and casters keep 20 yd off the whelp spawn points (a new wave takes the nearest)"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "HealerLaneClear",
+   "key": "healer-lane-clear",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-19 R4W0/R4W1 Onyxia drills 4-5: healers took ~53 of ~100 Deep Breath deaths (10 of 40 members; the three paladin healers 8-10 each), and a breath that killed healers began the whelp cascade in most phase-2 wipes (drill 5 pulls 2-4). The all-member lane clear (deep-breath-lane-clear) was REVERTED - 100-160 walks to 60 yd a pull; this one moves only healers, at most 26 yd, to a spot that sees a tank",
+   "what": "airborne at a flight point: a HEALER deep in that point's Deep Breath lane steps out early (<= 26 yd)"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "OnyxiaBeforeWhelps",
+   "key": "onyxia-before-whelps",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-20 R4W4 Onyxia att. 3 18 %: in phase 3 'focus -> Onyxian Whelp (kill order)' 138 times against 'Onyxia (kill order)' 54 - the whelps are elite, so 'a boss goes after its elite adds' ranked her last (rank 10); she lost 22 % in 173 s while 75 whelp engagements killed 24. The 11-14 fix meant small adds never hold her up but counted the whelps as elite; phase 2 had run 150-200 s the same way",
+   "what": "her (elite) whelps do not put Onyxia behind them in the kill order"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "WhelpPostSweepsHealers",
+   "key": "whelp-post-sweeps-healers",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-21 R4W7 att. 2-4 (35/29/36 %) and R4W8 att. 1 (29 %): after the landing whelps killed the healers first every time (17-30 deaths by whelp melee); whelp-posts-at-spawns takes only whelps within 16 yd of a post, a whelp past the posts had no taker, and warrior taunts are melee range",
+   "what": "an Onyxia whelp-post tank with no whelp of its own picks up a whelp on a healer near its post"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "WhelpsOffHealers",
+   "key": "whelps-off-healers",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-23 R4W14 att. 1, R4W15 att. 1, R4W16 att. 1: healers first to whelp melee in phase 2 every night (4, 7, 6 healers at +160-250 s). The peel rule (a small add on a healer dies first) skips elites and her whelps are elite: only post tanks ever took a whelp off a healer; R4W16 whelp 1701038 went Vexmark -> Nerret -> Clawknight in 45 s, each healer walking it to a tank",
+   "what": "Onyxia's (elite) whelps on a healer are peeled like small adds: melee always, ranged within 25 yd"
+  },
+  {
+   "entries": [],
+   "id": "RouteRunner",
+   "key": "route-runner",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-23 owner: the bots must raid like people - a fixed weekly route, a raid leader calling pulls. R4W17 MC took 223 min to Ragnaros: 73 min in combat, ~150 min between fights (planner waits, rests, walks)",
+   "what": "the raid runs its fixed route (sui-raid-route.json) and live pull orders, no reactive planning"
+  },
+  {
+   "entries": [],
+   "id": "HumanRest",
+   "key": "human-rest",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-23 R4W17 MC: the raid rested after every pull until all 40 had 80 % health and 70 % mana (~37 min a night); on a route it rests only for healers under 45 % mana, tanks under 80 % health or anyone under 50 %",
+   "what": "on a route the raid rests like people do: healers' mana and real wounds, not every bar full"
+  },
+  {
+   "entries": [],
+   "id": "RebounderAllowlist",
+   "key": "rebounder-allowlist",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-25 R4W25 01:41: the learned rebounder list held Firelord 11668, Lava Annihilator 11665, Flame Imp 11669, Firesworn 12099, Majordomo 12018, Ragnaros 11502, Onyxian Warder 12129 and others - the kill order skipped them all; mages and warlocks focused Lava Spawns 28-34 times each and the Firelords never (572k damage into spawns vs 74k into the pair, 4 pair wipes in 4 nights)",
+   "what": "in these raids only Core Ragers count as healing themselves whole; nothing new is learned"
+  },
+  {
+   "entries": [],
+   "id": "HunterDeadZoneRange",
+   "key": "hunter-dead-zone-range",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-25 damage bench: on Ragnaros (R4W28 19:04, att. at 40 %) the three hunters cast only Raptor Strike, Wing Clip and Mongoose Bite - 145-155 dps - his combat reach put them inside the 8 yd dead zone and the 4 Hz melee rung always fired before the 1 Hz range opener; on the bench dummy the same",
+   "what": "a hunter whose target is held by someone else steps out of the dead zone before it melees"
+  },
+  {
+   "entries": [],
+   "id": "RaidLifeTap",
+   "key": "raid-life-tap",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-25 damage bench: on Ragnaros the four warlocks were out of mana 24-38 % of their time alive with 1-3 Life Taps a fight (rule: under 12 % mana AND over 70 % health - nobody is over 70 % there)",
+   "what": "a warlock with a healer near taps at 30 % mana down to half health"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaMainTank",
+   "key": "onyxia-main-tank",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-27 R5W2 Onyxia att. 1-2 (judge ruling 39): a no-taunt tank took her off the main tank at +6 s (3 rogues dead at +16/17 s); healers found no pre-move spot for the long north-south breath lane and died in 22-58 yd dodges",
+   "what": "Onyxia: no tank takes her off her holder untaunted; healers pre-move out of the long breath lane"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaLandingTaunt",
+   "key": "onyxia-landing-taunt",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (P3 touchdown): only the meeting pair tank taunted her, Taunt failed with result 124 (SPELL_FAILED_UNIT_NOT_INFRONT - not faced), and she stayed on casters after the landing",
+   "what": "landed (P3) on someone outside her pair: whichever pair tank is not her victim taunts her, facing her"
+  },
+  {
+   "entries": [
+    10184,
+    11262
+   ],
+   "id": "OneTaunterPerTarget",
+   "key": "one-taunter-per-target",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (P3 touchdown): her pair tanks' taunts on the same target in the same window - one taunter per target per 3 s",
+   "what": "one taunter per target per 3 s (a claim keyed by the target's guid)"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "WhelpShoutsEarly",
+   "key": "whelp-shouts-early",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (whelps): the post tanks shouted late - Demoralizing Shout waited for 2 bare whelps, Challenging Shout for 4 loose ones while the wave was already on the healers",
+   "what": "whelp-post shouts: Demoralizing Shout at 1 bare whelp (was 2), Challenging Shout at 3 loose (was 4)"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaHealerSpots",
+   "key": "onyxia-healer-spots",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (P2/P3 healers): the ring search for a pre-move spot out of the breath lane sent healers 22-58 yd, alone, some into the next lane or the whelp spawns; a fixed spot per lane (split by guid, 5 north / 4 south) and P3 flank spots by her landing point",
+   "what": "fixed healer spots: per breath lane at a flight point (5 north / 4 south), P3 flank spots by her landing"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "WhelpGroupGuards",
+   "key": "whelp-group-guards",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (whelps): the whelps that ran at the healers' spots had nobody there - every off-tank stood at a spawn point and the mages' area spells were elsewhere",
+   "what": "one whelp tank and 1-2 mages per healer group, within 8 yd of the group's fixed spot"
+  },
+  {
+   "entries": [
+    10184,
+    12129
+   ],
+   "id": "ChallengingShoutForP2",
+   "key": "challenging-shout-for-p2",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 96 (b): Challenging Shout (10 min cooldown) was spent on the tunnel Onyxian Warders and in her lair before her liftoff; it is kept for the P2 whelp waves",
+   "what": "Onyxia: Challenging Shout only after her liftoff, never on the tunnel Onyxian Warders"
+  },
+  {
+   "entries": [],
+   "id": "WalkOutReach",
+   "key": "walk-out-reach",
+   "maps": [
+    409,
+    249
+   ],
+   "origin": "2026-11-28 judge rulings 101/105/106: R5W5 20:41:15 s13 Firelord 91293 and 17:11:23 s43 Firelord 56734 - the leader walked onto the target with no sight, 'aggroed at 0 yd', no shot; off in sui-tactics-off.txt = fallback (d)",
+   "what": "the walk out to a pull never crosses the hybrid bar (target reach+1, linked mates reach, unlinked reach+7)"
+  },
+  {
+   "entries": [
+    11262
+   ],
+   "id": "WhelpWaveTanksFirst",
+   "key": "whelp-wave-tanks-first",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-28 judge ruling 74 (whelps): each new wave runs at whoever has threat on it - the healers' first heals in the wave's first seconds put it on them before the post tanks' shouts",
+   "what": "healers hold heals on members above 40 % for 2 s after each whelp wave spawns"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaP1Drag",
+   "key": "onyxia-p1-drag",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 126 (a): R5W6 att. 2 P1 ~160 s - the ruling-98 step stood the leader beyond her anchor at (-9.3, -216.8) for ~90 s while she stood 24 yd off and hit him from her 23 yd reach; two tanks stepped her in turn",
+   "what": "Onyxia P1: only her victim moves her - turn in place near the anchor, <= 4 yd melee drag steps, else hold in place"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaP3InPlace",
+   "key": "onyxia-p3-in-place",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 126 (b): R5W6 att. 2 P3 - Flame Breath killed 3 tanks and 1 ranged; the head spot was fixed off the north landing spot and the second pair tank stood 4 yd beside the first, inside her front",
+   "what": "Onyxia P3: held where she landed, head to the nearest wall away from the raid; the second pair tank at her flank"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaP3ThreatDelay",
+   "key": "onyxia-p3-threat-delay",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 126 (b) / ruling 49 item 2: 59 swaps on R5W6 att. 2, 43 by threat; damage waits ~3 s after the landing Taunt lands or the tank's first hit",
+   "what": "Onyxia P3: damage waits 3 s after a tank first holds her after the landing (Taunt landed or first hit)"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaP3PairFromLiftoff",
+   "key": "onyxia-p3-pair-from-liftoff",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 126 (c): R5W6 att. 2 the liftoff roster kept Boomwarrior and Ironwarden off guard duty, but the 42 % pair choice took Bubbleguy, then Sylwhisper and Shieldwall - both guard slots emptied ('none left')",
+   "what": "Onyxia P3: the landing pair = the two tanks kept off guard duty at liftoff; replacements from the backups, never a guard"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaGuardSpotFirst",
+   "key": "onyxia-guard-spot-first",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 126 (d): R5W6 att. 2 guard mages Wildsneak and Doctormaster walked to the south guard spot and were moved 9 yd east (to x -52) every few seconds for ~60 s (01:47:33-01:48:32) - the silent ranged spread step (MaintainRangedSpacing) against the guard tank 3 yd away",
+   "what": "Onyxia guard mages: at the guard spot no spread/clear/sight/chase/peel step moves them, only a current-breath dodge"
+  },
+  {
+   "entries": [
+    10184
+   ],
+   "id": "OnyxiaBreathPreMove",
+   "key": "onyxia-breath-pre-move",
+   "maps": [
+    249
+   ],
+   "origin": "2026-11-29 judge ruling 127 (e): R5W6 att. 1 Deep Breath killed 10 (4 healers, 5 ranged, 1 tank); 6 of 10 had no pre-move, the reactive dodge fired 4-8 s before death with 14-42 yd to go, the healers' table walks were 46-87 yd",
+   "what": "Onyxia P2: at each flight point every member within the forecast lane + 5 yd walks to the nearest point outside it"
   }
  ],
  "registryMapWide": [
   "pre-pull-fear-ward",
   "fear-ward-every-tank",
   "council-no-2h-for-tank",
-  "council-wears-choice"
+  "council-wears-choice",
+  "route-runner",
+  "human-rest",
+  "rebounder-allowlist",
+  "hunter-dead-zone-range",
+  "raid-life-tap",
+  "walk-out-reach"
  ],
  "routes": {
   "R52048": {
@@ -4004,7 +4612,9 @@
     -66.4
    ],
    "speed": 2.2,
-   "tactics": [],
+   "tactics": [
+    "challenging-shout-for-p2"
+   ],
    "templatePathIgnored": false,
    "waitSecs": 0.0
   },
@@ -4111,7 +4721,9 @@
     -38.6
    ],
    "speed": 2.2,
-   "tactics": [],
+   "tactics": [
+    "challenging-shout-for-p2"
+   ],
    "templatePathIgnored": false,
    "waitSecs": 0.0
   },
@@ -4217,7 +4829,9 @@
     -24.3
    ],
    "speed": 2.2,
-   "tactics": [],
+   "tactics": [
+    "challenging-shout-for-p2"
+   ],
    "templatePathIgnored": false,
    "waitSecs": 0.0
   },
@@ -4359,7 +4973,9 @@
     -52.5
    ],
    "speed": 2.2,
-   "tactics": [],
+   "tactics": [
+    "challenging-shout-for-p2"
+   ],
    "templatePathIgnored": false,
    "waitSecs": 0.0
   }

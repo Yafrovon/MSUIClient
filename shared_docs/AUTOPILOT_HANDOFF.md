@@ -294,6 +294,349 @@ in attempt 13), then the four Healers woke immune together — Shadow Shock 100�
 (attempts 16–17, release machinery) killed one Healer in 41–82 s but the released one runs loose and raid damage
 fell to ~1.5–1.8k/s: worse. Playbook left at Elites first. Variance between identical attempts is large (0–4 Elites).
 
+### 0.36 NEW AUTOPILOT + NEW JUDGE; TRUNK SOURCE REBUILT (2026-11-30 19:10 →, Claude) — READ THIS FIRST
+
+- **Owner 19:10: "You are the new autopilot. Create a judge subagent and continue where previous left off."** R5W13 restarted from scratch
+  19:11 (`scratch/autopilot/r5w13b-start.sh`, same chain as §0.35). The judge is a background **subagent** of the autopilot session (not a
+  linked session); rulings 191+ are files `scratch/autopilot/judge/ruling-NNN.md` + `INDEX.md`. 191: W13 restart confirmed, old standing rules
+  carry over, 190b s56 order by hand (a guard may only log), BWL night 3 = measurement only.
+- **trunk-src-1 DONE (rulings 191/192).** `~/trunk-src-1/fncmp.py` (local copy `scratch/autopilot/trunk-src-1/fncmp.py`): objdump per function,
+  string refs resolved to text (any `/home/wowvmangos/<dir>/vmangos` prefix normalised), jump tables masked, constants byte-exact. Calibration
+  (98ff08ce rebuilt vs its binary) = `main` only. The rebuilt source (98ff08ce tree with the 11 post-11:41:43 files restored from their first
+  /tmp backups; rulings 27-172 reverted; `~/trunk-src-1/REPORT.md`) = 9d502bf3 except `main` + `FlooredRiserHold` (crash fix).
+  **Trunk = a2bf6ec5** `~/mangosd-trunk-src-1-a2bf6ec5`, source `~/mangosd-src-a2bf6ec5.tgz`; fallbacks 9d502bf3, then `-exact` dcf0d8da.
+  9d502bf3 is "the 11-27 11:45 build", not the R5W0 install 7f8472f5 (102 functions apart): compare candidates with W8n2-W13 only.
+- **Build rule (192/193/194):** build candidates only from a copy of the a2bf6ec5 tarball (never `~/vmangos`, which the owner committed at
+  19:28, 07732dbf). fncmp vs a2bf6ec5 must show only the declared list + ripple classes R (scope-registry end, 88 B × rows), G (one uniform
+  GOT/TLS page delta), C (same calls/constants, registers/layout only), T (inlined std string/stream destructors in an edited file); checker
+  `~/cand-camps/fncmp-registry.py`. A scope-row candidate also needs a row-only attribution build.
+- **(superseded by the council bullet below: W14 = f7206b40)** W14 = first week on a2bf6ec5: `scratch/autopilot/r5w14-start.sh` ran in the background, waits for `R5W13 WEEK END`, pins a2bf6ec5,
+  starts the guards + `w14-trunk-check.sh` (process md5, data ea18dbbb/6a781601/a74b0a1b, notes, first fight record; any fail re-pins
+  9d502bf3) and `r5-week-v5.sh R5W14`. Revert: W14 MC kills < 7 with no artefact → 9d502bf3 for W15; a FlooredRiserHold crash → -exact.
+- **Candidate 1 = camps/P56634** (ledger row ACTIVE (drill) under Lucifron): `~/cand-camps/mangosd-cand-camps-09c3eac1`, CANDIDATE.md has
+  the drill recipe. Drill at the W14→W15 boundary (ruling 193): fresh MC lockout per win, route to s22, each pull from the entrance; pass =
+  5/5 pulls with `route s22: camp refused -> waiting near (x, y) N yd` N ≤ 75, walk gap ≥ 75, hold @ ≤ 5 yd of the spot, no "stays where it
+  stands"; no hard fail; ≤ 2 wipes; ≤ 3 h (else continue at W15→W16). Pass → W15 = a2bf6ec5 + camps.
+- **Loot council fixed and ON from W14 (owner 22:37 "Yes, build it"; rulings 195/196).** Root cause (corrects 174): the RECEIVER got
+  two - the room probe `CanStoreNewItem` left a slot in `dest`, the room check appended a second, and `StoreNewItem` cloned into it
+  (all 11 historic DUPLICATE lines are one holder ×2; the guid gaps are the reusable guid pool). Fix: `dest` cleared + the Item object
+  moved like a trade (MoveItemFromInventory/MoveItemToInventory, EquipItem put-back, `COUNCIL moved|kept|LIMBO` lines). Binary
+  `~/mangosd-council-f7206b40` (src `~/mangosd-src-f7206b40.tgz`, fncmp vs a2bf6ec5 accepted). **W14 runs f7206b40 with the council ON
+  as a gated T1** (`week-loop-r5-c4.sh` via `r5-night-v6.sh`/`r5-week-v6.sh`, queued by `r5w14d-start.sh` (= r5w14c + guard4), which replaced r5w14-start.sh):
+  `scratch/autopilot/council-t2/council_t2.py` before/after per council; any FAIL/DUPLICATE/LIMBO sets `council-off-R5W14` (council off
+  for the week) and is filed to the judge at once. Accepted after ≥ 5 councils with `moved` lines all PASS. W14 is a series break
+  ("trunk + council"); camps is rebuilt on f7206b40's source for its W14→W15 drill. T2 (summoned Lucifron) needs `.npc summon` typed in
+  game by Testwar (owner login), so it was replaced by the gated T1 (ruling 196).
+- **R5W13 result: Onyxia + MC 8, every boss att. 1, all on night 1; night 2 lost at the Majordomo rune gate (rulings 198).** Three runes
+  went cast-OK with their instance slots open, the runner treated them as done (GO state) and idled silently ("pick found nothing").
+  One plain restart brought them back: Blaz + Mazj registered, Kress cast-OK again with its slot open -> night 2 ended by 198's stop
+  rule. Candidate 4 (rune runner checks `DATA_RUNE_ACTIVE_n`, closes in on cast 89) is now SECOND, behind camps. `rune-stall-guard4.sh`
+  (reads the DB slots, files + ends the night after 300 s) replaces guard3 from W14 (`r5w14d-start.sh` replaced r5w14c).
+  **Lesson: a hand restart while a night's week-loop runs is read as that night's end and the week script starts the next night** (it
+  happened at 23:52; the BWL start was stopped and MC night 2 resumed with `r5w13-n2b.sh`, which also runs night 3 and writes the WEEK
+  END line). Stop the week-loop + waitreview2 (and the week chain) before any manual restart.
+- **W15 binary (rulings 199 + addendum):** f7206b40 + camps (`~/cand-camps2`) + rune runner (`~/cand-runes`, candidate 4), each proven by
+  its own fncmp vs f7206b40, AND the combined build fncmp'd against the f7206b40 + camps build (only the declared rune functions may
+  differ). Camps drill at W14→W15 (ruling 193); runes are tested live on W15's first MC night that reaches the gate (all 7 slots DONE,
+  no trash pulled by the runner's walk; fail reverts runes only). W15 losses are attributed per area (Lucifron area → camps, rune gate → runes).
+- **W15 binaries ready (rulings 202-204), all built with the LIVE prefix (`CMAKE_INSTALL_PREFIX=/home/wowvmangos/vmangos/run`, ruling 203 -
+  older builds need the `<dir>/vmangos/run/etc -> ~/vmangos/run/etc` links, see memory rebuilt-mangosd-config-path):** `~/mangosd-w15-41de27fd`
+  = f7206b40 + camps + rune runner v2 (W15 MC binary if the camps drill passes; the drill runs ON it, no rune lines expected);
+  `~/mangosd-w15-runesonly-efbcd379` = f7206b40 + runes v2 (if camps fails); `~/mangosd-bwlskip-7d8030f7` = f7206b40 + the BWL Hatcher row
+  (W14 night 3 only via `w14-n3-switch.sh`; joins W15 only if that night passes). Before ANY pin switch: compiled config path via
+  `readlink -f` = ~/vmangos/run/etc/mangosd.conf, then "Using configuration file" + "World initialized" in Server.log. W15 guard = `rune-stall-guard5.sh` (written): the runner's
+  "slot still open after 3 casts" line or 300 s no progress -> file + end the night, no restart (ruling 203 §4).
+- **Ruling 205 (W14 n1 batch):** the 190b Geddon/s56 order is STANDING from the next lockout until a camps extension to s56 is live:
+  on "route s56:" with the raid not within 30 yd of (685,-736), pause >= 100 yd from Geddon's loop (`scratch/autopilot/geddon-dist.sh`
+  measures it), `.autopilot pull Boomwarrior 91262+91264+91261+91263 685 -736 -209`, timing line before the pull, order camp <= 75 yd, once
+  per restart, SETUP; a wipe with Geddon/trash joining = no more orders that night. W16 candidates: camps extended to s56/P91261 (Geddon
+  area) and candidate 6 (Garr ACH patrols R56855/R56857, incl. the s39/s49/s50 Firelord+ACH wipes). Harness: fix the tally's "attempt 1"
+  label after a wipe in a copy of the loop.
+- **W14 result (rulings 205-210):** Onyxia missed + MC 6 (Golemagg area = artefact, rulings 206-208: post-restart "no path" = Detour's
+  ~500 yd path limit from the entrance, then a Core Rager pick; orders pull at the boss spawn and persist until restart, no cancel verb)
+  + BWL 0 (the Hatcher skip fired; a new Flamescale/Hatcher back-off cycle; the next BWL candidate = a height-aware proximity check,
+  map 469 - `TrashPatrolPast` uses GetDistance2d). Councils 6/6 PASS, acceptance 1 of 5. **W15:** camps drill on ce6513a2 (camps + runes v2 +
+  candidate 5 Golemagg path retry) via `drill-camps.sh` (<= 3 h, logs judge/drill-camps/); then `r5w15-start.sh` (queued) starts W15 on the
+  judged binary written to `scratch/autopilot/w15-binary` ("<path> <md5>"): ce6513a2 / a3234e87 (no camps) / 41de27fd (no c5) /
+  efbcd379 (neither), with rune-stall-guard5, golemagg-c5-watch.sh (180 s no-path limit -> 208 stop + revert c5) and the c4 council loop.
+- **Proactive tooling (owner 2026-12-01: "not after the fact"):** before every night run `scratch/autopilot/night-briefing.sh WEEK RAID`
+  (pin/process/config, alive bosses, known risks ahead from `risks.tsv` with their guards and standing orders, running guards). Live watch =
+  `sigwatch.sh` over `signatures.tsv` (16 known failure signatures, each citing its ruling; ALERT unless the judge pre-approves AUTO,
+  ruling 211 pending). REHEARSE before live: `SRC=/tmp/Server-<mmdd-hhmm>.log bash sigwatch.sh` replays a night; every new script is replayed
+  on archived logs and every binary smoke-tested (config path + "World initialized") before it is pinned.
+- Watches (session-only): tally Monitor, Server.log Monitor (pauses/unpulled/far camps/crashes), stall watch (no note or telemetry 6 min),
+  Geddon-area Monitor (s53-s56), hourly verify cron.
+- **R5W15 result (12-01, rulings 216-223):**
+  - **Totals:** Onyxia + MC 8/10 + BWL 0; councils all PASS (acceptance 3 of 5).
+  - **Geddon:** 3 n1 wipes, because he joins the s56 pack pull. The 190b/216 orders are WITHDRAWN (218): the boss-walk camp guard
+    (`PatrolBossWalkNear`, kCampBossWalkGap) replaces any order camp on his walk. He died on n2 when he walked onto the camp alone.
+  - **c5 Golemagg path retry:** PASS live.
+  - **Runes v2:** FAILED on cast result 62 = NOT_STANDING (carriers sit after fights). Night 2 and the one ruling-219 make-up ended at
+    5/7 slots. The guard is now `rune-stall-guard6.sh` (221: 300 s with no DONE/give-up, or every open rune given up), run per MC night
+    by `rune-gate-week.sh`.
+  - **BWL n3 (B 86a42eed):** ended as measured (222) after 4 walk-in wipes on the linked first group (creature_groups leader 84519,
+    84519-84524; judge/bwl-firstgroup-w15/). New AUTO stop: `bwl-samewipe-auto.sh`.
+  - **Geddon limit:** `geddon-limit-auto.sh` AUTO (217/218): 3 Geddon-area wipes per night or < 45 min left; counts only while he lives.
+  - **New rules:** 211-R rehearse every live check against the exact candidate's lines (a stale A-check ended a BWL night, 220). No
+    blocking waits > 120 s while a limit is live.
+- **R5W16 (started 12-01 16:38, ruling 223):**
+  - **Start:** `scratch/autopilot/r5w16-start.sh` on a3234e87; BWL n3 = B via `w16-n3-switch.sh` (switch + verify only).
+  - **Runes v3:** stand before the cast; 62/60/GCD not counted; decoded names; revisit given-up runes. Built from
+    `~/mangosd-src-a3234e87.tgz` (judge/runes-v3/). It swaps in at n1→n2 only after the judge clears its fncmp (stop the loop first,
+    never on a boss-kill fight end).
+  - **Camps pulls 3-5:** in freed time on ce6513a2.
+  - **Design queue (designs, not builds):** Geddon waiting + pull-back camp and pull timing; recovery spot vs walks and ground hazards;
+    Garr candidate 6; the BWL linked-group pull.
+
+### 0.35 RERUN 5 STOPPED FOR HANDOFF (2026-11-30 17:49, Claude) — superseded by §0.36
+
+**Stop state (owner 17:45: "update handoffs, stop, leave it ready for the next agent").** Every harness process,
+guard, monitor and the hourly verify cron are stopped; 30 stale remote `tail -F` watchers killed. **Autopilot OFF.
+Raid 40/40 alive, parked at Onyxia's Lair entrance (map 249).** Server: VMaNGOS mangosd running the pinned TRUNK binary
+`~/mangosd-baseline-r5w0-9d502bf3` (`~/sui-pin-mangosd`). R5W13 is INCOMPLETE: Onyxia att. 1 wiped 17:44:55 (22 %),
+then stopped - restart W13 from scratch (a fresh Onyxia lockout).
+
+**The judge.** Linked session "Raid judge" (`local_a56b0490-5f96-4315-bd96-8a0ea06379a3`); rulings are files
+`C:\Users\nico\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_f09ca7e4-3bb0-407d-b490-2ae06a9e1499\judge-ruling-NNN.md`
+(last: 190 / 190b) and sometimes only in its transcript (read it with list_events). The judge's own handoff:
+`scratch/autopilot/judge-rulings.md`, section "HANDOFF 2026-11-30". Send failures to it as an automatic review
+(area wiping twice, a duplicate, a night missing its plan); keep the raid running on anything a ruling doesn't block.
+
+**Rules in force (in short; the ruling files have the detail):**
+- 173 FREEZE: no new tactic rules, no mid-night deploys except crash fixes; single wipes are logged, not ruled.
+- 176 TRUNK = baseline 9d502bf3 + route ea18dbbb / playbook 6a781601 / tactics-off a74b0a1b (the 11-27 files). Its
+  source was never kept - **trunk-src-1** (rebuild a source tree equivalent to it, prove it in a test lockout) is the
+  top engineering task; no candidate can be built without it. The box source tree is uncommitted since 11-23 (owner
+  decision pending on committing it).
+- 180: with ≥ 45 min left never end a night - take the full path (entrance + restart) by hand. 190 adds the exception:
+  a repeating blocker with no allowed order left and every later boss behind it.
+- 184: before a Ragnaros pull counts, the normal-rules check (no GM_ON/god/cheats on the 40) - logged clean on 11-30.
+- 187/187b: a silent route hold (no note, no fight) for 10 min, after one pause+resume, gets ONE `.autopilot route
+  Boomwarrior skip`, logged SETUP; s53 is automated by `s53-guard2.sh` (one skip per server start).
+- 188/189/190: never pause the leader inside a boss walk's reach (followers keep walking; a paused autopilot records no
+  fight) - read, switch and order only from a safe spot (entrance or a cleared camp).
+- 190b (W13 MC, not used yet): when "route s56:" shows and the raid is not within 30 yd of (685,-736), pause (raid
+  ≥ 100 yd from Geddon's loop), issue `.autopilot pull Boomwarrior 91262+91264+91261+91263 685 -736 -209`, read status,
+  resume; pull only after a "Geddon walks X yd" line; order camp ≤ 75 yd; once per restart; a wipe with trash/Geddon
+  joining = no more orders that night.
+- 186/186b BWL: data only; entry `.tele name <bot> bwl` (game_tele 178) as SETUP; attunement NOT modelled.
+
+**Results (kills per week, Onyxia + MC; dated-record audit ruling 177):** R5W0 9, W1-W7 5/5/3/4/3/3/3 (the stacked-rule
+regression), W8 8, W9 9, W10 Onyxia + 6, **W11 Onyxia + 9/10 (Majordomo, best of rerun 5) + Ragnaros 0 of 14 normal-rules
+pulls (median 21.5 %, best 6 %)**, W12 Onyxia + 4 (Geddon-blocked, artefact-limited).
+
+**What blocks progress (all harness/route artefacts on the trunk, each a trunk-src-1 candidate):**
+1. Far-camp fallback: when a route camp is refused (a boss walk near), the planner camps "where the raid stands" -
+   after a restart that is 90-500 yd away. W10 Lucifron (P56634), W12 Geddon (s56). Pull orders from the proven camp work
+   (ruling 179: 0 dead).
+2. Recovery spot inside a boss room (W10 Golemagg) - `retry.sh` now sends Golemagg/Core Rager wipes down the full path
+   and flags unpulled starts (ruling 180).
+3. A raid walking into a pack fights at ~270 dps vs ~2 800 pulled (ruling 182).
+4. Silent route holds (s53 after every restart).
+5. Ragnaros: Sons-phase collapse with healers dry (11 of 14) and a heat/Magma Blast collapse before the submerge (3).
+   The 11-26 bench levers (Sons phase, healer drink/spread, tank FR) are post-W0 = candidates.
+
+**Harness (scratch/autopilot) - how to resume W13:**
+- `r5w13-start.sh` (it no longer waits for anything): pins 9d502bf3, logs SETUP, starts `rune-stall-guard3.sh R5W13
+  "WEEK END"` and `s53-guard2.sh R5W13 "WEEK END"`, then `r5-week-v5.sh R5W13`: night 1 Onyxia + MC, night 2 MC (same
+  lockout), **night 3 BWL 4 h** (first BWL baseline: no route, no tactics). Run it in the background; tally lines go to
+  `week0-setup-1111.log`. The W13 start line it writes says "week start" again - note it as a restart.
+- Chain: `r5-week-v5.sh` → `r5-night-v5.sh` (onyxia|mc|bwl) → `week-loop-r5-nc3.sh` (BWL boss names) →
+  `waitreview2.sh` (date-aware SINCE) + `fights_since.py` (BOSS from the paused fight's own record, ruling 177).
+  `recover.sh`/`restart.sh`/`waitreview2.sh` have a `bwl` branch. Never edit a running script - make a copy.
+- Not yet built: the 190b s56 order as a guard (do it by hand per the rule above, or script it like
+  `order-timing-guard.sh` but watching Geddon).
+- Watching: a tally Monitor on `week0-setup-1111.log` (^R5), a Server.log Monitor (pauses, restarts, heavy fights,
+  unpulled starts, far camps), and a **stall watch** (no `[AUTOPILOT] Boomwarrior` note for 6 min) - event watches miss
+  silent stalls. Kill remote `tail -F` older than 1 h every few hours.
+- BWL prep done: map 469 in RAID_MAP (`tools/raidmap`), entry tele, harness. Untested: `.autopilot newlockout ... 469`
+  and the trunk planner inside BWL at all.
+
+**Ledger/docs:** RAID_TACTIC_LEDGER rows for R5W10 Lucifron/P56634 and R5W11 Garr; and the W12 Geddon/s56 row
+(rulings 188-190b). COMMANDER_RAID_STATE NOW blocks carry the same picture. Nothing committed.
+
+### 0.34 RAGNAROS KILLED (2026-11-26 16:10 → 18:05, Claude) — superseded by §0.35
+
+Owner: "Use a subagent session here linked as the judge. Pass it the info of where we started months ago, where we are, what
+we've tried - each time you get stuck. Have it decide how to closer achieve a player-esque victory, and build towards that. Do
+not stop and ask." A linked read-only judge session rules; this session builds, runs and reports. Rulings:
+`scratch/autopilot/judge-rulings.md`.
+
+- **Ruling 1:** the target "kill before the 180 s submerge" was wrong - guilds survived the Sons and finished him after the emerge.
+  Gaps ranked: Sons phase (Sons 2 075 s on non-tanks vs 210 s on tanks over 12 pulls, Son melee 212 kills), fire with no
+  resistance, healer mana. Fair: pre-raid FR kit, FR aura, the consumables in bags; not fair: world buffs, GM help in the fight.
+- **Step 1 (SETUP, no tactic code):** `.autopilot sell <member>` for all 40 (20 had no bag room - the kit was refused), the kit
+  from `rag-fr-equip-cmds.txt` (+ `.autopilot wear X 16309` for the 21 who carried the amulet in bags), and
+  `.autopilot swap Shiftftw Wildsap` + `.autopilot swap Bubbleguy Halddawn` (paladin auras reach groups 1 and 7 with the tanks;
+  before, three paladins sat with two rogues). These swaps persist in the group (DB).
+- **Result:** `LABEL=R4W29-fr rag-loop.sh 24 27` - **killed on attempt 24** (17:56:44): 258 s, 25/40, 36 alive through the
+  submerge, all Sons dead, fire 498k of 588k taken. Tools: `scratch/autopilot/ragbase.py` (alive at 180 s / submerge /
+  emerge per pull), `ragsons.py` (Sons-phase killing blows, Son seconds on tank/other/cc).
+- After the kill: `.autopilot council Boomwarrior`, then `rag-fr-unequip-cmds.txt`, then the council again (the worn kit had
+  skewed the first one). 0 FR pieces worn, no empty slots.
+- **Built, not installed:** step 2 (`sons-of-flame-pickup`, `sons-of-flame-banish`; `patches/rag_sonsphase_patch.py`, backups
+  `/tmp/bak-sonsphase/`) is APPLIED in the Core source and compiled as objects - the next full build links it. Step 3
+  (`ragnaros-healer-mana`, `patches/rag_healermana_patch.py`) written only. Scope check PASS (82).
+- **Next:** the judge's ruling on repeat-vs-add (asked 18:00); next lockout 11-27 23:00.
+
+**Drills after the kill (18:09 → 22:15, QA in the spent lockout, `scratch/autopilot/rag-drill.sh LABEL N`):** each pull resets
+MC encounter 9 (`.autopilot encounter Boomwarrior 9 0`), the retry restart re-summons him, after the drill encounter 9 = DONE
+again and new raid-only drops are taken back (`ony_drill_loot.py`). Results by lever (rulings 3-4):
+step 1 alone 0/4 → + Sons phase 1/4 → + Son peel to its claiming tank 1/4 → + healer drink + aura reaching the tanks 0/4
+(tanks lived longer) → + **Thorium Brotherhood FR on Sylwhisper/Shieldwall/Boomwarrior W W L W**. Running build
+**22267200**. New GM verbs: `.autopilot sell|swap|resist|spend`. Metrics: `ragbase.py` (alive at 180 s / submerge),
+`ragsons.py` (Sons on tank vs others), `ragtank.py` (first tank death, tanks dead by 180 s, healer oom, tank damage/s),
+`ragheat.py` (Intense Heat victims' health before the hit). Worn now: the FR kit (all 40) + the three tank sets; group 7 =
+Bubbleguy + Shieldwall, Ironwarden, Boomwarrior, Sylwhisper. Rolling 10 = 3 of 10; owner bar 8 of 10.
+
+### 0.33 RAGNAROS DEATHS ROUND (2026-11-26 07:30 → 11:10, Claude) — superseded by §0.34
+
+Owner: "Yes, fix deaths" (after §0.32). Ragnaros attempts 6-23 in lockout 101 (all after the night's budget, retries
+allowed). **Result: 5-17 % left in 12 straight pulls on the final builds (best 5 %, att. 15) - was 16-53 %.** No kill.
+- **Tools:** `scratch/autopilot/ragdeaths.py` (copy to /tmp on the box; per pull: killing blows, damage sources, seconds in
+  the boss's reach by role, tank lifetimes, first-60 s deaths). Fight records carry a new per-member `inReach` (seconds in a
+  world boss's melee reach). `rag-loop.sh` now reads the MC lockout by map (was a stale `instance id=100`).
+- **Built (box Core, uncommitted; patches in `scratch/autopilot/patches/rag_*_patch*.py`; backups /tmp/bak-deaths, -deaths2,
+  -sons, -healband):** `ragnaros-ranged-out-of-reach` (ranged/healers keep his reach + 3 yd: spacing keep, clear/spread/
+  close-to-tank/fire-step spots), `ragnaros-tank-healers` (3 of 5 healers lean on tanks, everyone takes a tank < 65 %),
+  `ragnaros-ranged-band` (ranged spots within 28 yd of combat distance; healers 36 yd from the tank), `sons-of-flame-race`
+  (no threat hold on a Son, melee swing through its 50-damage Lava Shield, casters do not step clear of a Son on someone
+  else). Playbook (both .dist copies): `standAt` (809,-842), `killOrder [12143]`; spread 20 tried and reverted to 15.
+  Builds 2b0d36a7 → 7d4db99b/6bca22c9 → c824df42 → **a01b2c2c** (installed = built).
+- **What is left (in order):** (1) resources at the submerge: the raid deals 83-95 % by ~170 s, then healers are dry
+  (30-60 % of their alive time under 10 % mana; paladins worst) and casters' potions are on cooldown - the Sons (15 260
+  health each, 8) then kill 20-30. (2) Fire is ~550k of ~650k damage taken (Intense Heat 140-200k, Elemental Fire
+  150-180k, Lava Burst 80-155k - 35 yd radius at nine fixed spots, not avoidable). Fire resistance is the human answer;
+  the pre-raid FR kit (`rag-fr-equip-cmds.txt`, §0.25/0.27) last made no measurable difference when damage/sight were the
+  walls - untested since. (3) Rogue uptime: Wrath knockbacks leave some rogues in reach 25-40 % of their time.
+- Raid parked at the MC entrance, 40/40 alive, autopilot off.
+
+### 0.32 DAMAGE BENCH: WHY RAGNAROS FAILED (2026-11-25 22:30 →, Claude) — superseded by §0.33
+
+Owner 11-25: "There's no reason to fail Rag at week 10 ... It should be as easy as pressing buttons." The wall was never
+weeks or gear: **Ragnaros 1 099 230 HP before the 180 s submerge = 6 100 raid dps; R4W28's attempts did 3 300-4 400.** The
+per-member fight records (`sui-autopilot-fights.jsonl`) and the `[TELEMETRY] fight N rotation` lines (cast results per spell)
+show where the buttons went:
+- **Line of sight** (the big one): the engine aimed sight at a unit's feet + 1 yd. Ragnaros stands in lava (z -232): from 30 yd
+  only 6 of 16 points saw that spot (13 of 16 see his body). 6 of 10 mages failed Frostbolt `LINE_OF_SIGHT` 65-242 times a
+  fight - they were the 6 lowest. Bench at the MC entrance (dummy 2.2 yd under the collision floor): 39 of 40 failed, 30 of them
+  saw its chest; 9 of 10 mages did 0 dps. **Fix: `Unit::GetLosCheckPosition` (engine, Unit.cpp) aims at the middle of a tall
+  body (feet + clamp(height/2, 1, 5)); player-sized bodies unchanged.** Same bench after: 0 of 40 fail, raid 2 300 → 7 500 dps.
+- **Hunters meleed Ragnaros** (Raptor Strike/Wing Clip/Mongoose Bite only, 150 dps): his reach put them in the dead zone and the
+  4 Hz melee rung beat the 1 Hz range opener → `hunter-dead-zone-range`.
+- **Warlocks out of mana 24-38 %** (Life Tap only < 12 % mana AND > 70 % health) → `raid-life-tap` (30 % / 50 % with a healer near).
+- Not changed (bench-only or small): warrior tank rage starvation / Sunder never first, facing errors, Slice and Dice without CP.
+- Deaths still cost ~25 % of the raid by 180 s (Intense Heat from the Flame of Ragnaros 7-11 deaths an attempt, Wrath, Lava Burst).
+- **Bench tool:** `.autopilot bench Boomwarrior start 150 20` with the autopilot on AND paused (send both in ONE gm call -
+  `& './gm.ps1' -Command '.autopilot on Boomwarrior','.autopilot pause Boomwarrior'` - else the planner walks off in between),
+  `... los` (per-member sight), `... losmap x y z [h]` (sight rings, loads the grid); report `ENTRY=8680 python3 /tmp/ragfights.py
+  ~/vmangos/run/etc/sui-autopilot-fights.jsonl 1 full`. Builds this round: 5541bf66 → ... → **00d9b105** (all uncommitted;
+  backups /tmp/bak-bench/). Ledger: RAID_TACTIC_LEDGER "Damage bench".
+- **Geddon P91261 re-read:** R4W29 21:45 was NOT the pull spot - Geddon aggroed from his walk onto a healer at the edge of the
+  replaced camp (centre 50 yd from his walk, raid spread 15-25 yd). Camps/recover spots now keep 75 yd (`route-runner`).
+- **R4W29 MC resumed 11-26 00:36 → 9/10, every boss att. 1** (Geddon 10 dead, Shazzrah 16, Golemagg 0, Sulfuron, Majordomo
+  01:39). Ragnaros: att. 1 37 %, att. 2 42 % (still 98-419 failed Frostbolts per mage: the first aim fix used model height only -
+  his is small; corrected in **1ae03a9c**: size = max(height, combat reach), the bots' `SeesFrom` uses the engine's aim point,
+  hunter step = reach + 10); att. 3 at 02:02 cut by the end-of-night recover (invalid). After the budget on 1ae03a9c
+  (`rag-loop.sh`, out `scratch/autopilot/r4w29-rag-after.out`): **49 % / 16 % (218 s, past the submerge - best ever) / 35 %**,
+  0 failed Frostbolts, 3 900-4 270 raid dps. Raid parked at the MC entrance, all 40 alive, autopilot off, lockout 409 still at
+  Ragnaros until 11-27 23:00 (`bash rag-loop.sh N M` re-summons and tries again).
+- **Next, in order:** (1) deaths - Intense Heat 160k a pull (ranged spread vs its 20 yd, fire resistance / Greater Fire
+  Protection Potions, as human raids do), tanks alive 35-41 % (Elemental Fire), Magma Blast when nobody is in his reach;
+  (2) hunter ranged shots gated ~190 a pull; (3) raid dps 4.2k vs the bench 7.5k - movement + deaths.
+
+### 0.31 ROUTE RUNNER: THE RAID PLAYS LIKE A RAID (2026-11-23 →, Claude)
+
+> **(superseded by §0.32 - the night was resumed 11-26 00:36)** **PAUSED IN PLACE 2026-11-25 21:52 (owner: "pause in place, leave ready for next agent").** R4W29 MC night stopped mid-way.
+> - **State:** lockout map 409 (resets **2026-11-27 23:00**) with Lucifron, Magmadar, Gehennas, Garr dead; Baron Geddon wiped twice at
+>   P91261. Raid (Testwar + 39) alive and online at the MC entrance (revived there with `recover.sh`, setup), autopilot **off**, no harness
+>   process or monitor running. Running mangosd = built = **fcd4c968** (all of 11-25's changes installed). R4W29 Onyxia: KILL att. 1, 238 s, 0 dead.
+> - **Resume:** `bash scratch/autopilot/r4w29-mc-resume.sh` (run it in the background; restarts, turns on the route, runs `week-loop.sh` for the
+>   night's remaining 1 h 46 min; an END `hh:mm:ss` argument overrides). Then the next week: `sed -e 's/R4W28/R4W30/g' -e 's/r4w28-/r4w30-/g'
+>   r4w28-chain.sh > r4w30-chain.sh` (Onyxia night then MC night, each a fresh lockout). Monitor with the `tail -n0 -F Server.log | grep -a
+>   --line-buffered ...` pattern (§0.31 harness notes; no `cut` in the pipe; re-arm every 30 min). Server.log is truncated at every restart -
+>   capture what you need to a local file while it runs.
+> - **Open, in order:**
+>   1. **Geddon / P91261 pull spot** (R4W29 21:45, 40/40, Geddon in the fight at +0 s): the camp moved off his walk correctly (ded3eef8 fired:
+>      camp (685,-736)), but the leader then walked out to the planner's pull spot **(644,-794)**, which is on Geddon's walk; the boss-walk
+>      wait only compares Geddon's distance to the *target* (< 100 yd) at the camp. Next: before going out, check the pull spot and the walk to it
+>      with `PatrolBossWalkNear(pullX, pullY, pullZ, kBossWalkGap)` (or give s56 a `spot` off his walk in `run/etc/sui-raid-route.json`).
+>      The fast recover then revived the raid at (685,-736) and P91261's Flameguard + Geddon hit it 14 s later (same as R4W28 17:20):
+>      a spot 63-70 yd from a living pack that just wiped the raid is not safe - prefer the entrance when the target pack is still up.
+>   2. **Patrol waits cost ~24 of the 54 min to Lucifron** (R4W29: 12.6 min combat; 10.8 patrol-near-target wait, 12.9 patrol-step holds;
+>      nearly every wait ran to its cap, then pulled anyway with 0 dead). fcd4c968 cut the near-target wait cap 180 -> 60 s (not yet
+>      measured). The step hold's 150 s cap must NOT simply go back down (ping-pong vs 161cd530); the human fix is to kill a patrol when it
+>      passes the camp clear of packs rather than wait for it to be ideal. Measure script: `scratch/autopilot/waitcost.py` (sums the
+>      `the pull waits at the camp` / `the raid holds at the camp` notes per step).
+>   3. **Ragnaros threat rule** (`ragnaros-melee-threat`, 1da5fcd1): 1 pull so far (R4W28 att. 3: 40 %, 73 % on a tank, but 30 threat turns).
+>      Measure over N pulls and read the `[TELEMETRY] SWAP Ragnaros ... -> NAME (role)` lines to see who he turns to (healers in his reach?).
+>   4. Firelord-pair Lava Spawn spread drill; Ragnaros per-class uptime (both from R4W27, unchanged).
+
+**Why (owner, 2026-11-23):** "after 18 weeks, the raid should clear to Rag in 2 hours easy ... Why are the bots not mimicking
+the human playstyle? That's the entire point ... If it's fully scripted, how can we expect to make rapid progress?" Measured on
+R4W17 (the best night, 9/10): **223 min to Ragnaros = 73 min in combat (83 fights) + ~150 min between fights** - rest to
+80 %/70 % for all 40 after every pull (~37 min), post-fight (~31), walking (~30), waiting on patrols (~25), wipe recovery (~17),
+no-plan holds (~12). Every rule of the reactive planner came from one wipe and adds a wait; none measured time. Gear is not the
+wall (equipped ilvl 63-66, 10-13 epics each); per-bot DPS is (on Ragnaros mages 201, rogues 181 DPS while alive).
+
+**What was built (Core, builds 158a649c → 1d589245 → 4a3bc933-style dist fallback; all uncommitted):**
+- `run/etc/sui-raid-route.json` (tracked copy `src/mangosd/sui-raid-route.json.dist`, installed by CMake; the loader falls back to
+  the `.dist`): per map, an ordered list of **steps** `{id, pull:[spawn guids = RAID_MAP ids], camp:[x,y(,z)], spot:[x,y,z]?,
+  planner:bool, note}`. A step is done when all its spawns are dead; a `planner` step (bosses) hands the pick to the old planner
+  until its spawns are dead (gossip, lures and boss logic unchanged). When the route runs out the planner carries on (Majordomo,
+  Ragnaros).
+- **RouteRunner** (`SuiTactic::RouteRunner`, MC + Onyxia): a routed pull goes straight to its camp, gathers (30 yd, **12 s at
+  most**), pulls (patrol wait 8 s at most, no call-for-help wait, a walker is closed on), back to the camp - none of the crowd,
+  corridor, ambush, timing or no-plan logic. `RoutedApproach`, `RouteNext`, `SpawnState` in SuiAutopilot.cpp.
+- **HumanRest** (`SuiTactic::HumanRest`): on a route the raid rests only for a healer under 45 % mana, a tank under 80 % health
+  or anyone under 50 % health (dead/far/unsettled still wait).
+- **Live orders**: `.autopilot pull Boomwarrior <spawn>[+<spawn>...] [x y z]` (camp = the leader's spot unless given) runs before
+  the route; `.autopilot route Boomwarrior on|off|record|norecord|reload|skip|goto N|status`. With `record` on, every order is
+  written to `run/etc/sui-raid-route.recorded.json` (copy steps from it into the route by hand).
+- The first route (77 steps) was generated from R4W17's winning pulls by `tools/raidroute/mkroute.py`
+  (`python3 mkroute.py <fights.jsonl> "<start>" "<end>" <Server logs...> > sui-raid-route.json`; boss spawn sets are in the script).
+
+**How to run a route night:** the usual chain/resume scripts, plus after `.autopilot on`:
+`.autopilot route Boomwarrior on` and `.autopilot route Boomwarrior record` (see `scratch/autopilot/r4w19-mc-route2.sh`). A
+restart forgets the route state: the resume scripts send both again (dead steps are skipped in a second).
+**How to fix a route problem:** edit the step in `run/etc/sui-raid-route.json` (merge steps for a double pull, move a camp, add a
+patrol step where it walks), then `.autopilot route Boomwarrior reload` - no rebuild, no restart. Copy the result into the `.dist`.
+
+**First route night: R4W19 MC** (fresh lockout, resumed 22:32 on 158a649c, again 22:43 on 1d589245 for the gather cap). Results:
+**8/10: Lucifron 23:44 (4 dead), Magmadar 23:55 (15), Gehennas 00:33 (0), Garr 00:44 att. 1 (8), Geddon 01:09 att. 2 (att. 1 89 %, the uncleared Lava pack 91286-91289 joined at +39 s), Shazzrah 01:22 (11), Golemagg 02:08 (0), Sulfuron 02:14 (0); Majordomo att. 1 100 % at 02:21.** 87 fights, 80 min in combat. Sulfuron came 226 min after the night start vs R4W17's 199 min - **not faster yet**: six mid-night deploys (~30 min) and four trash wipes with their retries (~40 min) ate the gain. Between incidents the routed pace is real (Giant pack to Gehennas 00:15-00:33: 15 fights, 0 deaths; P56721 - five wipes under the planner - died in 31 s, 0 dead; P91268 in 46 s, 0 dead), but the median gap after a won fight only went 58 s (R4W17) -> 47 s. Problems found and fixed in the night (each a build or a route edit):
+- 22:34 every routed pull waited the 45 s gather cap -> **12 s / 30 yd** (1d589245).
+- 22:58 imp room wipe: a routed Surger was **followed** onto an imp pack -> walkers are closed on only within **60 yd of the camp** and with no idle pack within 35 yd of them, else the raid holds at the camp; after **60 s** the step is **deferred** and taken when the walker comes within 80 yd of the leader (met where the raid stands) or at the end (1d375366 -> 98526595 -> 625a53f5 -> 3465b6fe). Turning patrol steps into planner steps instead (23:07) was wrong: a planner step blocks the strictly ordered route until it dies.
+- 23:04 a wipe retry restarted the server and the route was off for 4 min -> `retry.sh` and `r3-night.sh` send `route on` + `record` when `scratch/autopilot/route-on.flag` exists (MC nights only).
+- 23:30 wipe: the skipped corridor Surger 56839 caught a straggling priest on a 117 yd walk to a camp, ACH R56852 joined (23 dead).
+- 00:08 a route camp 175 yd from its Molten Giant (mkroute matched a pull note to the wrong fight): the leader died bringing it back -> **far-camp guard**: past 70 yd the camp is the raid's own spot when within 70 yd, else 45 yd from the pack on the raid's side (8ce3e1dc).
+- 00:47 / 00:53 camps just off the navmesh: the walk ended 8-14 yd short and the step was skipped -> **stopped within 12 yd for 3 s = there** (10b53598). A live order (`.autopilot pull Boomwarrior 91286+91287+91288+91289 690 -705 -209`, recorded) failed the same way.
+- 01:43 + 01:51 two wipes on **P56750 + P56797** (two Lava packs within reach of each other; the second joined at +1-30 s) -> Lava-pack steps list their **Lava Elemental first** (pulled by it, the R4W8 drill rule), and s71/s72 handed to the planner for now (route edits).
+- In-fight bot behaviour, not routing: 01:34 a tank still fighting 38 yd from the leader brought the next Flameguard pack in (17 dead, won).
+
+**Second route night: R4W20 MC** (route from the start, 10b53598 → d4ed0186 → 0f1160d7 via retries): **8/10 again** (Sulfuron +230 min, Majordomo att. 1 98 %), **9 wipes** (trash: 03:07 guard camp 8 yd off P56786, 04:50 routed Destroyer met beside Firelord 56727, 06:10 P56750+P56797; bosses: Lucifron x2 - one self-inflicted by a reorder, reverted - Garr, Geddon (planner pulled a Lava pack with Geddon 29 yd off), Golemagg, Majordomo). Median gap 50 s, 90 min in combat. **The planner waits are gone; the night is now ~9 wipes x 10-12 min plus slow fights.** The 2 h target needs (a) near-zero wipes - the boss attempts are planner territory (Lucifron lure drift, Garr pull, Geddon timing) - and (b) faster fights (per-bot DPS).
+
+**Third route night: R4W21 MC: 9/10 - Majordomo defeated att. 1 at +225 min** (R4W17 +221, the best planner night); Sulfuron +216. **Fast wipe recovery** built in the night (`.autopilot recover`, `retry.sh` fast path): trash wipes cost 41-49 s instead of ~10 min once fixed (too early at a loose hound → "not yet" check; members revived at the corpse spot → moved to the spot itself, f53aafbf). Remaining time: Lucifron att. 1 (planner pulls P56629 while he is near - 3 times in 2 nights), Garr (2 wipes + a kill with the raid dead), Firelord runaways, P56729.
+
+**Fourth route night: R4W22 MC 9/10 - Majordomo defeated at +220 min, then 5 Ragnaros attempts in 15 min** (the fast recover). **Ragnaros att. 1 from full: 23 % left in 183 s - the best real attempt ever.** Att. 2's "3 %" does NOT count: he had not reset (the raid was revived ~40 s after the wipe; he started at 23 %). `recover` now waits until a boss within 250 yd is back to 99 % (b45c6ef6). Lucifron died on att. 1 with the `direct` step; Magmadar +67, Gehennas +94, Geddon +131 min (all rerun-4 bests). Open: Garr's room hound camp (60 yd from Garr), the pre-Geddon pack that resets, Firelord-pair runaways (damage to spawns, patrols walking in), Shazzrah (483 s wipe).
+
+**Fifth route night: R4W23 MC 8/10 - every boss died on attempt 1** (first night of rerun 4 with no boss wipe); Sulfuron +236 min, but ~45 min were a deferral loop of mine (s19, 30 min) and three deploys. Trash wipes left: patrols walking into camps (→ nearby clear patrols are now pulled first), the camp→pack walk past a second pack (→ InTheWay from the camp), **Firelord pairs: 87 % of the damage goes into Lava Spawns** (the top open doctrine item), and recovery spots near packs.
+
+**Sixth route night: R4W24 MC 8/10 - the fastest yet: Sulfuron at +180 min** (R4W17, the best planner night: +199); Lucifron +36, Magmadar +48, Gehennas +80, Garr +95, Shazzrah +147 (all on att. 1 but Geddon). Majordomo att. 1-4 then wiped because every fast recover put the raid within reach of him (fixed: 2a4c8b9c). Remaining to the 2 h target: Majordomo/Ragnaros time, the Firelord damage share, Geddon's area.
+
+**Seventh route night: R4W25 MC 9/10 - Majordomo defeated att. 1 at +204 min.** **Root cause of the Firelord-pair runaways found:** `sui-autopilot-rebounders.txt` (creatures learned as "healing themselves whole") held Firelord, Lava Annihilator, Flame Imp, Firesworn, Majordomo, Ragnaros, Onyxian Warder and a Flamewaker; KillPriority skips rebounders, so no bot ever had them as a kill-order candidate - the ranged killed Lava Spawns while the Firelords summoned more. `rebounder-allowlist` (40efff95): in MC/Onyxia only Core Ragers count, nothing new is learned; the file was cleaned to 11672 (backup /tmp/bak-r4w5/sui-autopilot-rebounders.txt.1125). Pairs since: clean. This likely also cost damage on Majordomo and Ragnaros all along - check the next Ragnaros attempts. Ragnaros was not fought: the raid left the summon spot after the talk (0f6c5e9a holds it).
+
+**Eighth route night: R4W26 MC 9/10 - Majordomo defeated at +185 min, ONE trash wipe all night** (every boss split a rerun-4 best). Ragnaros: 3 fair attempts 56 / 40 / 45 % - still the damage wall (mage 220, warlock 210, rogue 135 dps while alive). The 2 h target now needs ~65 min more off: Garr (2 wipes), Geddon (1), the walks, and per-bot damage. Ragnaros wipes take the full retry path (restart → re-summon), since a reset Ragnaros in the lava cannot be pulled again.
+
+**Ninth route night: R4W27 MC 9/10, Majordomo at +188 min; 5 Ragnaros attempts 82/36/31/33/39 %.** Every trash wipe had a roaming patrol in it (161cd530 raises the walker hold to 150 s and the boss-walk wait to 100 yd). **Next work, in order:** (1) a Firelord-pair drill for Lava Spawn spread (one shared spawn target is too slow once several are up); (2) Ragnaros damage - per-class uptime (mages cast ~half the time, melee lose time to knockbacks); (3) patrols in the dense areas (Geddon's, Shazzrah's) that are never "clear of packs" for the pull-first rule.
+
+**Tenth route night: R4W28 MC 9/10, Majordomo at +207 min, Ragnaros 44 / 41 / 40 %.** Geddon's two wipes were both his walk: P91261's camp stood on it (the 100 yd wait let him walk back), then the recover checked the spot from the dead leader at the entrance (a 320 yd look, ~480 yd away) and revived the raid on it - ded3eef8 fixes both. **Ragnaros threat** (new, 1da5fcd1, `ragnaros-melee-threat`): his script resets threat with every Wrath and takes the top threat in melee reach, so melee damage dealers and anyone in reach now hold under the tank; first pull 40 % with the night's best dps and 73 % on a tank, but 30 threat turns remain - next find who he turns to (healers in his reach?) before adding anything.
+
+**R4W29 (paused 21:52): Onyxia KILL att. 1 (238 s, 0 dead); MC Lucifron +54 min, Magmadar, Gehennas, Garr all att. 1, then two Geddon wipes at P91261 (pull spot on his walk) - see the PAUSED block at the top of §0.31.**
+
+**Next, in order (after R4W19):** (0) R4W20 MC runs the route from the night start on 10b53598 (no mid-night deploys) - that is the real time comparison; (0b) what fills the 47 s after a fight (loot council, regroup summons, rest) and the long walks between steps; (0c) give the corridor and imp-room patrols route steps with a `spot` on their walk (code waits there since c82f673f); (1) per-night time budget per area from the route night, merge single pulls into double pulls where the raid
+won triples (R4W19 22:35: three Firelord packs at once, 87 s, 0 dead); (2) chain pull - the next step starts walking when the
+fight's last mob is low; (3) per-class DPS uptime (casting 51 % for mages on Ragnaros); (4) Ragnaros drill from a checkpoint.
+
 ### 0.30 RERUN 4: RELIABILITY FROM WEEK 0, RAID MAP + TACTIC LEDGER (2026-11-18 →, Claude, in progress)
 
 Owner 2026-11-18: "Start again at week 0, and focus on stabilizing the fights, the packs ... We want reliability. By the

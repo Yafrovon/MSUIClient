@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generated raid map for Molten Core (409) and Onyxia's Lair (249).
+"""Generated raid map for Molten Core (409), Onyxia's Lair (249) and Blackwing Lair (469, added 2026-11-30 for the W13 BWL baseline, judge ruling 185).
 
 Two modes, one file (python stdlib only):
 
@@ -49,6 +49,8 @@ RAIDS = [
      "scripts": os.path.join(SRC, "scripts", "eastern_kingdoms", "burning_steppes", "molten_core")},
     {"map": 249, "key": "onyxia", "name": "Onyxia's Lair",
      "scripts": os.path.join(SRC, "scripts", "kalimdor", "dustwallow_marsh", "onyxias_lair")},
+    {"map": 469, "key": "bwl", "name": "Blackwing Lair",
+     "scripts": os.path.join(SRC, "scripts", "eastern_kingdoms", "burning_steppes", "blackwing_lair")},
 ]
 
 PROX_LINK = 12.0          # single-linkage distance that attaches ungrouped spawns to a pack
