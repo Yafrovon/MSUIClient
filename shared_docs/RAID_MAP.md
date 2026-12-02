@@ -2,7 +2,7 @@
 
 # Raid map - Molten Core and Onyxia's Lair
 
-Generated from the VMaNGOS world DB (`mangos`, read-only), the boss scripts, `SuiTacticScope.h`, the raid playbook and the autopilot's learned files and fight records on the VMaNGOS box. Fight data as of the newest record (mc 2026-11-18 03:18:54, onyxia 2026-11-18 18:43:16). Machine-readable twins: `raid-map/mc.json`, `raid-map/onyxia.json`.
+Generated from the VMaNGOS world DB (`mangos`, read-only), the boss scripts, `SuiTacticScope.h`, the raid playbook and the autopilot's learned files and fight records on the VMaNGOS box. Fight data as of the newest record (mc 2026-11-30 12:19:15, onyxia 2026-11-30 04:45:01, bwl None). Machine-readable twins: `raid-map/mc.json`, `raid-map/onyxia.json`.
 
 **Ids are stable and derived from data, never running numbers**: attach tactics, wipes and notes to them.
 
@@ -28,9 +28,9 @@ Generated from the VMaNGOS world DB (`mangos`, read-only), the boss scripts, `Su
 
 ![Molten Core](raid-map/mc.svg)
 
-232 spawns -> 10 bosses (2 scripted), 62 packs (62 elite), 30 routes (27 lone patrols), 77 wanderers; 7 playbook spots, 26 registry rows, 30 script positions, 0 Core hard-coded positions.
+232 spawns -> 10 bosses (2 scripted), 62 packs (62 elite), 30 routes (27 lone patrols), 77 wanderers; 7 playbook spots, 81 registry rows, 30 script positions, 2 Core hard-coded positions.
 
-Fight records: 2236 on this map (boss-alive 6, win 1778, wipe 452), 2235 attached to objects, 1 with no mappable foe, 0 foe rows dropped for an entry mismatch.
+Fight records: 5847 on this map (boss-alive 20, win 4981, wipe 846), 5834 attached to objects, 13 with no mappable foe, 0 foe rows dropped for an entry mismatch.
 
 ### Hazard facts
 
@@ -42,23 +42,23 @@ Fight records: 2236 on this map (boss-alive 6, win 1778, wipe 452), 2235 attache
 
 - P56778 is ONE DB group (aggro together) split into 2 clusters 32 yd apart: Lava Annihilator|Firelord at (746.8, -503.6, -214.7); Lava Annihilator|Firelord at (761.5, -531.8, -214.4)
 
-**Who joined whose fights (fight records)** (79, top 15)
+**Who joined whose fights (fight records)** (143, top 15)
 
-- fight records: P91261 (Firewalker + Flameguard + 2x Lava Elemental) joined 36 of 68 fights on B-Geddon (Baron Geddon); 35 of those were wipes, 36 times it struck first (unprovoked)
-- fight records: P56644 (5x Core Hound) joined 22 of 30 fights on B-Magmadar (Magmadar); 10 of those were wipes, 22 times it struck first (unprovoked)
-- fight records: P56574 (10x Flame Imp) joined 28 of 61 fights on P56549 (20x Flame Imp); 0 of those were wipes, 20 times it struck first (unprovoked)
-- fight records: P56629 (5x Core Hound) joined 18 of 58 fights on P56634 (5x Core Hound); 8 of those were wipes, 14 times it struck first (unprovoked)
-- fight records: R56851 (Ancient Core Hound) joined 22 of 30 fights on P56720 (2x Firelord|Lava Annihilator); 1 of those were wipes, 22 times it struck first (unprovoked)
-- fight records: R56853 (Ancient Core Hound) joined 22 of 29 fights on P91293 (Firelord|Lava Annihilator); 0 of those were wipes, 22 times it struck first (unprovoked)
-- fight records: B-Geddon (Baron Geddon) joined 14 of 32 fights on P91261 (Firewalker + Flameguard + 2x Lava Elemental); 12 of those were wipes, 5 times it struck first (unprovoked)
-- fight records: B-Lucifron (Lucifron + 2x Flamewaker Protector) joined 15 of 58 fights on P56634 (5x Core Hound); 10 of those were wipes, 12 times it struck first (unprovoked)
-- fight records: P56650 (5x Core Hound) joined 20 of 40 fights on P56639 (5x Core Hound); 2 of those were wipes, 9 times it struck first (unprovoked)
-- fight records: P56644 (5x Core Hound) joined 21 of 25 fights on P56650 (5x Core Hound); 0 of those were wipes, 16 times it struck first (unprovoked)
-- fight records: P56735 (Lava Annihilator|Firelord) joined 11 of 68 fights on B-Geddon (Baron Geddon); 11 of those were wipes, 8 times it struck first (unprovoked)
-- fight records: P56639 (5x Core Hound) joined 16 of 35 fights on P56629 (5x Core Hound); 3 of those were wipes, 12 times it struck first (unprovoked)
-- fight records: B-Lucifron (Lucifron + 2x Flamewaker Protector) joined 12 of 35 fights on P56629 (5x Core Hound); 6 of those were wipes, 11 times it struck first (unprovoked)
-- fight records: R56854 (Ancient Core Hound) joined 14 of 25 fights on P56786 (2x Lava Annihilator|Firelord); 2 of those were wipes, 14 times it struck first (unprovoked)
-- fight records: P91274 (Firelord|Lava Annihilator) joined 13 of 30 fights on P56733 (Lava Annihilator|Firelord); 2 of those were wipes, 1 times it struck first (unprovoked)
+- fight records: P91261 (Firewalker + Flameguard + 2x Lava Elemental) joined 44 of 113 fights on B-Geddon (Baron Geddon); 41 of those were wipes, 44 times it struck first (unprovoked)
+- fight records: P56574 (10x Flame Imp) joined 69 of 148 fights on P56549 (20x Flame Imp); 1 of those were wipes, 49 times it struck first (unprovoked)
+- fight records: P56644 (5x Core Hound) joined 58 of 75 fights on B-Magmadar (Magmadar); 13 of those were wipes, 58 times it struck first (unprovoked)
+- fight records: R56853 (Ancient Core Hound) joined 59 of 73 fights on P91293 (Firelord|Lava Annihilator); 3 of those were wipes, 56 times it struck first (unprovoked)
+- fight records: P56644 (5x Core Hound) joined 59 of 64 fights on P56650 (5x Core Hound); 2 of those were wipes, 46 times it struck first (unprovoked)
+- fight records: P56639 (5x Core Hound) joined 56 of 118 fights on P56629 (5x Core Hound); 5 of those were wipes, 45 times it struck first (unprovoked)
+- fight records: P56650 (5x Core Hound) joined 57 of 85 fights on P56639 (5x Core Hound); 2 of those were wipes, 37 times it struck first (unprovoked)
+- fight records: R56851 (Ancient Core Hound) joined 51 of 251 fights on P56720 (2x Firelord|Lava Annihilator); 2 of those were wipes, 50 times it struck first (unprovoked)
+- fight records: P56634 (5x Core Hound) joined 41 of 78 fights on B-Lucifron (Lucifron + 2x Flamewaker Protector); 15 of those were wipes, 40 times it struck first (unprovoked)
+- fight records: B-Geddon (Baron Geddon) joined 31 of 79 fights on P91261 (Firewalker + Flameguard + 2x Lava Elemental); 24 of those were wipes, 13 times it struck first (unprovoked)
+- fight records: B-Lucifron (Lucifron + 2x Flamewaker Protector) joined 33 of 118 fights on P56629 (5x Core Hound); 11 of those were wipes, 31 times it struck first (unprovoked)
+- fight records: R56854 (Ancient Core Hound) joined 36 of 69 fights on P56786 (2x Lava Annihilator|Firelord); 6 of those were wipes, 35 times it struck first (unprovoked)
+- fight records: P91274 (Firelord|Lava Annihilator) joined 38 of 70 fights on P56733 (Lava Annihilator|Firelord); 2 of those were wipes, 7 times it struck first (unprovoked)
+- fight records: R56842 (Lava Surger) joined 30 of 148 fights on P56549 (20x Flame Imp); 12 of those were wipes, 28 times it struck first (unprovoked)
+- fight records: R56841 (Lava Surger) joined 35 of 48 fights on P56584 (10x Flame Imp); 0 of those were wipes, 22 times it struck first (unprovoked)
 
 **Routes passing inside an idle pack's / boss's / playbook spot's reach** (138, top 15)
 
@@ -152,8 +152,9 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - entries 11658; respawn 6 h
 - DB link: creature_groups leader 56704; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56733 30 yd, P56777 31 yd
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 1 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:13:36 win; joined by P56777 x1 (0 wipe, 0 unprovoked); summoned/unmapped foes Frostmane Troll Whelp x6, Lava Spawn x2
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s
+- fights: 72 fights as the pulled target (72 win / 0 wipe), 3 member deaths; last 7 d: 25 (25/0); last 2026-11-30 04:55:50 win; joined by P56777 x1 (0 wipe, 0 unprovoked); summoned/unmapped foes Frostmane Troll Whelp x6, Lava Spawn x2
 
 #### P56714 - 2x Molten Giant
 
@@ -162,8 +163,9 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - DB link: creature_groups leader 56714; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56777 17 yd **inside reach**, P56733 32 yd, P91274 33 yd
 - patrols passing: R56854 15 yd **inside reach**, R56839 30 yd
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 0 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:19:03 win; joined by R56854 x1 (0 wipe, 1 unprovoked), R56839 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (2 unprovoked): P56777 x1, P56733 x1
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s
+- fights: 70 fights as the pulled target (69 win / 1 wipe), 42 member deaths; last 7 d: 24 (23/1); last 2026-11-30 04:58:59 win; joined by R56839 x3 (0 wipe, 2 unprovoked), R56854 x2 (0 wipe, 1 unprovoked), P91274 x1 (1 wipe, 1 unprovoked); joined other fights 3 times (2 unprovoked): P56777 x2, P56733 x1; summoned/unmapped foes Lava Spawn x252
 
 #### P56786 - 2x Lava Annihilator|Firelord
 
@@ -173,9 +175,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - wanders: 56786 5 yd, 56796 5 yd
 - neighbours <= 40 yd: P56800 30 yd
 - patrols passing: R56839 5 yd **inside reach**, R56854 5 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 25 fights as the pulled target (22 win / 3 wipe), 125 member deaths; last 7 d: 22 (20/2); last 2026-11-17 23:22:09 win; joined by R56854 x14 (2 wipe, 14 unprovoked), R56839 x8 (2 wipe, 7 unprovoked), P56800 x1 (1 wipe, 0 unprovoked); joined other fights 7 times (3 unprovoked): R56854 x5, R56839 x2; summoned/unmapped foes Lava Spawn x357
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 69 fights as the pulled target (62 win / 7 wipe), 298 member deaths; last 7 d: 25 (24/1); last 2026-11-30 05:04:37 win; joined by R56854 x36 (6 wipe, 35 unprovoked), R56839 x19 (5 wipe, 15 unprovoked), P56800 x1 (1 wipe, 0 unprovoked); joined other fights 12 times (7 unprovoked): R56854 x6, R56839 x5, P56800 x1; summoned/unmapped foes Lava Spawn x952
 
 #### P56800 - Firelord|Lava Annihilator + Lava Annihilator|Firelord
 
@@ -185,9 +186,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - wanders: 56800 5 yd, 91256 5 yd
 - neighbours <= 40 yd: P56786 30 yd
 - patrols passing: R56851 14 yd **inside reach**, R56854 15 yd **inside reach**, R56839 19 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 29 fights as the pulled target (27 win / 2 wipe), 64 member deaths; last 7 d: 27 (25/2); last 2026-11-17 23:24:06 win; joined by R56854 x13 (1 wipe, 13 unprovoked), P56733 x1 (1 wipe, 1 unprovoked), P91274 x1 (1 wipe, 1 unprovoked), P91285 x1 (1 wipe, 1 unprovoked), R56844 x1 (1 wipe, 1 unprovoked); joined other fights 3 times (1 unprovoked): R56839 x2, P56786 x1; summoned/unmapped foes Lava Spawn x341
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 82 fights as the pulled target (71 win / 11 wipe), 416 member deaths; last 7 d: 36 (27/9); last 2026-11-30 05:06:29 win; joined by R56854 x29 (5 wipe, 29 unprovoked), R56851 x6 (4 wipe, 5 unprovoked), R56839 x3 (3 wipe, 2 unprovoked), P91280 x2 (2 wipe, 0 unprovoked), P91273 x2 (2 wipe, 1 unprovoked), P56733 x1 (1 wipe, 1 unprovoked), P91274 x1 (1 wipe, 1 unprovoked), P91285 x1 (1 wipe, 1 unprovoked); joined other fights 7 times (3 unprovoked): R56839 x4, P56786 x1, R56854 x1, P91280 x1; summoned/unmapped foes Lava Spawn x1832
 
 #### P56733 - Lava Annihilator|Firelord
 
@@ -196,9 +196,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P91274 13 yd **inside reach**, P56777 20 yd **inside reach**, P56704 30 yd, P56714 32 yd
 - patrols passing: R56854 16 yd **inside reach**, R56839 31 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 30 fights as the pulled target (28 win / 2 wipe), 79 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:16:29 win; joined by P91274 x13 (2 wipe, 1 unprovoked), P56777 x5 (2 wipe, 3 unprovoked), R56839 x3 (2 wipe, 2 unprovoked), P56714 x1 (1 wipe, 1 unprovoked); joined other fights 3 times (2 unprovoked): P56777 x1, P56629 x1, P56800 x1; summoned/unmapped foes Lava Spawn x269
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 70 fights as the pulled target (68 win / 2 wipe), 81 member deaths; last 7 d: 24 (24/0); last 2026-11-30 04:56:47 win; joined by P91274 x38 (2 wipe, 7 unprovoked), P56777 x14 (2 wipe, 6 unprovoked), R56839 x3 (2 wipe, 2 unprovoked), P56714 x1 (1 wipe, 1 unprovoked); joined other fights 5 times (2 unprovoked): P56777 x3, P56629 x1, P56800 x1; summoned/unmapped foes Lava Spawn x658
 
 #### P56777 - Firelord|Lava Annihilator
 
@@ -208,9 +207,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - wanders: 56777 5 yd
 - neighbours <= 40 yd: P56714 17 yd **inside reach**, P56733 20 yd **inside reach**, P91274 30 yd, P56704 31 yd
 - patrols passing: R56854 17 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 23 fights as the pulled target (22 win / 1 wipe), 39 member deaths; last 7 d: 19 (19/0); last 2026-11-17 23:17:16 win; joined by P56714 x1 (1 wipe, 1 unprovoked), P56733 x1 (1 wipe, 0 unprovoked), P91274 x1 (1 wipe, 0 unprovoked), R56854 x1 (1 wipe, 1 unprovoked), R56839 x1 (1 wipe, 1 unprovoked); joined other fights 11 times (5 unprovoked): P56733 x5, P91274 x3, B-Ragnaros x2, P56704 x1; summoned/unmapped foes Lava Spawn x10
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 55 fights as the pulled target (53 win / 2 wipe), 79 member deaths; last 7 d: 17 (17/0); last 2026-11-30 04:57:24 win; joined by P56733 x3 (2 wipe, 0 unprovoked), P91274 x3 (2 wipe, 0 unprovoked), P56714 x2 (1 wipe, 1 unprovoked), R56854 x1 (1 wipe, 1 unprovoked), R56839 x1 (1 wipe, 1 unprovoked); joined other fights 21 times (8 unprovoked): P56733 x14, P91274 x4, B-Ragnaros x2, P56704 x1; summoned/unmapped foes Lava Spawn x513
 
 #### P91273 - Lava Annihilator|Firelord
 
@@ -220,9 +218,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - wanders: 91273 5 yd
 - neighbours <= 40 yd: P91280 22 yd **inside reach**
 - patrols passing: R56852 9 yd **inside reach**, R56851 24 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 26 fights as the pulled target (26 win / 0 wipe), 0 member deaths; last 7 d: 23 (23/0); last 2026-11-18 00:19:48 win; joined by R56851 x1 (0 wipe, 1 unprovoked), R56852 x1 (0 wipe, 1 unprovoked), P91280 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (0 unprovoked): P56747 x1, R56851 x1; summoned/unmapped foes Lava Spawn x7
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 65 fights as the pulled target (64 win / 1 wipe), 44 member deaths; last 7 d: 23 (23/0); last 2026-11-30 05:22:07 win; joined by R56852 x8 (1 wipe, 7 unprovoked), R56851 x6 (1 wipe, 6 unprovoked), P91280 x3 (1 wipe, 3 unprovoked), P56747 x2 (1 wipe, 2 unprovoked), R56853 x1 (0 wipe, 1 unprovoked); joined other fights 11 times (6 unprovoked): R56851 x3, R56852 x2, P91280 x2, P56800 x2, P56747 x1, R56839 x1; summoned/unmapped foes Lava Spawn x105, Imp x2
 
 #### P91274 - Firelord|Lava Annihilator
 
@@ -232,9 +229,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - wanders: 91274 5 yd
 - neighbours <= 40 yd: P56733 13 yd **inside reach**, P56777 30 yd, P56714 33 yd
 - patrols passing: R56854 17 yd **inside reach**, R56839 19 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 17 fights as the pulled target (17 win / 0 wipe), 0 member deaths; last 7 d: 16 (16/0); last 2026-11-17 23:18:02 win; joined by P56777 x3 (0 wipe, 1 unprovoked), R56839 x2 (0 wipe, 2 unprovoked); joined other fights 16 times (2 unprovoked): P56733 x13, P56777 x1, B-Ragnaros x1, P56800 x1; summoned/unmapped foes Lava Spawn x8
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 31 fights as the pulled target (31 win / 0 wipe), 2 member deaths; last 7 d: 7 (7/0); last 2026-11-30 04:57:54 win; joined by P56777 x4 (0 wipe, 1 unprovoked), R56839 x2 (0 wipe, 2 unprovoked); joined other fights 44 times (9 unprovoked): P56733 x38, P56777 x3, B-Ragnaros x1, P56800 x1, P56714 x1; summoned/unmapped foes Lava Spawn x16
 
 #### P91280 - Firelord|Lava Annihilator
 
@@ -243,9 +239,8 @@ All hazards, ranked, with their ids: `raid-map/mc.json` -> `hazards`.
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P91273 22 yd **inside reach**
 - patrols passing: R56852 16 yd **inside reach**, R56851 36 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 28 fights as the pulled target (28 win / 0 wipe), 0 member deaths; last 7 d: 25 (25/0); last 2026-11-18 00:20:42 win; joined by R56852 x3 (0 wipe, 3 unprovoked); joined other fights 1 times (1 unprovoked): P91273 x1; summoned/unmapped foes Lava Spawn x15, Cat x1
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 69 fights as the pulled target (67 win / 2 wipe), 46 member deaths; last 7 d: 25 (23/2); last 2026-11-30 06:14:30 win; joined by R56852 x5 (0 wipe, 5 unprovoked), P91273 x2 (2 wipe, 1 unprovoked), P56800 x1 (1 wipe, 0 unprovoked), R56851 x1 (1 wipe, 1 unprovoked); joined other fights 7 times (4 unprovoked): P91273 x3, P56800 x2, R56852 x1, R56839 x1; summoned/unmapped foes Lava Spawn x47, Cat x1
 
 Lone patrols starting here: R56851 (see Patrols).
 
@@ -259,8 +254,8 @@ Lone patrols starting here: R56851 (see Patrols).
 - walks: R56605 (271 yd back-and-forth along a 136 yd line (way out and way back within 10 yd), ~108 s per lap)
 - neighbours <= 40 yd: P56629 8 yd **inside reach**, P56634 20 yd **inside reach**
 - playbook spots near: Lucifron lure.at 34 yd
-- registry tactics: `patrol-backoff-whole-raid`, `backoff-away-from-walker`
-- fights: 21 fights as the pulled target (17 win / 4 wipe), 184 member deaths; last 7 d: 16 (14/2); last 2026-11-17 23:58:42 win; joined by P56634 x6 (3 wipe, 5 unprovoked), P56629 x4 (1 wipe, 3 unprovoked); joined other fights 34 times (29 unprovoked): P56634 x15, P56629 x12, P56639 x5, P56747 x1, P56650 x1; summoned/unmapped foes Cat x12, Imp x6
+- registry tactics: `patrol-backoff-whole-raid`, `backoff-away-from-walker`, `lure-needs-pack-dead`, `lucifron-dispel`
+- fights: 78 fights as the pulled target (57 win / 20 wipe / 1 other), 964 member deaths; last 7 d: 34 (22/12); last 2026-11-30 05:51:27 wipe; joined by P56634 x41 (15 wipe, 40 unprovoked), P56629 x7 (4 wipe, 5 unprovoked), P56594 x2 (0 wipe, 1 unprovoked), R56842 x1 (0 wipe, 1 unprovoked); joined other fights 60 times (53 unprovoked): P56629 x33, P56634 x20, P56639 x5, P56747 x1, P56650 x1; summoned/unmapped foes Cat x47, Imp x18
 
 #### P56549 - 20x Flame Imp
 
@@ -271,8 +266,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - neighbours <= 40 yd: P56574 8 yd **inside reach**, P56584 23 yd **inside reach**
 - patrols passing: R56842 0 yd **inside reach**, R56843 1 yd **inside reach**, R56841 26 yd **inside reach**
 - playbook spots near: Lucifron lure.at 50 yd
-- learned: Flame Imp: pulse 10 yd, burst rhythm 17.0 s
-- fights: 61 fights as the pulled target (55 win / 6 wipe), 301 member deaths; last 7 d: 52 (49/3); last 2026-11-17 23:45:01 win; joined by P56574 x28 (0 wipe, 20 unprovoked), R56842 x8 (5 wipe, 6 unprovoked), P56594 x2 (2 wipe, 2 unprovoked), R56843 x1 (0 wipe, 1 unprovoked), P56629 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (2 unprovoked): R56842 x1, R56843 x1
+- registry tactics: `imp-room-plain-packs`
+- learned: Flame Imp: pulse 10 yd, burst rhythm 14.1 s
+- fights: 148 fights as the pulled target (132 win / 16 wipe), 781 member deaths; last 7 d: 54 (47/7); last 2026-11-30 06:06:33 win; joined by P56574 x69 (1 wipe, 49 unprovoked), R56842 x30 (12 wipe, 28 unprovoked), R56843 x6 (3 wipe, 6 unprovoked), P56594 x5 (4 wipe, 5 unprovoked), P56629 x1 (0 wipe, 1 unprovoked), P56634 x1 (0 wipe, 1 unprovoked), P56644 x1 (0 wipe, 1 unprovoked); joined other fights 8 times (8 unprovoked): R56842 x6, R56843 x1, P56574 x1; summoned/unmapped foes Imp x5, Cat x1
 
 #### P56574 - 10x Flame Imp
 
@@ -281,8 +277,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - DB link: creature_groups leader 56574; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56549 8 yd **inside reach**, P56584 24 yd **inside reach**
 - patrols passing: R56842 0 yd **inside reach**, R56843 0 yd **inside reach**, R56841 28 yd
-- learned: Flame Imp: pulse 10 yd, burst rhythm 17.0 s
-- fights: 17 fights as the pulled target (17 win / 0 wipe), 0 member deaths; last 7 d: 15 (15/0); last 2026-11-17 20:45:59 win; joined other fights 28 times (20 unprovoked): P56549 x28
+- registry tactics: `imp-room-plain-packs`
+- learned: Flame Imp: pulse 10 yd, burst rhythm 14.1 s
+- fights: 37 fights as the pulled target (37 win / 0 wipe), 2 member deaths; last 7 d: 10 (10/0); last 2026-11-30 01:50:02 win; joined by P56549 x1 (0 wipe, 1 unprovoked); joined other fights 70 times (50 unprovoked): P56549 x69, R56842 x1
 
 #### P56584 - 10x Flame Imp
 
@@ -292,8 +289,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - wanders: 56584 3 yd, 56585 3 yd, 56586 3 yd, 56587 3 yd, 56588 3 yd, 56589 3 yd, 56590 3 yd, 56591 3 yd, 56592 3 yd, 56593 3 yd
 - neighbours <= 40 yd: P56549 23 yd **inside reach**, P56574 24 yd **inside reach**
 - patrols passing: R56841 2 yd **inside reach**, R56842 25 yd **inside reach**, R56840 25 yd **inside reach**, R56843 26 yd **inside reach**
-- learned: Flame Imp: pulse 10 yd, burst rhythm 17.0 s
-- fights: 14 fights as the pulled target (14 win / 0 wipe), 6 member deaths; last 7 d: 11 (11/0); last 2026-11-17 12:53:34 win; joined by R56841 x11 (0 wipe, 6 unprovoked), R56843 x10 (0 wipe, 8 unprovoked), R56842 x1 (0 wipe, 1 unprovoked); joined other fights 16 times (16 unprovoked): R56841 x12, R56843 x3, R56842 x1
+- registry tactics: `imp-room-plain-packs`
+- learned: Flame Imp: pulse 10 yd, burst rhythm 14.1 s
+- fights: 48 fights as the pulled target (48 win / 0 wipe), 25 member deaths; last 7 d: 24 (24/0); last 2026-11-30 05:29:57 win; joined by R56841 x35 (0 wipe, 22 unprovoked), R56843 x19 (0 wipe, 17 unprovoked), R56840 x3 (0 wipe, 3 unprovoked), R56842 x1 (0 wipe, 1 unprovoked); joined other fights 25 times (25 unprovoked): R56841 x20, R56843 x3, R56842 x1, P56634 x1
 
 #### P56594 - 10x Flame Imp
 
@@ -303,8 +301,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - wanders: 56594 3 yd, 56595 3 yd, 56596 3 yd, 56597 3 yd, 56598 3 yd, 56599 3 yd, 56601 3 yd, 56602 3 yd, 56603 3 yd, 56604 3 yd
 - patrols passing: R56843 1 yd **inside reach**, R56842 2 yd **inside reach**
 - playbook spots near: Lucifron lure.at 56 yd, Lucifron lure.camp 30 yd
-- learned: Flame Imp: pulse 10 yd, burst rhythm 17.0 s
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 1 member deaths; last 7 d: 22 (22/0); last 2026-11-17 23:46:37 win; joined by R56842 x1 (0 wipe, 0 unprovoked); joined other fights 11 times (11 unprovoked): P56634 x3, R56842 x3, P56549 x2, R56843 x2, R56839 x1
+- registry tactics: `imp-room-plain-packs`
+- learned: Flame Imp: pulse 10 yd, burst rhythm 14.1 s
+- fights: 66 fights as the pulled target (66 win / 0 wipe), 7 member deaths; last 7 d: 26 (26/0); last 2026-11-30 05:41:22 win; joined by R56842 x4 (0 wipe, 2 unprovoked), R56843 x1 (0 wipe, 1 unprovoked); joined other fights 26 times (25 unprovoked): R56842 x7, P56634 x6, P56549 x5, R56843 x3, P56629 x2, B-Lucifron x2
 
 #### P56629 - 5x Core Hound
 
@@ -315,9 +314,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - neighbours <= 40 yd: B-Lucifron 8 yd **inside reach**, P56639 24 yd **inside reach**, P56634 25 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 1 yd **inside reach**
 - playbook spots near: Lucifron lure.at 30 yd
-- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`
+- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`, `floored-riser-stop-swing`, `riser-burst-coverage`
 - learned: Core Hound: riser
-- fights: 35 fights as the pulled target (28 win / 7 wipe), 213 member deaths; last 7 d: 29 (23/6); last 2026-11-18 00:04:04 win; joined by P56639 x16 (3 wipe, 12 unprovoked), B-Lucifron x12 (6 wipe, 11 unprovoked), P56733 x1 (1 wipe, 1 unprovoked); joined other fights 26 times (21 unprovoked): P56634 x18, B-Lucifron x4, P56639 x1, P56747 x1, P56549 x1, R56865 x1; summoned/unmapped foes Cat x3
+- fights: 118 fights as the pulled target (102 win / 16 wipe), 484 member deaths; last 7 d: 52 (46/6); last 2026-11-30 05:57:17 win; joined by P56639 x56 (5 wipe, 45 unprovoked), B-Lucifron x33 (11 wipe, 31 unprovoked), P56594 x2 (0 wipe, 2 unprovoked), P56733 x1 (1 wipe, 1 unprovoked), P56634 x1 (1 wipe, 1 unprovoked); joined other fights 31 times (24 unprovoked): P56634 x20, B-Lucifron x7, P56639 x1, P56747 x1, P56549 x1, R56865 x1; summoned/unmapped foes Cat x3
 
 #### P56634 - 5x Core Hound
 
@@ -328,9 +327,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - neighbours <= 40 yd: B-Lucifron 20 yd **inside reach**, P56629 25 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 6 yd **inside reach**
 - playbook spots near: Lucifron lure.at 22 yd **inside reach**, Lucifron lure.camp 51 yd
-- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`
+- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`, `floored-riser-stop-swing`, `riser-burst-coverage`
 - learned: Core Hound: riser
-- fights: 58 fights as the pulled target (42 win / 16 wipe), 554 member deaths; last 7 d: 48 (37/11); last 2026-11-17 23:51:58 win; joined by P56629 x18 (8 wipe, 14 unprovoked), B-Lucifron x15 (10 wipe, 12 unprovoked), P56594 x3 (3 wipe, 3 unprovoked); joined other fights 7 times (6 unprovoked): B-Lucifron x6, R56847 x1; summoned/unmapped foes Cat x5, Imp x3
+- fights: 116 fights as the pulled target (90 win / 26 wipe), 903 member deaths; last 7 d: 34 (27/7); last 2026-11-30 05:45:30 win; joined by P56629 x20 (8 wipe, 15 unprovoked), B-Lucifron x20 (12 wipe, 16 unprovoked), P56594 x6 (5 wipe, 6 unprovoked), R56843 x2 (1 wipe, 2 unprovoked), P56584 x1 (1 wipe, 1 unprovoked), R56840 x1 (1 wipe, 1 unprovoked), R56841 x1 (1 wipe, 1 unprovoked), R56842 x1 (1 wipe, 1 unprovoked); joined other fights 45 times (44 unprovoked): B-Lucifron x41, R56847 x1, P56549 x1, P56629 x1, R56841 x1; summoned/unmapped foes Cat x5, Imp x4
 
 #### P56639 - 5x Core Hound
 
@@ -340,9 +339,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - wanders: 56639 2 yd, 56640 2 yd, 56641 2 yd, 56642 2 yd, 56643 2 yd
 - neighbours <= 40 yd: P56644 22 yd **inside reach**, P56629 24 yd **inside reach**, P56650 28 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 12 yd **inside reach**
-- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`
+- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`, `floored-riser-stop-swing`, `riser-burst-coverage`
 - learned: Core Hound: riser
-- fights: 40 fights as the pulled target (32 win / 8 wipe), 240 member deaths; last 7 d: 35 (28/7); last 2026-11-18 00:08:07 win; joined by P56650 x20 (2 wipe, 9 unprovoked), B-Lucifron x5 (4 wipe, 5 unprovoked), P56644 x4 (2 wipe, 2 unprovoked), P56629 x1 (0 wipe, 1 unprovoked); joined other fights 16 times (12 unprovoked): P56629 x16; summoned/unmapped foes Imp x2
+- fights: 85 fights as the pulled target (76 win / 9 wipe), 250 member deaths; last 7 d: 26 (26/0); last 2026-11-30 05:58:37 win; joined by P56650 x57 (2 wipe, 37 unprovoked), P56644 x8 (2 wipe, 4 unprovoked), B-Lucifron x5 (4 wipe, 5 unprovoked), P56629 x1 (0 wipe, 1 unprovoked); joined other fights 56 times (45 unprovoked): P56629 x56; summoned/unmapped foes Imp x2
 
 #### P56716 - 2x Molten Giant
 
@@ -351,8 +350,9 @@ Lone patrols starting here: R56851 (see Patrols).
 - DB link: creature_groups leader 56716; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56736 38 yd
 - patrols passing: R56839 11 yd **inside reach**, R56853 18 yd **inside reach**, R56854 23 yd **inside reach**, R56851 27 yd **inside reach**
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 3 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:30:35 win; joined by R56852 x3 (0 wipe, 3 unprovoked), R56853 x1 (0 wipe, 1 unprovoked), R56851 x1 (0 wipe, 1 unprovoked)
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s
+- fights: 70 fights as the pulled target (70 win / 0 wipe), 14 member deaths; last 7 d: 25 (25/0); last 2026-11-30 05:13:17 win; joined by R56852 x8 (0 wipe, 8 unprovoked), R56851 x4 (0 wipe, 4 unprovoked), R56853 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (0 unprovoked): R56853 x1
 
 #### P56720 - 2x Firelord|Lava Annihilator
 
@@ -360,9 +360,8 @@ Lone patrols starting here: R56851 (see Patrols).
 - entries 11665, 11668; respawn 2 h
 - DB link: creature_groups leader 56720; flags 0x02 = aggro together
 - patrols passing: R56839 23 yd **inside reach**, R56854 33 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 30 fights as the pulled target (29 win / 1 wipe), 43 member deaths; last 7 d: 27 (26/1); last 2026-11-17 23:29:18 win; joined by R56851 x22 (1 wipe, 22 unprovoked), R56852 x1 (0 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x241
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 251 fights as the pulled target (247 win / 4 wipe), 169 member deaths; last 7 d: 27 (25/2); last 2026-11-30 05:10:59 win; joined by R56851 x51 (2 wipe, 50 unprovoked), R56852 x4 (0 wipe, 4 unprovoked), R56854 x3 (2 wipe, 3 unprovoked), R56853 x1 (1 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P56800 x1; summoned/unmapped foes Lava Spawn x1419
 
 #### P56736 - Lava Annihilator|Firelord
 
@@ -371,9 +370,8 @@ Lone patrols starting here: R56851 (see Patrols).
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56716 38 yd
 - patrols passing: R56853 6 yd **inside reach**, R56840 31 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 0 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:34:11 win; joined by R56853 x7 (0 wipe, 7 unprovoked); summoned/unmapped foes Lava Spawn x15
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 71 fights as the pulled target (71 win / 0 wipe), 2 member deaths; last 7 d: 25 (25/0); last 2026-11-30 05:24:57 win; joined by R56853 x14 (0 wipe, 14 unprovoked), R56851 x1 (0 wipe, 1 unprovoked), R56852 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P91293 x1; summoned/unmapped foes Lava Spawn x35
 
 Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols).
 
@@ -386,8 +384,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56644 28 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 25 yd **inside reach**
+- registry tactics: `magmadar-fire-front`
 - learned: Magmadar: cone 35 yd
-- fights: 30 fights as the pulled target (16 win / 14 wipe), 452 member deaths; last 7 d: 25 (15/10); last 2026-11-18 00:17:10 wipe; joined by P56644 x22 (10 wipe, 22 unprovoked), P56650 x3 (2 wipe, 3 unprovoked); summoned/unmapped foes Imp x83, Cat x78
+- fights: 75 fights as the pulled target (54 win / 21 wipe), 802 member deaths; last 7 d: 28 (23/5); last 2026-11-30 06:11:27 win; joined by P56644 x58 (13 wipe, 58 unprovoked), P56650 x7 (3 wipe, 7 unprovoked); summoned/unmapped foes Imp x233, Cat x198
 
 #### P56644 - 5x Core Hound
 
@@ -397,9 +396,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - wanders: 56644 2 yd, 56646 2 yd, 56647 2 yd, 56648 2 yd, 56649 2 yd
 - neighbours <= 40 yd: P56639 22 yd **inside reach**, P56650 24 yd **inside reach**, B-Magmadar 28 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 12 yd **inside reach**
-- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`
+- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`, `floored-riser-stop-swing`, `riser-burst-coverage`
 - learned: Core Hound: riser
-- fights: 6 fights as the pulled target (6 win / 0 wipe), 1 member deaths; last 7 d: 3 (3/0); last 2026-11-16 23:22:54 win; joined by P56650 x4 (0 wipe, 2 unprovoked); joined other fights 48 times (40 unprovoked): B-Magmadar x22, P56650 x21, P56639 x4, R56839 x1
+- fights: 10 fights as the pulled target (10 win / 0 wipe), 1 member deaths; last 7 d: 1 (1/0); last 2026-11-28 23:22:12 win; joined by P56650 x8 (0 wipe, 5 unprovoked); joined other fights 127 times (109 unprovoked): P56650 x59, B-Magmadar x58, P56639 x8, R56839 x1, P56549 x1
 
 #### P56650 - 5x Core Hound
 
@@ -409,9 +408,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - wanders: 56650 2 yd, 56651 2 yd, 56652 2 yd, 56653 2 yd, 56654 2 yd
 - neighbours <= 40 yd: P56644 24 yd **inside reach**, P56639 28 yd **inside reach**
 - patrols passing: R56605 (B-Lucifron) 5 yd **inside reach**
-- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`
+- registry tactics: `floored-riser-no-damage`, `riser-burst-focus`, `riser-keeps-fight-open`, `floored-riser-stop-swing`, `riser-burst-coverage`
 - learned: Core Hound: riser
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 8 member deaths; last 7 d: 23 (23/0); last 2026-11-18 00:12:12 win; joined by P56644 x21 (0 wipe, 16 unprovoked), B-Lucifron x1 (0 wipe, 0 unprovoked); joined other fights 27 times (14 unprovoked): P56639 x20, P56644 x4, B-Magmadar x3
+- fights: 64 fights as the pulled target (62 win / 2 wipe), 30 member deaths; last 7 d: 24 (22/2); last 2026-11-30 06:03:23 wipe; joined by P56644 x59 (2 wipe, 46 unprovoked), B-Lucifron x1 (0 wipe, 0 unprovoked); joined other fights 72 times (49 unprovoked): P56639 x57, P56644 x8, B-Magmadar x7
 
 ### Area A-Gehennas
 
@@ -422,7 +421,7 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56737; flags 0x16 = aggro together, evade together, respawn all on master evade
 - neighbours <= 40 yd: P91285 20 yd **inside reach**, P91282 37 yd
 - patrols passing: R56865 18 yd **inside reach**, R56852 27 yd **inside reach**
-- fights: 23 fights as the pulled target (23 win / 0 wipe), 5 member deaths; last 7 d: 21 (21/0); last 2026-11-18 00:40:03 win; joined other fights 2 times (1 unprovoked): P91285 x1, P56710 x1
+- fights: 64 fights as the pulled target (64 win / 0 wipe), 16 member deaths; last 7 d: 25 (25/0); last 2026-11-30 06:36:53 win; joined by R56852 x1 (0 wipe, 1 unprovoked), R56857 x1 (0 wipe, 1 unprovoked); joined other fights 5 times (4 unprovoked): P91285 x1, P56710 x1, R56865 x1, P56708 x1, P56718 x1; summoned/unmapped foes Lava Spawn x6
 
 #### P56702 - Molten Destroyer + Molten Giant
 
@@ -431,8 +430,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56702; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56721 16 yd **inside reach**
 - patrols passing: R56854 12 yd **inside reach**, R56844 19 yd **inside reach**
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 24 fights as the pulled target (24 win / 0 wipe), 7 member deaths; last 7 d: 21 (21/0); last 2026-11-18 00:27:55 win; joined by R56852 x5 (0 wipe, 5 unprovoked), R56844 x3 (0 wipe, 3 unprovoked), P56721 x1 (0 wipe, 1 unprovoked); joined other fights 5 times (5 unprovoked): P56721 x4, R56844 x1; summoned/unmapped foes Imp x2, Lava Spawn x2
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 63 fights as the pulled target (63 win / 0 wipe), 10 member deaths; last 7 d: 23 (23/0); last 2026-11-30 06:18:26 win; joined by R56844 x7 (0 wipe, 7 unprovoked), R56852 x5 (0 wipe, 5 unprovoked), P56721 x1 (0 wipe, 1 unprovoked); joined other fights 11 times (10 unprovoked): P56721 x9, R56844 x1, P56706 x1; summoned/unmapped foes Imp x2, Lava Spawn x2
 
 #### P56706 - 2x Molten Giant
 
@@ -440,8 +440,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - entries 11658; respawn 6 h
 - DB link: creature_groups leader 56706; flags 0x0E = aggro together, evade together, respawn together
 - patrols passing: R56852 12 yd **inside reach**, R56844 14 yd **inside reach**
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s
-- fights: 22 fights as the pulled target (22 win / 0 wipe), 3 member deaths; last 7 d: 19 (19/0); last 2026-11-18 00:25:45 win; joined by R56852 x6 (0 wipe, 5 unprovoked); joined other fights 4 times (4 unprovoked): P56721 x1, R56844 x1, R56852 x1, R56865 x1
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s
+- fights: 64 fights as the pulled target (63 win / 1 wipe), 25 member deaths; last 7 d: 25 (24/1); last 2026-11-30 06:17:05 win; joined by R56852 x15 (0 wipe, 13 unprovoked), P56702 x1 (0 wipe, 1 unprovoked), R56844 x1 (0 wipe, 1 unprovoked); joined other fights 6 times (6 unprovoked): P56721 x2, R56865 x2, R56844 x1, R56852 x1; summoned/unmapped foes Imp x1, Cat x1
 
 #### P56708 - Molten Destroyer + Molten Giant
 
@@ -450,8 +451,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56708; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56788 16 yd **inside reach**, P91282 18 yd **inside reach**, P91285 29 yd, P56801 33 yd, P91284 38 yd
 - patrols passing: R56865 13 yd **inside reach**, R56852 15 yd **inside reach**, R56854 28 yd **inside reach**
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 23 fights as the pulled target (23 win / 0 wipe), 2 member deaths; last 7 d: 20 (20/0); last 2026-11-18 00:32:10 win; joined by R56865 x10 (0 wipe, 10 unprovoked), P56788 x3 (0 wipe, 2 unprovoked), R56852 x1 (0 wipe, 1 unprovoked); joined other fights 3 times (2 unprovoked): R56865 x1, P91285 x1, P56788 x1; summoned/unmapped foes Lava Spawn x2
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 64 fights as the pulled target (63 win / 1 wipe), 51 member deaths; last 7 d: 26 (25/1); last 2026-11-30 06:26:17 win; joined by R56865 x25 (1 wipe, 24 unprovoked), P56788 x14 (1 wipe, 10 unprovoked), R56852 x1 (0 wipe, 1 unprovoked), B-Gehennas x1 (0 wipe, 1 unprovoked), P91285 x1 (0 wipe, 1 unprovoked); joined other fights 8 times (5 unprovoked): R56865 x3, P56788 x3, P91285 x2; summoned/unmapped foes Lava Spawn x66
 
 #### P56710 - Molten Destroyer + Molten Giant
 
@@ -460,8 +462,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56710; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P91281 33 yd, P56788 34 yd, P56734 34 yd
 - patrols passing: R56865 20 yd **inside reach**, R56854 23 yd **inside reach**, R56852 38 yd
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 24 fights as the pulled target (24 win / 0 wipe), 0 member deaths; last 7 d: 21 (21/0); last 2026-11-18 00:47:24 win; joined by B-Gehennas x1 (0 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P56718 x1
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 64 fights as the pulled target (64 win / 0 wipe), 2 member deaths; last 7 d: 24 (24/0); last 2026-11-30 06:29:39 win; joined by B-Gehennas x1 (0 wipe, 1 unprovoked); joined other fights 3 times (3 unprovoked): P56718 x1, P56801 x1, R56845 x1; summoned/unmapped foes Lava Spawn x1
 
 #### P56718 - Molten Destroyer + Molten Giant
 
@@ -470,8 +473,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56718; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56734 31 yd, P56778 33 yd
 - patrols passing: R56852 14 yd **inside reach**
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 7 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:45:33 win; joined by P56734 x2 (0 wipe, 2 unprovoked), P56710 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P56734 x1; summoned/unmapped foes Lava Spawn x131
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 65 fights as the pulled target (65 win / 0 wipe), 10 member deaths; last 7 d: 23 (23/0); last 2026-11-30 06:33:51 win; joined by P56734 x2 (0 wipe, 2 unprovoked), P56710 x1 (0 wipe, 1 unprovoked), B-Gehennas x1 (0 wipe, 1 unprovoked); joined other fights 7 times (7 unprovoked): P56734 x6, P56801 x1; summoned/unmapped foes Lava Spawn x131
 
 #### P56721 - Firelord|Lava Annihilator + Lava Annihilator|Firelord
 
@@ -480,9 +484,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: creature_groups leader 56721; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56702 16 yd **inside reach**
 - patrols passing: R56854 20 yd **inside reach**, R56844 32 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 28 fights as the pulled target (26 win / 2 wipe), 93 member deaths; last 7 d: 24 (23/1); last 2026-11-18 00:29:22 win; joined by R56844 x7 (1 wipe, 5 unprovoked), P56702 x4 (0 wipe, 4 unprovoked), R56852 x3 (1 wipe, 2 unprovoked), P56706 x1 (0 wipe, 1 unprovoked); joined other fights 4 times (2 unprovoked): R56844 x3, P56702 x1; summoned/unmapped foes Lava Spawn x427
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 73 fights as the pulled target (65 win / 8 wipe), 341 member deaths; last 7 d: 26 (23/3); last 2026-11-30 06:19:26 win; joined by R56844 x15 (5 wipe, 11 unprovoked), P56702 x9 (3 wipe, 8 unprovoked), R56852 x5 (2 wipe, 4 unprovoked), P56706 x2 (1 wipe, 2 unprovoked); joined other fights 4 times (2 unprovoked): R56844 x3, P56702 x1; summoned/unmapped foes Lava Spawn x2243
 
 #### P56747 - Molten Destroyer + Molten Giant
 
@@ -490,8 +493,9 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - entries 11658, 11659; respawn 6 h
 - DB link: creature_groups leader 56747; flags 0x02 = aggro together
 - patrols passing: R56854 8 yd **inside reach**, R56839 13 yd **inside reach**, R56851 24 yd **inside reach**, R56853 35 yd
-- learned: Molten Giant: pulse 10 yd, burst rhythm 19.7 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 7 member deaths; last 7 d: 26 (26/0); last 2026-11-18 00:22:04 win; joined by R56852 x3 (0 wipe, 3 unprovoked), R56851 x2 (0 wipe, 2 unprovoked), P56629 x1 (0 wipe, 1 unprovoked), B-Lucifron x1 (0 wipe, 1 unprovoked), P91273 x1 (0 wipe, 0 unprovoked); summoned/unmapped foes Imp x2, Lava Spawn x2, Cat x1
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Giant: pulse 10 yd, burst rhythm 11.0 s; Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 70 fights as the pulled target (69 win / 1 wipe), 16 member deaths; last 7 d: 24 (23/1); last 2026-11-30 01:51:55 win; joined by R56852 x5 (0 wipe, 5 unprovoked), R56851 x4 (0 wipe, 4 unprovoked), P56629 x1 (0 wipe, 1 unprovoked), B-Lucifron x1 (0 wipe, 1 unprovoked), P91273 x1 (0 wipe, 0 unprovoked); joined other fights 5 times (4 unprovoked): P91273 x2, R56852 x1, R56851 x1, P91293 x1; summoned/unmapped foes Imp x3, Lava Spawn x2, Cat x1
 
 #### P56779 - Firelord|Lava Annihilator
 
@@ -501,9 +505,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - wanders: 56779 5 yd
 - neighbours <= 40 yd: P91284 34 yd
 - patrols passing: R56854 17 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 26 fights as the pulled target (26 win / 0 wipe), 2 member deaths; last 7 d: 23 (23/0); last 2026-11-18 00:26:49 win; joined by R56852 x3 (0 wipe, 3 unprovoked); summoned/unmapped foes Lava Spawn x12
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 68 fights as the pulled target (68 win / 0 wipe), 4 member deaths; last 7 d: 25 (25/0); last 2026-11-30 06:20:26 win; joined by R56852 x3 (0 wipe, 3 unprovoked); summoned/unmapped foes Lava Spawn x31
 
 #### P56788 - Lava Annihilator|Firelord
 
@@ -513,9 +516,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - wanders: 56788 5 yd
 - neighbours <= 40 yd: P56708 16 yd **inside reach**, P91284 28 yd, P56710 34 yd
 - patrols passing: R56865 11 yd **inside reach**, R56854 17 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 22 fights as the pulled target (22 win / 0 wipe), 0 member deaths; last 7 d: 20 (20/0); last 2026-11-18 00:34:10 win; joined by P56708 x1 (0 wipe, 1 unprovoked); joined other fights 4 times (2 unprovoked): P56708 x3, R56865 x1; summoned/unmapped foes Lava Spawn x14
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 53 fights as the pulled target (52 win / 1 wipe), 42 member deaths; last 7 d: 14 (14/0); last 2026-11-30 02:04:54 win; joined by R56865 x7 (1 wipe, 6 unprovoked), P56708 x3 (1 wipe, 3 unprovoked); joined other fights 17 times (12 unprovoked): P56708 x14, R56865 x3; summoned/unmapped foes Lava Spawn x197
 
 #### P56801 - Firelord|Lava Annihilator
 
@@ -525,9 +527,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - wanders: 56801 5 yd
 - neighbours <= 40 yd: P91282 21 yd **inside reach**, P56708 33 yd, P91285 37 yd
 - patrols passing: R56852 10 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 26 fights as the pulled target (25 win / 1 wipe), 39 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:37:34 win; joined by P91285 x1 (1 wipe, 1 unprovoked), R56855 x1 (1 wipe, 1 unprovoked), R56857 x1 (1 wipe, 1 unprovoked), R56865 x1 (1 wipe, 1 unprovoked), B-Garr x1 (1 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x13
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 67 fights as the pulled target (66 win / 1 wipe), 39 member deaths; last 7 d: 24 (24/0); last 2026-11-30 06:32:40 win; joined by R56845 x3 (0 wipe, 3 unprovoked), P91285 x1 (1 wipe, 1 unprovoked), R56855 x1 (1 wipe, 1 unprovoked), R56857 x1 (1 wipe, 1 unprovoked), R56865 x1 (1 wipe, 1 unprovoked), B-Garr x1 (1 wipe, 1 unprovoked), R56846 x1 (0 wipe, 1 unprovoked), P56710 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P56734 x1; summoned/unmapped foes Lava Spawn x406
 
 #### P91281 - Lava Annihilator|Firelord
 
@@ -536,9 +537,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56710 33 yd, P91284 36 yd
 - patrols passing: R56854 8 yd **inside reach**, R56865 12 yd **inside reach**, R56845 28 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 0 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:35:09 win; joined by R56865 x1 (0 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x12
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 67 fights as the pulled target (67 win / 0 wipe), 5 member deaths; last 7 d: 25 (25/0); last 2026-11-30 06:24:21 win; joined by R56865 x8 (0 wipe, 5 unprovoked); summoned/unmapped foes Lava Spawn x28
 
 #### P91282 - Lava Annihilator|Firelord
 
@@ -547,9 +547,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56708 18 yd **inside reach**, P91285 18 yd **inside reach**, P56801 21 yd **inside reach**, B-Gehennas 37 yd
 - patrols passing: R56852 4 yd **inside reach**, R56865 34 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 0 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:36:37 win; summoned/unmapped foes Lava Spawn x15
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 65 fights as the pulled target (65 win / 0 wipe), 1 member deaths; last 7 d: 23 (23/0); last 2026-11-30 06:27:28 win; joined by P91285 x12 (0 wipe, 9 unprovoked), R56865 x4 (0 wipe, 4 unprovoked); joined other fights 3 times (2 unprovoked): P91285 x3; summoned/unmapped foes Lava Spawn x48
 
 #### P91284 - Firelord|Lava Annihilator
 
@@ -558,9 +557,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56788 28 yd, P56779 34 yd, P91281 36 yd, P56708 38 yd
 - patrols passing: R56854 10 yd **inside reach**, R56865 17 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 1 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:33:21 win; joined by R56865 x4 (0 wipe, 4 unprovoked); joined other fights 1 times (0 unprovoked): R56865 x1; summoned/unmapped foes Lava Spawn x12
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 67 fights as the pulled target (67 win / 0 wipe), 1 member deaths; last 7 d: 25 (25/0); last 2026-11-30 06:22:24 win; joined by R56865 x6 (0 wipe, 6 unprovoked), R56852 x2 (0 wipe, 2 unprovoked); joined other fights 1 times (0 unprovoked): R56865 x1; summoned/unmapped foes Lava Spawn x36
 
 #### P91285 - Firelord|Lava Annihilator
 
@@ -569,9 +567,8 @@ Lone patrols starting here: R56840, R56841, R56842, R56843, R56853 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P91282 18 yd **inside reach**, B-Gehennas 20 yd **inside reach**, P56708 29 yd, P56801 37 yd
 - patrols passing: R56852 13 yd **inside reach**, R56865 21 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 3 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:35:54 win; joined by R56865 x7 (0 wipe, 7 unprovoked), B-Gehennas x1 (0 wipe, 0 unprovoked), P56708 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (2 unprovoked): P56801 x1, P56800 x1; summoned/unmapped foes Lava Spawn x12
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 56 fights as the pulled target (55 win / 1 wipe), 43 member deaths; last 7 d: 13 (13/0); last 2026-11-30 06:28:12 win; joined by R56865 x12 (1 wipe, 12 unprovoked), P91282 x3 (1 wipe, 2 unprovoked), P56708 x2 (1 wipe, 2 unprovoked), B-Gehennas x1 (0 wipe, 0 unprovoked); joined other fights 15 times (12 unprovoked): P91282 x12, P56801 x1, P56800 x1, P56708 x1; summoned/unmapped foes Lava Spawn x165
 
 Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols).
 
@@ -584,9 +581,9 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - DB link: creature_groups leader 56609; flags 0x13 = formation move, aggro together, respawn all on master evade
 - walks: R56609 (62 yd cycle, ~25 s per lap)
 - patrols passing: R56855 9 yd **inside reach**, R56857 27 yd **inside reach**
-- registry tactics: `burst-early-slowed`, `banish-pack-elementals`, `garr-tanks-at-camp`
-- learned: Firesworn: rebounder, death burst 15 yd
-- fights: 43 fights as the pulled target (16 win / 27 wipe), 999 member deaths; last 7 d: 34 (14/20); last 2026-11-18 01:02:38 win; joined by R56855 x7 (6 wipe, 6 unprovoked), R56857 x3 (3 wipe, 3 unprovoked), R56844 x1 (1 wipe, 0 unprovoked), R56852 x1 (1 wipe, 1 unprovoked); joined other fights 16 times (14 unprovoked): R56855 x8, P56700 x3, R56857 x2, P56801 x1, R56845 x1, R56848 x1
+- registry tactics: `burst-early-slowed`, `banish-pack-elementals`, `garr-tanks-at-camp`, `garr-adds-first`
+- learned: Firesworn: death burst 15 yd
+- fights: 104 fights as the pulled target (43 win / 61 wipe), 2295 member deaths; last 7 d: 34 (15/19); last 2026-11-30 07:20:26 win; joined by R56855 x17 (11 wipe, 16 unprovoked), R56857 x4 (4 wipe, 4 unprovoked), R56844 x1 (1 wipe, 0 unprovoked), R56852 x1 (1 wipe, 1 unprovoked); joined other fights 32 times (29 unprovoked): R56855 x17, R56857 x9, P56700 x3, P56801 x1, R56845 x1, R56848 x1
 
 #### P56700 - 2x Molten Destroyer
 
@@ -595,8 +592,9 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - DB link: creature_groups leader 56700; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56727 18 yd **inside reach**
 - patrols passing: R56857 11 yd **inside reach**, R56852 19 yd **inside reach**, R56855 22 yd **inside reach**
-- learned: Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 27 fights as the pulled target (23 win / 4 wipe), 126 member deaths; last 7 d: 24 (21/3); last 2026-11-18 00:53:11 win; joined by B-Garr x3 (3 wipe, 3 unprovoked), R56856 x2 (1 wipe, 2 unprovoked), R56855 x2 (1 wipe, 2 unprovoked), R56852 x1 (0 wipe, 0 unprovoked), P56727 x1 (1 wipe, 0 unprovoked), R56857 x1 (1 wipe, 1 unprovoked)
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 67 fights as the pulled target (61 win / 6 wipe), 212 member deaths; last 7 d: 23 (21/2); last 2026-11-30 06:51:49 win; joined by P56727 x12 (3 wipe, 4 unprovoked), R56857 x4 (2 wipe, 4 unprovoked), B-Garr x3 (3 wipe, 3 unprovoked), R56855 x3 (1 wipe, 2 unprovoked), R56856 x2 (1 wipe, 2 unprovoked), R56852 x1 (0 wipe, 0 unprovoked); joined other fights 1 times (1 unprovoked): P56727 x1; summoned/unmapped foes Lava Spawn x138
 
 #### P56712 - 2x Molten Destroyer
 
@@ -605,8 +603,9 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - DB link: creature_groups leader 56712; flags 0x0E = aggro together, evade together, respawn together
 - neighbours <= 40 yd: P56778 14 yd **inside reach**
 - patrols passing: R56852 30 yd, R56857 34 yd
-- learned: Molten Destroyer: pulse 13 yd, burst rhythm 12.3 s
-- fights: 25 fights as the pulled target (25 win / 0 wipe), 3 member deaths; last 7 d: 22 (22/0); last 2026-11-18 00:50:55 win; joined by R56852 x1 (0 wipe, 1 unprovoked), R56857 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (0 unprovoked): P56778 x1
+- registry tactics: `giant-pack-before-firelord`
+- learned: Molten Destroyer: pulse 13 yd, burst rhythm 12.2 s
+- fights: 64 fights as the pulled target (64 win / 0 wipe), 20 member deaths; last 7 d: 22 (22/0); last 2026-11-30 06:40:38 win; joined by P56778 x2 (0 wipe, 1 unprovoked), R56852 x1 (0 wipe, 1 unprovoked), R56857 x1 (0 wipe, 1 unprovoked); joined other fights 3 times (2 unprovoked): P56778 x3; summoned/unmapped foes Lava Spawn x4
 
 #### P56734 - 2x Lava Annihilator|Firelord
 
@@ -616,9 +615,8 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - wanders: 56791 5 yd
 - neighbours <= 40 yd: P56718 31 yd, P56710 34 yd
 - patrols passing: R56852 16 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 24 fights as the pulled target (23 win / 1 wipe), 41 member deaths; last 7 d: 21 (20/1); last 2026-11-17 22:27:17 win; joined by P56718 x1 (1 wipe, 1 unprovoked); joined other fights 2 times (2 unprovoked): P56718 x2; summoned/unmapped foes Lava Spawn x263
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 75 fights as the pulled target (66 win / 9 wipe), 232 member deaths; last 7 d: 34 (26/8); last 2026-11-30 06:31:03 win; joined by P56718 x6 (5 wipe, 6 unprovoked), P56801 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (2 unprovoked): P56718 x2; summoned/unmapped foes Lava Spawn x1341
 
 #### P56778 - 2x Lava Annihilator|Firelord
 
@@ -629,9 +627,8 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - wanders: 56778 5 yd, 56780 5 yd
 - neighbours <= 40 yd: P56712 14 yd **inside reach**, P56718 33 yd
 - patrols passing: R56852 11 yd **inside reach**, R56857 21 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 26 fights as the pulled target (24 win / 2 wipe), 83 member deaths; last 7 d: 24 (22/2); last 2026-11-18 00:49:13 win; joined by R56852 x1 (0 wipe, 1 unprovoked), P56712 x1 (1 wipe, 0 unprovoked), R56857 x1 (1 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): R56857 x1; summoned/unmapped foes Lava Spawn x688
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 64 fights as the pulled target (61 win / 3 wipe), 129 member deaths; last 7 d: 21 (20/1); last 2026-11-30 06:46:47 wipe; joined by P56712 x3 (1 wipe, 2 unprovoked), R56852 x1 (0 wipe, 1 unprovoked), R56857 x1 (1 wipe, 1 unprovoked), R56856 x1 (0 wipe, 1 unprovoked); joined other fights 3 times (2 unprovoked): P56712 x2, R56857 x1; summoned/unmapped foes Lava Spawn x1523
 
 #### P56727 - Lava Annihilator|Firelord
 
@@ -640,9 +637,8 @@ Lone patrols starting here: R56839, R56844, R56845, R56854, R56865 (see Patrols)
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56700 18 yd **inside reach**
 - patrols passing: R56857 15 yd **inside reach**, R56852 18 yd **inside reach**, R56855 28 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 24 fights as the pulled target (24 win / 0 wipe), 0 member deaths; last 7 d: 21 (21/0); last 2026-11-18 00:55:59 win; joined by R56857 x9 (0 wipe, 9 unprovoked), R56855 x4 (0 wipe, 4 unprovoked), R56852 x1 (0 wipe, 1 unprovoked); joined other fights 2 times (0 unprovoked): P56700 x1, R56857 x1; summoned/unmapped foes Lava Spawn x16
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 54 fights as the pulled target (54 win / 0 wipe), 0 member deaths; last 7 d: 14 (14/0); last 2026-11-29 16:04:58 win; joined by R56857 x17 (0 wipe, 16 unprovoked), R56855 x5 (0 wipe, 5 unprovoked), R56852 x1 (0 wipe, 1 unprovoked), R56856 x1 (0 wipe, 1 unprovoked), P56700 x1 (0 wipe, 1 unprovoked); joined other fights 13 times (4 unprovoked): P56700 x12, R56857 x1; summoned/unmapped foes Lava Spawn x27
 
 Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 
@@ -654,9 +650,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - entries 12056; respawn 7 d
 - DB link: none (single spawn)
 - walks: R56655 (471 yd cycle, ~29 s per lap)
-- registry tactics: `hot-walk-camp`, `tank-holds-boss-at-camp`, `patrol-backoff-whole-raid`, `backoff-away-from-walker`
-- learned: Baron Geddon: pulse 20 yd, burst rhythm 27.9 s
-- fights: 68 fights as the pulled target (15 win / 53 wipe), 2054 member deaths; last 7 d: 51 (12/39); last 2026-11-18 01:18:46 win; joined by P91261 x36 (35 wipe, 36 unprovoked), P56735 x11 (11 wipe, 8 unprovoked), P56722 x7 (7 wipe, 7 unprovoked), P91286 x5 (5 wipe, 5 unprovoked), P91290 x4 (4 wipe, 4 unprovoked), B-Shazzrah x3 (3 wipe, 3 unprovoked), P91277 x2 (2 wipe, 1 unprovoked), R56856 x1 (1 wipe, 1 unprovoked); joined other fights 27 times (10 unprovoked): P91261 x14, P56781 x4, P91277 x3, P91290 x2, P91286 x1, P56735 x1; summoned/unmapped foes Lava Spawn x53, Imp x8, Cat x3
+- registry tactics: `hot-walk-camp`, `tank-holds-boss-at-camp`, `patrol-backoff-whole-raid`, `backoff-away-from-walker`, `geddon-far-lure`, `geddon-drag`
+- learned: Baron Geddon: pulse 20 yd, burst rhythm 22.4 s
+- fights: 113 fights as the pulled target (44 win / 69 wipe), 2647 member deaths; last 7 d: 27 (17/10); last 2026-11-30 07:38:00 win; joined by P91261 x44 (41 wipe, 44 unprovoked), P56735 x11 (11 wipe, 8 unprovoked), P91286 x7 (6 wipe, 7 unprovoked), P56722 x7 (7 wipe, 7 unprovoked), P91290 x4 (4 wipe, 4 unprovoked), B-Shazzrah x3 (3 wipe, 3 unprovoked), P91277 x2 (2 wipe, 1 unprovoked), R56856 x1 (1 wipe, 1 unprovoked); joined other fights 50 times (23 unprovoked): P91261 x31, P91290 x6, P56781 x4, P91277 x3, P91286 x3, P56735 x1; summoned/unmapped foes Lava Spawn x53, Imp x40, Cat x8
 
 #### P91261 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -667,9 +663,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P91286 33 yd **inside reach**, P91277 36 yd, P91290 36 yd
 - patrols passing: R56655 (B-Geddon) 9 yd **inside reach**, R56848 27 yd **inside reach**, R56856 35 yd, R56860 40 yd
 - playbook spots near: Geddon lure.at 38 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 32 fights as the pulled target (17 win / 15 wipe), 589 member deaths; last 7 d: 18 (15/3); last 2026-11-18 01:29:16 win; joined by B-Geddon x14 (12 wipe, 5 unprovoked), P91277 x2 (1 wipe, 1 unprovoked), P91286 x2 (2 wipe, 2 unprovoked), P91290 x1 (1 wipe, 1 unprovoked), R56846 x1 (0 wipe, 1 unprovoked); joined other fights 43 times (43 unprovoked): B-Geddon x36, P91290 x3, P91277 x2, P91286 x1, R56846 x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 79 fights as the pulled target (50 win / 29 wipe), 1173 member deaths; last 7 d: 31 (18/13); last 2026-11-30 07:31:25 win; joined by B-Geddon x31 (24 wipe, 13 unprovoked), P91277 x3 (2 wipe, 2 unprovoked), P91286 x3 (3 wipe, 3 unprovoked), P91290 x1 (1 wipe, 1 unprovoked), R56846 x1 (0 wipe, 1 unprovoked); joined other fights 60 times (60 unprovoked): B-Geddon x44, P91290 x6, P91286 x5, P91277 x4, R56846 x1; summoned/unmapped foes Cat x2, Imp x1
 
 #### P91268 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -679,9 +675,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - wanders: 91268 5 yd, 91269 5 yd
 - neighbours <= 40 yd: P56722 37 yd
 - patrols passing: R56860 11 yd **inside reach**, R56655 (B-Geddon) 24 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 25 fights as the pulled target (19 win / 6 wipe), 280 member deaths; last 7 d: 22 (16/6); last 2026-11-18 02:59:42 win; joined by P56735 x4 (2 wipe, 3 unprovoked), B-Shazzrah x2 (2 wipe, 2 unprovoked), R56860 x2 (0 wipe, 2 unprovoked); joined other fights 1 times (1 unprovoked): B-Geddon x1; summoned/unmapped foes Lava Spawn x44
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 61 fights as the pulled target (52 win / 9 wipe), 438 member deaths; last 7 d: 19 (19/0); last 2026-11-30 07:50:17 win; joined by P56735 x6 (2 wipe, 5 unprovoked), B-Shazzrah x4 (4 wipe, 4 unprovoked), R56860 x4 (1 wipe, 4 unprovoked), P56722 x1 (1 wipe, 1 unprovoked); joined other fights 10 times (9 unprovoked): B-Shazzrah x7, R56860 x2, B-Geddon x1; summoned/unmapped foes Lava Spawn x44
 
 #### P91286 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -692,9 +688,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P91261 33 yd **inside reach**, P91290 40 yd
 - patrols passing: R56655 (B-Geddon) 19 yd **inside reach**, R56856 20 yd **inside reach**, R56848 24 yd **inside reach**
 - playbook spots near: Geddon lure.at 56 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 31 fights as the pulled target (21 win / 10 wipe), 395 member deaths; last 7 d: 26 (18/8); last 2026-11-18 01:14:15 win; joined by R56848 x2 (2 wipe, 2 unprovoked), R56856 x2 (1 wipe, 2 unprovoked), P91261 x1 (1 wipe, 1 unprovoked), B-Geddon x1 (1 wipe, 0 unprovoked); joined other fights 13 times (13 unprovoked): B-Geddon x5, P91277 x5, P91261 x2, P91290 x1; summoned/unmapped foes Imp x4
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 76 fights as the pulled target (62 win / 14 wipe), 677 member deaths; last 7 d: 29 (25/4); last 2026-11-30 07:28:14 win; joined by P91261 x5 (3 wipe, 5 unprovoked), R56848 x5 (3 wipe, 4 unprovoked), R56856 x5 (2 wipe, 5 unprovoked), B-Geddon x3 (3 wipe, 1 unprovoked); joined other fights 27 times (27 unprovoked): P91277 x14, B-Geddon x7, P91261 x3, R56846 x2, P91290 x1; summoned/unmapped foes Imp x4
 
 #### P56722 - Firewalker + Flameguard + Lava Reaver
 
@@ -704,9 +700,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P56735 35 yd, P91268 37 yd
 - patrols passing: R56655 (B-Geddon) 4 yd **inside reach**, R56858 13 yd **inside reach**, R56860 18 yd **inside reach**, R56848 24 yd **inside reach**
 - playbook spots near: Geddon lure.at 60 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 19 fights as the pulled target (19 win / 0 wipe), 16 member deaths; last 7 d: 16 (16/0); last 2026-11-18 02:50:56 win; joined by R56858 x2 (0 wipe, 2 unprovoked), B-Geddon x1 (0 wipe, 1 unprovoked); joined other fights 9 times (9 unprovoked): B-Geddon x7, P56735 x1, P56781 x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 55 fights as the pulled target (54 win / 1 wipe), 68 member deaths; last 7 d: 19 (18/1); last 2026-11-30 07:45:04 win; joined by R56858 x4 (1 wipe, 3 unprovoked), R56860 x2 (1 wipe, 2 unprovoked), B-Geddon x1 (0 wipe, 1 unprovoked), P56735 x1 (1 wipe, 1 unprovoked); joined other fights 10 times (10 unprovoked): B-Geddon x7, P56735 x1, P56781 x1, P91268 x1; summoned/unmapped foes Lava Spawn x24
 
 #### P56781 - Firewalker + Flameguard + Lava Reaver
 
@@ -716,9 +712,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P56735 25 yd **inside reach**, P91265 38 yd
 - patrols passing: R56848 6 yd **inside reach**, R56655 (B-Geddon) 11 yd **inside reach**, R56858 24 yd **inside reach**
 - playbook spots near: Geddon lure.at 63 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 20 fights as the pulled target (17 win / 3 wipe), 123 member deaths; last 7 d: 14 (14/0); last 2026-11-18 02:47:04 win; joined by B-Geddon x4 (3 wipe, 1 unprovoked), P56722 x1 (1 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): B-Geddon x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 53 fights as the pulled target (50 win / 3 wipe), 130 member deaths; last 7 d: 18 (18/0); last 2026-11-30 08:03:51 win; joined by B-Geddon x4 (3 wipe, 1 unprovoked), P56722 x1 (1 wipe, 1 unprovoked), R56858 x1 (0 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): B-Geddon x1
 
 #### P91277 - Firewalker + Flameguard + Lava Reaver
 
@@ -729,9 +725,9 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P56735 26 yd **inside reach**, P91261 36 yd
 - patrols passing: R56848 8 yd **inside reach**, R56655 (B-Geddon) 13 yd **inside reach**, R56856 31 yd **inside reach**, R56858 32 yd **inside reach**, R56860 43 yd
 - playbook spots near: Geddon lure.at 5 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 27 fights as the pulled target (24 win / 3 wipe), 118 member deaths; last 7 d: 22 (21/1); last 2026-11-18 01:21:54 win; joined by P91286 x5 (2 wipe, 5 unprovoked), B-Geddon x3 (3 wipe, 0 unprovoked), P91261 x2 (2 wipe, 2 unprovoked); joined other fights 4 times (2 unprovoked): B-Geddon x2, P91261 x2
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 66 fights as the pulled target (63 win / 3 wipe), 128 member deaths; last 7 d: 22 (22/0); last 2026-11-30 07:33:46 win; joined by P91286 x14 (2 wipe, 14 unprovoked), P91261 x4 (2 wipe, 4 unprovoked), B-Geddon x3 (3 wipe, 0 unprovoked); joined other fights 5 times (3 unprovoked): P91261 x3, B-Geddon x2
 
 #### P56735 - Lava Annihilator|Firelord
 
@@ -741,9 +737,8 @@ Lone patrols starting here: R56852, R56855, R56856, R56857 (see Patrols).
 - neighbours <= 40 yd: P56781 25 yd **inside reach**, P91277 26 yd **inside reach**, P56722 35 yd
 - patrols passing: R56848 8 yd **inside reach**, R56655 (B-Geddon) 10 yd **inside reach**, R56858 21 yd **inside reach**
 - playbook spots near: Geddon lure.at 39 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 14 fights as the pulled target (13 win / 1 wipe), 39 member deaths; last 7 d: 11 (11/0); last 2026-11-18 02:25:21 win; joined by P56722 x1 (1 wipe, 1 unprovoked), B-Geddon x1 (1 wipe, 0 unprovoked); joined other fights 15 times (11 unprovoked): B-Geddon x11, P91268 x4; summoned/unmapped foes Lava Spawn x8
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 46 fights as the pulled target (45 win / 1 wipe), 40 member deaths; last 7 d: 18 (18/0); last 2026-11-30 08:02:30 win; joined by P56722 x1 (1 wipe, 1 unprovoked), B-Geddon x1 (1 wipe, 0 unprovoked); joined other fights 19 times (14 unprovoked): B-Geddon x11, P91268 x6, P56722 x1, B-Shazzrah x1; summoned/unmapped foes Lava Spawn x21
 
 Lone patrols starting here: R56848 (see Patrols).
 
@@ -758,8 +753,8 @@ Lone patrols starting here: R56848 (see Patrols).
 - neighbours <= 40 yd: P91290 28 yd **inside reach**
 - patrols passing: R56860 13 yd **inside reach**, R56655 (B-Geddon) 31 yd
 - registry tactics: `short-repeat-wipe-hold`, `healers-decursed-first`, `damage-race-no-hold`
-- learned: Shazzrah: pulse 30 yd, burst rhythm 5.5 s
-- fights: 23 fights as the pulled target (9 win / 14 wipe), 533 member deaths; last 7 d: 20 (7/13); last 2026-11-18 03:04:38 win; joined other fights 6 times (6 unprovoked): B-Geddon x3, P91268 x2, P91290 x1
+- learned: Shazzrah: pulse 30 yd, burst rhythm 4.7 s
+- fights: 63 fights as the pulled target (25 win / 38 wipe), 1292 member deaths; last 7 d: 23 (7/16); last 2026-11-30 07:59:35 wipe; joined by P91268 x7 (4 wipe, 7 unprovoked), R56860 x1 (0 wipe, 1 unprovoked), P56735 x1 (1 wipe, 0 unprovoked); joined other fights 8 times (8 unprovoked): P91268 x4, B-Geddon x3, P91290 x1; summoned/unmapped foes Lava Spawn x126
 
 #### P91290 - Firewalker + Flameguard + Lava Reaver
 
@@ -769,9 +764,9 @@ Lone patrols starting here: R56848 (see Patrols).
 - wanders: 91291 5 yd, 91292 5 yd
 - neighbours <= 40 yd: B-Shazzrah 28 yd **inside reach**, P91261 36 yd, P91286 40 yd
 - patrols passing: R56655 (B-Geddon) 24 yd **inside reach**, R56860 25 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 20 fights as the pulled target (18 win / 2 wipe), 92 member deaths; last 7 d: 16 (16/0); last 2026-11-18 01:36:58 win; joined by P91261 x3 (0 wipe, 3 unprovoked), B-Geddon x2 (1 wipe, 2 unprovoked), B-Shazzrah x1 (1 wipe, 1 unprovoked), P91286 x1 (0 wipe, 1 unprovoked); joined other fights 5 times (5 unprovoked): B-Geddon x4, P91261 x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 54 fights as the pulled target (52 win / 2 wipe), 107 member deaths; last 7 d: 18 (18/0); last 2026-11-30 07:43:38 win; joined by B-Geddon x6 (1 wipe, 6 unprovoked), P91261 x6 (0 wipe, 6 unprovoked), B-Shazzrah x1 (1 wipe, 1 unprovoked), P91286 x1 (0 wipe, 1 unprovoked); joined other fights 5 times (5 unprovoked): B-Geddon x4, P91261 x1
 
 Lone patrols starting here: R56860 (see Patrols).
 
@@ -784,7 +779,7 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 56684; flags 0x16 = aggro together, evade together, respawn all on master evade
 - patrols passing: R56859 18 yd **inside reach**, R56861 28 yd **inside reach**
 - learned: Core Rager: rebounder; Golemagg the Incinerator: pulse 18 yd, burst rhythm 5.0 s
-- fights: 10 fights as the pulled target (8 win / 2 wipe), 46 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:46:11 win; joined by P56750 x1 (0 wipe, 1 unprovoked); joined other fights 9 times (9 unprovoked): P56749 x9
+- fights: 41 fights as the pulled target (34 win / 7 wipe), 223 member deaths; last 7 d: 21 (17/4); last 2026-11-30 08:54:00 win; joined by P56750 x2 (0 wipe, 2 unprovoked); joined other fights 36 times (36 unprovoked): P56749 x33, P91276 x2, P56750 x1
 
 #### P56750 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -793,9 +788,9 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 56750; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56797 28 yd **inside reach**, P91275 38 yd
 - patrols passing: R56850 14 yd **inside reach**, R56861 18 yd **inside reach**, R56859 38 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 19 fights as the pulled target (13 win / 6 wipe), 280 member deaths; last 7 d: 14 (10/4); last 2026-11-17 15:40:30 win; joined by P56797 x10 (6 wipe, 8 unprovoked); joined other fights 7 times (5 unprovoked): P56797 x6, B-Golemagg x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 69 fights as the pulled target (50 win / 19 wipe), 809 member deaths; last 7 d: 26 (17/9); last 2026-11-30 08:48:23 win; joined by P56797 x18 (14 wipe, 16 unprovoked), R56850 x1 (1 wipe, 1 unprovoked), B-Golemagg x1 (1 wipe, 1 unprovoked); joined other fights 15 times (13 unprovoked): P56797 x12, B-Golemagg x2, P56784 x1
 
 #### P56792 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -804,9 +799,9 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 56792; flags 0x02 = aggro together
 - wanders: 56792 5 yd, 56793 5 yd, 56795 5 yd
 - patrols passing: R56864 5 yd **inside reach**, R56863 40 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 19 fights as the pulled target (13 win / 6 wipe), 238 member deaths; last 7 d: 12 (10/2); last 2026-11-18 03:13:48 win; joined by P56729 x3 (1 wipe, 0 unprovoked), R56864 x2 (0 wipe, 2 unprovoked), R56863 x1 (1 wipe, 1 unprovoked), R56849 x1 (1 wipe, 1 unprovoked); joined other fights 1 times (1 unprovoked): P56729 x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 67 fights as the pulled target (55 win / 12 wipe), 527 member deaths; last 7 d: 28 (23/5); last 2026-11-30 08:08:51 win; joined by P56729 x9 (2 wipe, 3 unprovoked), R56864 x3 (0 wipe, 3 unprovoked), R56849 x3 (2 wipe, 3 unprovoked), P56785 x2 (0 wipe, 2 unprovoked), R56863 x1 (1 wipe, 1 unprovoked), P91257 x1 (1 wipe, 1 unprovoked), P91272 x1 (1 wipe, 1 unprovoked); joined other fights 6 times (6 unprovoked): P56785 x4, P56729 x2; summoned/unmapped foes Lava Spawn x7
 
 #### P56797 - Firewalker + Flameguard + Lava Reaver
 
@@ -815,9 +810,9 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 56797; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56750 28 yd **inside reach**, P56784 39 yd
 - patrols passing: R56850 11 yd **inside reach**, R56861 17 yd **inside reach**, R56859 21 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 11 fights as the pulled target (11 win / 0 wipe), 11 member deaths; last 7 d: 9 (9/0); last 2026-11-17 15:43:27 win; joined by P56750 x6 (0 wipe, 4 unprovoked); joined other fights 10 times (8 unprovoked): P56750 x10
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 40 fights as the pulled target (39 win / 1 wipe), 18 member deaths; last 7 d: 20 (19/1); last 2026-11-30 08:50:27 win; joined by P56750 x12 (0 wipe, 10 unprovoked); joined other fights 18 times (16 unprovoked): P56750 x18
 
 #### P91265 - Firewalker + Flameguard + Lava Reaver
 
@@ -826,9 +821,9 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 91265; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56787 24 yd **inside reach**, P56781 38 yd
 - patrols passing: R56848 5 yd **inside reach**, R56655 (B-Geddon) 5 yd **inside reach**, R56858 22 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s
-- fights: 17 fights as the pulled target (17 win / 0 wipe), 4 member deaths; last 7 d: 14 (14/0); last 2026-11-18 03:07:33 win
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s
+- fights: 49 fights as the pulled target (49 win / 0 wipe), 8 member deaths; last 7 d: 18 (18/0); last 2026-11-30 08:05:28 win
 
 #### P56784 - Firelord|Lava Annihilator + Lava Annihilator|Firelord
 
@@ -837,9 +832,8 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: creature_groups leader 56784; flags 0x02 = aggro together
 - neighbours <= 40 yd: P56797 39 yd
 - patrols passing: R56859 8 yd **inside reach**, R56861 22 yd **inside reach**, R56850 24 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 10 fights as the pulled target (10 win / 0 wipe), 1 member deaths; last 7 d: 7 (7/0); last 2026-11-17 15:36:36 win; joined by P91257 x1 (0 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x17
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 44 fights as the pulled target (43 win / 1 wipe), 13 member deaths; last 7 d: 20 (19/1); last 2026-11-30 11:27:45 win; joined by P56729 x3 (0 wipe, 3 unprovoked), R56850 x2 (1 wipe, 2 unprovoked), P91257 x1 (0 wipe, 1 unprovoked), P56750 x1 (0 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x421
 
 #### P56787 - Firelord|Lava Annihilator
 
@@ -848,9 +842,8 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P91265 24 yd **inside reach**
 - patrols passing: R56655 (B-Geddon) 8 yd **inside reach**, R56848 16 yd **inside reach**, R56858 17 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 14 fights as the pulled target (14 win / 0 wipe), 0 member deaths; last 7 d: 11 (11/0); last 2026-11-18 03:08:41 win; summoned/unmapped foes Lava Spawn x6
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 46 fights as the pulled target (46 win / 0 wipe), 0 member deaths; last 7 d: 18 (18/0); last 2026-11-30 08:06:19 win; summoned/unmapped foes Lava Spawn x21
 
 #### P91275 - Firelord|Lava Annihilator
 
@@ -859,9 +852,8 @@ Lone patrols starting here: R56860 (see Patrols).
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56750 38 yd
 - patrols passing: R56850 16 yd **inside reach**, R56861 18 yd **inside reach**, R56859 36 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 10 fights as the pulled target (10 win / 0 wipe), 0 member deaths; last 7 d: 7 (7/0); last 2026-11-17 15:37:40 win; summoned/unmapped foes Lava Spawn x4
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 42 fights as the pulled target (42 win / 0 wipe), 0 member deaths; last 7 d: 18 (18/0); last 2026-11-30 08:51:39 win; joined by R56850 x1 (0 wipe, 0 unprovoked); summoned/unmapped foes Lava Spawn x18
 
 Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 
@@ -873,8 +865,8 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - entries 11662, 12098; respawn 2 h, 7 d
 - DB link: creature_groups leader 56677; flags 0x16 = aggro together, evade together, respawn all on master evade
 - patrols passing: R56849 6 yd **inside reach**, R56862 23 yd **inside reach**
-- learned: Flamewaker Priest: rebounder; Sulfuron Harbinger: pulse 10 yd, burst rhythm 17.4 s
-- fights: 10 fights as the pulled target (8 win / 2 wipe), 49 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:56:39 win; joined by P91257 x2 (0 wipe, 2 unprovoked)
+- learned: Sulfuron Harbinger: pulse 10 yd, burst rhythm 26.1 s
+- fights: 35 fights as the pulled target (33 win / 2 wipe), 51 member deaths; last 7 d: 16 (16/0); last 2026-11-30 09:05:01 win; joined by P91257 x3 (0 wipe, 3 unprovoked); joined other fights 1 times (1 unprovoked): P91257 x1
 
 #### P56729 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -884,9 +876,9 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - wanders: 56732 5 yd
 - neighbours <= 40 yd: P91272 38 yd
 - patrols passing: R56849 9 yd **inside reach**, R56863 10 yd **inside reach**, R56862 28 yd **inside reach**, R56864 40 yd
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 11 fights as the pulled target (7 win / 4 wipe), 135 member deaths; last 7 d: 7 (5/2); last 2026-11-18 03:18:54 wipe; joined by R56849 x2 (1 wipe, 2 unprovoked), P56792 x1 (0 wipe, 1 unprovoked), R56863 x1 (1 wipe, 1 unprovoked); joined other fights 6 times (3 unprovoked): P56792 x3, P56785 x3
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 46 fights as the pulled target (36 win / 10 wipe), 402 member deaths; last 7 d: 21 (18/3); last 2026-11-30 08:14:16 win; joined by R56849 x9 (5 wipe, 7 unprovoked), P56785 x4 (2 wipe, 4 unprovoked), P56792 x2 (0 wipe, 2 unprovoked), R56863 x2 (2 wipe, 1 unprovoked), P91257 x1 (1 wipe, 1 unprovoked); joined other fights 21 times (15 unprovoked): P56792 x9, P56785 x6, P91257 x3, P56784 x3; summoned/unmapped foes Lava Spawn x1
 
 #### P91257 - Firewalker + Flameguard + 2x Lava Elemental
 
@@ -895,9 +887,9 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - DB link: creature_groups leader 91257; flags 0x02 = aggro together
 - wanders: 91257 5 yd, 91258 5 yd
 - patrols passing: R56849 6 yd **inside reach**, R56862 26 yd **inside reach**
-- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`
-- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 16.9 s; Lava Elemental: cone 20 yd
-- fights: 10 fights as the pulled target (9 win / 1 wipe), 53 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:52:59 win; joined other fights 4 times (4 unprovoked): B-Sulfuron x2, P56784 x1, P56785 x1
+- registry tactics: `peel-to-tank`, `no-dodge-own-attacker`, `peel-outside-fire-shield`, `banish-pack-elementals`, `wide-idle-pack-reach`, `lava-pack-pull-by-elemental`, `lava-pack-camp-clear`, `boss-pass-skip-holds`, `p91261-kite`
+- learned: Flameguard: pulse 10 yd, cone 20 yd, burst rhythm 36.2 s; Lava Elemental: cone 20 yd
+- fights: 41 fights as the pulled target (40 win / 1 wipe), 90 member deaths; last 7 d: 19 (19/0); last 2026-11-30 09:00:30 win; joined by P91272 x3 (0 wipe, 2 unprovoked), P56729 x3 (0 wipe, 3 unprovoked), B-Sulfuron x1 (0 wipe, 1 unprovoked); joined other fights 15 times (15 unprovoked): P91272 x6, P56785 x3, B-Sulfuron x3, P56784 x1, P56729 x1, P56792 x1; summoned/unmapped foes Lava Spawn x2
 
 #### P56785 - Firelord|Lava Annihilator
 
@@ -905,9 +897,8 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - entries 11665, 11668; respawn 2 h
 - DB link: none (single spawn)
 - patrols passing: R56862 12 yd **inside reach**, R56864 14 yd **inside reach**, R56849 18 yd **inside reach**, R56863 37 yd
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 10 fights as the pulled target (10 win / 0 wipe), 1 member deaths; last 7 d: 7 (7/0); last 2026-11-17 15:33:59 win; joined by P56729 x3 (0 wipe, 3 unprovoked), P91257 x1 (0 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x6
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 41 fights as the pulled target (40 win / 1 wipe), 70 member deaths; last 7 d: 20 (20/0); last 2026-11-30 08:10:58 win; joined by P56729 x6 (0 wipe, 6 unprovoked), R56849 x5 (0 wipe, 5 unprovoked), P56792 x4 (0 wipe, 4 unprovoked), P91257 x3 (1 wipe, 3 unprovoked); joined other fights 6 times (6 unprovoked): P56729 x4, P56792 x2; summoned/unmapped foes Lava Spawn x82
 
 #### P91272 - Firelord|Lava Annihilator
 
@@ -916,9 +907,8 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - DB link: none (single spawn)
 - neighbours <= 40 yd: P56729 38 yd
 - patrols passing: R56849 10 yd **inside reach**, R56862 19 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 9 fights as the pulled target (9 win / 0 wipe), 0 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:34:53 win; summoned/unmapped foes Lava Spawn x3
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 35 fights as the pulled target (35 win / 0 wipe), 0 member deaths; last 7 d: 16 (16/0); last 2026-11-30 09:01:38 win; joined by P91257 x6 (0 wipe, 6 unprovoked); joined other fights 4 times (3 unprovoked): P91257 x3, P56792 x1; summoned/unmapped foes Lava Spawn x15
 
 #### P91276 - Lava Annihilator|Firelord
 
@@ -926,9 +916,8 @@ Lone patrols starting here: R56858, R56861, R56864 (see Patrols).
 - entries 11665, 11668; respawn 3 h
 - DB link: none (single spawn)
 - patrols passing: R56863 8 yd **inside reach**, R56850 12 yd **inside reach**, R56859 18 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 9 fights as the pulled target (9 win / 0 wipe), 0 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:49:58 win; summoned/unmapped foes Lava Spawn x3
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 38 fights as the pulled target (37 win / 1 wipe), 13 member deaths; last 7 d: 19 (18/1); last 2026-11-30 08:57:46 win; joined by B-Golemagg x2 (1 wipe, 2 unprovoked), P56749 x1 (1 wipe, 0 unprovoked); summoned/unmapped foes Lava Spawn x78
 
 Lone patrols starting here: R56849, R56862, R56863 (see Patrols).
 
@@ -937,8 +926,7 @@ Lone patrols starting here: R56849, R56862, R56863 (see Patrols).
 #### B-Majordomo - Majordomo Executus (scripted, no spawn row)
 
 - at (758.1, -1176.7, -118.6) from playbook summonAt; entry 12018
-- learned: Majordomo Executus: rebounder
-- fights: 159 fights as the pulled target (0 win / 153 wipe / 6 other), 7610 member deaths; last 7 d: 15 (0/11); last 2026-11-17 16:07:14 boss-alive
+- fights: 185 fights as the pulled target (0 win / 166 wipe / 19 other), 8213 member deaths; last 7 d: 18 (0/8); last 2026-11-30 09:36:12 boss-alive
 
 #### P56749 - Firelord|Lava Annihilator
 
@@ -946,9 +934,8 @@ Lone patrols starting here: R56849, R56862, R56863 (see Patrols).
 - entries 11665, 11668; respawn 2 h
 - DB link: none (single spawn)
 - patrols passing: R56863 9 yd **inside reach**, R56859 19 yd **inside reach**, R56850 20 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 9 fights as the pulled target (9 win / 0 wipe), 0 member deaths; last 7 d: 6 (6/0); last 2026-11-17 15:49:10 win; joined by B-Golemagg x9 (0 wipe, 9 unprovoked); summoned/unmapped foes Lava Spawn x5
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 36 fights as the pulled target (35 win / 1 wipe), 2 member deaths; last 7 d: 17 (16/1); last 2026-11-30 08:57:07 win; joined by B-Golemagg x33 (0 wipe, 33 unprovoked); joined other fights 1 times (0 unprovoked): P91276 x1; summoned/unmapped foes Lava Spawn x52
 
 Lone patrols starting here: R56850, R56859 (see Patrols).
 
@@ -957,8 +944,9 @@ Lone patrols starting here: R56850, R56859 (see Patrols).
 #### B-Ragnaros - Ragnaros (scripted, no spawn row)
 
 - at (838.3, -831.5, -232.2) from playbook summonAt; entry 11502
-- learned: Ragnaros: rebounder, pulse 25 yd, burst rhythm 26.2 s
-- fights: 55 fights as the pulled target (0 win / 55 wipe), 1988 member deaths; last 7 d: 34 (0/34); last 2026-11-17 16:22:52 wipe; joined by P56777 x2 (2 wipe, 1 unprovoked), P91274 x1 (1 wipe, 0 unprovoked); summoned/unmapped foes Flame of Ragnaros x568, Cat x92, Imp x68, Son of Flame x68
+- registry tactics: `ragnaros-ranged-out-of-reach`, `ragnaros-tank-healers`, `ragnaros-ranged-band`, `ragnaros-healer-mana`, `ragnaros-melee-threat`
+- learned: Ragnaros: pulse 25 yd, burst rhythm 26.2 s
+- fights: 179 fights as the pulled target (6 win / 173 wipe), 5839 member deaths; last 7 d: 122 (6/116); last 2026-11-30 12:19:15 wipe; joined by P56777 x2 (2 wipe, 1 unprovoked), P91274 x1 (1 wipe, 0 unprovoked); summoned/unmapped foes Flame of Ragnaros x1946, Son of Flame x687, Cat x297, Imp x249
 
 #### P91293 - Firelord|Lava Annihilator
 
@@ -966,9 +954,8 @@ Lone patrols starting here: R56850, R56859 (see Patrols).
 - entries 11665, 11668; respawn 2 h
 - DB link: none (single spawn)
 - patrols passing: R56853 19 yd **inside reach**
-- registry tactics: `spawner-first-for-ranged`
-- learned: Lava Annihilator: rebounder
-- fights: 29 fights as the pulled target (29 win / 0 wipe), 1 member deaths; last 7 d: 26 (26/0); last 2026-11-17 23:32:42 win; joined by R56853 x22 (0 wipe, 22 unprovoked); summoned/unmapped foes Lava Spawn x11
+- registry tactics: `spawner-first-for-ranged`, `no-plan-no-walk-in`, `no-plan-skip-holds`, `lava-spawn-spread`, `firelord-camp-hold`, `spawn-clump-aoe`
+- fights: 73 fights as the pulled target (70 win / 3 wipe), 127 member deaths; last 7 d: 27 (24/3); last 2026-11-30 05:18:22 win; joined by R56853 x59 (3 wipe, 56 unprovoked), P56747 x1 (0 wipe, 1 unprovoked), R56851 x1 (0 wipe, 1 unprovoked), R56852 x1 (1 wipe, 1 unprovoked), P56736 x1 (1 wipe, 1 unprovoked); summoned/unmapped foes Lava Spawn x431
 
 Lone patrols starting here: R56846, R56847 (see Patrols).
 
@@ -980,6 +967,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 426 yd, cycle: walks 15 yd straight from the last point back to the first; walks 3.0 yd/s, waits 125 s -> ~267 s per lap; respawn 18 min; reach 28 yd
 - points: 1(1144, -663) 2(1160, -697) 3(1129, -721) 4(1118, -712) 5(1105, -722) 6(1091, -731) 7(1071, -718) 8(1081, -682)w5s 9(1080, -708) 10(1084, -732) 11(1094, -748) 12(1111, -738) 13(1116, -717) 14(1148, -714) 15(1162, -694) 16(1149, -670) 17(1143, -647)w120s
 - passes near: P56800 14 yd **inside reach** (seg 15); P91273 24 yd **inside reach** (seg 6); P56747 24 yd **inside reach** (seg 5); P56716 27 yd **inside reach** (seg 9); P91280 36 yd (seg 6)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56852 - Ancient Core Hound
 
@@ -987,6 +975,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 1049 yd, cycle: walks 27 yd straight from the last point back to the first; walks 3.0 yd/s, waits 0 s -> ~350 s per lap; respawn 18 min; reach 28 yd
 - points: 1(716, -563) 2(731, -541) 3(752, -537) 4(783, -569) 5(826, -557) 6(863, -559) 7(897, -575) 8(928, -600) 9(977, -588) 10(1013, -612) 11(1032, -629) 12(1055, -638) 13(1083, -659) 14(1102, -688) 15(1096, -710) 16(1102, -688) 17(1083, -659) 18(1055, -638) 19(1032, -629) 20(1013, -612) 21(977, -588) 22(928, -600) 23(897, -575) 24(863, -559) 25(826, -557) 26(783, -569) 27(752, -537) 28(731, -541) 29(716, -563) 30(711, -589)
 - passes near: P91282 4 yd **inside reach** (seg 4); P91273 9 yd **inside reach** (seg 12); P56801 10 yd **inside reach** (seg 4); P56778 11 yd **inside reach** (seg 2); P56706 12 yd **inside reach** (seg 7); P91285 13 yd **inside reach** (seg 5); P56718 14 yd **inside reach** (seg 2); P56708 15 yd **inside reach** (seg 4); P91280 16 yd **inside reach** (seg 11); P56734 16 yd **inside reach** (seg 2); P56727 18 yd **inside reach** (seg 0); P56700 19 yd **inside reach** (seg 28); B-Gehennas 27 yd **inside reach** (seg 5); P56712 30 yd (seg 1); P56710 38 yd (seg 3)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56853 - Ancient Core Hound
 
@@ -994,6 +983,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 208 yd, back-and-forth along a 104 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~69 s per lap; respawn 18 min; reach 28 yd
 - points: 1(1051, -800) 2(1040, -791) 3(1026, -768) 4(1039, -762) 5(1065, -749) 6(1039, -762) 7(1026, -768) 8(1040, -791) 9(1051, -800) 10(1041, -815)
 - passes near: P56736 6 yd **inside reach** (seg 0); P56716 18 yd **inside reach** (seg 3); P91293 19 yd **inside reach** (seg 1); P56747 35 yd (seg 3)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56854 - Ancient Core Hound
 
@@ -1001,6 +991,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 1217 yd, cycle: walks 20 yd straight from the last point back to the first; walks 3.0 yd/s, waits 0 s -> ~406 s per lap; respawn 18 min; reach 28 yd
 - points: 1(831, -628) 2(856, -618) 3(900, -614) 4(936, -612) 5(975, -641) 6(1002, -662) 7(1024, -684) 8(1042, -696) 9(1058, -706) 10(1069, -743) 11(1117, -744) 12(1150, -726) 13(1176, -702) 14(1200, -671) 15(1203, -639) 16(1188, -614) 17(1164, -595) 18(1155, -575) 19(1164, -595) 20(1188, -614) 21(1203, -639) 22(1200, -671) 23(1176, -702) 24(1150, -726) 25(1117, -744) 26(1069, -743) 27(1058, -706) 28(1042, -696) 29(1024, -684) 30(1002, -662) 31(975, -641) 32(936, -612) 33(900, -614) 34(856, -618) 35(831, -628) 36(817, -641)
 - passes near: P56786 5 yd **inside reach** (seg 14); P91281 8 yd **inside reach** (seg 35); P56747 8 yd **inside reach** (seg 7); P91284 10 yd **inside reach** (seg 1); P56702 12 yd **inside reach** (seg 3); P56800 15 yd **inside reach** (seg 13); P56714 15 yd **inside reach** (seg 16); P56733 16 yd **inside reach** (seg 16); P56777 17 yd **inside reach** (seg 16); P56779 17 yd **inside reach** (seg 1); P56788 17 yd **inside reach** (seg 0); P91274 17 yd **inside reach** (seg 16); P56721 20 yd **inside reach** (seg 4); P56710 23 yd **inside reach** (seg 0); P56716 23 yd **inside reach** (seg 9); P56708 28 yd **inside reach** (seg 1); P56720 33 yd (seg 10)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56855 - Ancient Core Hound
 
@@ -1008,6 +999,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 164 yd, back-and-forth along a 82 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~55 s per lap; respawn 18 min; reach 28 yd
 - points: 1(696, -526) 2(707, -515) 3(709, -494) 4(706, -474) 5(709, -494) 6(707, -515) 7(696, -526) 8(672, -533)
 - passes near: B-Garr 9 yd **inside reach** (seg 1); P56700 22 yd **inside reach** (seg 6); P56727 28 yd **inside reach** (seg 6)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56856 - Ancient Core Hound
 
@@ -1015,6 +1007,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 461 yd, back-and-forth along a 231 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~154 s per lap; respawn 18 min; reach 28 yd
 - points: 1(694, -643) 2(692, -668) 3(713, -700) 4(673, -771) 5(697, -727) 6(673, -771) 7(713, -700) 8(692, -668) 9(694, -643) 10(707, -609)
 - passes near: P91286 20 yd **inside reach** (seg 3); P91277 31 yd **inside reach** (seg 2); P91261 35 yd (seg 2); playbook:Geddon lure.at 36 yd (seg 2)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56857 - Ancient Core Hound
 
@@ -1022,6 +1015,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 196 yd, back-and-forth along a 98 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~65 s per lap; respawn 18 min; reach 28 yd
 - points: 1(724, -518) 2(707, -536) 3(686, -544) 4(668, -538) 5(686, -544) 6(707, -536) 7(724, -518) 8(728, -488)
 - passes near: P56700 11 yd **inside reach** (seg 2); P56727 15 yd **inside reach** (seg 1); P56778 21 yd **inside reach** (seg 6); B-Garr 27 yd **inside reach** (seg 6); P56712 34 yd (seg 6)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56858 - Ancient Core Hound
 
@@ -1029,6 +1023,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 206 yd, back-and-forth along a 103 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~69 s per lap; respawn 18 min; reach 28 yd
 - points: 1(694, -895) 2(676, -859) 3(660, -846) 4(676, -859) 5(694, -895) 6(710, -933)
 - passes near: P56722 13 yd **inside reach** (seg 1); P56787 17 yd **inside reach** (seg 4); P56735 21 yd **inside reach** (seg 0); P91265 22 yd **inside reach** (seg 4); P56781 24 yd **inside reach** (seg 0); P91277 32 yd **inside reach** (seg 1)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56859 - Ancient Core Hound
 
@@ -1036,6 +1031,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 839 yd, cycle: walks 17 yd straight from the last point back to the first; walks 3.0 yd/s, waits 0 s -> ~280 s per lap; respawn 18 min; reach 28 yd
 - points: 1(688, -1187) 2(679, -1171) 3(681, -1157) 4(689, -1145) 5(705, -1130) 6(726, -1124) 7(752, -1124) 8(786, -1142) 9(798, -1152) 10(809, -1148) 11(840, -1127) 12(852, -1110) 13(866, -1093) 14(873, -1073) 15(868, -1050) 16(862, -1025) 17(838, -1006) 18(811, -996) 19(838, -1006) 20(862, -1025) 21(868, -1050) 22(873, -1073) 23(866, -1093) 24(852, -1110) 25(840, -1127) 26(809, -1148) 27(798, -1152) 28(786, -1142) 29(752, -1124) 30(726, -1124) 31(705, -1130) 32(689, -1145) 33(681, -1157) 34(679, -1171) 35(688, -1187) 36(702, -1195)
 - passes near: P56784 8 yd **inside reach** (seg 14); B-Golemagg 18 yd **inside reach** (seg 16); P91276 18 yd **inside reach** (seg 1); P56749 19 yd **inside reach** (seg 3); P56797 21 yd **inside reach** (seg 15); P91275 36 yd (seg 14); P56750 38 yd (seg 15)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56860 - Ancient Core Hound
 
@@ -1043,6 +1039,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 237 yd, back-and-forth along a 118 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~79 s per lap; respawn 18 min; reach 28 yd
 - points: 1(568, -806) 2(571, -824) 3(581, -839) 4(606, -840) 5(640, -839) 6(606, -840) 7(581, -839) 8(571, -824) 9(568, -806) 10(575, -784)
 - passes near: P91268 11 yd **inside reach** (seg 2); B-Shazzrah 13 yd **inside reach** (seg 8); P56722 18 yd **inside reach** (seg 3); P91290 25 yd **inside reach** (seg 8); P91261 40 yd (seg 3); P91277 43 yd (seg 3)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56861 - Ancient Core Hound
 
@@ -1050,6 +1047,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 180 yd, back-and-forth along a 90 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~60 s per lap; respawn 18 min; reach 28 yd
 - points: 1(820, -991) 2(838, -1002) 3(875, -1009) 4(884, -1024) 5(875, -1009) 6(838, -1002) 7(820, -991) 8(815, -980)
 - passes near: P56797 17 yd **inside reach** (seg 1); P56750 18 yd **inside reach** (seg 1); P91275 18 yd **inside reach** (seg 2); P56784 22 yd **inside reach** (seg 4); B-Golemagg 28 yd **inside reach** (seg 6)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56862 - Ancient Core Hound
 
@@ -1057,6 +1055,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 201 yd, back-and-forth along a 101 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~67 s per lap; respawn 18 min; reach 28 yd
 - points: 1(619, -1131) 2(636, -1095) 3(637, -1061) 4(636, -1095) 5(619, -1131) 6(610, -1156)
 - passes near: P56785 12 yd **inside reach** (seg 1); P91272 19 yd **inside reach** (seg 0); B-Sulfuron 23 yd **inside reach** (seg 4); P91257 26 yd **inside reach** (seg 0); P56729 28 yd **inside reach** (seg 1)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56863 - Ancient Core Hound
 
@@ -1064,6 +1063,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 780 yd, cycle: walks 48 yd straight from the last point back to the first; walks 3.0 yd/s, waits 0 s -> ~260 s per lap; respawn 18 min; reach 28 yd
 - points: 1(713, -1077) 2(756, -1086) 3(792, -1098) 4(812, -1112) 5(821, -1134) 6(807, -1144) 7(788, -1137) 8(775, -1122) 9(753, -1113) 10(723, -1112) 11(693, -1126) 12(671, -1154) 13(669, -1181) 14(671, -1154) 15(693, -1126) 16(723, -1112) 17(753, -1113) 18(775, -1122) 19(788, -1137) 20(807, -1144) 21(821, -1134) 22(812, -1112) 23(792, -1098) 24(756, -1086) 25(713, -1077) 26(666, -1072)
 - passes near: P91276 8 yd **inside reach** (seg 10); P56749 9 yd **inside reach** (seg 9); P56729 10 yd **inside reach** (seg 24); P56785 37 yd (seg 24); P56792 40 yd (seg 0)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56864 - Ancient Core Hound
 
@@ -1071,6 +1071,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 219 yd, back-and-forth along a 109 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~73 s per lap; respawn 18 min; reach 28 yd
 - points: 1(733, -1027) 2(696, -1035) 3(653, -1047) 4(696, -1035) 5(733, -1027) 6(746, -1006)
 - passes near: P56792 5 yd **inside reach** (seg 4); P56785 14 yd **inside reach** (seg 1); P56729 40 yd (seg 1)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56865 - Ancient Core Hound
 
@@ -1078,6 +1079,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 246 yd, back-and-forth along a 123 yd line (way out and way back within 10 yd); walks 3.0 yd/s, waits 0 s -> ~82 s per lap; respawn 18 min; reach 28 yd
 - points: 1(819, -632) 2(842, -620) 3(863, -607) 4(881, -590) 5(892, -563) 6(881, -590) 7(863, -607) 8(842, -620) 9(819, -632) 10(801, -637)
 - passes near: P56788 11 yd **inside reach** (seg 1); P91281 12 yd **inside reach** (seg 0); P56708 13 yd **inside reach** (seg 2); P91284 17 yd **inside reach** (seg 1); B-Gehennas 18 yd **inside reach** (seg 3); P56710 20 yd **inside reach** (seg 0); P91285 21 yd **inside reach** (seg 3); P91282 34 yd (seg 3)
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `room-patrol-tag-to-camp`, `crowded-patrol-times-pull`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `no-hold-by-boss-room`, `hound-camp-off-boss`, `walker-first-tag`
 
 #### R56655 - Baron Geddon (walks for B-Geddon)
 
@@ -1085,7 +1087,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 471 yd, cycle: walks 29 yd straight from the last point back to the first; runs 16.0 yd/s, waits 0 s -> ~29 s per lap; respawn 7 d; reach 28 yd
 - points: 1(614, -806) 2(606, -828) 3(644, -842) 4(665, -860) 5(683, -868) 6(698, -894) 7(710, -916) 8(724, -936) 9(738, -952) 10(724, -922) 11(716, -905) 12(704, -882) 13(683, -853) 14(666, -824) 15(655, -775) 16(626, -780)
 - passes near: P56722 4 yd **inside reach** (seg 2); P91265 5 yd **inside reach** (seg 9); P56787 8 yd **inside reach** (seg 7); P91261 9 yd **inside reach** (seg 14); P56735 10 yd **inside reach** (seg 12); P56781 11 yd **inside reach** (seg 11); P91277 13 yd **inside reach** (seg 13); playbook:Geddon lure.at 17 yd **inside reach** (seg 13); P91286 19 yd **inside reach** (seg 13); P91290 24 yd **inside reach** (seg 14); P91268 24 yd **inside reach** (seg 1); B-Shazzrah 31 yd (seg 0)
-- registry tactics: `hot-walk-camp`, `tank-holds-boss-at-camp`, `patrol-backoff-whole-raid`, `backoff-away-from-walker`
+- registry tactics: `hot-walk-camp`, `tank-holds-boss-at-camp`, `patrol-backoff-whole-raid`, `backoff-away-from-walker`, `geddon-far-lure`, `geddon-drag`
 
 #### R56609 - Garr (walks for B-Garr)
 
@@ -1093,7 +1095,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 62 yd, cycle: walks 20 yd straight from the last point back to the first; walks 3.9 yd/s, waits 9 s -> ~25 s per lap; respawn 7 d; reach 28 yd
 - points: 1(678, -500)w1s 2(679, -506)w1s 3(685, -512)w1s 4(683, -505)w0s 5(687, -508)w4s 6(698, -499)w1s
 - passes near: nothing within reach + 10 yd
-- registry tactics: `garr-tanks-at-camp`
+- registry tactics: `garr-tanks-at-camp`, `garr-adds-first`
 
 #### R56839 - Lava Surger
 
@@ -1101,7 +1103,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 959 yd, cycle: walks 42 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~247 s per lap; respawn 28 min; reach 28 yd
 - points: 1(1046, -675) 2(1069, -697) 3(1054, -737) 4(1060, -761) 5(1085, -740) 6(1099, -778) 7(1125, -740) 8(1160, -719) 9(1192, -686) 10(1211, -654) 11(1188, -611) 12(1149, -600) 13(1188, -611) 14(1211, -654) 15(1192, -686) 16(1160, -719) 17(1125, -740) 18(1099, -778) 19(1085, -740) 20(1060, -760) 21(1054, -737) 22(1069, -697) 23(1046, -675) 24(1024, -646)
 - passes near: P56786 5 yd **inside reach** (seg 9); P56716 11 yd **inside reach** (seg 18); P56747 13 yd **inside reach** (seg 1); P91274 19 yd **inside reach** (seg 10); P56800 19 yd **inside reach** (seg 8); P56720 23 yd **inside reach** (seg 16); P56714 30 yd (seg 10); P56733 31 yd (seg 10)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56840 - Lava Surger
 
@@ -1109,7 +1111,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 99 yd, back-and-forth along a 49 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~25 s per lap; respawn 28 min; reach 28 yd
 - points: 1(1032, -826) 2(1056, -833) 3(1032, -826) 4(1016, -809)
 - passes near: P56584 25 yd **inside reach** (seg 0); P56736 31 yd (seg 0)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56841 - Lava Surger
 
@@ -1117,7 +1119,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 128 yd, back-and-forth along a 64 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~33 s per lap; respawn 28 min; reach 28 yd
 - points: 1(1035, -855) 2(995, -853) 3(1035, -855) 4(1057, -862)
 - passes near: P56584 2 yd **inside reach** (seg 2); P56549 26 yd **inside reach** (seg 2); P56574 28 yd (seg 2)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56842 - Lava Surger
 
@@ -1125,7 +1127,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 300 yd, back-and-forth along a 150 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~77 s per lap; respawn 28 min; reach 28 yd
 - points: 1(967, -900) 2(980, -904) 3(1009, -890) 4(1028, -908) 5(1041, -889) 6(1061, -900) 7(1071, -893) 8(1061, -900) 9(1041, -889) 10(1028, -908) 11(1009, -890) 12(980, -904) 13(967, -900) 14(957, -886)
 - passes near: P56549 0 yd **inside reach** (seg 2); P56574 0 yd **inside reach** (seg 5); P56594 2 yd **inside reach** (seg 12); P56584 25 yd **inside reach** (seg 3); playbook:Lucifron lure.camp 31 yd (seg 0)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56843 - Lava Surger
 
@@ -1133,7 +1135,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 356 yd, cycle: walks 24 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~92 s per lap; respawn 28 min; reach 28 yd
 - points: 1(1002, -887) 2(987, -893) 3(963, -885) 4(997, -898) 5(1032, -890) 6(1070, -894) 7(1032, -890) 8(997, -898) 9(963, -885) 10(987, -893) 11(1002, -887) 12(1008, -864)
 - passes near: P56574 0 yd **inside reach** (seg 4); P56594 1 yd **inside reach** (seg 1); P56549 1 yd **inside reach** (seg 4); P56584 26 yd **inside reach** (seg 4)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56844 - Lava Surger
 
@@ -1141,7 +1143,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 138 yd, cycle: walks 18 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~36 s per lap; respawn 28 min; reach 28 yd
 - points: 1(999, -610) 2(990, -596) 3(976, -589) 4(958, -596) 5(951, -609) 6(957, -626) 7(980, -632) 8(990, -626)
 - passes near: P56706 14 yd **inside reach** (seg 2); P56702 19 yd **inside reach** (seg 5); P56721 32 yd (seg 5)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56845 - Lava Surger
 
@@ -1149,7 +1151,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 285 yd, cycle: walks 12 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~73 s per lap; respawn 28 min; reach 28 yd
 - points: 1(800, -666) 2(779, -680) 3(760, -690) 4(754, -704) 5(759, -684) 6(781, -670) 7(792, -653) 8(781, -670) 9(759, -684) 10(754, -704) 11(760, -690) 12(779, -680) 13(800, -666) 14(807, -656)
 - passes near: P91281 28 yd **inside reach** (seg 12)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56846 - Lava Surger
 
@@ -1157,7 +1159,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 341 yd, back-and-forth along a 171 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~88 s per lap; respawn 28 min; reach 28 yd
 - points: 1(748, -725) 2(740, -763) 3(737, -810) 4(745, -851) 5(737, -810) 6(740, -763) 7(748, -725) 8(765, -686)
 - passes near: nothing within reach + 10 yd
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56847 - Lava Surger
 
@@ -1165,7 +1167,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 735 yd, cycle: walks 22 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~189 s per lap; respawn 28 min; reach 28 yd
 - points: 1(884, -804) 2(866, -780) 3(865, -765) 4(879, -761) 5(896, -764) 6(909, -789) 7(912, -813) 8(918, -848) 9(914, -876) 10(891, -905) 11(861, -921) 12(817, -921) 13(783, -911) 14(817, -921) 15(861, -921) 16(891, -905) 17(914, -876) 18(918, -848) 19(912, -813) 20(909, -789) 21(896, -764) 22(879, -761) 23(865, -765) 24(866, -780) 25(884, -804) 26(890, -825)
 - passes near: playbook:Ragnaros summonGossip.at 37 yd (seg 0)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56848 - Lava Surger
 
@@ -1173,7 +1175,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 639 yd, back-and-forth along a 320 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~164 s per lap; respawn 28 min; reach 28 yd
 - points: 1(708, -693) 2(708, -711) 3(686, -738) 4(682, -777) 5(665, -813) 6(677, -830) 7(679, -847) 8(696, -856) 9(697, -866) 10(711, -883) 11(715, -908) 12(735, -937) 13(715, -908) 14(711, -883) 15(697, -866) 16(696, -856) 17(679, -847) 18(677, -830) 19(665, -813) 20(682, -777) 21(686, -738) 22(708, -711) 23(708, -693) 24(690, -663)
 - passes near: P91265 5 yd **inside reach** (seg 10); P56781 6 yd **inside reach** (seg 8); P91277 8 yd **inside reach** (seg 4); P56735 8 yd **inside reach** (seg 6); playbook:Geddon lure.at 11 yd **inside reach** (seg 3); P56787 16 yd **inside reach** (seg 10); P91286 24 yd **inside reach** (seg 2); P56722 24 yd **inside reach** (seg 5); P91261 27 yd **inside reach** (seg 3)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56849 - Lava Surger
 
@@ -1181,7 +1183,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 357 yd, cycle: walks 18 yd straight from the last point back to the first; walks 3.9 yd/s, waits 0 s -> ~92 s per lap; respawn 28 min; reach 28 yd
 - points: 1(624, -1186) 2(628, -1172) 3(628, -1151) 4(627, -1132) 5(646, -1107) 6(668, -1066) 7(620, -1067) 8(613, -1100) 9(591, -1135) 10(579, -1174) 11(592, -1192) 12(608, -1194)
 - passes near: P91257 6 yd **inside reach** (seg 7); B-Sulfuron 6 yd **inside reach** (seg 9); P56729 9 yd **inside reach** (seg 4); P91272 10 yd **inside reach** (seg 3); P56785 18 yd **inside reach** (seg 5)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56850 - Lava Surger
 
@@ -1189,7 +1191,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 1074 yd, back-and-forth along a 537 yd line (way out and way back within 10 yd); walks 3.9 yd/s, waits 0 s -> ~276 s per lap; respawn 28 min; reach 28 yd
 - points: 1(736, -1212) 2(717, -1193) 3(693, -1187) 4(666, -1163) 5(702, -1137) 6(723, -1106) 7(757, -1130) 8(787, -1123) 9(792, -1152) 10(809, -1151) 11(820, -1144) 12(839, -1128) 13(856, -1122) 14(870, -1110) 15(883, -1091) 16(891, -1067) 17(891, -1050) 18(876, -1015) 19(865, -983) 20(876, -1015) 21(891, -1050) 22(891, -1067) 23(883, -1091) 24(870, -1110) 25(856, -1122) 26(839, -1128) 27(820, -1144) 28(809, -1151) 29(792, -1152) 30(787, -1123) 31(757, -1130) 32(723, -1106) 33(702, -1137) 34(666, -1163) 35(693, -1187) 36(717, -1193) 37(736, -1212) 38(759, -1229)
 - passes near: P56797 11 yd **inside reach** (seg 17); P91276 12 yd **inside reach** (seg 3); P56750 14 yd **inside reach** (seg 17); P91275 16 yd **inside reach** (seg 16); P56749 20 yd **inside reach** (seg 4); P56784 24 yd **inside reach** (seg 16)
-- registry tactics: `skip-unambushable-patrol`
+- registry tactics: `skip-unambushable-patrol`, `patrol-ambush-clear`, `patrol-walks-overlap`, `crowded-patrol-times-pull`, `corridor-skip-holds`, `timed-walker-goes-first`, `timed-wait-not-self`, `ambush-skip-holds`, `walker-first-tag`, `imp-room-plain-packs`, `imp-room-surger-handoff`
 
 #### R56605 - Lucifron (walks for B-Lucifron)
 
@@ -1197,7 +1199,7 @@ Lone patrols starting here: R56846, R56847 (see Patrols).
 - 271 yd, back-and-forth along a 136 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 0 s -> ~108 s per lap; respawn 7 d; reach 28 yd
 - points: 1(1032, -977) 2(1041, -981) 3(1048, -986) 4(1055, -991) 5(1059, -995) 6(1067, -999) 7(1074, -1001) 8(1083, -1005) 9(1090, -1007) 10(1098, -1011) 11(1104, -1014) 12(1110, -1016) 13(1115, -1017) 14(1120, -1018) 15(1120, -1016) 16(1118, -1013) 17(1113, -1010) 18(1105, -1007) 19(1097, -1004) 20(1089, -1001) 21(1085, -998) 22(1079, -995) 23(1072, -992) 24(1067, -989) 25(1062, -986) 26(1056, -983) 27(1052, -981) 28(1045, -977) 29(1038, -975) 30(1031, -972) 31(1023, -968) 32(1013, -964) 33(1007, -962) 34(1000, -958) 35(1005, -961) 36(1011, -965) 37(1016, -968) 38(1020, -970) 39(1023, -972)
 - passes near: P56629 1 yd **inside reach** (seg 28); P56650 5 yd **inside reach** (seg 7); P56634 6 yd **inside reach** (seg 33); P56644 12 yd **inside reach** (seg 16); P56639 12 yd **inside reach** (seg 24); playbook:Lucifron lure.at 13 yd **inside reach** (seg 32); B-Magmadar 25 yd **inside reach** (seg 13)
-- registry tactics: `patrol-backoff-whole-raid`, `backoff-away-from-walker`
+- registry tactics: `patrol-backoff-whole-raid`, `backoff-away-from-walker`, `lure-needs-pack-dead`, `lucifron-dispel`
 
 Entry template paths not walked (the spawn's movement_type is not 2): Shazzrah (12264, 8 points, movement_type 1).
 
@@ -1239,7 +1241,7 @@ Entry template paths not walked (the spawn's movement_type is not 2): Shazzrah (
 - **Majordomo summonAt** (758.1, -1176.7, -118.6) (area A-Majordomo): nearest idle -
 - **Ragnaros summonAt** (838.3, -831.5, -232.2) (area A-Ragnaros): nearest idle -
 - **Ragnaros summonGossip.at** (847.1, -816.2, -229.8) (area A-Ragnaros): nearest idle -; routes R56847 (R56847) 37 yd
-- **Ragnaros summonGossip.standAt** (815.0, -838.0, -229.0) (area A-Ragnaros): nearest idle -
+- **Ragnaros summonGossip.standAt** (809.0, -842.0, -229.0) (area A-Ragnaros): nearest idle -
 - **Lucifron lure.at** (1000.0, -945.0, -180.0) (area A-Lucifron): nearest idle P56634 22 yd **inside reach**, P56629 30 yd, B-Lucifron 34 yd, P56549 50 yd, P56594 56 yd; routes R56605 (B-Lucifron) 13 yd
 - **Lucifron lure.camp** (955.0, -928.0, -180.0) (area A-Lucifron): nearest idle P56594 30 yd, P56634 51 yd; routes R56842 (R56842) 31 yd
 
@@ -1280,7 +1282,8 @@ Entry template paths not walked (the spawn's movement_type is not 2): Shazzrah (
 
 ### Core hard-coded positions inside this raid (SuperUiContent)
 
-none
+- `game/SuperUiContent/SuiWorld/CRPG/SuiAutopilot.cpp:4715` (700.0, -745.0, -209.5): `float const fightX = s54e ? 700.0f : pilot.campX, fightY = s54e ? -745.0f : pilot.campY, fightZ = s54e ? -209.5f : pilot.campZ;`
+- `game/SuperUiContent/SuiWorld/CRPG/SuiAutopilot.cpp:6606` (690.0, -735.0): `float const sx = 690.0f, sy = -735.0f;`
 
 ### Gameobjects
 
@@ -1330,56 +1333,111 @@ none
 | `banish-pack-elementals` | 12076, 12100, 12099 | B-Garr, P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | warlocks banish a pack's banishable elementals at the pull; the immune ones die first | 2026-11-15 R3W3 MC: three wipes on Firewalker+Flameguard+Lava Elemental packs, no banish until a 5th elite joined; R3W5 Garr's Firesworn (12099): two warlocks dead at +7 s, banishes broke at +34 s, 4 loose |
 | `tank-holds-boss-at-camp` | 12056 | B-Geddon, R56655 | between pulses the boss's tank walks him back to the fight's camp (no drift) | 2026-11-16 R3W4 MC Geddon 20 %: Inferno steps walked him 90 yd south into a corner, one Inferno killed 4 tanks + 5 healers |
 | `patrol-backoff-whole-raid` | 12056, 12118 | B-Geddon, B-Lucifron, R56605, R56655 | a timed walker's back-off triggers on the nearest member, not only on the leader | 2026-11-16 R3W4 MC Geddon 98 %: back-off began at the leader's 51 yd, a rogue was 9 yd from him and he woke with a pack; R3W5 Lucifron (same back-off, 40/40) |
-| `skip-unambushable-patrol` | 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850 | a patroller with no clear ambush three times running is skipped for 15 min | 2026-11-16 R3W5 MC: a Lava Surger (56847) with 'no clear way to an ambush' was re-chosen 1786 times, the raid stood 35 min before Golemagg; R3W6: skipped, it walked into the Lava Elemental pack pulled next at +16 s (40/40) - a skipped one now times the pulls near its walk |
+| `skip-unambushable-patrol` | 12101, 11673 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a patroller with no clear ambush three times running is skipped for 15 min | 2026-11-16 R3W5 MC: a Lava Surger (56847) with 'no clear way to an ambush' was re-chosen 1786 times, the raid stood 35 min before Golemagg; R3W6: skipped, it walked into the Lava Elemental pack pulled next at +16 s (40/40) - a skipped one now times the pulls near its walk / widened 2026-11-20 R4W3 MC 11:50-12:20 to the Ancient Core Hound (11673): with patrol-ambush-clear it had no ambush and was re-chosen 1287 times in 30 min (stall) |
 | `garr-tanks-at-camp` | 12057, 12099 | B-Garr, R56609 | the tanks wait at the camp for this pack instead of walking out with the puller | 2026-11-16 R3W5 MC Garr 40/40 twice: the paladin tank walked out with the puller and six Firesworn killed him in 0.1 s at the pull |
 | `backoff-away-from-walker` | 12056, 12118 | B-Geddon, B-Lucifron, R56605, R56655 | the leader's back-off from a timed walker replaces its walk and heads away from him | 2026-11-16 R3W5 MC Lucifron 40/40: 'backing off' four times while the walk to his Core Hounds went on - 56 -> 26 yd, he and 5 hounds woke on the leader; R3W8 twice 38/40 + 40/40: the raid waited at a camp on his walk while he came at it (91 -> 67 -> 43 yd) |
 | `wide-idle-pack-reach` | 11666, 11667, 12076, 12100 | P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | a sleeping elite of these kinds is credited 34 yd of reach, not 28 | 2026-11-16 R3W4 MC Geddon 44 %: a mage's step after a Living Bomb stopped 29 yd from pack 56722-24 (28 yd credited); it aggroed, 40/40 |
+| `corridor-clear-of-packs` | **map-wide** | all | a corridor pull plan needs its pull spot and camp 20 yd clear of idle packs | 2026-11-19 R4W1 MC 16:50: a corridor plan for the Lava Surger R56843 walking through the imp room took a pull spot 1 yd and a route 1 yd from idle packs ('clear of other packs by 1 yd'); at the pull spot the Surger and imp packs P56584 + P56594 engaged together, 40/40 in 78 s |
+| `self-area-taunt` | **map-wide** | all | Challenging Shout (a self-centred area taunt) is cast on myself, for >= 2 loose mobs in 10 yd | 2026-11-19 R4W1 MC Garr 91 %: Challenging Shout was never cast from the taunt rung - 'not cast: ready 1 ... dist 3', telemetry 1161:gate 9-39 a fight: CanTryToCastSpell measured the enemy against the shout's 0 yd range; the paladin tank died at the pull holding the Firesworn (6th time: W8, W9, W10, W12, W16, R4W1) |
+| `patrol-ambush-clear` | 11673, 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a trash patrol's ambush point needs 35 yd from idle packs, or it is "no clear ambush" | 2026-11-20 R4W2 MC 01:16: the Ancient Core Hound R56855 (walks 9 yd past Garr) was ambushed at (706, -475), '26 yd from other packs' = 28 yd from Garr's centre, inside his 42 yd reach ring; Garr + 8 Firesworn joined at +7 s, 40/40. RAID_MAP: B-Garr 16 win / 27 wipe as the pulled target, R56855 joined 7 (6 wipes); Garr's pack joined R56855's fights 8 times |
+| `lure-needs-pack-dead` | 12118 | B-Lucifron, R56605 | Lucifron's lure counts every LIVING Core Hound within 40 yd of it, idle or not | 2026-11-20 R4W3 MC Lucifron att. 1 100 %: the playbook lure (1000, -945) ran with pack A (P56634) alive - RAID_MAP: the lure is 22 yd from it, inside its idle reach - and its five hounds joined at +0 s; the 25 yd clearance passed because the hounds were not idle at that moment (a hound pack fight beside the lure had just ended). Same cause as R3W15's 100 % wipe |
+| `patrol-walks-overlap` | 11673, 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a trash patrol's ambush counts other lone trash patrols where they stand, not along their walk | 2026-11-20 R4W4 MC 17:43-19:01: Garr's Ancient Core Hounds R56855 and R56857 walk crossing lines (6 yd apart at one end); each one's walk crowded the other's ambush below patrol-ambush-clear's 35 yd (20 / 25 yd), both were skipped and RoomTrash took them back for Garr - ~4400 re-choices in 78 min, the night ended at 3/10 (R4W3: a similar ACH loop, 30 min) |
+| `raid-wide-spawn-target` | 12265 |  | one multiplying spawn (Lava Spawn) is the whole raid's target until it dies | 2026-11-20 R4W4 MC 15:21 (P56777) + 15:44 (P56720): both Firelords dead, then the Lava Spawns ran away - 2933 focus switches onto Lava Spawns and 4 killed in one fight, 366 up; the 'oldest spawn' was chosen per bot over its own 45 yd, so the raid split its damage |
+| `floored-riser-stop-swing` | 11671 | P56629, P56634, P56639, P56644, P56650 | no white swing / landing cast on a Core Hound held at its floor while a kin stands above it | 2026-11-20 R4W5 MC 23:42 (P56634, 3rd failure on that pack): 187 s, 13 hound downs; the first went down at kin 28 24 24 16 - damage on hounds held at their floor came from tank white swings (Boomwarrior 6.9k, Shieldwall 6.0k, Ironwarden 4.5k) and Frostbolts/Shadow Bolts already in the air (2.7-6.0k each); floored-riser-no-damage only gates new casts |
+| `room-patrol-tag-to-camp` | 11673 | R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a patrol a boss waits for with no clear ambush: tagged where it walks clear, fought at the camp | 2026-11-21 R4W5 MC 01:19-01:40: Garr's Ancient Core Hound R56855 alone (R56857 dead) - best ambush point 26 yd from idle packs (patrol-ambush-clear needs 35), skipped by skip-unambushable-patrol, RoomTrash took it back for Garr: 414 re-choices in 20 min (R4W4: 78 min) |
+| `crowded-patrol-times-pull` | 12101, 11673 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a patrol just found with no clear ambush times the next pull whose pack its walk passes | 2026-11-21 R4W5 03:00 + 03:21 and R4W6 09:07: Lava pack P56729 pulled seconds after Lava Surger R56849 got no clear ambush (its walk passes 9 yd from the pack); the Surger joined at +7-13 s each time, 40/40, 23/40, 40/40 - the timing only applied to SKIPPED patrols (three no-ambush in a row) |
+| `lava-pack-pull-by-elemental` | 11666, 11667 | P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | a Firewalker/Flameguard/Lava Elemental pack is pulled by one of its Lava Elementals | 2026-11-21 P56750: R4W6 09:21 and R4W8 19:45 pulled by its Firewalker, 40/40 both; the R4W8 drill (20:14-20:38) 9 of 9 clear when the planner pulled a Lava Elemental, the one fail (10 dead) pulled by the Flameguard |
+| `lava-pack-camp-clear` | 11666, 11667, 12076, 12100 | P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | a camp closer than 55 yd to an idle Lava pack is crowded: that pack goes first | 2026-11-22 R4W9 23:39 (P91268 joined an ACH fight from a camp 34 yd off, 21 dead) and R4W10 05:13 (P56722 woke at +116 s, camp 46 yd off, 40/40): a sleeping Lava elite reaches 34 yd (wide-idle-pack-reach) and the raid spreads ~20 yd round its camp; the crowded test only asked 35 yd |
+| `corridor-skip-holds` | 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850 | a patrol skipped by corridor-clear-of-packs is not un-skipped as 'in the way': what it blocks waits with it | 2026-11-22 R4W11 10:38-10:59 (after Sulfuron, three runes and Majordomo left): Lava Surger R56845 had no corridor plan clear of packs, was skipped for 10 min and was un-skipped the next second as standing in the way of the other Surger - eleven rounds of 120 s, the night ended with Majordomo never pulled |
+| `giant-pack-before-firelord` | 11658, 11659 | P56700, P56702, P56704, P56706, P56708, P56710, P56712, P56714, P56716, P56718, P56747 | an idle Molten Giant/Destroyer pack within 20 yd of a Firelord/Annihilator pull goes first | 2026-11-22 R4W11 08:35 + R4W12 14:54, Gehennas' room: Firelord pulls next to P56708 (Molten Giant + Destroyer, 16-18 yd from Firelords 56788 / 91282) woke it at +4 s / +55 s - 40/40 both weeks, the long fight let ~150 Lava Spawns split. P56708 pulled as the target: 23 fights, 23 wins |
+| `boss-pass-skip-holds` | 11666, 11667, 12100 | P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | room trash whose walk passes the boss stays put off; another pack member / room pack is tried | 2026-11-22 R4W13 22:20-22:48 (Golemagg's room, Golemagg and Sulfuron left): Firewalker 56797 / Flameguard 56799 (P56797) were put off because the walk passed Golemagg at 27-31 yd, and RoomTrash un-skipped them the next second - 500+ picks, no pull, the night ended at 6/10. R4W12 pulled the same pack through its Lava Reaver 56798 from (855,-1012) |
+| `no-plan-no-walk-in` | 11668, 11665 | P56720, P56721, P56727, P56733, P56734, P56735, P56736, P56749, P56777, P56778, P56779, P56784, P56785, P56786, P56787, P56788, P56800, P56801, P91272, P91273, P91274, P91275, P91276, P91280, P91281, P91282, P91284, P91285, P91293 | a Firelord/Annihilator with no pull plan is not walked at: hold at the clear spot, then skip once | 2026-11-23 R4W14 23:35-23:38 P56786: corridor plan for Firelord 56796 refused 13 times while the leader walked from (1130,-525) to (1176,-595); aggroed at 25 yd (unplanned), camp 12 yd off Lava Surger R56839's walk, Surger +14 s, ACH R56854 +34 s, 40/40. Same cause as R4W6 05:57 on P56786 (no plan, walked in, 40/40); R4W14 00:43 P56721 unplanned too |
+| `timed-walker-goes-first` | 12101, 11673 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a patrol the walk has backed off from for 120 s becomes the next pull itself | 2026-11-23 R4W15 04:50-05:00 imp room: 'Lava Surger comes near (42-57 yd) on the walk to Flame Imp - backing off' 594 times in 10 min, no pull; it ended when the Surger was taken first (05:06, 27 s, 0 dead) |
+| `timed-wait-not-self` | 12101, 11673 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a pull is never 'timed' around the target itself (wait for X to walk away from X) | 2026-11-23 R4W15 05:00-05:06 imp room: the Surger 56841 became the target while the imp pull was still timed around it - 'waiting for Lava Surger to walk away from Lava Surger (pack 0 ...)' until the 300 s cap; R3W15 had the same self-timing in the back-off |
+| `no-plan-skip-holds` | 11668, 11665 | P56720, P56721, P56727, P56733, P56734, P56735, P56736, P56749, P56777, P56778, P56779, P56784, P56785, P56786, P56787, P56788, P56800, P56801, P91272, P91273, P91274, P91275, P91276, P91280, P91281, P91282, P91284, P91285, P91293 | a Firelord/Annihilator skipped for having no plan stays skipped; what it stands in front of waits with it | 2026-11-23 R4W17 MC 14:32 P56721: Firelord 91283 held 60 s with no plan and was skipped for 10 min, and the next second 'Firelord stands in the way of Molten Giant - it goes first' made it the target again; pulled unplanned at 14:32:58, 39/40, Firelord 79 %, Annihilator 7 %, the raid on Lava Spawns. Same class as corridor-skip-holds (R4W11) |
+| `ambush-skip-holds` | 12101, 11673 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a patrol skipped for having no ambush stays skipped; a pull whose walk passes it waits with it | 2026-11-23 R4W18 MC 18:04-18:07 corridor: Lava Surger 56839 skipped 15 min at 18:04:13 (no ambush three times running) was un-skipped 52 s later by 'Lava Surger stands 28 yd from the walk to Molten Destroyer - it goes first'; it woke on the way in at (1155,-588), five Firelords/Annihilators and Ancient Core Hound R56854 joined at +27-44 s, 40/40 in 106 s |
+| `route-runner` | **map-wide** | all | the raid runs its fixed route (sui-raid-route.json) and live pull orders, no reactive planning | 2026-11-23 owner: the bots must raid like people - a fixed weekly route, a raid leader calling pulls. R4W17 MC took 223 min to Ragnaros: 73 min in combat, ~150 min between fights (planner waits, rests, walks) |
+| `human-rest` | **map-wide** | all | on a route the raid rests like people do: healers' mana and real wounds, not every bar full | 2026-11-23 R4W17 MC: the raid rested after every pull until all 40 had 80 % health and 70 % mana (~37 min a night); on a route it rests only for healers under 45 % mana, tanks under 80 % health or anyone under 50 % |
+| `no-hold-by-boss-room` | 11673 | R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | a big lone creature is not held where it aggroed within 60 yd of an idle boss's pack | 2026-11-24 R4W21 09:30 Garr att. 1: an Ancient Core Hound tagged on its walk was held where it aggroed at (736,-509), ~47 yd from Garr's centre (outside the 45 yd idle check; he loops 25 yd) - Garr and 8 Firesworn joined at +3 s, 40/40 |
+| `rebounder-allowlist` | **map-wide** | all | in these raids only Core Ragers count as healing themselves whole; nothing new is learned | 2026-11-25 R4W25 01:41: the learned rebounder list held Firelord 11668, Lava Annihilator 11665, Flame Imp 11669, Firesworn 12099, Majordomo 12018, Ragnaros 11502, Onyxian Warder 12129 and others - the kill order skipped them all; mages and warlocks focused Lava Spawns 28-34 times each and the Firelords never (572k damage into spawns vs 74k into the pair, 4 pair wipes in 4 nights) |
+| `hound-camp-off-boss` | 11673 | R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | an Ancient Core Hound is brought back to a camp at least 85 yd from an idle boss | 2026-11-25 R4W26 07:25 and R4W22 13:45, Garr att. 1 both times: his room hound 56855 was tagged and brought back to a camp about 60 yd from Garr (750,-502)/(753,-530) - he loops 25 yd about his spot; Garr and 8 Firesworn joined at +17/+20 s, 40/40 |
+| `hunter-dead-zone-range` | **map-wide** | all | a hunter whose target is held by someone else steps out of the dead zone before it melees | 2026-11-25 damage bench: on Ragnaros (R4W28 19:04, att. at 40 %) the three hunters cast only Raptor Strike, Wing Clip and Mongoose Bite - 145-155 dps - his combat reach put them inside the 8 yd dead zone and the 4 Hz melee rung always fired before the 1 Hz range opener; on the bench dummy the same |
+| `raid-life-tap` | **map-wide** | all | a warlock with a healer near taps at 30 % mana down to half health | 2026-11-25 damage bench: on Ragnaros the four warlocks were out of mana 24-38 % of their time alive with 1-3 Life Taps a fight (rule: under 12 % mana AND over 70 % health - nobody is over 70 % there) |
+| `ragnaros-ranged-out-of-reach` | 11502 | B-Ragnaros | ranged and healers stand outside his melee reach (+3 yd): spells measure from his 20 yd reach | 2026-11-26 R4W29 Ragnaros att. 3-5 (build 1ae03a9c): after each Wrath threat reset he swapped onto mages and healers (att. 5: Doctormaster, Souldragon, Gankreaper, Nerret x3) and Elemental Fire (2.2-2.6k on every swing) killed ranged - the ranged keep was 14 yd from his 1 yd body, his melee reach is 22.8 yd from his centre |
+| `ragnaros-tank-healers` | 11502 | B-Ragnaros | three healers in five lean on the tanks, and every healer takes a tank under 65 % | 2026-11-26 R4W29 Ragnaros att. 3-5: the main tank died after 15-20 s every pull (melee ~800 + Elemental Fire 2.2-2.6k + 600 ticks a swing on 7.7k health), healed 0 / 6.5k in his last 8 s; only 3 of 9 healers were tank healers (guid % 5 < 2), the rest came at 40 % - two seconds from dead |
+| `ragnaros-ranged-band` | 11502 | B-Ragnaros | ranged spread and clear within their spell range from his reach (28 yd), not 33 yd from his body | 2026-11-26 R4W29 Ragnaros att. 6-8 (build 2b0d36a7): with the ranged out of his reach their spread/clear spots were still capped 33 yd from his 1 yd body and 35-38 yd from the leader - an 8 yd band from 26 to 34 yd of his centre; Intense Heat (20 yd) was the top source, 180-215k a pull, att. 8 killed five in one burst at 161 s |
+| `sons-of-flame-race` | 12143 |  | Ragnaros' Sons are a damage race: no threat holds, melee swing through their 50-damage Lava Shield | 2026-11-26 R4W29 Ragnaros att. 12-13 (kill order on the Sons): 27 alive at the submerge, one of eight Sons died in 40 s - damage dealers held at the holder's threat on fresh Sons (0 vs 0, the holder a rogue or a caster) and rogues under 75 % waited out Lava Shield 21857, a permanent 50-damage reflect; the Sons killed 23 |
+| `sons-of-flame-pickup` | 12143 |  | tanks claim the nearest Son at the spawn and hold it; casters keep clear of tanked Sons; tanks healed first | 2026-11-26 R4W29 Ragnaros, 12 pulls of the deaths round (judge ruling 2): in the submerge the Sons spent 2075 s on non-tanks, 210 s on tanks; Son melee made 212 of ~310 phase kills; 0 of 12 pulls reached the emerge |
+| `sons-of-flame-banish` | 12143 |  | warlocks keep one Son each banished (never the kill target, never the last free one) | 2026-11-26 R4W29 Ragnaros (judge ruling 2): the banish-spare-elite cap ((tanks+1)/2, skips under 80 % or 3+ hitters) banished a Son twice in a log; every Son dead or banished ends the submerge (boss_ragnaros.cpp Allbanished) |
+| `ragnaros-healer-mana` | 11502 | B-Ragnaros | healers drink a mana potion / rune once a whole potion's mana is missing, not at 25 % | 2026-11-26 R4W29 Ragnaros deaths round (judge ruling 1 step 3): healers under 10 % mana for 30-60 % of their alive time; drinking at 25 % left the second potion on cooldown at the 180 s submerge |
+| `raid-prep-sets` | **map-wide** | all | the autopilot sells junk, puts on a boss's wearSet and groups the tanks with the tank paladin | 2026-11-26 R4W29 Ragnaros (judge rulings 3/5): the FR kit, the tank sets, the aura groups and the bag room were GM setup between pulls; a night must need no GM commands |
+| `rune-needs-quintessence` | **map-wide** | all | a Molten Core rune is doused only by a member casting Aqual/Eternal Quintessence on it | 2026-11-27 rerun 5 (judge ruling 11): the autopilot doused the runes with GameObject::Use(me), skipping the Aqual Quintessence a player needs (Hydraxian Honored + Hands of the Enemy) - Majordomo at Neutral, which no 2006 guild could summon |
+| `geddon-far-lure` | 12056 | B-Geddon, R56655 | Baron Geddon: lured at the far end of his walk, camp > 75 yd off it and > 100 yd from P91261 | 2026-11-27 R5W1 Geddon att. 1-3 + R5W0 att. 1 (judge ruling 27): P91261 sits inside Baron Geddon's loop, 9 yd off his walk - every pull of it on the walk brought him at +0-12 s, 40/40 |
+| `p91261-kite` | 11666, 11667, 12076 | P56722, P56729, P56750, P56781, P56792, P56797, P91257, P91261, P91265, P91268, P91277, P91286, P91290 | Lava pack P91261 (inside Geddon's loop): pulled alone in his lap window, kited to a far camp | 2026-11-27 judge ruling 28: ruling 27's far lure had no legal camp (a ledge ringed by lower ground and packs); R5W0 att. 2 killed P91261 550 yd from his walk, then P91277, then Geddon alone (12 dead) - the pack is pulled out of his patrol |
+| `geddon-drag` | 12056 | B-Geddon, R56655 | Baron Geddon: the tank drags him 109 yd north to a camp > 100 yd from P91261, healers walk out | 2026-11-27 judge ruling 32: the old lure is 43 yd from P91261 and his fights there pulled it (36 of 68); the pickup moves to (690,-810) and his tank walks him 109 yd north to (720,-712), > 100 yd from the pack |
+| `magmadar-fire-front` | 11982 | B-Magmadar | Magmadar: a fire escape never ends inside his front cone | 2026-11-27 R5W1 Magmadar att. 1-3 (judge ruling 33): 29-38 fire -> front -> fire bounces in the first 120 s (week-0 kill 18); 14 dead to fire, 5 healers, before any tank fell |
+| `lava-spawn-spread` | 11668, 12265 | P56720, P56721, P56727, P56733, P56734, P56735, P56736, P56749, P56777, P56778, P56779, P56784, P56785, P56786, P56787, P56788, P56800, P56801, P91272, P91273, P91274, P91275, P91276, P91280, P91281, P91282, P91284, P91285, P91293 | Firelord packs: at most 3 damage dealers per Lava Spawn, the rest on a Firelord; no far chase | judge ruling 76 fix 2 (R5W3/W4 s43 Lava Spawn runaways, +317 / +100): at most 3 damage dealers per spawn, the rest on a Firelord |
+| `garr-adds-first` | 12057, 12099 | B-Garr, R56609 | Garr: no damage on him while a Firesworn lives; the banished come out one at a time | 2026-11-27 R5W0 Garr att. 2 (judge ruling 18): Garr 100 -> 8 % while 2 Firesworn stayed banished past 300 s; Massive Eruption at 6:00 (boss_garr.cpp) killed 24 through them |
+| `ragnaros-melee-threat` | 11502 | B-Ragnaros | whoever stands in his melee reach keeps under the tank's threat; ranged out of reach never holds | 2026-11-25 R4W28 18:39 Ragnaros att. 1 44 %: 45 target swaps, 24 by threat, on a tank 59 % of the fight (every attempt in the history: 15-31 threat turns). His script resets threat with each Wrath of Ragnaros (25-30 s) and takes the top threat in melee reach - a healer at 15 s, melee damage dealers after every knockback |
+| `walker-first-tag` | 11673, 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850, R56851, R56852, R56853, R56854, R56855, R56856, R56857, R56858, R56859, R56860, R56861, R56862, R56863, R56864, R56865 | MC walkers: one that blocks routed steps twice is the next pull, tagged at the clearest point of its walk | 2026-11-28 judge ruling 100 (A): R5W5 MC make-up, 1 fight in 26 min - s11/s13/s14/s17 skipped under ruling 75 (a hound or Surger whose loop crosses the pack never projected clear, 12 WAITs), s12/s15/s16/s18 deferred by the 150 s walker hold; a hound walks through the Giants 56716/56717 |
+| `computed-route-spot` | **map-wide** | all | MC: a routed step with no data spot gets a computed pull spot on the camp line, never the pack itself | 2026-11-28 judge rulings 104 (c) / 105 (3): R5W5 s17 imp pack 20:52:59 - a no-spot routed step pulls from the pack's own position; the leader tagged at 4 yd with no shot, Surger 56841 joined, 2 dead (Onyxia keeps her own pull) |
+| `walk-out-reach` | **map-wide** | all | the walk out to a pull never crosses the hybrid bar (target reach+1, linked mates reach, unlinked reach+7) | 2026-11-28 judge rulings 101/105/106: R5W5 20:41:15 s13 Firelord 91293 and 17:11:23 s43 Firelord 56734 - the leader walked onto the target with no sight, 'aggroed at 0 yd', no shot; off in sui-tactics-off.txt = fallback (d) |
+| `riser-burst-coverage` | 11671 | P56629, P56634, P56639, P56644, P56650 | the burst: a floored hound nobody is on gets the 2-3 nearest bots with sight (ranged walk to sight) | 2026-11-28 judge ruling 118 (R5W6 night 2, P56629 fight 3, 23:15:33): in burst window 1 hound 56632 lay at 7-8 % 45-73 yd off, out of sight of most bots, with nobody on it while 13+ bots stayed on 56633 (riser-burst-focus: stay on your own low one); the window failed |
+| `lucifron-dispel` | 12118 | B-Lucifron, R56605 | Lucifron: Impending Doom first (soonest tick), one dispeller per copy, top-up, curse off healers | 2026-11-28 judge ruling 64 (B-Lucifron, R5W3 att. 1): 142 Dispel Magic + 48 Cleanse + 155 Remove Lesser Curse against ~12 Impending Doom deaths (mostly rogues and warlocks) - throughput and priority, not absence |
+| `walk-clear-of-packs` | **map-wide** | all | MC: every leader walk between steps keeps reach + 7 from every idle non-target pack: re-route, else pull it next, else restore | 2026-11-29 judge ruling 129 (1): W6 MC fight 8 (02:14:07-14) the leader walked from (1172,-607) to s10's camp (1127,-720) through Firelord 91256 + Annihilator 56800 (s8/s9's deferred pack, hound 56851 had no tag point) and woke them at 0 yd - +283 Lava Spawns, 40/40 |
+| `firelord-camp-hold` | 11668, 11665, 12265 | P56720, P56721, P56727, P56733, P56734, P56735, P56736, P56749, P56777, P56778, P56779, P56784, P56785, P56786, P56787, P56788, P56800, P56801, P91272, P91273, P91274, P91275, P91276, P91280, P91281, P91282, P91284, P91285, P91293 | MC Firelord area (ruling 151): tanks hold their mobs within 15 yd of the camp, melee no chase past it, ranged within 30 yd | 2026-11-29 judge ruling 151 (ii): R5W6 MC fights 4-5 (07:34 / 07:42) in the Firelord area (Firelords 91256 91280 56800 56728, Annihilators 56786 56796 91273 56720, their Lava Spawns) - a 30 yd drift woke three Firelords, fight 5 drifted 140 yd south into Surger 56839 (spawn list in SuiAutopilot.cpp FirelordAreaUnit) |
+| `imp-room-plain-packs` | 11669, 12101 | P56549, P56574, P56584, P56594, R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850 | MC imp room (ruling 156): Surgers 56841-56843 and the room's imps as plain packs - no walker timing for them | 2026-11-29 judge ruling 156 (restoration to W3/W4): W7 n2 09:13-09:17 all three imp-room Surgers had NO TAG POINT (clearance -9.6/-0.0/-1.2 yd) and the imp steps s17/s20 waited on their projection; the room stayed up until the raid camped beside it (fight 2, 61 s, won). W3/W4 pulled the room as packs |
+| `walk-deferred-packs` | **map-wide** | all | MC routes (ruling 155 (1) / 148): walks + camp checked against deferred/skipped steps' live packs only | 2026-11-29 judge ruling 155 (1) (ruling 148's narrowed walk check): W7 MC n2 fight 10 (08:57:44-08:58:57, 35/40) - the imp room's steps s16-s21 were all deferred or skipped, s22's pull walked back from (989,-964) past s21's imps at ~10 yd and the fight woke 26 imps + 2 Surgers |
+| `imp-room-surger-handoff` | 12101 | R56839, R56840, R56841, R56842, R56843, R56844, R56845, R56846, R56847, R56848, R56849, R56850 | MC imp room (ruling 155 (2)): a Surger step beside a pack goes to the ambush at once, not the 150 s hold | 2026-11-29 judge ruling 155 (2): W7 MC n2 08:44-08:51 the imp room's Surger steps s16/s18/s19 each held 150 s beside the imps ('the walker never came clear') and were deferred - no ambush ever ran; the room stayed up behind the route |
+| `spawn-youngest-first` | 12265 |  | MC Lava Spawns (ruling 153 A): the raid's spawn = the youngest (10 s to its Split); no 3-dealer cap under 10 s; ranged may chase | 2026-11-29 judge ruling 153 (A): W7 MC n1 fight 3 (08:01:35-08:05:57, 40/40) 260 Lava Spawns joined and 2 died - a spawn Splits at 10 s (EventAI 1226502) and despawns, ~15.3k HP needs ~1.5k dps from birth; the 3-dealer cap (~0.9k) and the oldest-first raid target (107 target changes) lost every spawn's damage |
+| `spawn-clump-aoe` | 11668, 12265 | P56720, P56721, P56727, P56733, P56734, P56735, P56736, P56749, P56777, P56778, P56779, P56784, P56785, P56786, P56787, P56788, P56800, P56801, P91272, P91273, P91274, P91275, P91276, P91280, P91281, P91282, P91284, P91285, P91293 | MC Lava Spawns (rulings 149/153 B): 4+ within 10 yd for 5 s -> mages/shamans/druids/hunters hit the clump (no fire) | 2026-11-29 judge rulings 149 (2) / 153 (B): W7 MC fight 4 clumps of 10 for 11 s, fight 3 clumps of 11, dealers per spawn 0 - the area spells never went out on them (Lava Spawns are fire-immune, school mask 4) |
+| `spawn-not-spare-elite` | 12265 |  | MC Lava Spawns (ruling 153 C): not counted as elites by the warlock/mage spare-elite CC | 2026-11-29 judge ruling 153 (C): W7 MC n1 fight 3 four warlocks kept Lava Annihilator 56728 banished from 08:02:16 to the wipe (7 Banishes, '12-15 elites on the raid, 6 tanks' - the Lava Spawns counted) - it ended at 90 % |
 
 ### Creature kinds
 
 | entry | name | rank | spawns | respawn | aggro / help | reach | speed walk/run | learned | EventAI |
 |---|---|---|---|---|---|---|---|---|---|
-| 11502 | Ragnaros | 3 | 0 | - | 20.0 / 5.0 | 28 | 1.0/1.14286 | rebounder, pulse 25 yd, burst rhythm 26.2 s | - |
-| 11658 | Molten Giant | 1 | 13 | 6 h | 20.0 / 5.0 | 28 | 0.777776/1.71429 | pulse 10 yd, burst rhythm 19.7 s | Molten Giant - Cast Knock Away (Ustaag) |
-| 11659 | Molten Destroyer | 1 | 9 | 6 h | 20.0 / 5.0 | 28 | 0.777776/1.71429 | pulse 13 yd, burst rhythm 12.3 s | Molten Destroyer - Cast Knockdown |
+| 11502 | Ragnaros | 3 | 0 | - | 20.0 / 5.0 | 28 | 1.0/1.14286 | pulse 25 yd, burst rhythm 26.2 s | - |
+| 11658 | Molten Giant | 1 | 13 | 6 h | 20.0 / 5.0 | 28 | 0.777776/1.71429 | pulse 10 yd, burst rhythm 11.0 s | Molten Giant - Cast Knock Away (Ustaag) |
+| 11659 | Molten Destroyer | 1 | 9 | 6 h | 20.0 / 5.0 | 28 | 0.777776/1.71429 | pulse 13 yd, burst rhythm 12.2 s | Molten Destroyer - Cast Knockdown |
 | 11661 | Flamewaker | 1 | 2 | 2 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
-| 11662 | Flamewaker Priest | 1 | 4 | 2 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | rebounder | - |
-| 11665 | Lava Annihilator|Firelord | 1 | 18 | 3 h | 20.0 / 5.0 | 28 | 1.55556/2.28571 | rebounder | - |
+| 11662 | Flamewaker Priest | 1 | 4 | 2 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
+| 11665 | Lava Annihilator|Firelord | 1 | 18 | 3 h | 20.0 / 5.0 | 28 | 1.55556/2.28571 | - | - |
 | 11666 | Firewalker | 1 | 13 | 2 h | 20.0 / 5.0 | 34 | 1.0/1.71429 | - | Firewalker - Cast Fireblossom + stop attack (Ustaag); Firewalker - Attack si pas debuff (Ustaag) |
-| 11667 | Flameguard | 1 | 13 | 2 h | 20.0 / 5.0 | 34 | 1.0/1.71429 | pulse 10 yd, cone 20 yd, burst rhythm 16.9 s | Flameguard - Cast FireShield (Ustaag); Flameguard - Remove FireShield on Death (Ustaag) |
+| 11667 | Flameguard | 1 | 13 | 2 h | 20.0 / 5.0 | 34 | 1.0/1.71429 | pulse 10 yd, cone 20 yd, burst rhythm 36.2 s | Flameguard - Cast FireShield (Ustaag); Flameguard - Remove FireShield on Death (Ustaag) |
 | 11668 | Firelord|Lava Annihilator | 1 | 18 | 2 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | Firelord - Cast Soul Burn; Firelord - Cast Summon Lava Spawn |
-| 11669 | Flame Imp | 1 | 50 | 5 min | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 10 yd, burst rhythm 17.0 s | - |
+| 11669 | Flame Imp | 1 | 50 | 5 min | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 10 yd, burst rhythm 14.1 s | - |
 | 11671 | Core Hound | 1 | 25 | 1 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | riser | - |
 | 11672 | Core Rager | 1 | 2 | 2 h | 20.0 / 5.0 | 28 | 1.0/2.28571 | rebounder | - |
 | 11673 | Ancient Core Hound | 1 | 15 | 18 min | 20.0 / 5.0 | 28 | 1.2/1.71429 | cone 20 yd | - |
 | 11982 | Magmadar | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/2.28571 | cone 35 yd | Magmadar - Set Instance Data to Not Started on Evade; Magmadar - Set Instance Data to In Progress on Aggro; Magmadar - Set Instance Data to Done on Death; Magmadar - Remove Conflagration on Spell Hit |
 | 11988 | Golemagg the Incinerator | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 0.777776/2.28571 | pulse 18 yd, burst rhythm 5.0 s | - |
-| 12018 | Majordomo Executus | 3 | 0 | - | 20.0 / 5.0 | 28 | 1.0/1.71429 | rebounder | - |
-| 12056 | Baron Geddon | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/2.28571 always runs | pulse 20 yd, burst rhythm 27.9 s | - |
+| 12018 | Majordomo Executus | 3 | 0 | - | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
+| 12056 | Baron Geddon | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/2.28571 always runs | pulse 20 yd, burst rhythm 22.4 s | - |
 | 12057 | Garr | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.55556/1.71429 | - | - |
 | 12076 | Lava Elemental | 1 | 14 | 2 h | 20.0 / 5.0 | 34 | 1.55556/1.71429 | cone 20 yd | - |
-| 12098 | Sulfuron Harbinger | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 10 yd, burst rhythm 17.4 s | - |
-| 12099 | Firesworn | 1 | 8 | 7 d | 20.0 / 5.0 | 28 | 1.55556/1.71429 | rebounder, death burst 15 yd | - |
+| 12098 | Sulfuron Harbinger | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 10 yd, burst rhythm 26.1 s | - |
+| 12099 | Firesworn | 1 | 8 | 7 d | 20.0 / 5.0 | 28 | 1.55556/1.71429 | death burst 15 yd | - |
 | 12100 | Lava Reaver | 1 | 6 | 2 h | 20.0 / 5.0 | 34 | 1.55556/1.71429 | - | Lava Reaver - Cast Strike; Lava Reaver - Cast Cleave |
 | 12101 | Lava Surger | 1 | 12 | 28 min | 20.0 / 5.0 | 28 | 1.55556/2.28571 | - | Lava Surger - Cast Afflux (Ustaag) |
 | 12118 | Lucifron | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
 | 12119 | Flamewaker Protector | 1 | 2 | 2 h | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | Flamewaker Protector - Zone combat pulse |
 | 12259 | Gehennas | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
-| 12264 | Shazzrah | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 30 yd, burst rhythm 5.5 s | - |
+| 12264 | Shazzrah | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | pulse 30 yd, burst rhythm 4.7 s | - |
 
 ## Onyxia's Lair (map 249)
 
 ![Onyxia's Lair](raid-map/onyxia.svg)
 
-6 spawns -> 1 bosses (0 scripted), 1 packs (1 elite), 4 routes (4 lone patrols), 0 wanderers; 0 playbook spots, 12 registry rows, 17 script positions, 1 Core hard-coded positions.
+6 spawns -> 1 bosses (0 scripted), 1 packs (1 elite), 4 routes (4 lone patrols), 0 wanderers; 0 playbook spots, 45 registry rows, 17 script positions, 20 Core hard-coded positions.
 
-Fight records: 285 on this map (win 202, wipe 83), 285 attached to objects, 0 with no mappable foe, 0 foe rows dropped for an entry mismatch.
+Fight records: 860 on this map (win 690, wipe 170), 860 attached to objects, 0 with no mappable foe, 0 foe rows dropped for an entry mismatch.
 
 ### Hazard facts
 
 **Who joined whose fights (fight records)** (1)
 
-- fight records: P52053 (Onyxian Warder) joined 16 of 40 fights on R52048 (Onyxian Warder); 0 of those were wipes, 13 times it struck first (unprovoked)
+- fight records: P52053 (Onyxian Warder) joined 44 of 135 fights on R52048 (Onyxian Warder); 0 of those were wipes, 34 times it struck first (unprovoked)
 
 **Elites that respawn in under 2 h** (5)
 
@@ -1409,9 +1467,9 @@ Lone patrols starting here: R52049, R52050 (see Patrols).
 - **boss**, Onyxia; centre (-4.9, -217.2, -86.7), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 47572
 - entries 10184; respawn 7 d
 - DB link: none (single spawn)
-- registry tactics: `no-bubble-under-boss`, `airborne-melee-spread`, `heal-walk-avoids-arcs`, `no-turn-after-landing`, `wall-away-from-raid`, `save-taunt-for-landing`, `tanks-stage-for-landing`, `onyxia-threat-discipline`
+- registry tactics: `no-bubble-under-boss`, `airborne-melee-spread`, `heal-walk-avoids-arcs`, `no-turn-after-landing`, `wall-away-from-raid`, `save-taunt-for-landing`, `tanks-stage-for-landing`, `onyxia-threat-discipline`, `deep-breath-escape`, `whelp-posts-at-spawns`, `landing-head-spot`, `flanks-off-head-direction`, `landing-descent-hold`, `pair-meets-her`, `whelp-spawn-keep-out`, `healer-lane-clear`, `onyxia-main-tank`, `onyxia-landing-taunt`, `one-taunter-per-target`, `onyxia-healer-spots`, `whelp-group-guards`, `challenging-shout-for-p2`, `onyxia-p1-drag`, `onyxia-p3-in-place`, `onyxia-p3-threat-delay`, `onyxia-p3-pair-from-liftoff`, `onyxia-guard-spot-first`, `onyxia-breath-pre-move`
 - learned: Onyxia: cone 45 yd
-- fights: 101 fights as the pulled target (18 win / 83 wipe), 3395 member deaths; last 7 d: 101 (18/83); last 2026-11-18 18:43:16 wipe; summoned/unmapped foes Onyxian Whelp x9835, Cat x75, Imp x64
+- fights: 229 fights as the pulled target (59 win / 170 wipe), 6830 member deaths; last 7 d: 36 (19/17); last 2026-11-30 04:45:01 win; joined by R52050 x1 (1 wipe, 0 unprovoked); summoned/unmapped foes Onyxian Whelp x20924, Cat x131, Imp x114
 
 #### P52053 - Onyxian Warder
 
@@ -1419,8 +1477,9 @@ Lone patrols starting here: R52049, R52050 (see Patrols).
 - entries 12129; respawn 20 min
 - DB link: none (single spawn)
 - patrols passing: R52048 35 yd
-- learned: Onyxian Warder: pulse 20 yd, burst rhythm 16.3 s
-- fights: 24 fights as the pulled target (24 win / 0 wipe), 0 member deaths; last 7 d: 24 (24/0); last 2026-11-18 18:38:26 win; joined other fights 16 times (13 unprovoked): R52048 x16
+- registry tactics: `challenging-shout-for-p2`
+- learned: Onyxian Warder: pulse 20 yd, burst rhythm 18.6 s
+- fights: 91 fights as the pulled target (91 win / 0 wipe), 0 member deaths; last 7 d: 22 (22/0); last 2026-11-30 04:22:42 win; joined other fights 44 times (34 unprovoked): R52048 x44
 
 Lone patrols starting here: R52048, R52052 (see Patrols).
 
@@ -1432,6 +1491,7 @@ Lone patrols starting here: R52048, R52052 (see Patrols).
 - 98 yd, back-and-forth along a 49 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~44 s per lap; respawn 1.8 h; reach 28 yd
 - points: 1(-164, -205) 2(-155, -212) 3(-142, -213) 4(-155, -212) 5(-164, -204) 6(-167, -191) 7(-169, -181) 8(-167, -190)
 - passes near: P52053 35 yd (seg 4)
+- registry tactics: `challenging-shout-for-p2`
 
 #### R52049 - Onyxian Warder
 
@@ -1439,6 +1499,7 @@ Lone patrols starting here: R52048, R52052 (see Patrols).
 - 110 yd, back-and-forth along a 55 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~50 s per lap; respawn 1.8 h; reach 28 yd
 - points: 1(-52, -98) 2(-75, -98) 3(-86, -100) 4(-97, -109) 5(-102, -113) 6(-97, -109) 7(-86, -100) 8(-75, -98)
 - passes near: nothing within reach + 10 yd
+- registry tactics: `challenging-shout-for-p2`
 
 #### R52050 - Onyxian Warder
 
@@ -1446,6 +1507,7 @@ Lone patrols starting here: R52048, R52052 (see Patrols).
 - 80 yd, back-and-forth along a 40 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~36 s per lap; respawn 20 min; reach 28 yd
 - points: 1(52, -105) 2(52, -97) 3(50, -90) 4(46, -77) 5(51, -90) 6(53, -98) 7(52, -106) 8(46, -115)
 - passes near: nothing within reach + 10 yd
+- registry tactics: `challenging-shout-for-p2`
 
 #### R52052 - Onyxian Warder
 
@@ -1453,6 +1515,7 @@ Lone patrols starting here: R52048, R52052 (see Patrols).
 - 159 yd, back-and-forth along a 79 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~72 s per lap; respawn 20 min; reach 28 yd
 - points: 1(-136, -142) 2(-150, -151) 3(-160, -158) 4(-164, -163) 5(-170, -174) 6(-164, -163) 7(-160, -158) 8(-149, -151) 9(-136, -142) 10(-126, -134) 11(-113, -122) 12(-126, -134)
 - passes near: nothing within reach + 10 yd
+- registry tactics: `challenging-shout-for-p2`
 
 ### Wanderers (movement_type 1)
 
@@ -1499,7 +1562,26 @@ Named constants: ONYXIA_AGGRO_RANGE = 58 (boss_onyxia.cpp:84), ONYXIA_NORMAL_SPE
 
 ### Core hard-coded positions inside this raid (SuperUiContent)
 
-- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:4698` (-8.9, -212.8, -87.5): `float const lx = -8.860f, ly = -212.752f, lz = -87.482f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:3993` (-21.8, -216.7, 135.0): `float const kOnyW4X = -21.8f, kOnyW4Y = -216.7f, kOnyW4Deg = 135.0f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5255` (-30.1, -254.5, -30.8): `static float const kOnyWhelpSpawn[2][2] = { { -30.127f, -254.463f }, { -30.817f, -177.106f } };`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5397` (10.2, -247.9, -31.5): `{ 10.2191f, -247.912f, 18617 }, { -31.4963f, -250.123f, 18576 }, { -63.5156f, -240.096f, 18564 },`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5398` (-65.8, -213.8, -58.3): `{ -65.8444f, -213.809f, 18351 }, { -58.2509f, -189.020f, 18596 }, { -33.5561f, -182.682f, 18609 },`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5399` (6.9, -180.2, 22.9): `{ 6.8951f, -180.246f, 18584 }, { 22.8763f, -217.152f, 17086 } };`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5594` (-8.9, -212.8): `float const cx = -8.860f - p[0], cy = -212.752f - p[1], cn = std::sqrt(cx * cx + cy * cy);`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:5611` (-8.9, -212.8, -85.5): `me->GetMap()->isInLineOfSight(x, y, z + 2.0f, -8.860f, -212.752f, -85.5f))`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6429` (-8.9, -212.8, -87.5): `float const lx = -8.860f, ly = -212.752f, lz = -87.482f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6542` (-9.0, -180.0, -58.0): `{ 'A', -9.0f, -180.0f, -58.0f, -256.0f }, { 'B', 20.0f, -221.0f, -73.0f, -201.0f },`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6543` (5.0, -194.0, -68.0): `{ 'C', 5.0f, -194.0f, -68.0f, -228.0f }, { 'D', 3.0f, -209.0f, -70.0f, -220.0f } };`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6611` (-56.0, -241.0, -61.0): `s.x[0] = -56.0f; s.y[0] = -241.0f; s.x[1] = -61.0f; s.y[1] = -191.0f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6615` (-9.0, -238.0, -9.0): `s.x[0] = -9.0f; s.y[0] = -238.0f; s.x[1] = -9.0f; s.y[1] = -188.0f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:6779` (-21.0, -215.0): `float dx = -21.0f - sx, dy = -215.0f - sy;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:7784` (-30.8, -254.5, -177.1): `float const sx = side == 0 ? -30.1f : -30.8f, sy = side == 0 ? -254.5f : -177.1f, sz = -89.4f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:7785` (-21.0, -215.0): `float const cx = -21.0f, cy = -215.0f;`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:8182` (-8.9, -212.8, 12.0): `far = boss->GetDistance2d(-8.860f, -212.752f) > 12.0f && SuiTactic::On(me, SuiTactic::PairMeetsHer, boss);`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:8253` (-8.9, -212.8): `boss->GetName(), boss->GetPositionX(), boss->GetPositionY(), boss->GetDistance2d(-8.860f, -212.752f),`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:8254` (-59.9, -214.9): `boss->GetDistance2d(-59.895f, -214.876f), meetTank ? meetTank->GetName() : "-", rank, mine);`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:8278` (-8.9, -212.8): `me->GetName(), boss->GetName(), boss->GetDistance2d(-8.860f, -212.752f), me->GetDistance2d(boss));`
+- `game/SuperUiContent/SuiBots/AiBotAICombat.cpp:8293` (-59.9, -214.9, -84.9): `x = -59.895f; y = -214.876f; z = -84.855f;`
 
 ### Gameobjects
 
@@ -1523,11 +1605,737 @@ Egg clusters (nearest script whelp spawn point (boss_onyxia.cpp:111, boss_onyxia
 | `council-wears-choice` | **map-wide** | all | loot council skips pieces the member's scoring rejects and puts the chosen piece on itself | 2026-11-16 R3W5: Staff of Dominance + Earthshaker 'in bags' on an Arms warrior at every council (both scored -100000, worn sword+shield -200000); Helm of Wrath, Belt/Sabatons of Might, Eskhandar's Collar lost to 'Sylwhisper has no bag room' |
 | `tanks-stage-for-landing` | 10184 | B-Onyxia | the boss's two top tanks wait at its landing spot before it lands | 2026-11-15 R3W3 Onyxia: she landed 66-88 yd from every tank, a warlock held her, one Flame Breath killed 6 |
 | `onyxia-threat-discipline` | 10184 | B-Onyxia | the 11-14 threat rules: tanks-first windows, backup tank, 75/80 % caps, healer holds | 2026-11-14 Onyxia dev rounds (taunt-immune boss, threat wipes, landing); generic until 11-15, held MC bosses and trash back |
+| `deep-breath-escape` | 10184 | B-Onyxia | a forecast Deep Breath is escaped once to the nearest spot outside every impact, held | 2026-11-18 R4W0 Onyxia att. 1 39 %: one Deep Breath at +126 s killed 5 mages + a priest; its 12 forecast impacts (30 yd, spell_target_position) were known 6 s ahead, but the step-out rings stopped at 25 yd, refused paths into the next circle, and the facing-based line step re-aimed bots onto the centre line |
+| `whelp-posts-at-spawns` | 10184 | B-Onyxia | the off-tanks hold posts at the two whelp spawn points and take the whelps there | 2026-11-18 R4W0 Onyxia att. 1 39 %: 30 of 40 deaths took whelp melee; the six tanks chased whelps one at a time across the lair (focus switches 36-40 each), 132 Taunts refused for reach, 330 Mocking Blows for stance, 0 Challenging Shouts; the script sends each new whelp at a random member from two fixed spawn points |
+| `landing-head-spot` | 10184 | B-Onyxia | landed, her two tanks hold her head spot and anyone else she turns on brings her there | 2026-11-18 R4W0 Onyxia drill, 3 kills in 12: after the landing her target stayed a ranged member from the air for 4-38 s (11 of 12 pulls); that member stepped out of her front, she followed and her Flame Breath swept the raid (10-25 hit by one breath in 9 pulls); her two staged tanks left the head spot (out of her front, not her victim) and a whelp-post tank chased her and walked her back to its post |
+| `flanks-off-head-direction` | 10184 | B-Onyxia | landed, the raid's flanks are measured from her fixed head direction, not her facing | 2026-11-19 R4W0 Onyxia drill 2 pull 3 17 %: her pair tank held her at the head spot, her Knock Away moved him 6 yd and she turned with him; 21 members re-picked flank spots from her new facing in the same second, walked through her front and one Flame Breath hit them (-25..-32 deg, all moving) |
+| `landing-descent-hold` | 10184 | B-Onyxia | airborne under 40 % (her script resets threat as she turns to land): tanks first | 2026-11-19 R4W0 Onyxia drill 2, 3 kills in 12: her script resets threat (DoResetThreat) as she turns to land at < 40 %; the casters fired through the descent and a caster held her at touch-down in 4 of 6 pulls (pull 9: a mage 1348, her pair tank 744); her breath on him and the next killed 13-26 |
+| `pair-meets-her` | 10184 | B-Onyxia | landed away from her landing spot: the main pair tank takes her there and walks her home | 2026-11-19 R4W0 Onyxia drill 2 pulls 7/9/10: at < 40 % west of x -40 she lands at her south point and fights from 25-40 yd west of her landing spot; her pair stood at the head spot 25-36 yd from her, a whelp-post tank kept whelps, she stayed on casters 10-20 s |
+| `whelps-walked-to-tanks` | 11262 |  | a whelp on a healer/caster: it walks the whelp to the nearest tank outside her pair | 2026-11-19 R4W0 Onyxia drill 3 pulls 3-6: whelps killed 24/27/33/31 of 40 in phase 2 - each whelp attacks a random member, and the healers and casters it chose stayed where they were while the post tanks waited at the spawn points |
+| `no-splash-on-loose-whelps` | 11262 |  | no area spell of a non-tank reaches a whelp no tank holds | 2026-11-19 R4W0 Onyxia drill 3 pulls 4-6: mages' Arcane Explosion / Frost Nova were the first hit on 42-47 whelps a pull that were on no tank yet (the splash rule treats a mob on a non-tank as loose); the whelps turned on the 3.2k-health mages, then on the healers beside them |
+| `whelp-spawn-keep-out` | 10184 | B-Onyxia | healers and casters keep 20 yd off the whelp spawn points (a new wave takes the nearest) | 2026-11-19 R4W0 Onyxia drill 3 pull 8 40 %: a wave of 8 whelps all went for two priests standing 10-13 yd from the east spawn point (lane spot, heal walk, peel to the post tank there) - both dead in 2 s, then two more priests; whelps 32 of 40 deaths |
+| `healer-lane-clear` | 10184 | B-Onyxia | airborne at a flight point: a HEALER deep in that point's Deep Breath lane steps out early (<= 26 yd) | 2026-11-19 R4W0/R4W1 Onyxia drills 4-5: healers took ~53 of ~100 Deep Breath deaths (10 of 40 members; the three paladin healers 8-10 each), and a breath that killed healers began the whelp cascade in most phase-2 wipes (drill 5 pulls 2-4). The all-member lane clear (deep-breath-lane-clear) was REVERTED - 100-160 walks to 60 yd a pull; this one moves only healers, at most 26 yd, to a spot that sees a tank |
+| `onyxia-before-whelps` | 11262 |  | her (elite) whelps do not put Onyxia behind them in the kill order | 2026-11-20 R4W4 Onyxia att. 3 18 %: in phase 3 'focus -> Onyxian Whelp (kill order)' 138 times against 'Onyxia (kill order)' 54 - the whelps are elite, so 'a boss goes after its elite adds' ranked her last (rank 10); she lost 22 % in 173 s while 75 whelp engagements killed 24. The 11-14 fix meant small adds never hold her up but counted the whelps as elite; phase 2 had run 150-200 s the same way |
+| `whelp-post-sweeps-healers` | 11262 |  | an Onyxia whelp-post tank with no whelp of its own picks up a whelp on a healer near its post | 2026-11-21 R4W7 att. 2-4 (35/29/36 %) and R4W8 att. 1 (29 %): after the landing whelps killed the healers first every time (17-30 deaths by whelp melee); whelp-posts-at-spawns takes only whelps within 16 yd of a post, a whelp past the posts had no taker, and warrior taunts are melee range |
+| `whelps-off-healers` | 11262 |  | Onyxia's (elite) whelps on a healer are peeled like small adds: melee always, ranged within 25 yd | 2026-11-23 R4W14 att. 1, R4W15 att. 1, R4W16 att. 1: healers first to whelp melee in phase 2 every night (4, 7, 6 healers at +160-250 s). The peel rule (a small add on a healer dies first) skips elites and her whelps are elite: only post tanks ever took a whelp off a healer; R4W16 whelp 1701038 went Vexmark -> Nerret -> Clawknight in 45 s, each healer walking it to a tank |
+| `route-runner` | **map-wide** | all | the raid runs its fixed route (sui-raid-route.json) and live pull orders, no reactive planning | 2026-11-23 owner: the bots must raid like people - a fixed weekly route, a raid leader calling pulls. R4W17 MC took 223 min to Ragnaros: 73 min in combat, ~150 min between fights (planner waits, rests, walks) |
+| `human-rest` | **map-wide** | all | on a route the raid rests like people do: healers' mana and real wounds, not every bar full | 2026-11-23 R4W17 MC: the raid rested after every pull until all 40 had 80 % health and 70 % mana (~37 min a night); on a route it rests only for healers under 45 % mana, tanks under 80 % health or anyone under 50 % |
+| `rebounder-allowlist` | **map-wide** | all | in these raids only Core Ragers count as healing themselves whole; nothing new is learned | 2026-11-25 R4W25 01:41: the learned rebounder list held Firelord 11668, Lava Annihilator 11665, Flame Imp 11669, Firesworn 12099, Majordomo 12018, Ragnaros 11502, Onyxian Warder 12129 and others - the kill order skipped them all; mages and warlocks focused Lava Spawns 28-34 times each and the Firelords never (572k damage into spawns vs 74k into the pair, 4 pair wipes in 4 nights) |
+| `hunter-dead-zone-range` | **map-wide** | all | a hunter whose target is held by someone else steps out of the dead zone before it melees | 2026-11-25 damage bench: on Ragnaros (R4W28 19:04, att. at 40 %) the three hunters cast only Raptor Strike, Wing Clip and Mongoose Bite - 145-155 dps - his combat reach put them inside the 8 yd dead zone and the 4 Hz melee rung always fired before the 1 Hz range opener; on the bench dummy the same |
+| `raid-life-tap` | **map-wide** | all | a warlock with a healer near taps at 30 % mana down to half health | 2026-11-25 damage bench: on Ragnaros the four warlocks were out of mana 24-38 % of their time alive with 1-3 Life Taps a fight (rule: under 12 % mana AND over 70 % health - nobody is over 70 % there) |
+| `onyxia-main-tank` | 10184 | B-Onyxia | Onyxia: no tank takes her off her holder untaunted; healers pre-move out of the long breath lane | 2026-11-27 R5W2 Onyxia att. 1-2 (judge ruling 39): a no-taunt tank took her off the main tank at +6 s (3 rogues dead at +16/17 s); healers found no pre-move spot for the long north-south breath lane and died in 22-58 yd dodges |
+| `onyxia-landing-taunt` | 10184 | B-Onyxia | landed (P3) on someone outside her pair: whichever pair tank is not her victim taunts her, facing her | 2026-11-28 judge ruling 74 (P3 touchdown): only the meeting pair tank taunted her, Taunt failed with result 124 (SPELL_FAILED_UNIT_NOT_INFRONT - not faced), and she stayed on casters after the landing |
+| `one-taunter-per-target` | 10184, 11262 | B-Onyxia | one taunter per target per 3 s (a claim keyed by the target's guid) | 2026-11-28 judge ruling 74 (P3 touchdown): her pair tanks' taunts on the same target in the same window - one taunter per target per 3 s |
+| `whelp-shouts-early` | 11262 |  | whelp-post shouts: Demoralizing Shout at 1 bare whelp (was 2), Challenging Shout at 3 loose (was 4) | 2026-11-28 judge ruling 74 (whelps): the post tanks shouted late - Demoralizing Shout waited for 2 bare whelps, Challenging Shout for 4 loose ones while the wave was already on the healers |
+| `onyxia-healer-spots` | 10184 | B-Onyxia | fixed healer spots: per breath lane at a flight point (5 north / 4 south), P3 flank spots by her landing | 2026-11-28 judge ruling 74 (P2/P3 healers): the ring search for a pre-move spot out of the breath lane sent healers 22-58 yd, alone, some into the next lane or the whelp spawns; a fixed spot per lane (split by guid, 5 north / 4 south) and P3 flank spots by her landing point |
+| `whelp-group-guards` | 10184 | B-Onyxia | one whelp tank and 1-2 mages per healer group, within 8 yd of the group's fixed spot | 2026-11-28 judge ruling 74 (whelps): the whelps that ran at the healers' spots had nobody there - every off-tank stood at a spawn point and the mages' area spells were elsewhere |
+| `challenging-shout-for-p2` | 10184, 12129 | B-Onyxia, P52053, R52048, R52049, R52050, R52052 | Onyxia: Challenging Shout only after her liftoff, never on the tunnel Onyxian Warders | 2026-11-28 judge ruling 96 (b): Challenging Shout (10 min cooldown) was spent on the tunnel Onyxian Warders and in her lair before her liftoff; it is kept for the P2 whelp waves |
+| `walk-out-reach` | **map-wide** | all | the walk out to a pull never crosses the hybrid bar (target reach+1, linked mates reach, unlinked reach+7) | 2026-11-28 judge rulings 101/105/106: R5W5 20:41:15 s13 Firelord 91293 and 17:11:23 s43 Firelord 56734 - the leader walked onto the target with no sight, 'aggroed at 0 yd', no shot; off in sui-tactics-off.txt = fallback (d) |
+| `whelp-wave-tanks-first` | 11262 |  | healers hold heals on members above 40 % for 2 s after each whelp wave spawns | 2026-11-28 judge ruling 74 (whelps): each new wave runs at whoever has threat on it - the healers' first heals in the wave's first seconds put it on them before the post tanks' shouts |
+| `onyxia-p1-drag` | 10184 | B-Onyxia | Onyxia P1: only her victim moves her - turn in place near the anchor, <= 4 yd melee drag steps, else hold in place | 2026-11-29 judge ruling 126 (a): R5W6 att. 2 P1 ~160 s - the ruling-98 step stood the leader beyond her anchor at (-9.3, -216.8) for ~90 s while she stood 24 yd off and hit him from her 23 yd reach; two tanks stepped her in turn |
+| `onyxia-p3-in-place` | 10184 | B-Onyxia | Onyxia P3: held where she landed, head to the nearest wall away from the raid; the second pair tank at her flank | 2026-11-29 judge ruling 126 (b): R5W6 att. 2 P3 - Flame Breath killed 3 tanks and 1 ranged; the head spot was fixed off the north landing spot and the second pair tank stood 4 yd beside the first, inside her front |
+| `onyxia-p3-threat-delay` | 10184 | B-Onyxia | Onyxia P3: damage waits 3 s after a tank first holds her after the landing (Taunt landed or first hit) | 2026-11-29 judge ruling 126 (b) / ruling 49 item 2: 59 swaps on R5W6 att. 2, 43 by threat; damage waits ~3 s after the landing Taunt lands or the tank's first hit |
+| `onyxia-p3-pair-from-liftoff` | 10184 | B-Onyxia | Onyxia P3: the landing pair = the two tanks kept off guard duty at liftoff; replacements from the backups, never a guard | 2026-11-29 judge ruling 126 (c): R5W6 att. 2 the liftoff roster kept Boomwarrior and Ironwarden off guard duty, but the 42 % pair choice took Bubbleguy, then Sylwhisper and Shieldwall - both guard slots emptied ('none left') |
+| `onyxia-guard-spot-first` | 10184 | B-Onyxia | Onyxia guard mages: at the guard spot no spread/clear/sight/chase/peel step moves them, only a current-breath dodge | 2026-11-29 judge ruling 126 (d): R5W6 att. 2 guard mages Wildsneak and Doctormaster walked to the south guard spot and were moved 9 yd east (to x -52) every few seconds for ~60 s (01:47:33-01:48:32) - the silent ranged spread step (MaintainRangedSpacing) against the guard tank 3 yd away |
+| `onyxia-breath-pre-move` | 10184 | B-Onyxia | Onyxia P2: at each flight point every member within the forecast lane + 5 yd walks to the nearest point outside it | 2026-11-29 judge ruling 127 (e): R5W6 att. 1 Deep Breath killed 10 (4 healers, 5 ranged, 1 tank); 6 of 10 had no pre-move, the reactive dodge fired 4-8 s before death with 14-42 yd to go, the healers' table walks were 46-87 yd |
 
 ### Creature kinds
 
 | entry | name | rank | spawns | respawn | aggro / help | reach | speed walk/run | learned | EventAI |
 |---|---|---|---|---|---|---|---|---|---|
 | 10184 | Onyxia | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.28571 | cone 45 yd | - |
-| 12129 | Onyxian Warder | 1 | 5 | 20 min, 1.8 h | 20.0 / 5.0 | 28 | 0.888888/1.14286 | pulse 20 yd, burst rhythm 16.3 s | - |
+| 12129 | Onyxian Warder | 1 | 5 | 20 min, 1.8 h | 20.0 / 5.0 | 28 | 0.888888/1.14286 | pulse 20 yd, burst rhythm 18.6 s | - |
+
+## Blackwing Lair (map 469)
+
+![Blackwing Lair](raid-map/bwl.svg)
+
+368 spawns -> 8 bosses (0 scripted), 24 packs (22 elite), 23 routes (11 lone patrols), 222 wanderers; 0 playbook spots, 0 registry rows, 44 script positions, 0 Core hard-coded positions.
+
+Fight records: 0 on this map (), 0 attached to objects, 0 with no mappable foe, 0 foe rows dropped for an entry mismatch.
+
+### Hazard facts
+
+**Spawns whose kind changes per instance** (1)
+
+- 0 spawns are a coin flip per instance (instance_blackwing_lair.cpp:365, instance_blackwing_lair.cpp:507): Corrupted Bronze Whelp -> Corrupted Blue Whelp. Pack composition, Lava Spawn splitting (Firelord) and every tactic keyed on these entries change per lockout; the map shows both names
+
+**Routes passing inside an idle pack's / boss's / playbook spot's reach** (32, top 15)
+
+- R85780 (Ebonroc, owned by B-Ebonroc) passes 8 yd from P84627 (Master Elemental Shaper Krixix + 3x Death Talon Wyrmguard) at (-7405.7, -964.4, 465.0) - inside its 28 yd reach
+- R84572 (Firemaw, owned by B-Firemaw) passes 9 yd from P84589 (Death Talon Wyrmguard + 3x Death Talon Overseer) at (-7471.4, -988.3, 449.8) - inside its 28 yd reach
+- R84572 (Firemaw, owned by B-Firemaw) passes 9 yd from P166514 (Death Talon Wyrmguard + 3x Death Talon Overseer) at (-7471.4, -988.3, 449.8) - inside its 28 yd reach
+- R84572 (Firemaw, owned by B-Firemaw) passes 9 yd from P166518 (Death Talon Wyrmguard + 3x Death Talon Overseer) at (-7471.4, -988.3, 449.8) - inside its 28 yd reach
+- R84572 (Firemaw, owned by B-Firemaw) passes 9 yd from P166522 (Death Talon Wyrmguard + 3x Death Talon Overseer) at (-7471.4, -988.3, 449.8) - inside its 28 yd reach
+- R300636 (Blackwing Taskmaster, owned by P300634) passes 10 yd from P300631 (3x Blackwing Taskmaster) at (-7708.6, -1064.7, 445.3) - inside its 28 yd reach
+- R300633 (Blackwing Taskmaster, owned by P300631) passes 10 yd from P300634 (3x Blackwing Taskmaster) at (-7710.9, -1073.6, 445.3) - inside its 28 yd reach
+- R84572 (Firemaw, owned by B-Firemaw) passes 11 yd from P59739 (Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician) at (-7517.2, -917.0, 457.8) - inside its 28 yd reach
+- R300385 (Death Talon Hatcher, lone) passes 12 yd from P300628 (3x Blackwing Taskmaster) at (-7594.0, -987.5, 440.4) - inside its 28 yd reach
+- R300633 (Blackwing Taskmaster, owned by P300631) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7673.2, -1010.0, 440.3) - inside its 18 yd reach
+- R300384 (Death Talon Hatcher, lone) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7685.9, -1027.9, 440.4) - inside its 18 yd reach
+- R300385 (Death Talon Hatcher, lone) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7631.2, -971.9, 440.1) - inside its 18 yd reach
+- R300382 (Death Talon Hatcher, lone) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7681.9, -998.1, 440.3) - inside its 18 yd reach
+- R300390 (Death Talon Hatcher, lone) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7598.7, -1072.5, 449.2) - inside its 18 yd reach
+- R300392 (Death Talon Hatcher, lone) passes 0 yd from P59515 (195x Corrupted Red Whelp) at (-7624.6, -1038.3, 449.2) - inside its 18 yd reach
+
+**Idle elite packs within each other's reach** (11)
+
+- P59766 (3x Blackwing Technician) and B-Vaelastrasz (Vaelastrasz the Corrupt + 3x Blackwing Technician) stand 11 yd apart (59766 -> 84512): inside idle reach
+- P59719 (2x Blackwing Warlock + 6x Blackwing Technician) and B-Broodlord (Broodlord Lashlayer) stand 23 yd apart (59730 -> 84387): inside idle reach
+- P84589 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166514 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (84589 -> 166517): inside idle reach
+- P84589 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166518 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (84589 -> 166521): inside idle reach
+- P84589 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166522 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (84589 -> 166525): inside idle reach
+- P166514 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166518 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (166514 -> 166518): inside idle reach
+- P166514 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166522 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (166514 -> 166522): inside idle reach
+- P166518 (Death Talon Wyrmguard + 3x Death Talon Overseer) and P166522 (Death Talon Wyrmguard + 3x Death Talon Overseer) stand 0 yd apart (166518 -> 166522): inside idle reach
+- P300631 (3x Blackwing Taskmaster) and P300634 (3x Blackwing Taskmaster) stand 9 yd apart (300632 -> 300635): inside idle reach
+- P59773 (Death Talon Overseer + 2x Blackwing Spellbinder + 2x Blackwing Warlock + 10x Blackwing Technician) and P84627 (Master Elemental Shaper Krixix + 3x Death Talon Wyrmguard) stand 22 yd apart (59774 -> 84628): inside idle reach
+- P59721 (Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician) and P59739 (Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician) stand 25 yd apart (59744 -> 59742): inside idle reach
+
+**Elites that respawn in under 2 h** (14)
+
+- R300382 (Death Talon Hatcher) respawns every 12 min
+- R300383 (Death Talon Hatcher) respawns every 12 min
+- R300384 (Death Talon Hatcher) respawns every 12 min
+- R300385 (Death Talon Hatcher) respawns every 12 min
+- R300386 (Death Talon Hatcher) respawns every 12 min
+- R300387 (Death Talon Hatcher) respawns every 12 min
+- R300388 (Death Talon Hatcher) respawns every 12 min
+- R300389 (Death Talon Hatcher) respawns every 12 min
+- R300390 (Death Talon Hatcher) respawns every 12 min
+- R300391 (Death Talon Hatcher) respawns every 12 min
+- R300392 (Death Talon Hatcher) respawns every 12 min
+- P300628 (3x Blackwing Taskmaster) respawns every 12 min
+- P300631 (3x Blackwing Taskmaster) respawns every 12 min
+- P300634 (3x Blackwing Taskmaster) respawns every 12 min
+
+All hazards, ranked, with their ids: `raid-map/bwl.json` -> `hazards`.
+
+### Areas
+
+| area | anchor | at | bosses | packs | elites | lone patrols |
+|---|---|---|---|---|---|---|
+| A-Entrance | Entrance (areatrigger_teleport 3726 (Blackwing Lair - Entrance)) | (-7672.3, -1107.0, 396.7) | - | 2 | 11 | 5 |
+| A-Victor | Lord Victor Nefarius (spawn guid 85785) | (-7588.3, -1261.9, 482.0) | B-Victor | 0 | 1 | 0 |
+| A-Flamegor | Flamegor (spawn guid 85783) | (-7410.0, -1023.0, 477.3) | B-Flamegor | 2 | 5 | 0 |
+| A-Firemaw | Firemaw (spawn guid 84572) | (-7418.7, -947.7, 465.1) | B-Firemaw | 5 | 63 | 0 |
+| A-Broodlord | Broodlord Lashlayer (spawn guid 84387) | (-7573.9, -1035.2, 449.2) | B-Broodlord | 6 | 26 | 5 |
+| A-Razorgore | Razorgore the Untamed (spawn guid 84388) | (-7571.7, -1088.2, 413.5) | B-Razorgore | 0 | 2 | 1 |
+| A-Vaelastrasz | Vaelastrasz the Corrupt (spawn guid 84512) | (-7483.8, -1016.0, 408.7) | B-Vaelastrasz | 6 | 29 | 0 |
+| A-Chromaggus | Chromaggus (spawn guid 85784) | (-7517.4, -1028.4, 476.6) | B-Chromaggus | 2 | 29 | 0 |
+| A-Ebonroc | Ebonroc (spawn guid 85780) | (-7379.9, -986.9, 477.3) | B-Ebonroc | 1 | 2 | 0 |
+
+### Area A-Entrance
+
+#### P300631 - 3x Blackwing Taskmaster
+
+- **elite pack**, 3 spawn(s); centre (-7710.7, -1063.7, 445.3), radius 2 yd, reach ring 30 yd; 3 elite(s); spawns 300631-300633
+- entries 12458; respawn 12 min-16 min
+- DB link: creature_groups leader 300633; flags 0x01 = formation move
+- walks: R300633 (451 yd cycle, ~180 s per lap)
+- neighbours <= 40 yd: P59515 3 yd **inside reach**, P300634 9 yd **inside reach**
+- patrols passing: R300636 (P300634) 10 yd **inside reach**
+- fights: no fight record attached
+
+#### P300634 - 3x Blackwing Taskmaster
+
+- **elite pack**, 3 spawn(s); centre (-7712.2, -1075.0, 445.3), radius 2 yd, reach ring 30 yd; 3 elite(s); spawns 300634-300636
+- entries 12458; respawn 12 min-16 min
+- DB link: creature_groups leader 300636; flags 0x01 = formation move
+- walks: R300636 (380 yd cycle, ~152 s per lap)
+- neighbours <= 40 yd: P59515 0 yd **inside reach**, P300631 9 yd **inside reach**
+- patrols passing: R300633 (P300631) 10 yd **inside reach**
+- fights: no fight record attached
+
+Lone patrols starting here: R300384, R300387, R300388, R300389, R300391 (see Patrols).
+
+### Area A-Victor
+
+#### B-Victor - Lord Victor Nefarius
+
+- **boss**, Lord Victor Nefarius; centre (-7588.3, -1261.9, 482.0), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 85785
+- entries 10162; respawn 7 d
+- DB link: none (single spawn)
+- fights: no fight record attached
+
+### Area A-Flamegor
+
+#### B-Flamegor - Flamegor
+
+- **boss**, Flamegor; centre (-7410.0, -1023.0, 477.3), radius 10 yd, reach ring 38 yd; 1 elite(s); spawns 85783
+- entries 11981; respawn 7 d
+- DB link: none (single spawn)
+- wanders: 85783 10 yd
+- neighbours <= 40 yd: P84639 39 yd
+- patrols passing: R85780 (B-Ebonroc) 38 yd
+- fights: no fight record attached
+
+#### P84639 - 3x Death Talon Wyrmguard
+
+- **elite pack**, 3 spawn(s); centre (-7443.3, -1044.4, 477.0), radius 11 yd, reach ring 39 yd; 3 elite(s); spawns 84639, 84648, 84650
+- entries 12460; respawn 7 d
+- DB link: creature_groups leader 84639; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: B-Flamegor 39 yd
+- fights: no fight record attached
+
+#### P85782 - Tortured Drake
+
+- **elite pack**, 1 spawn(s); centre (-7393.3, -1070.8, 479.8), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 85782
+- entries 13976; respawn 7 d
+- DB link: none (single spawn)
+- fights: no fight record attached
+
+### Area A-Firemaw
+
+#### B-Firemaw - Firemaw
+
+- **boss**, Firemaw; centre (-7418.7, -947.7, 465.1), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 84572
+- entries 11983; respawn 7 d
+- DB link: none (single spawn)
+- walks: R84572 (509 yd cycle, ~102 s per lap)
+- fights: no fight record attached
+
+#### P59715 - Death Talon Overseer + 2x Blackwing Spellbinder + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 15 spawn(s); centre (-7452.5, -948.6, 465.1), radius 26 yd, reach ring 54 yd; 15 elite(s); spawns 59715, 59751-59756, 59759-59761, 85757-85758, 85768, 85775, 300980
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 300980; flags 0x06 = aggro together, evade together
+- wanders: 85757 1 yd, 85768 2 yd, 85775 1 yd, 300980 2 yd
+- walks: R85758 (112 yd cycle, ~75 s per lap)
+- neighbours <= 40 yd: P84589 30 yd, P166514 30 yd, P166518 30 yd, P166522 30 yd, P84627 33 yd, P59773 34 yd
+- patrols passing: R84572 (B-Firemaw) 17 yd **inside reach**, R85780 (B-Ebonroc) 24 yd **inside reach**, R85621 (P59773) 37 yd
+- pools: 14012 (BWL Blackwing Technician)
+- fights: no fight record attached
+
+#### P59773 - Death Talon Overseer + 2x Blackwing Spellbinder + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 15 spawn(s); centre (-7407.2, -917.3, 465.1), radius 25 yd, reach ring 53 yd; 15 elite(s); spawns 59773-59776, 59778-59780, 59782-59783, 59786, 85581, 85601, 85613, 85621, 300979
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 300979; flags 0x06 = aggro together, evade together
+- wanders: 85581 2 yd, 85601 2 yd, 85613 2 yd, 300979 2 yd
+- walks: R85621 (94 yd back-and-forth along a 47 yd line (way out and way back within 10 yd), ~67 s per lap)
+- neighbours <= 40 yd: P84627 22 yd **inside reach**, P59715 34 yd
+- patrols passing: R84572 (B-Firemaw) 17 yd **inside reach**, R85780 (B-Ebonroc) 32 yd, R85758 (P59715) 37 yd
+- fights: no fight record attached
+
+#### P59716 - Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 14 spawn(s); centre (-7471.1, -872.9, 465.1), radius 23 yd, reach ring 51 yd; 14 elite(s); spawns 59716, 59762-59765, 59772, 59777, 59781, 59784-59785, 84652-84653, 84840, 300978
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 84840; flags 0x06 = aggro together, evade together
+- wanders: 84652 2 yd, 84653 2 yd, 84840 2 yd
+- walks: R300978 (102 yd cycle, ~71 s per lap)
+- neighbours <= 40 yd: P59739 29 yd
+- patrols passing: R84572 (B-Firemaw) 19 yd **inside reach**, R300977 (P59739) 34 yd
+- pools: 14012 (BWL Blackwing Technician)
+- fights: no fight record attached
+
+#### P59739 - Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 14 spawn(s); centre (-7518.1, -922.0, 457.7), radius 22 yd, reach ring 50 yd; 14 elite(s); spawns 59739, 59741-59743, 59746-59748, 59750, 59757-59758, 84598-84599, 84625, 300977
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 84625; flags 0x06 = aggro together, evade together
+- wanders: 84598 3 yd, 84599 3 yd, 84625 2 yd
+- walks: R300977 (62 yd back-and-forth along a 31 yd line (way out and way back within 10 yd), ~55 s per lap)
+- neighbours <= 40 yd: P59721 25 yd **inside reach**, P59716 29 yd, P84519 30 yd
+- patrols passing: R84572 (B-Firemaw) 11 yd **inside reach**, R300976 (P59721) 26 yd **inside reach**, R300978 (P59716) 30 yd
+- fights: no fight record attached
+
+#### P84627 - Master Elemental Shaper Krixix + 3x Death Talon Wyrmguard
+
+- **elite pack**, 4 spawn(s); centre (-7397.1, -962.2, 465.0), radius 11 yd, reach ring 39 yd; 4 elite(s); spawns 84627-84628, 84634-84635
+- entries 12460, 14401; respawn 1 d, 7 d
+- DB link: creature_groups leader 84628; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P59773 22 yd **inside reach**, P59715 33 yd
+- patrols passing: R85780 (B-Ebonroc) 8 yd **inside reach**, R84572 (B-Firemaw) 21 yd **inside reach**, R85621 (P59773) 29 yd, R85758 (P59715) 33 yd
+- fights: no fight record attached
+
+### Area A-Broodlord
+
+#### B-Broodlord - Broodlord Lashlayer
+
+- **boss**, Broodlord Lashlayer; centre (-7573.9, -1035.2, 449.2), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 84387
+- entries 12017; respawn 7 d
+- DB link: none (single spawn)
+- neighbours <= 40 yd: P59719 23 yd **inside reach**, P59515 28 yd, P59710 29 yd
+- fights: no fight record attached
+
+#### P59719 - 2x Blackwing Warlock + 6x Blackwing Technician
+
+- **elite pack**, 8 spawn(s); centre (-7548.9, -1027.8, 449.3), radius 15 yd, reach ring 43 yd; 8 elite(s); spawns 59719, 59722, 59724, 59726, 59728, 59730, 84541-84542
+- entries 12459, 13996; respawn 7 d
+- DB link: creature_groups leader 84542; flags 0x06 = aggro together, evade together
+- wanders: 84541 1 yd, 84542 1 yd
+- neighbours <= 40 yd: B-Broodlord 23 yd **inside reach**, P59721 28 yd, P59710 28 yd, P59717 33 yd
+- patrols passing: R84557 (P59717) 29 yd, R300976 (P59721) 29 yd, R84548 (P59717) 31 yd, R84572 (B-Firemaw) 32 yd
+- fights: no fight record attached
+
+#### P84525 - 6x Death Talon Captain
+
+- **elite pack**, 6 spawn(s); centre (-7583.9, -930.6, 428.4), radius 15 yd, reach ring 43 yd; 6 elite(s); spawns 84525-84530
+- entries 12467; respawn 7 d
+- DB link: creature_groups leader 84525; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P84519 34 yd
+- fights: no fight record attached
+
+#### P300628 - 3x Blackwing Taskmaster
+
+- **elite pack**, 3 spawn(s); centre (-7594.9, -989.1, 440.3), radius 3 yd, reach ring 31 yd; 3 elite(s); spawns 300628-300630
+- entries 12458; respawn 12 min-16 min
+- DB link: creature_groups leader 300629; flags 0x01 = formation move
+- walks: R300629 (550 yd back-and-forth along a 275 yd line (way out and way back within 10 yd), ~220 s per lap)
+- neighbours <= 40 yd: P59515 12 yd **inside reach**
+- patrols passing: R300385 12 yd **inside reach**, R300386 26 yd **inside reach**
+- fights: no fight record attached
+
+#### P84389 - Grethok the Controller + 2x Blackwing Guardsman
+
+- **elite pack**, 3 spawn(s); centre (-7617.1, -1023.6, 413.5), radius 3 yd, reach ring 31 yd; 3 elite(s); spawns 84389-84391
+- entries 12557, 14456; respawn 7 d
+- DB link: creature_groups leader 84389; flags 0x02 = aggro together
+- neighbours <= 40 yd: P59515 31 yd
+- patrols passing: R300383 35 yd, R300386 35 yd, R300629 (P300628) 35 yd, R300392 38 yd
+- fights: no fight record attached
+
+#### P59515 - 195x Corrupted Red Whelp
+
+- **non-elite pack**, 195 spawn(s); centre (-7654.3, -1039.0, 444.3), radius 96 yd, reach ring 114 yd; 0 elite(s); spawns 59515-59709
+- entries 14022; respawn 30 s
+- DB link: none (pack by proximity <= 12 yd)
+- wanders: 59515 2 yd, 59516 2 yd, 59517 2 yd, 59518 2 yd, 59519 2 yd, 59520 2 yd, 59521 2 yd, 59522 2 yd, 59523 2 yd, 59524 2 yd, 59525 2 yd, 59526 2 yd, 59527 2 yd, 59528 2 yd, 59529 2 yd, 59530 2 yd, 59531 2 yd, 59532 2 yd, 59533 2 yd, 59534 2 yd, 59535 2 yd, 59536 2 yd, 59537 2 yd, 59538 2 yd, 59539 2 yd, 59540 2 yd, 59541 2 yd, 59542 2 yd, 59543 2 yd, 59544 2 yd, 59545 2 yd, 59546 2 yd, 59547 2 yd, 59548 2 yd, 59549 2 yd, 59550 2 yd, 59551 2 yd, 59552 2 yd, 59553 2 yd, 59554 2 yd, 59555 2 yd, 59556 2 yd, 59557 2 yd, 59558 2 yd, 59559 2 yd, 59560 2 yd, 59561 2 yd, 59562 2 yd, 59563 2 yd, 59564 2 yd, 59565 2 yd, 59566 2 yd, 59567 2 yd, 59568 2 yd, 59569 2 yd, 59570 2 yd, 59571 2 yd, 59572 2 yd, 59573 2 yd, 59574 2 yd, 59575 2 yd, 59576 2 yd, 59577 2 yd, 59578 2 yd, 59579 2 yd, 59580 2 yd, 59581 2 yd, 59582 2 yd, 59583 2 yd, 59584 2 yd, 59585 2 yd, 59586 2 yd, 59587 2 yd, 59588 2 yd, 59589 2 yd, 59590 2 yd, 59591 2 yd, 59592 2 yd, 59593 2 yd, 59594 2 yd, 59595 2 yd, 59596 2 yd, 59597 2 yd, 59598 2 yd, 59599 2 yd, 59600 2 yd, 59601 2 yd, 59602 2 yd, 59603 2 yd, 59604 2 yd, 59605 2 yd, 59606 2 yd, 59607 2 yd, 59608 2 yd, 59609 2 yd, 59610 2 yd, 59611 2 yd, 59612 2 yd, 59613 2 yd, 59614 2 yd, 59615 2 yd, 59616 2 yd, 59617 2 yd, 59618 2 yd, 59619 2 yd, 59620 2 yd, 59621 2 yd, 59622 2 yd, 59623 2 yd, 59624 2 yd, 59625 2 yd, 59626 2 yd, 59627 2 yd, 59628 2 yd, 59629 2 yd, 59630 2 yd, 59631 2 yd, 59632 2 yd, 59633 2 yd, 59634 2 yd, 59635 2 yd, 59636 2 yd, 59637 2 yd, 59638 2 yd, 59639 2 yd, 59640 2 yd, 59641 2 yd, 59642 2 yd, 59643 2 yd, 59644 2 yd, 59645 2 yd, 59646 2 yd, 59647 2 yd, 59648 2 yd, 59649 2 yd, 59650 2 yd, 59651 2 yd, 59652 2 yd, 59653 2 yd, 59654 2 yd, 59655 2 yd, 59656 2 yd, 59657 2 yd, 59658 2 yd, 59659 2 yd, 59660 2 yd, 59661 2 yd, 59662 2 yd, 59663 2 yd, 59664 2 yd, 59665 2 yd, 59666 2 yd, 59667 2 yd, 59668 2 yd, 59669 2 yd, 59670 2 yd, 59671 2 yd, 59672 2 yd, 59673 2 yd, 59674 2 yd, 59675 2 yd, 59676 2 yd, 59677 2 yd, 59678 2 yd, 59679 2 yd, 59680 2 yd, 59681 2 yd, 59682 2 yd, 59683 2 yd, 59684 2 yd, 59685 2 yd, 59686 2 yd, 59687 2 yd, 59688 2 yd, 59689 2 yd, 59690 2 yd, 59691 2 yd, 59692 2 yd, 59693 2 yd, 59694 2 yd, 59695 2 yd, 59696 2 yd, 59697 2 yd, 59698 2 yd, 59699 2 yd, 59700 2 yd, 59701 2 yd, 59702 2 yd, 59703 2 yd, 59704 2 yd, 59705 2 yd, 59706 2 yd, 59707 2 yd, 59708 2 yd, 59709 2 yd
+- neighbours <= 40 yd: P300634 0 yd **inside reach**, P300631 3 yd **inside reach**, P300628 12 yd **inside reach**, P59710 16 yd **inside reach**, B-Broodlord 28 yd, P84389 31 yd
+- patrols passing: R300633 (P300631) 0 yd **inside reach**, R300384 0 yd **inside reach**, R300385 0 yd **inside reach**, R300382 0 yd **inside reach**, R300390 0 yd **inside reach**, R300392 0 yd **inside reach**, R300629 (P300628) 0 yd **inside reach**, R300636 (P300634) 0 yd **inside reach**, R300383 1 yd **inside reach**, R300388 1 yd **inside reach**, R300386 1 yd **inside reach**, R300389 1 yd **inside reach**, R300387 1 yd **inside reach**, R300391 2 yd **inside reach**
+- fights: no fight record attached
+
+#### P59710 - 5x Corrupted Red Whelp
+
+- **non-elite pack**, 5 spawn(s); centre (-7573.1, -1066.2, 449.2), radius 12 yd, reach ring 30 yd; 0 elite(s); spawns 59710-59714
+- entries 14022; respawn 30 s
+- DB link: none (pack by proximity <= 12 yd)
+- wanders: 59710 2 yd, 59711 2 yd, 59712 2 yd, 59713 2 yd, 59714 2 yd
+- neighbours <= 40 yd: P59515 16 yd **inside reach**, P59719 28 yd, B-Broodlord 29 yd, B-Razorgore 40 yd
+- patrols passing: R300390 16 yd **inside reach**
+- fights: no fight record attached
+
+Lone patrols starting here: R300382, R300383, R300385, R300386, R300392 (see Patrols).
+
+### Area A-Razorgore
+
+#### B-Razorgore - Razorgore the Untamed
+
+- **boss**, Razorgore the Untamed; centre (-7571.7, -1088.2, 413.5), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 84388
+- entries 12435; respawn 7 d
+- DB link: none (single spawn)
+- neighbours <= 40 yd: P59710 40 yd
+- fights: no fight record attached
+
+Lone patrols starting here: R300390 (see Patrols).
+
+### Area A-Vaelastrasz
+
+#### B-Vaelastrasz - Vaelastrasz the Corrupt
+
+- **boss**, Vaelastrasz the Corrupt + 3x Blackwing Technician; centre (-7488.4, -1015.0, 408.6), radius 12 yd, reach ring 40 yd; 4 elite(s); spawns 59767-59768, 59770, 84512
+- entries 13020, 13996; respawn 7 d
+- DB link: creature_groups leader 59768; flags 0x06 = aggro together, evade together
+- neighbours <= 40 yd: P59766 11 yd **inside reach**
+- fights: no fight record attached
+
+#### P84519 - 6x Death Talon Captain
+
+- **elite pack**, 6 spawn(s); centre (-7530.3, -915.0, 428.0), radius 13 yd, reach ring 41 yd; 6 elite(s); spawns 84519-84524
+- entries 12467; respawn 7 d
+- DB link: creature_groups leader 84519; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P59739 30 yd, P84525 34 yd
+- patrols passing: R300977 (P59739) 30 yd, R84572 (B-Firemaw) 33 yd
+- fights: no fight record attached
+
+#### P166514 - Death Talon Wyrmguard + 3x Death Talon Overseer
+
+- **elite pack**, 4 spawn(s); centre (-7465.0, -991.2, 449.7), radius 7 yd, reach ring 35 yd; 4 elite(s); spawns 166514-166517
+- entries 12460, 12461; respawn 7 d
+- DB link: creature_groups leader 166515; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P84589 0 yd **inside reach**, P166518 0 yd **inside reach**, P166522 0 yd **inside reach**, P59715 30 yd
+- patrols passing: R84572 (B-Firemaw) 9 yd **inside reach**, R85758 (P59715) 35 yd
+- pools: 14009 (BWL Overseer pack v2 Death Talon Overseer), 14009 (BWL Overseer pack v2 Death Talon Wyrmguard), 14009 (BWL Overseer pack v2 Death Talon Overseer), 14009 (BWL Overseer pack v2 Death Talon Overseer)
+- fights: no fight record attached
+
+#### P166518 - Death Talon Wyrmguard + 3x Death Talon Overseer
+
+- **elite pack**, 4 spawn(s); centre (-7465.0, -991.2, 449.7), radius 7 yd, reach ring 35 yd; 4 elite(s); spawns 166518-166521
+- entries 12460, 12461; respawn 7 d
+- DB link: creature_groups leader 166520; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P84589 0 yd **inside reach**, P166514 0 yd **inside reach**, P166522 0 yd **inside reach**, P59715 30 yd
+- patrols passing: R84572 (B-Firemaw) 9 yd **inside reach**, R85758 (P59715) 35 yd
+- pools: 14010 (BWL Overseer pack v3 Death Talon Overseer), 14010 (BWL Overseer pack v3 Death Talon Overseer), 14010 (BWL Overseer pack v3 Death Talon Wyrmguard), 14010 (BWL Overseer pack v3 Death Talon Overseer)
+- fights: no fight record attached
+
+#### P166522 - Death Talon Wyrmguard + 3x Death Talon Overseer
+
+- **elite pack**, 4 spawn(s); centre (-7465.0, -991.2, 449.7), radius 7 yd, reach ring 35 yd; 4 elite(s); spawns 166522-166525
+- entries 12460, 12461; respawn 7 d
+- DB link: creature_groups leader 166525; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P84589 0 yd **inside reach**, P166514 0 yd **inside reach**, P166518 0 yd **inside reach**, P59715 30 yd
+- patrols passing: R84572 (B-Firemaw) 9 yd **inside reach**, R85758 (P59715) 35 yd
+- pools: 14011 (BWL Overseer pack v4 Death Talon Overseer), 14011 (BWL Overseer pack v4 Death Talon Overseer), 14011 (BWL Overseer pack v4 Death Talon Overseer), 14011 (BWL Overseer pack v4 Death Talon Wyrmguard)
+- fights: no fight record attached
+
+#### P84589 - Death Talon Wyrmguard + 3x Death Talon Overseer
+
+- **elite pack**, 4 spawn(s); centre (-7465.0, -991.2, 449.7), radius 7 yd, reach ring 35 yd; 4 elite(s); spawns 84589-84592
+- entries 12460, 12461; respawn 7 d
+- DB link: creature_groups leader 84592; flags 0x2E = aggro together, evade together, respawn together, respawn all on any evade
+- neighbours <= 40 yd: P166514 0 yd **inside reach**, P166518 0 yd **inside reach**, P166522 0 yd **inside reach**, P59715 30 yd
+- patrols passing: R84572 (B-Firemaw) 9 yd **inside reach**, R85758 (P59715) 35 yd
+- pools: 14008 (BWL Overseer pack v1 Death Talon Overseer), 14008 (BWL Overseer pack v1 Death Talon Overseer), 14008 (BWL Overseer pack v1 Death Talon Overseer), 14008 (BWL Overseer pack v1 Death Talon Wyrmguard)
+- fights: no fight record attached
+
+#### P59766 - 3x Blackwing Technician
+
+- **elite pack**, 3 spawn(s); centre (-7474.7, -1007.5, 408.6), radius 13 yd, reach ring 41 yd; 3 elite(s); spawns 59766, 59769, 59771
+- entries 13996; respawn 7 d
+- DB link: creature_groups leader 59771; flags 0x06 = aggro together, evade together
+- neighbours <= 40 yd: B-Vaelastrasz 11 yd **inside reach**
+- fights: no fight record attached
+
+### Area A-Chromaggus
+
+#### B-Chromaggus - Chromaggus
+
+- **boss**, Chromaggus; centre (-7517.4, -1028.4, 476.6), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 85784
+- entries 14020; respawn 7 d
+- DB link: none (single spawn)
+- neighbours <= 40 yd: P59717 34 yd
+- patrols passing: R84572 (B-Firemaw) 29 yd, R84548 (P59717) 33 yd, R84557 (P59717) 33 yd
+- fights: no fight record attached
+
+#### P59717 - Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 14 spawn(s); centre (-7509.9, -1049.3, 449.3), radius 22 yd, reach ring 50 yd; 14 elite(s); spawns 59717-59718, 59720, 59723, 59725, 59727, 59729, 59731, 59734, 59737, 84546, 84548, 84553, 84557
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 84557; flags 0x06 = aggro together, evade together
+- wanders: 84546 2 yd, 84553 2 yd
+- walks: R84548 (56 yd back-and-forth along a 28 yd line (way out and way back within 10 yd), ~53 s per lap), R84557 (83 yd back-and-forth along a 41 yd line (way out and way back within 10 yd), ~33 s per lap)
+- neighbours <= 40 yd: P59719 33 yd, B-Chromaggus 34 yd
+- patrols passing: R84572 (B-Firemaw) 25 yd **inside reach**
+- fights: no fight record attached
+
+#### P59721 - Blackwing Spellbinder + Death Talon Overseer + 2x Blackwing Warlock + 10x Blackwing Technician
+
+- **elite pack**, 14 spawn(s); centre (-7529.6, -973.4, 449.3), radius 19 yd, reach ring 47 yd; 14 elite(s); spawns 59721, 59732-59733, 59735-59736, 59738, 59740, 59744-59745, 59749, 84558, 84560-84561, 300976
+- entries 12457, 12459, 12461, 13996; respawn 7 d
+- DB link: creature_groups leader 84558; flags 0x06 = aggro together, evade together
+- wanders: 84558 2 yd, 84560 3 yd, 84561 3 yd
+- walks: R300976 (82 yd back-and-forth along a 41 yd line (way out and way back within 10 yd), ~73 s per lap)
+- neighbours <= 40 yd: P59739 25 yd **inside reach**, P59719 28 yd
+- patrols passing: R300977 (P59739) 28 yd, R84572 (B-Firemaw) 29 yd
+- pools: 14012 (BWL Blackwing Technician)
+- fights: no fight record attached
+
+### Area A-Ebonroc
+
+#### B-Ebonroc - Ebonroc
+
+- **boss**, Ebonroc; centre (-7379.9, -986.9, 477.3), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 85780
+- entries 14601; respawn 7 d
+- DB link: none (single spawn)
+- walks: R85780 (155 yd back-and-forth along a 78 yd line (way out and way back within 10 yd), ~406 s per lap)
+- fights: no fight record attached
+
+#### P85781 - Tortured Drake
+
+- **elite pack**, 1 spawn(s); centre (-7344.8, -958.1, 481.7), radius 0 yd, reach ring 28 yd; 1 elite(s); spawns 85781
+- entries 13976; respawn 7 d
+- DB link: none (single spawn)
+- fights: no fight record attached
+
+### Patrols (waypoint routes)
+
+#### R84572 - Firemaw (walks for B-Firemaw)
+
+- spawn (-7418.7, -947.7, 465.1), area A-Firemaw, crosses A-Firemaw -> A-Vaelastrasz -> A-Chromaggus; 16 points from creature_movement (guid) (an entry template path exists and is NOT used)
+- 509 yd, cycle: walks 47 yd straight from the last point back to the first; walks 5.0 yd/s, waits 0 s -> ~102 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7419, -948) 2(-7444, -908) 3(-7458, -890) 4(-7481, -907) 5(-7507, -922) 6(-7496, -940) 7(-7475, -969) 8(-7484, -998) 9(-7513, -1020) 10(-7484, -998) 11(-7475, -969) 12(-7496, -940) 13(-7507, -922) 14(-7481, -907) 15(-7458, -890) 16(-7444, -908)
+- passes near: P84589 9 yd **inside reach** (seg 6); P166514 9 yd **inside reach** (seg 6); P166518 9 yd **inside reach** (seg 6); P166522 9 yd **inside reach** (seg 6); P59739 11 yd **inside reach** (seg 3); P59773 17 yd **inside reach** (seg 15); P59715 17 yd **inside reach** (seg 0); P59716 19 yd **inside reach** (seg 13); P84627 21 yd **inside reach** (seg 0); P59717 25 yd **inside reach** (seg 7); P59721 29 yd (seg 5); B-Chromaggus 29 yd (seg 7); P59719 32 yd (seg 7); P84519 33 yd (seg 3)
+
+#### R84548 - Blackwing Spellbinder (walks for P59717)
+
+- spawn (-7500.3, -1040.3, 449.3), area A-Chromaggus, crosses A-Chromaggus; 11 points from creature_movement (guid)
+- 56 yd, back-and-forth along a 28 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 30 s -> ~53 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7501, -1042) 2(-7501, -1042)w10s 3(-7507, -1044) 4(-7511, -1047) 5(-7511, -1047)w10s 6(-7517, -1054) 7(-7523, -1058) 8(-7523, -1058)w10s 9(-7516, -1053) 10(-7511, -1048) 11(-7504, -1041)
+- passes near: P59719 31 yd (seg 5); B-Chromaggus 33 yd (seg 1)
+
+#### R85621 - Blackwing Spellbinder (walks for P59773)
+
+- spawn (-7398.2, -929.1, 465.1), area A-Firemaw, crosses A-Firemaw; 13 points from creature_movement (guid)
+- 94 yd, back-and-forth along a 47 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 30 s -> ~67 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7398, -929) 2(-7398, -929)w10s 3(-7406, -931) 4(-7416, -914) 5(-7420, -907) 6(-7413, -900) 7(-7413, -900)w10s 8(-7419, -907) 9(-7411, -921) 10(-7407, -919) 11(-7407, -919)w10s 12(-7406, -927) 13(-7403, -930)
+- passes near: P84627 29 yd (seg 0); P59715 37 yd (seg 2)
+
+#### R85758 - Blackwing Spellbinder (walks for P59715)
+
+- spawn (-7454.3, -951.7, 465.1), area A-Firemaw, crosses A-Firemaw; 15 points from creature_movement (guid)
+- 112 yd, cycle: walks 12 yd straight from the last point back to the first; walks 2.5 yd/s, waits 30 s -> ~75 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7454, -952) 2(-7454, -952)w10s 3(-7447, -945) 4(-7449, -936) 5(-7453, -931) 6(-7463, -934) 7(-7463, -934)w10s 8(-7456, -929) 9(-7451, -934) 10(-7441, -950) 11(-7437, -955) 12(-7440, -962) 13(-7440, -962)w10s 14(-7438, -955) 15(-7443, -948)
+- passes near: P84627 33 yd (seg 9); P84589 35 yd (seg 10); P166514 35 yd (seg 10); P166518 35 yd (seg 10); P166522 35 yd (seg 10); P59773 37 yd (seg 8)
+
+#### R300976 - Blackwing Spellbinder (walks for P59721)
+
+- spawn (-7532.9, -987.8, 449.3), area A-Chromaggus, crosses A-Chromaggus; 11 points from creature_movement (guid)
+- 82 yd, back-and-forth along a 41 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 40 s -> ~73 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7533, -988) 2(-7533, -988)w10s 3(-7540, -980)w10s 4(-7531, -972) 5(-7531, -972)w10s 6(-7524, -968) 7(-7517, -964) 8(-7517, -961)w10s 9(-7524, -969) 10(-7534, -975) 11(-7540, -980)
+- passes near: P59739 26 yd **inside reach** (seg 6); P59719 29 yd (seg 0)
+
+#### R300977 - Blackwing Spellbinder (walks for P59739)
+
+- spawn (-7516.5, -933.3, 457.8), area A-Chromaggus, crosses A-Chromaggus -> A-Firemaw; 5 points from creature_movement (guid)
+- 62 yd, back-and-forth along a 31 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 30 s -> ~55 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7516, -933) 2(-7516, -933)w10s 3(-7525, -922)w10s 4(-7510, -908)w10s 5(-7518, -922)
+- passes near: P59721 28 yd (seg 0); P84519 30 yd (seg 1); P59716 34 yd (seg 2)
+
+#### R300978 - Blackwing Spellbinder (walks for P59716)
+
+- spawn (-7490.7, -880.0, 465.1), area A-Firemaw, crosses A-Firemaw; 12 points from creature_movement (guid)
+- 102 yd, cycle: walks 21 yd straight from the last point back to the first; walks 2.5 yd/s, waits 30 s -> ~71 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7491, -880) 2(-7491, -880)w10s 3(-7482, -877) 4(-7472, -878) 5(-7461, -872) 6(-7459, -865) 7(-7456, -859) 8(-7456, -859)w10s 9(-7463, -872) 10(-7470, -876) 11(-7477, -870) 12(-7474, -867)w10s
+- passes near: P59739 30 yd (seg 0)
+
+#### R300629 - Blackwing Taskmaster (walks for P300628)
+
+- spawn (-7596.3, -987.9, 440.2), area A-Broodlord, crosses A-Broodlord; 46 points from creature_movement (guid)
+- 550 yd, back-and-forth along a 275 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 0 s -> ~220 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7596, -989) 2(-7611, -984) 3(-7620, -985) 4(-7625, -987) 5(-7635, -990) 6(-7644, -980) 7(-7649, -972) 8(-7626, -977) 9(-7623, -988) 10(-7636, -1000) 11(-7637, -1010) 12(-7647, -1011) 13(-7658, -1002) 14(-7662, -989) 15(-7650, -984) 16(-7637, -978) 17(-7634, -969) 18(-7626, -968) 19(-7620, -975) 20(-7615, -987) 21(-7620, -994) 22(-7626, -997) 23(-7633, -996) 24(-7653, -993) 25(-7633, -996) 26(-7626, -997) 27(-7620, -994) 28(-7615, -987) 29(-7620, -975) 30(-7626, -968) 31(-7634, -969) 32(-7637, -978) 33(-7650, -984) 34(-7662, -989) 35(-7658, -1002) 36(-7647, -1011) 37(-7638, -1010) 38(-7636, -1000) 39(-7623, -988) 40(-7626, -977) 41(-7649, -972) 42(-7644, -980) 43(-7635, -990) 44(-7625, -987) 45(-7620, -985) 46(-7611, -984)
+- passes near: P59515 0 yd **inside reach** (seg 13); P84389 35 yd (seg 9)
+
+#### R300633 - Blackwing Taskmaster (walks for P300631)
+
+- spawn (-7711.3, -1064.7, 445.3), area A-Entrance, crosses A-Entrance -> A-Broodlord; 44 points from creature_movement (guid)
+- 451 yd, cycle: walks 20 yd straight from the last point back to the first; walks 2.5 yd/s, waits 0 s -> ~180 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7712, -1064) 2(-7695, -1053) 3(-7680, -1048) 4(-7684, -1038) 5(-7690, -1030) 6(-7697, -1024) 7(-7699, -1016) 8(-7704, -1005) 9(-7701, -1000) 10(-7699, -993) 11(-7692, -997) 12(-7682, -1003) 13(-7675, -1002) 14(-7674, -1009) 15(-7668, -1014) 16(-7664, -1022) 17(-7661, -1034) 18(-7672, -1041) 19(-7678, -1034) 20(-7683, -1022) 21(-7692, -1018) 22(-7701, -1022) 23(-7705, -1015) 24(-7701, -1022) 25(-7692, -1018) 26(-7683, -1022) 27(-7678, -1034) 28(-7672, -1041) 29(-7661, -1034) 30(-7664, -1022) 31(-7668, -1014) 32(-7674, -1009) 33(-7675, -1002) 34(-7682, -1003) 35(-7692, -997) 36(-7699, -993) 37(-7701, -1000) 38(-7704, -1005) 39(-7699, -1016) 40(-7697, -1024) 41(-7690, -1030) 42(-7684, -1038) 43(-7680, -1048) 44(-7695, -1053)
+- passes near: P59515 0 yd **inside reach** (seg 13); P300634 10 yd **inside reach** (seg 0)
+
+#### R300636 - Blackwing Taskmaster (walks for P300634)
+
+- spawn (-7711.3, -1076.5, 445.3), area A-Entrance, crosses A-Entrance; 30 points from creature_movement (guid)
+- 380 yd, cycle: walks 20 yd straight from the last point back to the first; walks 2.5 yd/s, waits 0 s -> ~152 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7712, -1074) 2(-7701, -1090) 3(-7693, -1096) 4(-7688, -1105) 5(-7680, -1118) 6(-7670, -1120) 7(-7659, -1115) 8(-7665, -1108) 9(-7671, -1100) 10(-7678, -1088) 11(-7672, -1085) 12(-7662, -1091) 13(-7651, -1111) 14(-7645, -1097) 15(-7639, -1089) 16(-7646, -1079) 17(-7639, -1089) 18(-7645, -1097) 19(-7651, -1111) 20(-7662, -1091) 21(-7672, -1085) 22(-7678, -1088) 23(-7671, -1100) 24(-7665, -1108) 25(-7659, -1115) 26(-7670, -1120) 27(-7680, -1118) 28(-7688, -1105) 29(-7693, -1096) 30(-7701, -1090)
+- passes near: P59515 0 yd **inside reach** (seg 0); P300631 10 yd **inside reach** (seg 0)
+
+#### R84557 - Death Talon Overseer (walks for P59717)
+
+- spawn (-7525.2, -1057.3, 449.3), area A-Chromaggus, crosses A-Chromaggus; 6 points from creature_movement (guid)
+- 83 yd, back-and-forth along a 41 yd line (way out and way back within 10 yd); walks 2.5 yd/s, waits 0 s -> ~33 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7526, -1058) 2(-7514, -1048) 3(-7502, -1040) 4(-7492, -1034) 5(-7502, -1040) 6(-7514, -1048)
+- passes near: P59719 29 yd (seg 0); B-Chromaggus 33 yd (seg 1)
+
+#### R300382 - Death Talon Hatcher
+
+- spawn (-7649.6, -1020.0, 440.3), area A-Broodlord, crosses A-Broodlord; 4 points from creature_movement (guid)
+- 87 yd, back-and-forth along a 44 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~39 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7648, -1020) 2(-7665, -1006) 3(-7684, -997) 4(-7665, -1006)
+- passes near: P59515 0 yd **inside reach** (seg 1)
+
+#### R300383 - Death Talon Hatcher
+
+- spawn (-7668.6, -986.6, 440.3), area A-Broodlord, crosses A-Broodlord; 2 points from creature_movement (guid)
+- 81 yd, cycle: walks 41 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~36 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7668, -987) 2(-7633, -1008)
+- passes near: P59515 1 yd **inside reach** (seg 0); P84389 35 yd (seg 0)
+
+#### R300384 - Death Talon Hatcher
+
+- spawn (-7672.9, -1040.2, 440.3), area A-Entrance, crosses A-Entrance; 2 points from creature_movement (guid)
+- 86 yd, cycle: walks 43 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~39 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7670, -1039) 2(-7706, -1014)
+- passes near: P59515 0 yd **inside reach** (seg 0)
+
+#### R300385 - Death Talon Hatcher
+
+- spawn (-7639.9, -968.1, 440.1), area A-Broodlord, crosses A-Broodlord; 2 points from creature_movement (guid)
+- 77 yd, cycle: walks 38 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~35 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7641, -968) 2(-7606, -984)
+- passes near: P59515 0 yd **inside reach** (seg 1); P300628 12 yd **inside reach** (seg 0)
+
+#### R300386 - Death Talon Hatcher
+
+- spawn (-7619.8, -998.8, 440.4), area A-Broodlord, crosses A-Broodlord; 2 points from creature_movement (guid)
+- 80 yd, cycle: walks 40 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~36 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7619, -999) 2(-7654, -979)
+- passes near: P59515 1 yd **inside reach** (seg 0); P300628 26 yd **inside reach** (seg 0); P84389 35 yd (seg 0)
+
+#### R300387 - Death Talon Hatcher
+
+- spawn (-7695.6, -1005.3, 440.3), area A-Entrance, crosses A-Entrance -> A-Broodlord; 4 points from creature_movement (guid)
+- 64 yd, back-and-forth along a 32 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~29 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7697, -1004) 2(-7676, -1016) 3(-7669, -1021) 4(-7676, -1016)
+- passes near: P59515 1 yd **inside reach** (seg 1)
+
+#### R300388 - Death Talon Hatcher
+
+- spawn (-7654.7, -1099.8, 449.2), area A-Entrance, crosses A-Entrance; 2 points from creature_movement (guid)
+- 78 yd, cycle: walks 39 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~35 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7649, -1088) 2(-7681, -1111)
+- passes near: P59515 1 yd **inside reach** (seg 0)
+
+#### R300389 - Death Talon Hatcher
+
+- spawn (-7650.2, -1057.2, 449.3), area A-Entrance, crosses A-Entrance -> A-Broodlord -> A-Razorgore; 4 points from creature_movement (guid)
+- 101 yd, back-and-forth along a 51 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~46 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7651, -1057) 2(-7625, -1079) 3(-7609, -1084) 4(-7625, -1079)
+- passes near: P59515 1 yd **inside reach** (seg 0)
+
+#### R300390 - Death Talon Hatcher
+
+- spawn (-7592.6, -1075.3, 449.2), area A-Razorgore, crosses A-Razorgore -> A-Broodlord; 2 points from creature_movement (guid)
+- 95 yd, cycle: walks 48 yd straight from the last point back to the first; walks 2.2 yd/s, waits 0 s -> ~43 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7592, -1076) 2(-7634, -1054)
+- passes near: P59515 0 yd **inside reach** (seg 0); P59710 16 yd **inside reach** (seg 0)
+
+#### R300391 - Death Talon Hatcher
+
+- spawn (-7630.3, -1101.6, 449.2), area A-Entrance, crosses A-Entrance -> A-Razorgore -> A-Broodlord; 4 points from creature_movement (guid)
+- 92 yd, back-and-forth along a 46 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~41 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7630, -1103) 2(-7632, -1078) 3(-7642, -1060) 4(-7632, -1078)
+- passes near: P59515 2 yd **inside reach** (seg 0)
+
+#### R300392 - Death Talon Hatcher
+
+- spawn (-7624.3, -1034.8, 449.2), area A-Broodlord, crosses A-Broodlord -> A-Razorgore; 4 points from creature_movement (guid)
+- 101 yd, back-and-forth along a 50 yd line (way out and way back within 10 yd); walks 2.2 yd/s, waits 0 s -> ~45 s per lap; respawn 12 min; reach 28 yd
+- points: 1(-7625, -1036) 2(-7626, -1049) 3(-7609, -1083) 4(-7626, -1049)
+- passes near: P59515 0 yd **inside reach** (seg 0); P84389 38 yd (seg 0)
+
+#### R85780 - Ebonroc (walks for B-Ebonroc)
+
+- spawn (-7379.9, -986.9, 477.3), area A-Ebonroc, crosses A-Ebonroc -> A-Firemaw; 9 points from creature_movement (guid)
+- 155 yd, back-and-forth along a 78 yd line (way out and way back within 10 yd); walks 5.0 yd/s, waits 375 s -> ~406 s per lap; respawn 7 d; reach 28 yd
+- points: 1(-7380, -987) 2(-7394, -986) 3(-7402, -986) 4(-7409, -980) 5(-7414, -963)w75s 6(-7407, -983) 7(-7391, -986) 8(-7370, -991) 9(-7361, -1006)w300s
+- passes near: P84627 8 yd **inside reach** (seg 4); P59715 24 yd **inside reach** (seg 3); P59773 32 yd (seg 3); B-Flamegor 38 yd (seg 1)
+
+Entry template paths not walked (the spawn's movement_type is not 2): Lord Victor Nefarius (10162, 2 points, movement_type 0).
+
+### Wanderers (movement_type 1)
+
+| object | wanderers (guid radius) |
+|---|---|
+| B-Flamegor | 85783 Flamegor 10 yd |
+| P59515 | 59515 Corrupted Red Whelp 2 yd, 59516 Corrupted Red Whelp 2 yd, 59517 Corrupted Red Whelp 2 yd, 59518 Corrupted Red Whelp 2 yd, 59519 Corrupted Red Whelp 2 yd, 59520 Corrupted Red Whelp 2 yd, 59521 Corrupted Red Whelp 2 yd, 59522 Corrupted Red Whelp 2 yd, 59523 Corrupted Red Whelp 2 yd, 59524 Corrupted Red Whelp 2 yd, 59525 Corrupted Red Whelp 2 yd, 59526 Corrupted Red Whelp 2 yd, 59527 Corrupted Red Whelp 2 yd, 59528 Corrupted Red Whelp 2 yd, 59529 Corrupted Red Whelp 2 yd, 59530 Corrupted Red Whelp 2 yd, 59531 Corrupted Red Whelp 2 yd, 59532 Corrupted Red Whelp 2 yd, 59533 Corrupted Red Whelp 2 yd, 59534 Corrupted Red Whelp 2 yd, 59535 Corrupted Red Whelp 2 yd, 59536 Corrupted Red Whelp 2 yd, 59537 Corrupted Red Whelp 2 yd, 59538 Corrupted Red Whelp 2 yd, 59539 Corrupted Red Whelp 2 yd, 59540 Corrupted Red Whelp 2 yd, 59541 Corrupted Red Whelp 2 yd, 59542 Corrupted Red Whelp 2 yd, 59543 Corrupted Red Whelp 2 yd, 59544 Corrupted Red Whelp 2 yd, 59545 Corrupted Red Whelp 2 yd, 59546 Corrupted Red Whelp 2 yd, 59547 Corrupted Red Whelp 2 yd, 59548 Corrupted Red Whelp 2 yd, 59549 Corrupted Red Whelp 2 yd, 59550 Corrupted Red Whelp 2 yd, 59551 Corrupted Red Whelp 2 yd, 59552 Corrupted Red Whelp 2 yd, 59553 Corrupted Red Whelp 2 yd, 59554 Corrupted Red Whelp 2 yd, 59555 Corrupted Red Whelp 2 yd, 59556 Corrupted Red Whelp 2 yd, 59557 Corrupted Red Whelp 2 yd, 59558 Corrupted Red Whelp 2 yd, 59559 Corrupted Red Whelp 2 yd, 59560 Corrupted Red Whelp 2 yd, 59561 Corrupted Red Whelp 2 yd, 59562 Corrupted Red Whelp 2 yd, 59563 Corrupted Red Whelp 2 yd, 59564 Corrupted Red Whelp 2 yd, 59565 Corrupted Red Whelp 2 yd, 59566 Corrupted Red Whelp 2 yd, 59567 Corrupted Red Whelp 2 yd, 59568 Corrupted Red Whelp 2 yd, 59569 Corrupted Red Whelp 2 yd, 59570 Corrupted Red Whelp 2 yd, 59571 Corrupted Red Whelp 2 yd, 59572 Corrupted Red Whelp 2 yd, 59573 Corrupted Red Whelp 2 yd, 59574 Corrupted Red Whelp 2 yd, 59575 Corrupted Red Whelp 2 yd, 59576 Corrupted Red Whelp 2 yd, 59577 Corrupted Red Whelp 2 yd, 59578 Corrupted Red Whelp 2 yd, 59579 Corrupted Red Whelp 2 yd, 59580 Corrupted Red Whelp 2 yd, 59581 Corrupted Red Whelp 2 yd, 59582 Corrupted Red Whelp 2 yd, 59583 Corrupted Red Whelp 2 yd, 59584 Corrupted Red Whelp 2 yd, 59585 Corrupted Red Whelp 2 yd, 59586 Corrupted Red Whelp 2 yd, 59587 Corrupted Red Whelp 2 yd, 59588 Corrupted Red Whelp 2 yd, 59589 Corrupted Red Whelp 2 yd, 59590 Corrupted Red Whelp 2 yd, 59591 Corrupted Red Whelp 2 yd, 59592 Corrupted Red Whelp 2 yd, 59593 Corrupted Red Whelp 2 yd, 59594 Corrupted Red Whelp 2 yd, 59595 Corrupted Red Whelp 2 yd, 59596 Corrupted Red Whelp 2 yd, 59597 Corrupted Red Whelp 2 yd, 59598 Corrupted Red Whelp 2 yd, 59599 Corrupted Red Whelp 2 yd, 59600 Corrupted Red Whelp 2 yd, 59601 Corrupted Red Whelp 2 yd, 59602 Corrupted Red Whelp 2 yd, 59603 Corrupted Red Whelp 2 yd, 59604 Corrupted Red Whelp 2 yd, 59605 Corrupted Red Whelp 2 yd, 59606 Corrupted Red Whelp 2 yd, 59607 Corrupted Red Whelp 2 yd, 59608 Corrupted Red Whelp 2 yd, 59609 Corrupted Red Whelp 2 yd, 59610 Corrupted Red Whelp 2 yd, 59611 Corrupted Red Whelp 2 yd, 59612 Corrupted Red Whelp 2 yd, 59613 Corrupted Red Whelp 2 yd, 59614 Corrupted Red Whelp 2 yd, 59615 Corrupted Red Whelp 2 yd, 59616 Corrupted Red Whelp 2 yd, 59617 Corrupted Red Whelp 2 yd, 59618 Corrupted Red Whelp 2 yd, 59619 Corrupted Red Whelp 2 yd, 59620 Corrupted Red Whelp 2 yd, 59621 Corrupted Red Whelp 2 yd, 59622 Corrupted Red Whelp 2 yd, 59623 Corrupted Red Whelp 2 yd, 59624 Corrupted Red Whelp 2 yd, 59625 Corrupted Red Whelp 2 yd, 59626 Corrupted Red Whelp 2 yd, 59627 Corrupted Red Whelp 2 yd, 59628 Corrupted Red Whelp 2 yd, 59629 Corrupted Red Whelp 2 yd, 59630 Corrupted Red Whelp 2 yd, 59631 Corrupted Red Whelp 2 yd, 59632 Corrupted Red Whelp 2 yd, 59633 Corrupted Red Whelp 2 yd, 59634 Corrupted Red Whelp 2 yd, 59635 Corrupted Red Whelp 2 yd, 59636 Corrupted Red Whelp 2 yd, 59637 Corrupted Red Whelp 2 yd, 59638 Corrupted Red Whelp 2 yd, 59639 Corrupted Red Whelp 2 yd, 59640 Corrupted Red Whelp 2 yd, 59641 Corrupted Red Whelp 2 yd, 59642 Corrupted Red Whelp 2 yd, 59643 Corrupted Red Whelp 2 yd, 59644 Corrupted Red Whelp 2 yd, 59645 Corrupted Red Whelp 2 yd, 59646 Corrupted Red Whelp 2 yd, 59647 Corrupted Red Whelp 2 yd, 59648 Corrupted Red Whelp 2 yd, 59649 Corrupted Red Whelp 2 yd, 59650 Corrupted Red Whelp 2 yd, 59651 Corrupted Red Whelp 2 yd, 59652 Corrupted Red Whelp 2 yd, 59653 Corrupted Red Whelp 2 yd, 59654 Corrupted Red Whelp 2 yd, 59655 Corrupted Red Whelp 2 yd, 59656 Corrupted Red Whelp 2 yd, 59657 Corrupted Red Whelp 2 yd, 59658 Corrupted Red Whelp 2 yd, 59659 Corrupted Red Whelp 2 yd, 59660 Corrupted Red Whelp 2 yd, 59661 Corrupted Red Whelp 2 yd, 59662 Corrupted Red Whelp 2 yd, 59663 Corrupted Red Whelp 2 yd, 59664 Corrupted Red Whelp 2 yd, 59665 Corrupted Red Whelp 2 yd, 59666 Corrupted Red Whelp 2 yd, 59667 Corrupted Red Whelp 2 yd, 59668 Corrupted Red Whelp 2 yd, 59669 Corrupted Red Whelp 2 yd, 59670 Corrupted Red Whelp 2 yd, 59671 Corrupted Red Whelp 2 yd, 59672 Corrupted Red Whelp 2 yd, 59673 Corrupted Red Whelp 2 yd, 59674 Corrupted Red Whelp 2 yd, 59675 Corrupted Red Whelp 2 yd, 59676 Corrupted Red Whelp 2 yd, 59677 Corrupted Red Whelp 2 yd, 59678 Corrupted Red Whelp 2 yd, 59679 Corrupted Red Whelp 2 yd, 59680 Corrupted Red Whelp 2 yd, 59681 Corrupted Red Whelp 2 yd, 59682 Corrupted Red Whelp 2 yd, 59683 Corrupted Red Whelp 2 yd, 59684 Corrupted Red Whelp 2 yd, 59685 Corrupted Red Whelp 2 yd, 59686 Corrupted Red Whelp 2 yd, 59687 Corrupted Red Whelp 2 yd, 59688 Corrupted Red Whelp 2 yd, 59689 Corrupted Red Whelp 2 yd, 59690 Corrupted Red Whelp 2 yd, 59691 Corrupted Red Whelp 2 yd, 59692 Corrupted Red Whelp 2 yd, 59693 Corrupted Red Whelp 2 yd, 59694 Corrupted Red Whelp 2 yd, 59695 Corrupted Red Whelp 2 yd, 59696 Corrupted Red Whelp 2 yd, 59697 Corrupted Red Whelp 2 yd, 59698 Corrupted Red Whelp 2 yd, 59699 Corrupted Red Whelp 2 yd, 59700 Corrupted Red Whelp 2 yd, 59701 Corrupted Red Whelp 2 yd, 59702 Corrupted Red Whelp 2 yd, 59703 Corrupted Red Whelp 2 yd, 59704 Corrupted Red Whelp 2 yd, 59705 Corrupted Red Whelp 2 yd, 59706 Corrupted Red Whelp 2 yd, 59707 Corrupted Red Whelp 2 yd, 59708 Corrupted Red Whelp 2 yd, 59709 Corrupted Red Whelp 2 yd |
+| P59710 | 59710 Corrupted Red Whelp 2 yd, 59711 Corrupted Red Whelp 2 yd, 59712 Corrupted Red Whelp 2 yd, 59713 Corrupted Red Whelp 2 yd, 59714 Corrupted Red Whelp 2 yd |
+| P59715 | 85757 Blackwing Warlock 1 yd, 85768 Blackwing Spellbinder 2 yd, 85775 Blackwing Warlock 1 yd, 300980 Death Talon Overseer 2 yd |
+| P59716 | 84652 Blackwing Warlock 2 yd, 84653 Blackwing Warlock 2 yd, 84840 Death Talon Overseer 2 yd |
+| P59717 | 84546 Blackwing Warlock 2 yd, 84553 Blackwing Warlock 2 yd |
+| P59719 | 84541 Blackwing Warlock 1 yd, 84542 Blackwing Warlock 1 yd |
+| P59721 | 84558 Death Talon Overseer 2 yd, 84560 Blackwing Warlock 3 yd, 84561 Blackwing Warlock 3 yd |
+| P59739 | 84598 Blackwing Warlock 3 yd, 84599 Blackwing Warlock 3 yd, 84625 Death Talon Overseer 2 yd |
+| P59773 | 85581 Blackwing Warlock 2 yd, 85601 Blackwing Warlock 2 yd, 85613 Blackwing Spellbinder 2 yd, 300979 Death Talon Overseer 2 yd |
+
+### Playbook spots (`sui-raid-playbook.json`)
+
+none for this raid
+
+### Boss-script positions (`scripts/eastern_kingdoms/burning_steppes/blackwing_lair`)
+
+| file:line | label | at | area | comment |
+|---|---|---|---|---|
+| boss_chromaggus.cpp:203 | MovePoint | (-7379.2, -1002.1, 477.0) | A-Ebonroc |  |
+| boss_chromaggus.cpp:207 | MovePoint | (-7484.6, -1075.7, 477.1) | A-Chromaggus |  |
+| boss_nefarian.cpp:169 | MovePoint | (-7496.0, -1252.4, 476.8) | A-Victor |  |
+| boss_nefarian.cpp:272 | MovePoint | (-7449.1, -1320.6, 476.8) | A-Victor |  |
+| boss_nefarian.cpp:273 | UpdateAI | (-7449.1, -1320.6, 476.8) | A-Victor |  |
+| boss_razorgore.cpp:376 | PhaseSwitch | (-7555.6, -1025.2, 408.5) | A-Broodlord |  |
+| boss_vaelastrasz.cpp:66 | aNefariusSpawnLoc | (-7466.2, -1040.8, 412.1) | A-Vaelastrasz |  |
+| boss_victor_nefarius.cpp:76 | aNefarianLocs | (-7599.3, -1191.7, 475.5) | A-Victor | opening where red/blue/black darknid spawner appear (ori 3.05433) |
+| boss_victor_nefarius.cpp:77 | aNefarianLocs | (-7526.3, -1135.0, 473.4) | A-Razorgore | same as above, closest to door (ori 5.75959) |
+| boss_victor_nefarius.cpp:78 | aNefarianLocs | (-7515.6, -1222.7, 534.7) | A-Victor | nefarian spawn location (ori 1.798) |
+| boss_victor_nefarius.cpp:79 | aNefarianLocs | (-7592.0, -1264.0, 481.0) | A-Victor | hide pos (useless; remove this) |
+| boss_victor_nefarius.cpp:80 | aNefarianLocs | (-7502.0, -1256.5, 486.8) | A-Victor | nefarian fly to this position |
+| instance_blackwing_lair.cpp:23 | EggSpawnCoords | (-7579.5, -1051.5, 408.2) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:24 | EggSpawnCoords | (-7563.1, -1088.7, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:25 | EggSpawnCoords | (-7568.3, -1097.7, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:26 | EggSpawnCoords | (-7578.6, -1090.0, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:27 | EggSpawnCoords | (-7568.6, -1086.6, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:28 | EggSpawnCoords | (-7572.5, -1095.0, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:29 | EggSpawnCoords | (-7569.4, -1079.7, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:30 | EggSpawnCoords | (-7576.9, -1083.7, 413.4) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:31 | EggSpawnCoords | (-7580.8, -1067.3, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:32 | EggSpawnCoords | (-7592.4, -1035.7, 408.2) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:33 | EggSpawnCoords | (-7588.8, -1053.8, 408.2) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:34 | EggSpawnCoords | (-7597.5, -1094.5, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:35 | EggSpawnCoords | (-7594.4, -1102.9, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:36 | EggSpawnCoords | (-7584.7, -1075.8, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:37 | EggSpawnCoords | (-7601.1, -1077.1, 408.2) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:38 | EggSpawnCoords | (-7599.0, -1044.8, 408.2) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:39 | EggSpawnCoords | (-7604.4, -1060.2, 408.2) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:40 | EggSpawnCoords | (-7618.1, -1069.3, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:41 | EggSpawnCoords | (-7619.8, -1058.9, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:42 | EggSpawnCoords | (-7586.4, -1024.4, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:43 | EggSpawnCoords | (-7609.9, -1035.1, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:44 | EggSpawnCoords | (-7628.3, -1044.6, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:45 | EggSpawnCoords | (-7592.4, -1010.8, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:46 | EggSpawnCoords | (-7611.6, -1020.3, 413.4) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:47 | EggSpawnCoords | (-7626.7, -1011.7, 413.4) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:48 | EggSpawnCoords | (-7577.8, -1036.0, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:49 | EggSpawnCoords | (-7564.9, -1058.9, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:50 | EggSpawnCoords | (-7566.0, -1045.9, 408.5) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:51 | EggSpawnCoords | (-7554.4, -1061.5, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:52 | EggSpawnCoords | (-7549.5, -1070.0, 408.5) | A-Razorgore |  |
+| instance_blackwing_lair.cpp:785 | m_auiEncounter | (-7608.0, -888.0, 432.0) | A-Broodlord |  |
+| instance_blackwing_lair.cpp:1119 | TeleportTo | (-7672.3, -1107.0, 396.7) | A-Entrance |  |
+
+Position thresholds in the script:
+
+- instance_blackwing_lair.cpp:562 `z < 420.0` in OnCreatureCreate: if (pCreature->GetPositionZ() < 420.0f)
+- instance_blackwing_lair.cpp:1285 `z < 420.0` in UpdateAI: m_bVaelGob = (pCreature->GetPositionZ() < 420.0f);
+- instance_blackwing_lair.cpp:1343 `z >= 430.0` in UpdateAI: if (m_bVaelGob && m_creature->GetPositionZ() >= 430.0f)
+
+### Core hard-coded positions inside this raid (SuperUiContent)
+
+none
+
+### Gameobjects
+
+- counts: Alchemy Lab x2, Altar x1, Bench x4, Black Dragon Egg x30, Bonfire x1, Campfire x5, Chair x7, Draconic for Dummies x1, Fire x4, Lever x1, Orb of Domination x1, Portcullis x8, Quarry Gate x1, Scaffold Cars x2, Suppression Device x38, Throne x1
+
+### Registry rows (`SuiTacticScope.h`) on this map
+
+| key | entries | attached to | what | origin |
+|---|---|---|---|---|
+
+### Creature kinds
+
+| entry | name | rank | spawns | respawn | aggro / help | reach | speed walk/run | learned | EventAI |
+|---|---|---|---|---|---|---|---|---|---|
+| 10162 | Lord Victor Nefarius | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 11981 | Flamegor | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 2.0/2.14286 | - | - |
+| 11983 | Firemaw | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 2.0/2.14286 | - | - |
+| 12017 | Broodlord Lashlayer | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 12435 | Razorgore the Untamed | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 0.888888/1.42857 | - | - |
+| 12457 | Blackwing Spellbinder | 1 | 8 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 12458 | Blackwing Taskmaster | 1 | 9 | 12 min | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Blackwing Taskmaster Healing Circle OOC |
+| 12459 | Blackwing Warlock | 1 | 14 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Blackwing Warlock - Despawn Guardians on Death |
+| 12460 | Death Talon Wyrmguard | 1 | 10 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | Death Talon Wyrmguard - Cast War Stomp; Death Talon Wyrmguard - Cast Cleave (Ustaag); Death Talon Wyrmguard - sensible fire + set phase 1 (Ustaag); Death Talon Wyrmguard - sensible nature + set phase 1 (Ustaag) |
+| 12461 | Death Talon Overseer | 1 | 18 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Death Talon Overseer - Cast Cleave; Death Talon Overseer - Cast Fire Blast; Death Talon Overseer - sensible fire + set phase 1 (Ustaag); Death Talon Overseer - sensible nature + set phase 1 (Ustaag) |
+| 12467 | Death Talon Captain | 1 | 12 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Death Talon Captain - Cast Commanding 
+
+
+Shout on aggro (Ustaag); Death Talon Captain - Cast 
+
+
+Cleave; Death Talon Captain - 
+
+
+Cast Mark of Detonation; Death Talon Captain - Cast Aura 
+
+
+of flammes (Ustaag) |
+| 12468 | Death Talon Hatcher | 1 | 11 | 12 min | 20.0 / 5.0 | 28 | 0.888888/1.14286 | - | Death Talon Hatcher - Cast Growing Flames on aggro (Ustaag); Death Talon Hatcher - Remove Growing Flames |
+| 12557 | Grethok the Controller | 1 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Grethlok the Controller - Cast Dominate Mind; Grethlok the Controller - On aggro text + SETDATA (TYPE_RAZORGORE) = IN PROGRESS (Ustaag); Grethlok the Controller - On ReachHome Sound |
+| 13020 | Vaelastrasz the Corrupt | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.71429 | - | - |
+| 13976 | Tortured Drake | 1 | 2 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 13996 | Blackwing Technician | 1 | 72 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 14020 | Chromaggus | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 1.0/2.14286 | - | - |
+| 14022 | Corrupted Red Whelp | 0 | 200 | 30 s | 18.0 / 5.0 | 18 | 1.11111/1.14286 | - | - |
+| 14401 | Master Elemental Shaper Krixix | 1 | 1 | 1 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | - |
+| 14456 | Blackwing Guardsman | 1 | 2 | 7 d | 20.0 / 5.0 | 28 | 1.0/1.14286 | - | Blackwing Guardsman - Cast Strike |
+| 14601 | Ebonroc | 3 | 1 | 7 d | 20.0 / 5.0 | 28 | 2.0/2.14286 | - | - |
 
