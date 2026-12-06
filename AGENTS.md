@@ -81,6 +81,10 @@ touching the code:
 - `shared_docs/RAID_TACTIC_LEDGER.md` — binding anti-ping-pong ledger (owner 2026-11-18): per raid area, every tactic
   tried, kept or reverted with its evidence and result over N pulls. Read the area's entry before changing behaviour
   for it; re-trying a reverted change needs new evidence cited against the old entry.
+- `shared_docs/BWL_LAB_HANDOFF.md` — the BWL Lab (owner 2026-12-02): a second, isolated world on the box (realm 2 "BWL Lab",
+  port 8087, `*_bwl` DBs, its own web app on :5001 with bot bridge :3445) holding a copy of the 40-man roster so Blackwing
+  Lair can be learned without touching the live raid: ports, DBs, dirs, binaries, start/stop, GM access, what is known
+  about BWL, and the isolation rules. Read it first for any BWL Lab work.
 - `CODE_STRUCTURE_LAW.md` (repo root) — where a `.cs` file goes and how it is named.
 
 `interface-wire-check --shared-docs-only` fails when a file in `shared_docs/` is not
