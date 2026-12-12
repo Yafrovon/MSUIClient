@@ -2437,7 +2437,7 @@ public sealed class WmoRenderer : IDisposable
     /// <summary>Publish one WMO-display server GameObject by GUID. Missing
     /// resident models queue on the ordinary WMO streaming lane and retry on a
     /// later reconciliation frame; the game thread never blocks on parsing.</summary>
-    public DynamicPlacement AddDynamic(ulong guid, string modelPath, Matrix4x4 transform)
+    public DynamicPlacement AddDynamic(ulong guid, string modelPath, Matrix4x4 transform, int doodadSet = 0)
     {
         RemoveDynamic(guid);
         if (_models.TryGetValue(modelPath, out Model? resolved))
@@ -2454,7 +2454,7 @@ public sealed class WmoRenderer : IDisposable
                 Origin = new Vector3(transform.M41, transform.M42, transform.M43),
                 Path = modelPath,
                 DynamicGuid = guid,
-                DoodadSet = 0,
+                DoodadSet = doodadSet,
                 NameSetId = 0,
                 // Current Benilla does not apply the terrain-WMO appear fade to
                 // WMO-display GameObjects.
@@ -4684,6 +4684,36 @@ public sealed class WmoRenderer : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The furnishing props (MODD) of ONE live placement, for the furnishing set it was added with, in world space.
+    /// <see cref="EnumerateDoodads"/> skips live placements because their props would have to follow a moving hull;
+    /// a caller that shows a STILL live placement (the Creator tagging station) places these itself.
+    /// </summary>
+    public List<(string ModelPath, Matrix4x4 Transform)> DynamicDoodads(ulong guid)
+    {
+        var list = new List<(string, Matrix4x4)>();
+        if (!_dynamicByGuid.TryGetValue(guid, out Instance? instance)) return list;
+        var model = instance.Model;
+        foreach (int setIndex in DoodadSetsFor(model, instance.DoodadSet))
+        {
+            var set = model.DoodadSets[setIndex];
+            for (uint i = 0; i < set.DoodadCount; i++)
+            {
+                uint index = set.FirstInstanceIndex + i;
+                if (index >= model.Doodads.Count) break;
+                var d = model.Doodads[(int)index];
+                if (string.IsNullOrWhiteSpace(d.ModelPath)) continue;
+                var local =
+                    M2ToWmo
+                    * Matrix4x4.CreateScale(d.Scale > 0.0001f ? d.Scale : 1f)
+                    * Matrix4x4.CreateFromQuaternion(new Quaternion(d.QuatX, d.QuatY, d.QuatZ, d.QuatW))
+                    * Matrix4x4.CreateTranslation(d.PosX, d.PosY, d.PosZ);
+                list.Add((d.ModelPath, local * instance.Transform));
+            }
+        }
+        return list;
     }
 
     private static IEnumerable<int> DoodadSetsFor(Model model, int requested)

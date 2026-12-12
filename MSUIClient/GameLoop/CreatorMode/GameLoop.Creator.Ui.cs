@@ -26,7 +26,7 @@ namespace MSUIClient;
 // ─────────────────────────────────────────────────────────────────────────────
 public sealed partial class GameLoop
 {
-    private enum CreatorPanel { None, Character, Gear, Teleport, Target, Spells, XRay, World, Tabletop }
+    private enum CreatorPanel { None, Character, Gear, Teleport, Target, Spells, XRay, World, Tabletop, Tags }
     private CreatorPanel _creatorPanel;
 
     // Character look state (defaults mirror the offline test character).
@@ -166,6 +166,7 @@ public sealed partial class GameLoop
         RegisterCreatorSpellsSections();
         RegisterCreatorXraySections();
         RegisterCreatorWorldSections();
+        RegisterCreatorModelTagSections();
 
         if (TabletopActive)
         {
@@ -191,6 +192,7 @@ public sealed partial class GameLoop
                 case CreatorPanel.Spells: DrawCreatorSectionPanel("Spells", "Spell Workshop", 500f, 640f); break;
                 case CreatorPanel.XRay: DrawCreatorSectionPanel("XRay", "Collision X-Ray", 460f, 560f); break;
                 case CreatorPanel.World: DrawCreatorSectionPanel("World", "World Builder", 560f, 820f); break;
+                case CreatorPanel.Tags: DrawCreatorSectionPanel("Tags", "Model Tags", 520f, 760f); break;
             }
             // The Sketch window belongs to the spell, not to a layout: the docked spell layout
             // draws it from DrawCreatorSpellFocus, this one draws it here.
@@ -198,6 +200,7 @@ public sealed partial class GameLoop
         }
         DrawSpellShowcase();
         DrawCreatorLessons();
+        DrawModelTagLabels();
         UpdateWorldBuilder();
         DrawCreatorGizmoLabels();
         DrawPoppedCreatorSections();
@@ -432,6 +435,8 @@ public sealed partial class GameLoop
         CreatorBarButton("World", CreatorPanel.World, size, captionPx);
         ImGui.SameLine();
         CreatorBarButton("Tabletop", CreatorPanel.Tabletop, size, captionPx);
+        ImGui.SameLine();
+        CreatorBarButton("Tags", CreatorPanel.Tags, size, captionPx);
 
         // The Encounter Lab has its own lifetime (Ctrl+E, draws in live mode
         // too), so its button toggles the Lab directly instead of being a panel.

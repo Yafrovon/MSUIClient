@@ -8,7 +8,7 @@ different work.
 
 ---
 
-## 0. 2026-11-03 — MC as guild progression (read this first; §1–§9 are the September record)
+## 0. 2026-11-03 — MC as guild progression (**read §0.38 first**, then `shared_docs/RAID_CONCEPTS.md`; §1–§9 are the September record)
 
 **Owner reframe (Nico, 2026-11-03):** stop aiming for zero hard-coding. MC is run like a guild's
 progression: **week 1 = bosses 1–8, week 2+ = 1–9 (Majordomo); failing Ragnaros for 1–3 weeks is
@@ -294,7 +294,184 @@ in attempt 13), then the four Healers woke immune together — Shadow Shock 100�
 (attempts 16–17, release machinery) killed one Healer in 41–82 s but the released one runs loose and raid damage
 fell to ~1.5–1.8k/s: worse. Playbook left at Elites first. Variance between identical attempts is large (0–4 Elites).
 
-### 0.37 RERUN 6 (2026-12-02 23:46 →): W0-W2 FULL CLEARS, W3 IN PROGRESS, LUCIFRON DOOM CANDIDATE (2026-12-03 22:20, Claude) — READ THIS FIRST
+### 0.38 RERUN 7 + THE CHANGED APPROACH (2026-12-09 13:30 box time, Claude, lead) — READ THIS FIRST
+
+**If you read one other page, read `shared_docs/RAID_CONCEPTS.md`.** This section is the state; that page is the method.
+§0.37 and everything below it are history.
+
+#### A. Pick up here
+
+- **Running now, unattended:** rerun 7 (fresh pre-raid BiS, owner 12-08: "run a fresh pre-bis loop starting from Week 0
+  to week 12"). `scratch/autopilot/r7-chain.sh` (FROM=4 TO=12) is alive on this PC and starts each week through
+  `r7-start.sh R7W<n>` -> `r7-week.sh` -> `r7-night.sh` -> `week-loop-r7.sh`. BWL baseline night 3 from week 12.
+- **R7W4 is in progress** (started 12:20): Onyxia MISSED (39 %, 45 %, cap), MC night 1 running since 12:57 on
+  **w34reach `0ff8e075`** (`~/mangosd-w34reach-0ff8e075`, source `~/cand-w34reach`). Fallback `c4a3a525`
+  (`~/mangosd-w33join2-c4a3a525`, source `~/cand-w33join`).
+- **Results so far (all from pre-raid gear, Ragnaros dead every week):**
+
+  | Week | Onyxia | MC | MC raid minutes (night 1 + night 2) | Boss wipes | Trash wipes | Credited |
+  |---|---|---|---|---|---|---|
+  | R7W0 | a1 | 10/10 | 220 + 85 = 305 | 5 | 2 | 24 min |
+  | R7W1 | a1 | 10/10 | 222 + 129 = 351 | 13 (8 Majordomo) | 2 | 0 |
+  | R7W2 | miss | 10/10 | 206 + 46 = 252 | 7 | 0 | 0 |
+  | R7W3 | a1 | 10/10 | 43 + 168 + 90 = 301 | 6 | 2 | 96 min |
+
+- **First thing to check on taking over:** is the harness alive, and is the new build misbehaving (item D1 below).
+  ```
+  cd scratch/autopilot
+  ps -ef | grep -v grep | grep -oE 'r7-chain.sh|week-loop-r7.sh' | sort | uniq -c
+  grep -a "^R7W" week0-setup-1111.log | grep -a -v -E " LOOT |LOOTROLL|loot wait|enchant|bag clean|armed" | tail -8
+  ssh 192.168.0.2 'date; tail -1 ~/vmangos/run/etc/sui-autopilot-fights.jsonl | cut -c1-60'
+  ```
+- **The hourly check is session-only and dies with my session.** Re-create it (CronCreate, e.g. `17 * * * *`) with the
+  prompt in section G. Without it nothing catches a stall.
+- **To stop everything:** kill `r7-chain.sh`, `r7-week.sh`, `r7-night.sh`, `week-loop-r7.sh` and the `*.sh R7W<n>` guards
+  by pid, then `.autopilot off Boomwarrior` through `gm.ps1`.
+- **After a PC restart** (it happened 12-09 06:17: the whole harness lives on this PC): see `r7-resume-w3.sh` for the
+  pattern - CREDIT line, week guards restarted, `r7-night.sh mc <W> <unused minutes> resume`, night 2 unless MC is
+  cleared, WEEK END line, then `FROM=<next> BIN=... MD5=... r7-chain.sh`.
+- **Weekly reset:** `r7-start.sh` waits by itself when the next Onyxia/MC reset is under 8 h away (Onyxia resets about
+  22:55 box time on 12-09; MC Friday 23:00). Expect an idle wait there; it is deliberate.
+
+#### B. What changed in how we work (owner conversation 12-08; this is the part not to lose)
+
+1. **The goal, in the owner's words.** "MC should really clear in 1.5-2 hours by week 10 without much ado with a simple
+   guild that isn't even semi-hardcore - that's the stick." Later a selectable profile ("semi-hardcore", bots that zug
+   zug). Per-boss scripts are accepted. What he wants is that **the workflow produces the result**: "how can week 4 clear
+   9/10 and then we fail until week 8 - with better gear, how can it be worse the week after?"
+2. **His criticism of agents, which is correct.** We "struggle to keep the full context in terms of CONCEPTS and things
+   that need to be managed for a raid". Every review gave "the obvious 10 things", then ten more. The records were by date
+   (ledger), place (raid map) and boss (playbook) - never by what a raid has to manage - so each agent fixed the latest
+   wipe at one spot. Twelve patrol tactics, all avoidance, came from twelve single wipes.
+3. **Do not judge in a vacuum.** I proposed a restore-to-boss bench as the yardstick; he rejected it ("a raid doesn't
+   swap people out mid-raid"). The week from pre-raid gear IS the test. A bench may diagnose one fight; it never scores
+   progress. The restarts from week 0 are the acceptance test repeated, not goalpost moves.
+4. **Why weeks got worse (measured).** In 17 weeks that dropped two or more bosses against the week before, 55 of 63
+   lost bosses were never reached before the night ended; 8 were fought and lost. Kill count swings 5-9 on one build
+   from trash wipes, stalls and the rig. So: never rank work by the last wipe, never keep or revert a change on a
+   week's kill count.
+5. **The measure is the night's clock.** Every night writes a `CLOCK` tally line (`~/raidtools/night-clock.py`): minutes
+   fighting, between pulls, in slow gaps (3-10 min), stalled, recovering, plus uninvited-elite fights and clean trash
+   fights with losses and deaths. Judge nights and changes on that.
+6. **Time a bug or the rig takes is not raid time** (owner 12-08: "don't count incorrect actions as raid time-loss ... so
+   that we aren't adding extra weeks for no reason"). `credit.sh WEEK SECONDS "reason"` moves the running night's
+   deadline and writes a `CREDIT` line; the CLOCK line reports raid time and credited time apart. Credited: rig/server
+   faults, a stall where the bots cannot act, a deploy restart, a guard-ended night. Never credited: fights, wipes and
+   their normal recovery, rests, patrol waits, walking. Every credit gets a ledger entry naming the bug.
+7. **Diagnose in order before fixing** (RAID_CONCEPTS section 6, ten questions): rig or raid? what did it cost? has it
+   happened before under this pillar? which pillar failed first? did the bots not see, not decide, or fail to act -
+   **read the fight records first**? what would a human raid do? do the bots already do it elsewhere? widest correct
+   level (raid capability, then boss script, then one site)? time cost of the fix? how will we know?
+8. **One change per week boundary**, through the file `r7-next-bin` ("PATH MD5"); state the measure and the baseline
+   before it goes in; ledger entries carry `[pillar N: name]`.
+9. **Three times in two days the fight records overturned the written explanation.** Keep this habit:
+   - "Nothing reacts to a patrol" (mine) was wrong: a free tank does pick up a loose elite. The real gap was narrower,
+     and the fix I built for it fired 7 times in three weeks - it was not the problem.
+   - s66 / P56792, nine wipes blamed on the hound R56864 with patrol steps tried: the records show the camp is on a
+     ledge the pack cannot reach, the mobs evade and reset, nothing is ever killed. 13 of 51 lost trash fights carry
+     that signature.
+   - "Non-fight time is 150 minutes" (mine) was wrong: median gap between pulls is about 50 s; recovery is about
+     7 min a wipe, so "recovery without a restart" was not worth building.
+10. **Whole-period review (since September), for the record.** Three stretches: Commander executor 09-06..09-22 (58
+    versions, 52 Core builds, 8 MC bosses accepted, Ragnaros no; unused today - the autopilot makes zero calls into it);
+    autopilot v1 09-23..09-25; guild weeks 11-03 onward. "8 bosses, Garr shaky, Ragnaros a wall" was true on 09-15
+    and again on 12-02. Ragnaros fell to a per-member bench (mages could not see him - an engine sight bug) and to
+    gear/enchants, both prompted by the owner. 135 server binaries were built in ten days around 11-29 while results
+    fell; 332 judge rulings went largely into process about the agents, not into reading fights.
+
+#### C. What rerun 7 has shown (the ranking comes from these numbers)
+
+- A pre-raid raid clears MC every week, Ragnaros included, in **252-351 raid minutes** over two nights. Night 1 reaches
+  8 bosses in about 210 minutes when nothing breaks.
+- A typical night-1 clock: fight 70-85, between pulls 55-75 (median 45-57 s), slow gaps 18-46, recovery 14-47.
+  Fighting plus normal gaps is already about 140 minutes: **two hours needs fewer or shorter fights** (a skip list,
+  bigger pulls), not only fewer wipes.
+- **Majordomo is the largest single cost.** 16 fights, 12 wipes: nobody dies for 67-105 s, then his four Healers kill
+  21-37 of 40. In the submits the Healers spent about 94 % of their time on tanks; in wipes a third to more than half
+  on everyone else. The failure is the moment the last Elite dies and all four Healers wake with no tank on them
+  (`SuiDomoHold`, the unfinished hold). R7W1 lost 85 minutes to it.
+- **Standing somewhere unreachable** is the second: s66 (9 wipes), the recover-spot stall (24 min), DOMO_NOPATH after a
+  restart (51 min on 12-09, 3 times in rerun 6).
+- Garr: first attempts wipe at 95 % in the opening seconds or late at 14-17 %; the "kills" after a late wipe were
+  against Garr alone (his Firesworn do not respawn after the recover). Only R7W3 was a clean first-attempt kill.
+- Lucifron: opening-seconds wipes at 96-100 % in R7W0 and R7W1, clean in W2 and W3.
+- Onyxia: a1 in W0, W1, W3; missed in W2 and W4 (two attempts at 35-62 % left, then the cap).
+- Uninvited-elite trash fights: rerun-6 baseline 13 % lost, 5.7 deaths; rerun 7 on c4a3a525 8 % lost, 4.7 deaths over
+  26 fights, without the pickup tactic firing on trash more than once.
+
+#### D. Changes made in rerun 7 and their status
+
+1. **w34reach `0ff8e075` - LIVE since R7W4, NOT validated, watch it first.** (A) `camp-reachable-from-pack`: a route
+   camp its pack cannot walk to is replaced by a spot on the leader's walk; (B) recover spot check C4: no path from the
+   spot to any of the six nearest idle hostiles = refused; (C) the tank pickup stands down in boss fights.
+   **Finding after 20 minutes: (A) fires on about half of all route steps ("no path" for s1, s2, s7, s8, s11), which
+   cannot be true** - most likely the camp point itself is slightly off the mesh, so the path query fails although the
+   camp is fine. The replacement camps were 7-25 yd from the originals and all nine fights were won with no deaths, so
+   it has done no harm yet, but it is not doing what it was built for. Decide after R7W4 night 1:
+   - s66 / P56792 won and no new trash loss: keep (B) and (C), and fix (A) to snap the camp to the mesh before asking
+     (or to ask from the camp to the pack with a tolerance), then re-measure;
+   - any wipe traceable to a replaced camp, or recover refusing every spot: revert now -
+     `echo "/home/wowvmangos/mangosd-w33join2-c4a3a525 c4a3a525" > scratch/autopilot/r7-next-bin` (next week), or
+     `echo "/home/wowvmangos/mangosd-w34reach-0ff8e075 /home/wowvmangos/mangosd-w33join2-c4a3a525" > boundary-pin`
+     (next night-2 resume), or the key `camp-reachable-from-pack` in `run/etc/sui-tactics-off.txt` plus
+     `expected-run-etc.txt` (a restart reads it).
+   Lines to grep: "the pack cannot walk to the camp", "no path from the spot to any of".
+2. **`busy-tank-takes-loose-elite` - KEPT, recorded as not the fix** (ledger 12-09 05:45). v1 `457dbf71` picked Lava
+   Spawns and the leader; v2 `c4a3a525` fixed that; from `0ff8e075` it stands down in boss fights.
+3. **`golemagg-dps-on-boss`** (the previous lead's parked w32golem) is in every rerun-7 binary. Golemagg has been a1
+   every week.
+4. **Harness, new files in `scratch/autopilot/`:** `r7-chain.sh`, `r7-start.sh`, `r7-week.sh`, `r7-night.sh`,
+   `week-loop-r7.sh`, `r7w0-strip.sh`, `credit.sh`, `night-clock.py` (copy on the box in `~/raidtools/`),
+   `r7-resume-w3.sh`, `patch_w33join.py`, `patch_w34reach.py`. New-binary checklist unchanged: md5 into
+   `runes-v3-binaries` and `sigauto.sh`'s list, config path = live etc, scope check on the tree
+   (`bash raid-tactic-scope-check.sh --local <tree>`), then `r7-next-bin`.
+
+#### E. Open work, ranked by measured cost
+
+1. **Majordomo's Healer wake** (pillars 4/5). Read the ledger's Majordomo rows first (both kill orders were tried
+   11-06..11-10) and a guide for the human order. Direction: never let the fourth add die until each Healer has its tank
+   standing on it. Do not guess a new kill order.
+2. **Reachability, finish it** (pillars 3/10): fix (A) above; add "with only Majordomo left, walk to his room" (the
+   DOMO_NOPATH Core gap).
+3. **Patrol-wait cap** (pillar 9): 67 % of slow-gap minutes are waits before a patrol or a pack a patrol passes
+   (ledger 12-08 12:25). A named dial for how long the raid waits before pulling it.
+4. **Skip list / pull size** for the two-hour target - needs the owner's answer on what his guild would skip.
+5. Garr first attempt; Lucifron opening; Onyxia misses (whelp study from rerun 6 still open).
+6. **Profiles:** not started. Thresholds touched by 3 and 4 should become one named profile.
+
+#### F. Rig weaknesses (not raid problems - fix in the rig, credit the time)
+
+- **The harness lives on this PC.** A restart stops the raid until someone resumes it by hand.
+- **`domo-nopath-guard.sh` v2b:** its walk step works, its cancel step never fires (its `last()` reads the last
+  non-noise line of 400, and the walk floods those with "respawned" lines). By hand: `.autopilot pull Boomwarrior 56684`
+  once the leader has stopped near (844,-1019).
+- **Source custody:** the live source is `~/cand-w34reach/vmangos`, an untracked copy; `~/vmangos` (git, last commit
+  11-30) is a different, older line. The patch scripts are the only trail. The owner does git.
+- `night-clock.py` does not count Majordomo as a boss (he submits) and a "wipe" recorded with 1 s and 39 dead after a
+  restart inflates the lost count now and then.
+- The per-night guards armed with the original end time (geddon-starved, garr-starved) stop watching in a credited
+  tail.
+
+#### G. The hourly check prompt (re-create it)
+
+> Hourly rerun-7 check (lead). In scratch/autopilot: (1) is the harness alive (ps: r7-chain.sh; week-loop-r7.sh during a
+> night) and what are the last 6 non-LOOT lines of week0-setup-1111.log for the current R7 week; any "START STOPPED",
+> "r7-chain STOPPED", ALERT, no harness process, or no new fight in the fights jsonl for 15+ minutes while a night is
+> running = act (the ten questions in shared_docs/RAID_CONCEPTS.md section 6; rig problems are fixed in the rig). A
+> stall recovery by hand = `.autopilot off`, recover.sh x2, restart.sh Boomwarrior, route on + norecord. After a PC
+> restart resume as r7-resume-w3.sh does. (2) Credit every minute a bug or the rig took with credit.sh and a ledger
+> entry; never credit fights, wipes, normal recovery, rests, patrol waits or walking. (3) Read any new CLOCK line.
+> (4) Watch w34reach (AUTOPILOT_HANDOFF 0.38 D1). Keep the reply to a few lines unless something needed action; log
+> actions in the ledger with a [pillar N] tag. Never commit.
+
+#### H. Open questions for the owner
+
+- May the nightly bag clean take duplicate or unworn blues (the previous lead's question, still open)?
+- How much of the 77-step route would his guild skip? Is the pillar list in RAID_CONCEPTS complete?
+- When a patrol joins and no tank is free: control it, back up, or fight through? Does a casual raid call a wipe early?
+- Should the Core source of the running binary be committed (he does git), and should the harness move to the box?
+
+### 0.37 RERUN 6 (2026-12-02 23:46 →): W0-W2 FULL CLEARS, W3 IN PROGRESS, LUCIFRON DOOM CANDIDATE (2026-12-03 22:20, Claude) — superseded by §0.38 (rerun 6 went on to R6W17, a full clear on 12-07; the harness notes here still apply)
 
 **UPDATE 12-06 14:45: R6W12 RUNNING, NIGHTLY BAG CLEAN ADDED (owner yes 12-06 14:20).** R6W12 started 11:55 (fadf435d, council ON; first week with BWL night 3). Onyxia 0/2 (both phase-3 collapses, ledger 12:30); MC n1 Lucifron a1, Magmadar a1, Gehennas a1, Garr a2 by 14:31; trash wipes s20 imp room (P56557) and the 12th Lava Spawn runaway (s48/49). **Bag clean** (ledger 14:40): `scratch/autopilot/bagclean.py` (read-only scorer, quality <= 2 gear nobody gains from; never blues/epics/wearSet/FR kit/resist/set/on-use/worn-or-banked ids; skips while a wearSet is on) + `bag-clean.sh WEEK` (.saveall, then one `.autopilot take NAME ID...` per member, one tally line) + `bagclean-guard.sh WEEK` (once per later night start). First run took 1235 pieces (443 rows + 8 stacks of 100 throwing knives); sale value is not credited (frozen `take`). **Every future rNwM-start.sh must also start `nohup bash "$D/bagclean-guard.sh" $W` beside the domo guard** (r6w12-start.sh is running, so it was not edited; the R6W12 guard was started by hand).
 
