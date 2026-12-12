@@ -1,0 +1,6784 @@
+{
+  "Tileset\\Aerie Peaks\\AeriePeaksGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "dry golden grass",
+      "tall yellow grass",
+      "straw grass"
+    ],
+    "colour": [
+      "golden yellow",
+      "olive green patches"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept blades",
+      "green showing through"
+    ],
+    "caption": "Long golden-yellow grass blades swept in clumps with a little green underneath.",
+    "confidence": "high",
+    "note": "highlight layer, usually painted over greener grass",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksGravelNeedlesBase.blp": {
+    "surface": "gravel",
+    "words": [
+      "mossy gravel",
+      "pale stones in grass",
+      "rocky ground"
+    ],
+    "colour": [
+      "pale sage stones",
+      "green gaps"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "loose pale stones",
+      "grass and needles between stones"
+    ],
+    "caption": "Pale greenish loose stones of mixed size with grass and needles filling the gaps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "tan rock",
+      "sandstone cliff",
+      "light brown rock"
+    ],
+    "colour": [
+      "warm tan",
+      "pinkish brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "soft lumpy surface",
+      "faint cracks"
+    ],
+    "caption": "Smooth lumpy tan-pink rock face with faint cracks, good for cliffs and bare stone.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksRockRoadBase.blp": {
+    "surface": "paved stone",
+    "words": [
+      "orange flagstone road",
+      "stone road",
+      "rough flagstones"
+    ],
+    "colour": [
+      "orange brown",
+      "green in the joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "large irregular flagstones",
+      "moss in the joints"
+    ],
+    "caption": "Large irregular orange-brown flagstones fitted together with thin mossy joints, a rustic road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksRockyMudBase.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark brown dirt",
+      "rocky mud",
+      "bare earth"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small embedded lumps",
+      "fine grain"
+    ],
+    "caption": "Dark brown packed earth with small lumps and pebbles pressed into it.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksScrubBrushBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dark green grass",
+      "scrub grass",
+      "rough meadow"
+    ],
+    "colour": [
+      "deep green",
+      "a few yellow blades"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "short dense blades",
+      "scattered dry straws"
+    ],
+    "caption": "Dense dark green grass with a few scattered yellow straws.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksTrollTile.blp": {
+    "surface": "paved stone",
+    "words": [
+      "troll temple tiles",
+      "carved stone tiles",
+      "mossy ruin floor"
+    ],
+    "colour": [
+      "pale mossy green",
+      "grey green"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "square tiles",
+      "carved spiral patterns",
+      "dark joints"
+    ],
+    "caption": "Square mossy green stone tiles carved with angular spiral patterns, an ancient troll ruin floor.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Aerie Peaks\\AeriePeaksWebs.blp": {
+    "surface": "other",
+    "words": [
+      "spider webs on grass",
+      "cobwebs",
+      "webbed ground"
+    ],
+    "colour": [
+      "white strands",
+      "dark green"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "criss-crossing white web strands",
+      "grass underneath"
+    ],
+    "caption": "Green ground covered by a tangle of white spider web strands.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracCropBase.blp": {
+    "surface": "farmland",
+    "words": [
+      "crop rows",
+      "farm field",
+      "planted vegetable rows"
+    ],
+    "colour": [
+      "dark brown soil",
+      "bright green plants"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "leafy green crop plants"
+    ],
+    "caption": "Ploughed brown soil with diagonal rows of leafy green crop plants.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracDirtBase.blp": {
+    "surface": "dirt",
+    "words": [
+      "reddish brown dirt",
+      "bare earth",
+      "dirt ground"
+    ],
+    "colour": [
+      "red brown",
+      "tan flecks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small pale pebbles",
+      "fine speckle"
+    ],
+    "caption": "Reddish brown dirt sprinkled with small tan pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracDirtBase02.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark brown dirt",
+      "forest dirt",
+      "bare earth"
+    ],
+    "colour": [
+      "dark brown",
+      "tan flecks"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "fine speckle"
+    ],
+    "caption": "Dark brown earth with a scatter of small tan pebbles, a common base dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dark mossy grass",
+      "short dark green grass",
+      "leafy ground cover"
+    ],
+    "colour": [
+      "dark green",
+      "brown patches"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fine leafy texture",
+      "small bare brown spots"
+    ],
+    "caption": "Short dark green leafy ground cover with small brown bare spots.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracGrassBase2.blp": {
+    "surface": "grass",
+    "words": [
+      "dark green grass",
+      "mountain meadow grass",
+      "patchy grass"
+    ],
+    "colour": [
+      "deep green",
+      "brown patches",
+      "lighter green patches"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "short leafy tufts",
+      "dirt showing through"
+    ],
+    "caption": "Short dark green grass with mottled lighter patches and bits of brown dirt showing through.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracGrassHighlight02.blp": {
+    "surface": "grass",
+    "words": [
+      "soft green grass",
+      "lawn",
+      "meadow grass"
+    ],
+    "colour": [
+      "medium green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "short even blades",
+      "soft mottling"
+    ],
+    "caption": "Soft, even medium-green grass like a mown meadow.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracGrassHighlight03.blp": {
+    "surface": "grass",
+    "words": [
+      "yellow-green long grass",
+      "bright meadow grass",
+      "tall grass"
+    ],
+    "colour": [
+      "yellow green",
+      "dark green base"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "long bright blades",
+      "clumped tufts"
+    ],
+    "caption": "Long bright yellow-green grass blades in tufts over a darker green base.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "grey rock",
+      "lichen-speckled stone",
+      "mountain rock"
+    ],
+    "colour": [
+      "grey green",
+      "pale beige speckles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "pale lichen-like speckles",
+      "smooth mottling"
+    ],
+    "caption": "Grey-green rock mottled with pale beige speckles like lichen.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracRockHighlight.blp": {
+    "surface": "rock",
+    "words": [
+      "pale cream rock",
+      "light sandstone",
+      "bleached stone"
+    ],
+    "colour": [
+      "cream",
+      "pale tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine grainy mottling"
+    ],
+    "caption": "Very pale cream stone with a fine grainy mottled surface, reads almost like light sand.",
+    "confidence": "medium",
+    "note": "a rock highlight layer; could also pass for pale sand",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracRockRoadBase.blp": {
+    "surface": "paved stone",
+    "words": [
+      "grey flagstone road",
+      "stone road",
+      "rough paving"
+    ],
+    "colour": [
+      "grey brown",
+      "tan joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "large irregular flagstones",
+      "dirt-filled joints"
+    ],
+    "caption": "Large irregular grey-brown flagstones with dirt in the joints, a mountain road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AlteracMtns\\AlteracRubbleBase.blp": {
+    "surface": "rubble",
+    "words": [
+      "grey rubble",
+      "loose rocks on dirt",
+      "rocky scree"
+    ],
+    "colour": [
+      "grey stones",
+      "brown earth"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "loose angular stones",
+      "dirt between stones",
+      "hints of green"
+    ],
+    "caption": "Loose grey stones of mixed size scattered over brown dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsCityFloor.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "city cobblestones",
+      "square stone blocks",
+      "town square paving"
+    ],
+    "colour": [
+      "light grey",
+      "brown joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "rounded square blocks in rows",
+      "weathered faces",
+      "dark joints"
+    ],
+    "caption": "Rows of weathered grey squarish stone blocks with dark joints, a city street floor.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsCropBase.blp": {
+    "surface": "farmland",
+    "words": [
+      "crop rows",
+      "overgrown farm field",
+      "planted rows"
+    ],
+    "colour": [
+      "olive brown soil",
+      "green plants"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "leafy crop plants",
+      "mossy soil"
+    ],
+    "caption": "Olive-brown mossy soil with diagonal rows of leafy green crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "mossy green dirt",
+      "olive earth",
+      "highland ground"
+    ],
+    "colour": [
+      "dark olive green",
+      "yellow flecks"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "yellow speckles",
+      "small grey pebbles"
+    ],
+    "caption": "Dark olive-green earth flecked with yellow specks and small grey pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "olive grass",
+      "yellow-green highland grass",
+      "windswept grass"
+    ],
+    "colour": [
+      "olive yellow green"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine swept blades"
+    ],
+    "caption": "Fine windswept olive yellow-green grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "yellow grass",
+      "golden grass",
+      "dry highland grass"
+    ],
+    "colour": [
+      "mustard yellow",
+      "olive undertone"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine swept blades"
+    ],
+    "caption": "Fine windswept mustard-yellow dry grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "plain grey rock",
+      "grey stone",
+      "cliff rock"
+    ],
+    "colour": [
+      "neutral grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "smooth surface",
+      "faint cracks"
+    ],
+    "caption": "Smooth plain grey rock with faint cracks and soft mottling.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\AraithiHighlands\\ArathiHighlandsRubbleBase.blp": {
+    "surface": "rubble",
+    "words": [
+      "mossy rubble",
+      "grey rocks with moss",
+      "rocky scree"
+    ],
+    "colour": [
+      "grey stones",
+      "yellow-green moss"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "loose angular stones",
+      "moss between stones"
+    ],
+    "caption": "Loose grey angular stones with yellow-green moss growing between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\Alpha3AshenvaleRoots.blp": {
+    "surface": "roots",
+    "words": [
+      "tangled roots",
+      "tree roots on grass",
+      "root-covered ground"
+    ],
+    "colour": [
+      "tan roots",
+      "green underneath"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "thick twisting roots",
+      "thin rootlets",
+      "grass underneath"
+    ],
+    "caption": "A dense tangle of pale tan tree roots lying over green ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleDirt.blp": {
+    "surface": "forest floor",
+    "words": [
+      "forest dirt",
+      "brown earth with twigs",
+      "woodland floor"
+    ],
+    "colour": [
+      "medium brown",
+      "tan flecks"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small twigs and needles",
+      "pale specks"
+    ],
+    "caption": "Brown forest earth littered with small twigs, needles and pale specks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleFerns.blp": {
+    "surface": "leaves",
+    "words": [
+      "ferns",
+      "leafy undergrowth",
+      "green fern cover"
+    ],
+    "colour": [
+      "bright green",
+      "yellow tan leaf tips"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad fern leaves",
+      "overlapping fronds"
+    ],
+    "caption": "Thick overlapping green ferns with yellowing tips covering the ground completely.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleGreenCrack.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked dirt with green glow",
+      "mossy cracked earth",
+      "earth slabs with green cracks"
+    ],
+    "colour": [
+      "brown slabs",
+      "bright green cracks"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "large earth slabs",
+      "glowing green in the cracks",
+      "twigs on the slabs"
+    ],
+    "caption": "Brown earth broken into big slabs with bright green moss or slime filling the cracks.",
+    "confidence": "medium",
+    "note": "the green could be read as moss or as an unnatural glow",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "mossy cobblestone road",
+      "round stone road",
+      "forest road"
+    ],
+    "colour": [
+      "blue grey stones",
+      "dark green joints"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "rounded stones of mixed size",
+      "moss between stones",
+      "green speckles on stones"
+    ],
+    "caption": "Rounded blue-grey cobbles of mixed size set in dark green moss, an elven forest road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleRock.blp": {
+    "surface": "rock",
+    "words": [
+      "pale mossy rock",
+      "light green-grey boulders",
+      "forest rock"
+    ],
+    "colour": [
+      "pale khaki",
+      "green veins"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "rounded lumps",
+      "moss in the creases"
+    ],
+    "caption": "Pale khaki rounded rock with thin green moss lines in the creases.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleSand.blp": {
+    "surface": "sand",
+    "words": [
+      "green-grey sand",
+      "dull olive sand",
+      "fine silt"
+    ],
+    "colour": [
+      "dull olive green"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "very fine grain",
+      "almost featureless"
+    ],
+    "caption": "Fine, nearly featureless dull olive-green sand.",
+    "confidence": "medium",
+    "note": "very plain; could also serve as smooth mossy soil",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashenvale\\AshenvaleShore.blp": {
+    "surface": "gravel",
+    "words": [
+      "shore pebbles",
+      "fine gravel",
+      "pebble beach"
+    ],
+    "colour": [
+      "khaki",
+      "grey green"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "tiny even pebbles"
+    ],
+    "caption": "Fine even khaki and grey-green pebbles like a lake shore.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraBeachRockPink.blp": {
+    "surface": "water bed",
+    "words": [
+      "purple coral rock",
+      "colourful sea floor",
+      "barnacle beach rock"
+    ],
+    "colour": [
+      "violet blue",
+      "pink and teal spots"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "bubbly barnacles",
+      "bright coral specks"
+    ],
+    "caption": "Vivid violet-blue sea rock studded with pink and teal barnacles and coral beads.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraBeachRockPurpleBarnacle.blp": {
+    "surface": "water bed",
+    "words": [
+      "pink coral rock",
+      "magenta barnacle rock",
+      "colourful sea floor"
+    ],
+    "colour": [
+      "magenta pink",
+      "red and teal spots"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "clusters of barnacles",
+      "small bubbles"
+    ],
+    "caption": "Magenta-pink sea rock covered in clusters of red and teal-ringed barnacles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraBeachRockSolidBlue.blp": {
+    "surface": "water bed",
+    "words": [
+      "smooth blue-purple sea rock",
+      "lavender wet rock",
+      "pearl-studded sea floor"
+    ],
+    "colour": [
+      "lavender blue"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "smooth wavy surface",
+      "small pearly beads in trails"
+    ],
+    "caption": "Smooth lavender-blue wet rock with a few trails of small pearly beads.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "very dark brown dirt",
+      "dark earth",
+      "dark forest soil"
+    ],
+    "colour": [
+      "very dark olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small rounded lumps"
+    ],
+    "caption": "Very dark olive-brown soil with small rounded lumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "red autumn grass",
+      "rust-coloured grass",
+      "dark red grass"
+    ],
+    "colour": [
+      "rust red",
+      "dark brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept blades",
+      "hints of green"
+    ],
+    "caption": "Long rust-red and brown autumn grass swept in one direction.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "bright golden grass",
+      "orange-yellow autumn grass",
+      "straw"
+    ],
+    "colour": [
+      "bright golden orange"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept blades",
+      "dark gaps between blades"
+    ],
+    "caption": "Bright golden-orange long grass with dark gaps between the blades.",
+    "confidence": "high",
+    "note": "highlight layer",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraGrassLeafDirt.blp": {
+    "surface": "forest floor",
+    "words": [
+      "dirt with small green plants",
+      "weedy forest soil",
+      "leafy dirt"
+    ],
+    "colour": [
+      "dark brown",
+      "green leaf patches"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "small leafy weeds in clumps",
+      "bare dark soil"
+    ],
+    "caption": "Dark soil with clumps of small green leafy weeds growing across it.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraLeaf.blp": {
+    "surface": "leaves",
+    "words": [
+      "red autumn leaves",
+      "fallen red leaves",
+      "leaf litter"
+    ],
+    "colour": [
+      "red",
+      "orange",
+      "pink"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "dense maple-like leaves",
+      "full coverage"
+    ],
+    "caption": "A thick carpet of fallen red and orange autumn leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "cobblestone road",
+      "round grey stones in dirt",
+      "old stone road"
+    ],
+    "colour": [
+      "grey stones",
+      "brown joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "rounded stones of mixed size",
+      "earth between stones",
+      "lichen speckles"
+    ],
+    "caption": "Rounded grey cobbles of mixed size set in brown earth, an old road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Ashzara\\AshzaraSeaWeed.blp": {
+    "surface": "leaves",
+    "words": [
+      "seaweed",
+      "green leafy vines",
+      "kelp bed"
+    ],
+    "colour": [
+      "bright green"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "long fronds with small leaves",
+      "dense cover"
+    ],
+    "caption": "Dense bright green seaweed fronds with rows of small leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensBaseBush.blp": {
+    "surface": "grass",
+    "words": [
+      "dry savanna scrub",
+      "brown bushy grass",
+      "dry brush"
+    ],
+    "colour": [
+      "olive tan",
+      "orange brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "dry orange tufts",
+      "fine speckled brush"
+    ],
+    "caption": "Dry olive-tan scrub with orange-brown tufts of dead grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensBaseDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "dry tan dirt",
+      "savanna dirt",
+      "dusty ground"
+    ],
+    "colour": [
+      "sandy tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "coarse grain",
+      "scattered small pebbles"
+    ],
+    "caption": "Dry sandy-tan dirt with a coarse grain and scattered pebbles, the base of the savanna.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensBaseGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "savanna ground cover",
+      "dry grass with small yellow plants",
+      "scrubby grass"
+    ],
+    "colour": [
+      "olive green",
+      "yellow",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small round yellow-green clumps",
+      "dry straw between"
+    ],
+    "caption": "Scrubby olive and yellow ground cover of small round plant clumps mixed with dry straw.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensBaseGrassDead.blp": {
+    "surface": "grass",
+    "words": [
+      "dead grey scrub",
+      "withered ground cover",
+      "dead grass"
+    ],
+    "colour": [
+      "grey green",
+      "pale beige"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "small pale dried clumps",
+      "grey straw"
+    ],
+    "caption": "Withered grey-green scrub with pale dried-out plant clumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensBaseGrassGrey.blp": {
+    "surface": "grass",
+    "words": [
+      "dry savanna grass",
+      "pale golden straw",
+      "dry yellow grass"
+    ],
+    "colour": [
+      "pale gold",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "thin crossing straws",
+      "dense cover"
+    ],
+    "caption": "Dense pale golden dry grass made of thin crossing straws.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensRoad01.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "pale cobblestone road",
+      "sandy stone road",
+      "arched cobbles"
+    ],
+    "colour": [
+      "cream stones",
+      "sandy tan joints"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "squarish stones laid in arcs",
+      "sand between stones"
+    ],
+    "caption": "Cream-coloured squarish cobbles laid in fan-shaped arcs with sandy joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensRock01.blp": {
+    "surface": "rock",
+    "words": [
+      "orange rock",
+      "rough ochre stone",
+      "desert rock"
+    ],
+    "colour": [
+      "orange ochre",
+      "darker brown veins"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "pitted lumpy surface",
+      "dark crevices"
+    ],
+    "caption": "Rough pitted orange-ochre rock with darker brown crevices.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Barrens\\BarrensRockLighter.blp": {
+    "surface": "rock",
+    "words": [
+      "light orange rock",
+      "smooth peach sandstone",
+      "desert cliff rock"
+    ],
+    "colour": [
+      "peach orange"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "smooth surface",
+      "a few soft bumps"
+    ],
+    "caption": "Smooth peach-orange sandstone with a few soft bumps, used for dry cliffs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsAsh01.blp": {
+    "surface": "ash",
+    "words": [
+      "grey ash ground",
+      "ashen dirt",
+      "burnt wasteland ground"
+    ],
+    "colour": [
+      "grey",
+      "dull tan"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "wavy ridges",
+      "fine dusty grain"
+    ],
+    "caption": "Grey-tan ashy ground with low wavy ridges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsAshCracks.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked ash",
+      "dark cracked ground",
+      "burnt cracked earth"
+    ],
+    "colour": [
+      "dark grey"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "small rounded plates",
+      "deep dark cracks"
+    ],
+    "caption": "Dark grey ashen ground split into small rounded plates by deep cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsBrick01.blp": {
+    "surface": "paved stone",
+    "words": [
+      "diagonal stone tiles",
+      "old paved floor",
+      "ruin paving"
+    ],
+    "colour": [
+      "brown grey",
+      "mossy green tint"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "square slabs laid diagonally",
+      "worn edges",
+      "thin pale joints"
+    ],
+    "caption": "Worn brown-grey square paving slabs laid on the diagonal, with a faint mossy tint.",
+    "confidence": "high",
+    "note": "file calls it brick, but it shows as square slabs",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsCharcoal01.blp": {
+    "surface": "ash",
+    "words": [
+      "charcoal ground",
+      "black ash",
+      "burnt ground"
+    ],
+    "colour": [
+      "charcoal grey"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "fine gritty grain"
+    ],
+    "caption": "Plain dark charcoal-grey gritty ground, like coal dust.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsLavatest02.blp": {
+    "surface": "lava",
+    "words": [
+      "lava",
+      "molten lava",
+      "glowing red lava"
+    ],
+    "colour": [
+      "bright red",
+      "orange",
+      "black flecks"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "glowing blotches",
+      "dark cooled specks"
+    ],
+    "caption": "Bright glowing red-orange molten lava with small dark cooled specks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsLavatest03.blp": {
+    "surface": "lava rock",
+    "words": [
+      "cooling lava crust",
+      "black rock with glowing cracks",
+      "lava rock"
+    ],
+    "colour": [
+      "dark red-brown",
+      "orange glowing cracks"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "dark crusted lumps",
+      "glowing veins between"
+    ],
+    "caption": "Dark crusted lava rock with glowing orange cracks running between the lumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsRock01.blp": {
+    "surface": "rock",
+    "words": [
+      "dark volcanic rock",
+      "black cliff rock",
+      "dark jagged rock"
+    ],
+    "colour": [
+      "dark purplish grey"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "jagged facets",
+      "sharp ridges"
+    ],
+    "caption": "Dark purplish-grey jagged volcanic rock with sharp facets.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsRock02.blp": {
+    "surface": "rock",
+    "words": [
+      "brown rock",
+      "dull brown stone",
+      "mountain rock"
+    ],
+    "colour": [
+      "dull grey brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine cracks",
+      "flat mottled surface"
+    ],
+    "caption": "Dull grey-brown rock with a flat mottled surface and fine cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsRock03.blp": {
+    "surface": "rock",
+    "words": [
+      "red-brown rock",
+      "rust cliff rock",
+      "jagged red rock"
+    ],
+    "colour": [
+      "rust brown",
+      "orange highlights"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "sharp crumpled facets",
+      "deep shadows"
+    ],
+    "caption": "Jagged rust-brown rock with sharp crumpled facets, like red canyon cliffs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\BurningStepps\\BurningSteppsSpireRoad01.blp": {
+    "surface": "paved stone",
+    "words": [
+      "dark stone tile road",
+      "diagonal paving",
+      "fortress road"
+    ],
+    "colour": [
+      "grey",
+      "purplish joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "square slabs laid diagonally",
+      "raised dark joints",
+      "faint green tint on slabs"
+    ],
+    "caption": "Grey square paving slabs laid diagonally with dark purplish joints, a grim fortress road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreBarnacle.blp": {
+    "surface": "water bed",
+    "words": [
+      "barnacles",
+      "barnacle-covered rock",
+      "shore rock with barnacles"
+    ],
+    "colour": [
+      "grey brown",
+      "orange and green rings"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "dense small barnacles",
+      "coloured rings"
+    ],
+    "caption": "Grey-brown shore rock densely covered in small barnacles with orange and green rims.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark dirt with sparse grass",
+      "dark forest soil",
+      "gloomy earth"
+    ],
+    "colour": [
+      "dark grey brown",
+      "pale green strands"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "sparse thin grass blades"
+    ],
+    "caption": "Dark grey-brown soil with sparse thin pale grass blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "dark grey-green grass",
+      "gloomy grass",
+      "shadowy grass"
+    ],
+    "colour": [
+      "dark grey green"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "long swept blades",
+      "dark patches"
+    ],
+    "caption": "Dark, muted grey-green grass with long swept blades, for a gloomy coast forest.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreGrassLeaf.blp": {
+    "surface": "grass",
+    "words": [
+      "pale sage grass",
+      "light olive grass",
+      "long pale grass"
+    ],
+    "colour": [
+      "pale olive green"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "long swept blades",
+      "fine strands"
+    ],
+    "caption": "Long pale olive-sage grass swept in soft waves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreMossGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "dark mossy grass",
+      "dark olive grass",
+      "shadowed grass"
+    ],
+    "colour": [
+      "dark olive green"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine short blades",
+      "dark patches"
+    ],
+    "caption": "Dark olive-green fine grass with deep shadowed patches.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "mossy cobblestone road",
+      "pale round stone road",
+      "forest road"
+    ],
+    "colour": [
+      "light grey stones",
+      "green joints"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "rounded stones of mixed size",
+      "moss between stones",
+      "green speckles"
+    ],
+    "caption": "Light grey rounded cobbles of mixed size with green moss in the joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreRock.blp": {
+    "surface": "rock",
+    "words": [
+      "grey mossy rock",
+      "grey stone",
+      "coast rock"
+    ],
+    "colour": [
+      "medium grey",
+      "dark green creases"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rounded lumps",
+      "moss in the creases"
+    ],
+    "caption": "Medium grey lumpy rock with dark mossy creases.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreRockLighter.blp": {
+    "surface": "rock",
+    "words": [
+      "dark grey rock",
+      "charcoal stone",
+      "dark cliff rock"
+    ],
+    "colour": [
+      "dark grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rounded lumps",
+      "dark creases"
+    ],
+    "caption": "Dark grey lumpy rock with deeper dark creases.",
+    "confidence": "high",
+    "note": "darker than its name suggests",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreSand.blp": {
+    "surface": "sand",
+    "words": [
+      "grey sand",
+      "dark beach sand",
+      "fine grey sand"
+    ],
+    "colour": [
+      "medium grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "very fine grain",
+      "featureless"
+    ],
+    "caption": "Fine, featureless grey beach sand.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Darkshore\\DarkshoreSandRocks.blp": {
+    "surface": "gravel",
+    "words": [
+      "grey pebbles",
+      "pebble beach",
+      "sand with small stones"
+    ],
+    "colour": [
+      "light blue grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small rounded pebbles",
+      "mixed sizes"
+    ],
+    "caption": "Light blue-grey beach pebbles of mixed small sizes.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Deadwind Pass\\DeadwindPassDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "gritty grey-brown dirt",
+      "gravelly dirt",
+      "barren ground"
+    ],
+    "colour": [
+      "grey brown",
+      "pale specks"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "coarse grit",
+      "small pale pebbles"
+    ],
+    "caption": "Gritty grey-brown barren dirt with pale pebbles and coarse grain.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Deadwind Pass\\DeadwindPassRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "blue-grey rock",
+      "slate cliff rock",
+      "cold grey rock"
+    ],
+    "colour": [
+      "blue grey",
+      "pale edges"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rough ridges",
+      "pale highlights on edges"
+    ],
+    "caption": "Rough blue-grey rock with pale highlighted ridges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Deadwind Pass\\DeadwindPassShale.blp": {
+    "surface": "rock",
+    "words": [
+      "grey shale",
+      "cracked flat rock",
+      "slate slabs"
+    ],
+    "colour": [
+      "light grey"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "flat plates",
+      "dark crack lines"
+    ],
+    "caption": "Flat light grey shale broken into plates by dark crack lines.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Deadwind Pass\\DeadwindPassWeb.blp": {
+    "surface": "other",
+    "words": [
+      "spider egg webbing",
+      "web with dark egg sacs",
+      "infested ground"
+    ],
+    "colour": [
+      "pale beige",
+      "black and dark red spots"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "dark holes or sacs",
+      "reddish rims",
+      "pale webby film"
+    ],
+    "caption": "Pale webby film dotted with black and dark red holes or egg sacs, an infested ground.",
+    "confidence": "medium",
+    "note": "blurry; reads as webbing with pits rather than clear strands",
+    "source": "vision pass"
+  },
+  "Tileset\\Deadwind Pass\\DeadwindPassWeeds.blp": {
+    "surface": "grass",
+    "words": [
+      "dead weeds",
+      "dry dark grass",
+      "withered brush"
+    ],
+    "colour": [
+      "dark olive brown",
+      "pale tan strands"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "swept dry strands",
+      "reddish specks"
+    ],
+    "caption": "Dark, withered brown-olive weeds swept in one direction.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceCracks.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked dry earth",
+      "cracked mud flats",
+      "parched ground"
+    ],
+    "colour": [
+      "khaki tan",
+      "purplish cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "large rounded plates",
+      "wide dark cracks"
+    ],
+    "caption": "Khaki dry earth split into large rounded plates by wide dark cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceDirtFootPrints.blp": {
+    "surface": "sand",
+    "words": [
+      "sand with footprints",
+      "pitted pale dirt",
+      "dusty trampled ground"
+    ],
+    "colour": [
+      "pale sandy beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small dimples and prints",
+      "fine grain"
+    ],
+    "caption": "Pale sandy ground dimpled all over with small prints and pits.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceGrass01.blp": {
+    "surface": "rubble",
+    "words": [
+      "grey rubble with dry grass",
+      "rocky wasteland ground",
+      "loose stones"
+    ],
+    "colour": [
+      "grey beige stones",
+      "yellow straw"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "angular stones",
+      "dry yellow straws between"
+    ],
+    "caption": "Grey-beige loose stones with strands of dry yellow grass between them.",
+    "confidence": "high",
+    "note": "named grass but shows mostly stones",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceMudSolid.blp": {
+    "surface": "mud",
+    "words": [
+      "smooth brown mud",
+      "ochre mud",
+      "plain mud"
+    ],
+    "colour": [
+      "ochre brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "smooth",
+      "soft blotches"
+    ],
+    "caption": "Smooth ochre-brown mud with soft blotches and almost no detail.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceRock01.blp": {
+    "surface": "rock",
+    "words": [
+      "white rock",
+      "chalky stone",
+      "bone-white rock"
+    ],
+    "colour": [
+      "off white",
+      "pale tan pits"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "rough pitted surface",
+      "tan stains"
+    ],
+    "caption": "Rough chalky off-white rock with pale tan pits and stains.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceRockHighlight.blp": {
+    "surface": "rock",
+    "words": [
+      "bright white rock",
+      "chalk",
+      "bleached stone"
+    ],
+    "colour": [
+      "white"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "rough grainy surface"
+    ],
+    "caption": "Bright white rough chalky stone, could pass for crusted salt or snow.",
+    "confidence": "medium",
+    "note": "a highlight layer; so white it can read as snow or salt",
+    "source": "vision pass"
+  },
+  "Tileset\\Desolace\\DesolaceSand01.blp": {
+    "surface": "sand",
+    "words": [
+      "grey-tan sand",
+      "dull sand",
+      "dusty wasteland sand"
+    ],
+    "colour": [
+      "dull khaki tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine even grain"
+    ],
+    "caption": "Fine, even dull khaki-tan sand.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Durotar\\DurotarDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "red dirt",
+      "red clay earth",
+      "rust-coloured dirt"
+    ],
+    "colour": [
+      "rust red",
+      "orange"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "crumbly clods",
+      "coarse grain"
+    ],
+    "caption": "Crumbly rust-red dirt with coarse clods, the red earth of a hot dry land.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Durotar\\DurotarDirtSmooth.blp": {
+    "surface": "dirt",
+    "words": [
+      "smooth orange dirt",
+      "orange clay",
+      "red earth"
+    ],
+    "colour": [
+      "orange",
+      "rust"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "smooth packed surface",
+      "soft blotches"
+    ],
+    "caption": "Smooth packed orange clay earth with soft darker blotches.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Durotar\\DurotarRoad.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked orange road",
+      "cracked red clay",
+      "dry cracked dirt road"
+    ],
+    "colour": [
+      "light orange",
+      "dark cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "angular plates",
+      "thin dark cracks"
+    ],
+    "caption": "Light orange baked clay split into angular plates by thin dark cracks, used as a desert road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Durotar\\DurotarRock.blp": {
+    "surface": "rock",
+    "words": [
+      "bright orange rock",
+      "red-orange cliff rock",
+      "desert rock"
+    ],
+    "colour": [
+      "bright orange",
+      "red shadows"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rounded lumps",
+      "layered ledges"
+    ],
+    "caption": "Bright orange lumpy rock with red shadows, for hot desert cliffs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowBrush.blp": {
+    "surface": "grass",
+    "words": [
+      "grey marsh grass",
+      "dead pale grass",
+      "dry swamp brush"
+    ],
+    "colour": [
+      "grey beige",
+      "olive undertone"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "thin crossing pale blades"
+    ],
+    "caption": "Thin pale grey-beige grass blades crossing over dull olive ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "swamp dirt with dry grass",
+      "grey-brown marsh earth",
+      "dirt with straw"
+    ],
+    "colour": [
+      "grey brown",
+      "pale straw flecks"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "short pale straw bits",
+      "dark soil"
+    ],
+    "caption": "Grey-brown marsh soil scattered with short pale straw-like grass bits.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowMoss.blp": {
+    "surface": "moss",
+    "words": [
+      "yellow swamp moss",
+      "golden marsh grass",
+      "pale mossy grass"
+    ],
+    "colour": [
+      "golden tan",
+      "olive green"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "soft swept tufts",
+      "green patches"
+    ],
+    "caption": "Soft golden-tan mossy grass in swept tufts with olive patches.",
+    "confidence": "medium",
+    "note": "named moss but looks like pale straw-coloured grass",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowMuck.blp": {
+    "surface": "swamp",
+    "words": [
+      "swamp muck",
+      "dark marsh ground",
+      "muddy swamp grass"
+    ],
+    "colour": [
+      "dark olive brown",
+      "pale tan streaks"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "matted wet strands",
+      "dark patches"
+    ],
+    "caption": "Dark olive-brown swamp muck with matted wet grass strands.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowRock.blp": {
+    "surface": "rock",
+    "words": [
+      "pale beige rock",
+      "cream stone",
+      "light marsh rock"
+    ],
+    "colour": [
+      "cream beige"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "soft rounded lumps",
+      "faint pits"
+    ],
+    "caption": "Pale cream-beige rock with soft rounded lumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowRockCracked.blp": {
+    "surface": "rock",
+    "words": [
+      "dark brown cracked rock",
+      "dark layered stone",
+      "dark rocky ledges"
+    ],
+    "colour": [
+      "dark brown",
+      "grey brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "blocky stacked chunks",
+      "deep black cracks"
+    ],
+    "caption": "Dark brown rock broken into blocky stacked chunks with deep black cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowRockLighter.blp": {
+    "surface": "rock",
+    "words": [
+      "smooth grey rock",
+      "grey stone slabs",
+      "plain grey cliff"
+    ],
+    "colour": [
+      "medium grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "large smooth slabs",
+      "a few long seams"
+    ],
+    "caption": "Smooth medium-grey rock in large slabs separated by a few long seams.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowSand.blp": {
+    "surface": "sand",
+    "words": [
+      "dark grey-brown sand",
+      "muddy sand",
+      "fine dark silt"
+    ],
+    "colour": [
+      "dark grey brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "very fine grain",
+      "featureless"
+    ],
+    "caption": "Fine, featureless dark grey-brown sand or silt.",
+    "confidence": "medium",
+    "note": "very plain and almost unused in the world",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowStoneRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "white cobblestone road",
+      "pale stone road",
+      "rounded white cobbles"
+    ],
+    "colour": [
+      "off white stones",
+      "sandy olive joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "rounded stones of mixed size",
+      "sandy mossy joints"
+    ],
+    "caption": "Rounded off-white cobbles of mixed size set in sandy, slightly mossy joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwallow Marsh\\DuskwallowVines.blp": {
+    "surface": "swamp",
+    "words": [
+      "black swamp mud",
+      "dark marsh floor",
+      "dark mud with dead grass"
+    ],
+    "colour": [
+      "near black brown",
+      "pale straw flecks"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "sparse dry grass bits",
+      "dark wet soil"
+    ],
+    "caption": "Very dark, almost black swamp soil with sparse pale dead grass bits.",
+    "confidence": "high",
+    "note": "named vines but no vines are visible",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodCobblestone.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "grey cobblestone road",
+      "rough stone road",
+      "village road"
+    ],
+    "colour": [
+      "grey beige",
+      "faint green in joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "tightly fitted angular stones",
+      "thin joints",
+      "traces of moss"
+    ],
+    "caption": "Tightly fitted grey-beige angular cobbles with thin joints and traces of moss.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodCobblestone2.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "blue-green cobblestones",
+      "arched cobblestone square",
+      "dark town paving"
+    ],
+    "colour": [
+      "teal grey",
+      "dark joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "stones laid in fan-shaped arcs",
+      "deep dark joints"
+    ],
+    "caption": "Teal-grey cobbles laid in fan-shaped arcs with deep dark joints, a gloomy town square.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodCrop.blp": {
+    "surface": "farmland",
+    "words": [
+      "dead crop rows",
+      "withered farm field",
+      "blighted field"
+    ],
+    "colour": [
+      "olive brown soil",
+      "grey plants"
+    ],
+    "mood": "dead",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "grey withered plants",
+      "small pebbles"
+    ],
+    "caption": "Olive-brown ploughed soil with diagonal rows of grey withered crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodCrop2.blp": {
+    "surface": "farmland",
+    "words": [
+      "dead crop rows on dark soil",
+      "blighted field",
+      "rotten farm field"
+    ],
+    "colour": [
+      "dark brown",
+      "pinkish gravel",
+      "grey plants"
+    ],
+    "mood": "dead",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "grey dead plants",
+      "gravelly soil"
+    ],
+    "caption": "Dark gravelly ploughed soil with diagonal rows of dead grey plants.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "olive brown dirt",
+      "plain forest dirt",
+      "bare earth"
+    ],
+    "colour": [
+      "olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine grain",
+      "soft mottling"
+    ],
+    "caption": "Plain olive-brown earth with a fine grain and soft mottling.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodDirt2.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark brown dirt",
+      "dark soil",
+      "bare dark earth"
+    ],
+    "colour": [
+      "dark chocolate brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine grain",
+      "a few faint green specks"
+    ],
+    "caption": "Plain dark chocolate-brown soil with a few faint green specks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "green grass",
+      "fresh lawn grass",
+      "fine green grass"
+    ],
+    "colour": [
+      "medium green",
+      "lighter blade tips"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fine upright blades",
+      "even cover"
+    ],
+    "caption": "Even, fine-bladed fresh green grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodGrassBase02.blp": {
+    "surface": "grass",
+    "words": [
+      "thick leafy grass",
+      "dark green undergrowth",
+      "lush weeds"
+    ],
+    "colour": [
+      "deep green",
+      "yellow-green highlights"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "small leafy tufts",
+      "bright leaf tips"
+    ],
+    "caption": "Thick deep-green leafy grass tufts with yellow-green tips.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodRock.blp": {
+    "surface": "rock",
+    "words": [
+      "grey-brown rock",
+      "rough grey stone",
+      "cliff rock"
+    ],
+    "colour": [
+      "warm grey",
+      "beige"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rough lumpy surface",
+      "small pits"
+    ],
+    "caption": "Rough warm-grey rock with a lumpy pitted surface.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "cracked grey rock",
+      "blocky grey stone",
+      "weathered rock"
+    ],
+    "colour": [
+      "light warm grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "blocky chunks",
+      "cracks between chunks",
+      "dusty patches"
+    ],
+    "caption": "Light grey weathered rock broken into blocky chunks with cracks between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Duskwood\\DuskwoodRockGravel.blp": {
+    "surface": "gravel",
+    "words": [
+      "rocky gravel",
+      "grey rubble ground",
+      "stony ground"
+    ],
+    "colour": [
+      "grey",
+      "dark green-grey gaps"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "jagged stones",
+      "dark moss between stones"
+    ],
+    "caption": "Grey broken stones and gravel packed over dark mossy earth.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnCobbleStoneBase.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "cobblestone road",
+      "stone paving",
+      "pale cobbles"
+    ],
+    "colour": [
+      "pale grey",
+      "yellowish mortar"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "irregular fitted stones",
+      "yellow lichen in joints"
+    ],
+    "caption": "Pale grey irregular cobblestones with yellowish moss in the joints, a town road surface.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnCrop92.blp": {
+    "surface": "farmland",
+    "words": [
+      "crop rows",
+      "farm field",
+      "planted field"
+    ],
+    "colour": [
+      "brown soil",
+      "bright green plants"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "leafy green crops",
+      "small pebbles"
+    ],
+    "caption": "Tilled brown soil with diagonal rows of leafy green crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnDirtBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dry straw grass",
+      "hay",
+      "golden dead grass"
+    ],
+    "colour": [
+      "golden brown",
+      "yellow"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "flattened straw blades"
+    ],
+    "caption": "Dry golden-brown straw-like grass lying flat on the ground.",
+    "confidence": "medium",
+    "note": "Named a dirt texture but looks like dry straw or hay.",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnDirtBase2.blp": {
+    "surface": "dirt",
+    "words": [
+      "dirt path",
+      "brown dirt",
+      "bare earth"
+    ],
+    "colour": [
+      "warm brown",
+      "ochre"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small clods",
+      "fine grit"
+    ],
+    "caption": "Warm brown bare dirt with small clods, the standard country path earth.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnFlowerBase.blp": {
+    "surface": "flowers",
+    "words": [
+      "meadow flowers",
+      "grass with yellow flowers",
+      "flowery meadow"
+    ],
+    "colour": [
+      "yellow-green",
+      "orange-yellow blooms"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "orange and yellow blossoms",
+      "long grass blades"
+    ],
+    "caption": "Yellow-green meadow grass dotted with orange and yellow flowers.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "green grass",
+      "meadow grass",
+      "lawn"
+    ],
+    "colour": [
+      "yellow-green",
+      "olive"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "long swept blades"
+    ],
+    "caption": "Soft yellow-green meadow grass with long swept blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnRock2Base.blp": {
+    "surface": "rock",
+    "words": [
+      "pale grey rock",
+      "light stone",
+      "cliff rock"
+    ],
+    "colour": [
+      "light grey",
+      "off-white"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rough chiselled surface"
+    ],
+    "caption": "Light grey rough rock face with a pitted, chiselled look.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Elwynn\\ElwynnRockBaseTest2.blp": {
+    "surface": "rock",
+    "words": [
+      "tan rock",
+      "beige cliff rock",
+      "sandy stone"
+    ],
+    "colour": [
+      "beige",
+      "tan"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "cracked slabs",
+      "faint lichen"
+    ],
+    "caption": "Beige cracked rock with a worn, slightly mossy surface.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark soil",
+      "black earth",
+      "burnt dirt"
+    ],
+    "colour": [
+      "charcoal brown",
+      "near black"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "fine pebbles",
+      "gritty surface"
+    ],
+    "caption": "Very dark gritty soil with small pebbles, like the floor of a tainted forest.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodFerns.blp": {
+    "surface": "forest floor",
+    "words": [
+      "ferns",
+      "dark fern cover",
+      "forest undergrowth"
+    ],
+    "colour": [
+      "dark teal green",
+      "grey-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "small fern fronds",
+      "dense leaf cover"
+    ],
+    "caption": "Dense dark blue-green ferns covering the forest floor.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodFernsOrange2Alpha.blp": {
+    "surface": "forest floor",
+    "words": [
+      "sickly orange ferns",
+      "tainted undergrowth",
+      "rust coloured ferns"
+    ],
+    "colour": [
+      "rust orange",
+      "reddish brown",
+      "pale green buds"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "thin orange fronds",
+      "pale round buds"
+    ],
+    "caption": "Rust-orange withered ferns with pale green buds, a diseased forest ground cover.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "rough stone road",
+      "rounded cobbles",
+      "rocky path"
+    ],
+    "colour": [
+      "pale grey stones",
+      "brown dirt"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "rounded stones",
+      "dirt between stones"
+    ],
+    "caption": "Pale rounded stones set loosely in brown dirt, a rough road surface.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodRoots.blp": {
+    "surface": "roots",
+    "words": [
+      "thin tangled roots",
+      "root mat",
+      "twigs and roots"
+    ],
+    "colour": [
+      "pale tan roots",
+      "dark green ground"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "fine branching roots",
+      "dark mossy gaps"
+    ],
+    "caption": "A mat of thin pale roots tangled over dark green ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Felwood\\FelwoodRootsCorrupt.blp": {
+    "surface": "roots",
+    "words": [
+      "thick corrupted roots",
+      "twisted roots",
+      "dead roots and leaves"
+    ],
+    "colour": [
+      "olive brown roots",
+      "reddish brown litter"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "thick winding roots",
+      "dead leaves underneath"
+    ],
+    "caption": "Thick twisted olive-brown roots winding over reddish dead leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasBrush.blp": {
+    "surface": "forest floor",
+    "words": [
+      "jungle ferns",
+      "bright green undergrowth",
+      "leafy brush"
+    ],
+    "colour": [
+      "bright green",
+      "yellow-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fern fronds",
+      "mossy patches"
+    ],
+    "caption": "Bright green ferns and brush covering a jungle floor.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasBrushCol.blp": {
+    "surface": "flowers",
+    "words": [
+      "ferns with orange berries",
+      "jungle brush with flowers",
+      "orange flowered undergrowth"
+    ],
+    "colour": [
+      "green",
+      "orange clusters"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fern fronds",
+      "clusters of orange berries or blossoms"
+    ],
+    "caption": "Green ferns sprinkled with clusters of small orange berries or flowers.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasBrushRoots.blp": {
+    "surface": "roots",
+    "words": [
+      "mossy roots",
+      "jungle vines on the ground",
+      "curly green roots"
+    ],
+    "colour": [
+      "yellow-green",
+      "olive"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "moss covered roots",
+      "curled tendrils"
+    ],
+    "caption": "Moss-covered yellow-green roots and curling vines over damp earth.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "jungle dirt",
+      "dark brown earth",
+      "forest soil"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "scattered twigs",
+      "small pebbles",
+      "few grass blades"
+    ],
+    "caption": "Dark olive-brown soil with scattered twigs, pebbles and a few grass blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "short green grass",
+      "clover lawn",
+      "fine grass"
+    ],
+    "colour": [
+      "fresh green",
+      "light green speckles"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fine speckled texture"
+    ],
+    "caption": "Short fresh green grass with a fine speckled, clover-like texture.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "mossy cobblestone road",
+      "old stone road",
+      "overgrown paving"
+    ],
+    "colour": [
+      "grey-brown stones",
+      "green moss"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "angular flagstones",
+      "moss and grass in joints"
+    ],
+    "caption": "Grey-brown angular paving stones with green moss growing between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasRockBrown.blp": {
+    "surface": "rock",
+    "words": [
+      "lichen covered rock",
+      "greenish rock",
+      "mossy stone"
+    ],
+    "colour": [
+      "grey-green",
+      "pale cream speckles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "speckled lichen",
+      "smooth surface"
+    ],
+    "caption": "Smooth grey-green rock mottled with pale lichen speckles.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Feralas\\FeralasSand.blp": {
+    "surface": "sand",
+    "words": [
+      "pebbly sand",
+      "sandy dirt with stones",
+      "dry riverbed sand"
+    ],
+    "colour": [
+      "sandy orange",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "many small pebbles",
+      "coarse sand"
+    ],
+    "caption": "Sandy orange-tan ground scattered with small rounded pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Generic\\Black.blp": {
+    "surface": "other",
+    "words": [
+      "solid black",
+      "black ground",
+      "pitch black"
+    ],
+    "colour": [
+      "black"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [],
+    "caption": "A flat solid black fill with no visible detail.",
+    "confidence": "low",
+    "note": "Plain black utility texture, not a real ground surface; used for holes or shadowed spots.",
+    "source": "vision pass"
+  },
+  "Tileset\\Generic\\burgundy.blp": {
+    "surface": "other",
+    "words": [
+      "solid dark red",
+      "burgundy",
+      "flat red"
+    ],
+    "colour": [
+      "burgundy",
+      "dark red"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [],
+    "caption": "A flat solid burgundy red with no visible detail.",
+    "confidence": "low",
+    "note": "Plain colour fill, not a real ground surface; barely used.",
+    "source": "vision pass"
+  },
+  "Tileset\\Generic\\UnderwaterGrass02.blp": {
+    "surface": "water bed",
+    "words": [
+      "underwater grass",
+      "seaweed",
+      "sea grass"
+    ],
+    "colour": [
+      "bright green",
+      "dark olive shadows"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "broad wavy blades"
+    ],
+    "caption": "Bright green wavy sea grass, the kind that covers a shallow sea floor.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Generic\\UnderwaterRock01.blp": {
+    "surface": "water bed",
+    "words": [
+      "sea floor",
+      "coral seabed",
+      "underwater pebbles and shells"
+    ],
+    "colour": [
+      "brown",
+      "purple and pink spots"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "small shells",
+      "purple anemones or corals",
+      "pebbles"
+    ],
+    "caption": "Brown sea floor dotted with purple and pink corals, shells and pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Generic\\UnderwaterRock02.blp": {
+    "surface": "water bed",
+    "words": [
+      "purple sea floor",
+      "smooth seabed",
+      "underwater silt"
+    ],
+    "colour": [
+      "dusky purple",
+      "mauve"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "tiny white shell specks",
+      "smooth silt"
+    ],
+    "caption": "Smooth dusky purple seabed silt with tiny white shell fragments.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\AlphaHyjalRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "rough boulder road",
+      "big cobbles",
+      "mountain stone path"
+    ],
+    "colour": [
+      "orange-brown stones",
+      "dark green gaps"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "large rounded stones",
+      "dark mossy gaps"
+    ],
+    "caption": "Large orange-brown rounded stones set in dark mossy earth, a rough mountain road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\HyjalDirtRock.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark forest dirt",
+      "dark olive soil",
+      "gritty dark earth"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine grit",
+      "small twigs"
+    ],
+    "caption": "Dark olive-brown gritty soil with tiny twigs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\HyjalFlowerBase.blp": {
+    "surface": "flowers",
+    "words": [
+      "blue flowers in grass",
+      "meadow with blue flowers",
+      "bluebells"
+    ],
+    "colour": [
+      "dark green",
+      "bright blue blooms"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "small blue blossoms",
+      "long grass"
+    ],
+    "caption": "Dark green grass scattered with small bright blue flowers.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\HyjalGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dark green grass",
+      "thick mountain grass",
+      "leafy ground cover"
+    ],
+    "colour": [
+      "deep green",
+      "blue-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "dense tufts",
+      "small leaves"
+    ],
+    "caption": "Thick deep green grass and leafy ground cover.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\HyjalRockCracked.blp": {
+    "surface": "rock",
+    "words": [
+      "cracked rock",
+      "fractured stone",
+      "olive rock"
+    ],
+    "colour": [
+      "olive tan",
+      "dark cracks"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "many small cracks",
+      "blocky fragments"
+    ],
+    "caption": "Olive-tan rock broken into many small cracked blocks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Hyjal\\HyjalRockSmooth.blp": {
+    "surface": "rock",
+    "words": [
+      "smooth mossy rock",
+      "greenish rock",
+      "weathered stone"
+    ],
+    "colour": [
+      "olive green",
+      "tan"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "smooth worn slabs",
+      "green tint in creases"
+    ],
+    "caption": "Smooth weathered rock with an olive-green mossy tint.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronforgeFootprintsAlpha.blp": {
+    "surface": "snow",
+    "words": [
+      "trampled snow",
+      "snow with footprints",
+      "white snow"
+    ],
+    "colour": [
+      "white",
+      "faint blue shadows"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "soft dimples"
+    ],
+    "caption": "White snow with soft dimples, meant as a trodden snow overlay.",
+    "confidence": "low",
+    "note": "Named a footprints overlay; in the picture it reads as plain dimpled snow, the footprints likely live in transparency.",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeIce01.blp": {
+    "surface": "ice",
+    "words": [
+      "ice",
+      "frozen lake",
+      "pale blue ice"
+    ],
+    "colour": [
+      "pale teal",
+      "light blue"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "cloudy patches",
+      "smooth surface"
+    ],
+    "caption": "Smooth pale blue-green ice with cloudy patches, like a frozen lake.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgePineNeedles.blp": {
+    "surface": "forest floor",
+    "words": [
+      "pine needles",
+      "needle covered ground",
+      "pine forest floor"
+    ],
+    "colour": [
+      "olive brown",
+      "pale straw flecks"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "scattered needles",
+      "few green blades"
+    ],
+    "caption": "Olive-brown ground covered in pale fallen pine needles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeRock06road2.blp": {
+    "surface": "gravel",
+    "words": [
+      "gravel road",
+      "stony dirt road",
+      "pebbly path"
+    ],
+    "colour": [
+      "grey-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small rounded stones",
+      "packed dirt"
+    ],
+    "caption": "Grey-brown packed dirt full of small stones, a mountain gravel road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeRock07mountain.blp": {
+    "surface": "rock",
+    "words": [
+      "brown boulders",
+      "mountain rock",
+      "chunky cliff rock"
+    ],
+    "colour": [
+      "warm brown",
+      "grey-brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "large rounded blocks",
+      "deep creases"
+    ],
+    "caption": "Large rounded brown boulders packed tightly together like a cliff face.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeRock08Brown.blp": {
+    "surface": "rock",
+    "words": [
+      "brown rock",
+      "flat brown stone",
+      "mountain ground rock"
+    ],
+    "colour": [
+      "brown",
+      "grey-brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine dark cracks",
+      "mottled surface"
+    ],
+    "caption": "Flat mottled brown rock with thin dark cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeRock09BrownCracks.blp": {
+    "surface": "rock",
+    "words": [
+      "frosty rock",
+      "rock with snow in the cracks",
+      "icy stones"
+    ],
+    "colour": [
+      "grey-brown stones",
+      "white frost"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "snow filled cracks",
+      "small rocks"
+    ],
+    "caption": "Grey-brown stones with white frost and snow packed into the cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeSnow01solid.blp": {
+    "surface": "snow",
+    "words": [
+      "snow",
+      "fresh white snow",
+      "deep snow"
+    ],
+    "colour": [
+      "white",
+      "very pale blue"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "smooth powder"
+    ],
+    "caption": "Smooth fresh white snow.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeSnow03ripple.blp": {
+    "surface": "snow",
+    "words": [
+      "windblown snow",
+      "rippled snow",
+      "blue shadowed snow"
+    ],
+    "colour": [
+      "white",
+      "light blue shadows"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "wind ripples",
+      "blue hollows"
+    ],
+    "caption": "White snow with light blue wind-rippled hollows.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeSnow04Rock.blp": {
+    "surface": "rock",
+    "words": [
+      "snowy boulders",
+      "rocks with snow between",
+      "snow dusted stones"
+    ],
+    "colour": [
+      "brown stones",
+      "white snow"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "rounded boulders",
+      "snow in the gaps"
+    ],
+    "caption": "Rounded brown boulders with white snow filling the gaps between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeSnow05ScrapeBrown.blp": {
+    "surface": "snow",
+    "words": [
+      "patchy snow",
+      "thin snow over dirt",
+      "melting snow"
+    ],
+    "colour": [
+      "grey-white",
+      "muddy brown streaks"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "diagonal scrape marks",
+      "dirt showing through"
+    ],
+    "caption": "Thin scraped snow with brown earth showing through in diagonal streaks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\IronForge\\IronForgeSnowCrop.blp": {
+    "surface": "farmland",
+    "words": [
+      "withered crop rows",
+      "dead farm field",
+      "frostbitten crops"
+    ],
+    "colour": [
+      "dark brown soil",
+      "tan dead plants"
+    ],
+    "mood": "dead",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "dried out plants"
+    ],
+    "caption": "Dark brown tilled soil with diagonal rows of withered tan crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarDarnRoad.blp": {
+    "surface": "paved stone",
+    "words": [
+      "elven flagstone road",
+      "lavender flagstones",
+      "big paving stones"
+    ],
+    "colour": [
+      "lavender grey",
+      "green moss"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "large smooth flagstones",
+      "moss and small plants in joints"
+    ],
+    "caption": "Large smooth lavender-grey flagstones with green moss and tiny plants in the joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarFerns.blp": {
+    "surface": "forest floor",
+    "words": [
+      "dark forest floor",
+      "dark earth with grass shoots",
+      "night elf forest ground"
+    ],
+    "colour": [
+      "dark purple-brown",
+      "green blades"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "sparse grass blades",
+      "dark soil"
+    ],
+    "caption": "Very dark soil with sparse bright green grass shoots, a shaded forest floor.",
+    "confidence": "high",
+    "note": "Named ferns but shows dark earth with thin grass blades.",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarFlower01.blp": {
+    "surface": "flowers",
+    "words": [
+      "purple flowers",
+      "magenta flower bed",
+      "carpet of pink blossoms"
+    ],
+    "colour": [
+      "magenta",
+      "purple"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "dense small blossoms"
+    ],
+    "caption": "A dense carpet of small magenta-purple flowers.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarLeaf.blp": {
+    "surface": "leaves",
+    "words": [
+      "big green leaves",
+      "leafy ground cover",
+      "jungle leaves"
+    ],
+    "colour": [
+      "vivid green",
+      "purple-tinted veins"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad leaves",
+      "dark purple centres"
+    ],
+    "caption": "Broad vivid green leaves with purple-tinted centres covering the ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "cobblestone road",
+      "grey stone road with moss",
+      "forest road"
+    ],
+    "colour": [
+      "grey-brown stones",
+      "green moss"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "angular stones in arcs",
+      "mossy joints"
+    ],
+    "caption": "Grey-brown paving stones laid in arcs with green moss in the joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarRock.blp": {
+    "surface": "rock",
+    "words": [
+      "grey-green rock",
+      "mossy cliff rock",
+      "forest rock"
+    ],
+    "colour": [
+      "grey-green",
+      "sage"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "soft cracks",
+      "mottled surface"
+    ],
+    "caption": "Mottled grey-green rock with soft cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarRoots.blp": {
+    "surface": "roots",
+    "words": [
+      "tangled roots",
+      "golden roots",
+      "tree roots on the ground"
+    ],
+    "colour": [
+      "golden tan roots",
+      "dark green ground"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "thick knotted roots",
+      "curled tendrils",
+      "dark moss"
+    ],
+    "caption": "Thick golden-tan roots and curled tendrils knotted over dark mossy ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarWood.blp": {
+    "surface": "other",
+    "words": [
+      "purple bark",
+      "giant tree wood",
+      "mauve wood"
+    ],
+    "colour": [
+      "mauve",
+      "dusky pink-purple"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine vertical grain"
+    ],
+    "caption": "Mauve-purple wood with a fine straight grain, like the surface of a giant tree.",
+    "confidence": "medium",
+    "note": "Living tree wood, not planks; used for the ground on top of the great tree.",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarWoodDarker.blp": {
+    "surface": "other",
+    "words": [
+      "dark purple bark",
+      "dark tree wood",
+      "plum coloured bark"
+    ],
+    "colour": [
+      "dark plum",
+      "deep purple-brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "bumpy scaly surface"
+    ],
+    "caption": "Dark plum-coloured bark with a bumpy, scaly surface.",
+    "confidence": "medium",
+    "note": "Living tree bark rather than planks; a base ground layer on the great tree.",
+    "source": "vision pass"
+  },
+  "Tileset\\Kalidar\\KalidarWoodGold.blp": {
+    "surface": "other",
+    "words": [
+      "reddish tree wood",
+      "pink-brown wood",
+      "warm bark"
+    ],
+    "colour": [
+      "salmon brown",
+      "reddish pink"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine vertical grain"
+    ],
+    "caption": "Salmon-brown wood with a fine straight grain.",
+    "confidence": "medium",
+    "note": "Living tree wood, not planks.",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanBrickRoadBase.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "cobblestone road",
+      "grey cobbles",
+      "dwarven stone road"
+    ],
+    "colour": [
+      "grey-tan stones",
+      "olive joints"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "large rounded cobbles",
+      "mossy dirt joints"
+    ],
+    "caption": "Large rounded grey-tan cobblestones set in olive-brown earth.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "pebbly dirt",
+      "brown dirt path",
+      "gritty earth"
+    ],
+    "colour": [
+      "olive brown",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "many tiny pebbles"
+    ],
+    "caption": "Olive-brown dirt covered in tiny pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "yellow-green grass",
+      "tufty grass",
+      "bright wild grass"
+    ],
+    "colour": [
+      "yellow-green",
+      "lime"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "spiky tufts"
+    ],
+    "caption": "Bright yellow-green grass growing in spiky tufts.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanGravelDirt.blp": {
+    "surface": "gravel",
+    "words": [
+      "rocky gravel with moss",
+      "stony rubble ground",
+      "broken rock"
+    ],
+    "colour": [
+      "tan grey stones",
+      "yellow-green moss"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "sharp rock fragments",
+      "moss streaks"
+    ],
+    "caption": "Tan-grey broken rocks and gravel with streaks of yellow-green moss.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanGravelDirtAlpha.blp": {
+    "surface": "gravel",
+    "words": [
+      "gravel and dirt",
+      "stony ground",
+      "rocky path"
+    ],
+    "colour": [
+      "grey-tan stones",
+      "olive dirt"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "mixed size stones",
+      "mossy dirt between"
+    ],
+    "caption": "Grey-tan stones of mixed sizes scattered over olive mossy dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanMud.blp": {
+    "surface": "mud",
+    "words": [
+      "dark mud",
+      "wet lakeshore mud",
+      "muddy ground"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "lumpy surface"
+    ],
+    "caption": "Dark olive-brown lumpy mud with small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "pale tan rock",
+      "smooth cliff rock",
+      "light brown stone"
+    ],
+    "colour": [
+      "pale tan",
+      "greyish beige"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "soft dents",
+      "scratch marks"
+    ],
+    "caption": "Pale tan smooth rock with soft dents and a few scratch marks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanRockyMudBase02.blp": {
+    "surface": "mud",
+    "words": [
+      "mossy mud",
+      "rocky mud",
+      "boggy ground"
+    ],
+    "colour": [
+      "dark olive",
+      "brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "moss patches",
+      "half buried stones"
+    ],
+    "caption": "Dark olive muddy ground with moss patches and half-buried stones.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Loch Modan\\LochModanScrubBrushBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dark green grass",
+      "scrub grass",
+      "rough grass"
+    ],
+    "colour": [
+      "dark olive green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "short dense tufts"
+    ],
+    "caption": "Dark olive-green rough scrub grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreAlphaCracks.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked dry earth",
+      "dried mud",
+      "parched ground"
+    ],
+    "colour": [
+      "light brown",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "polygon cracks",
+      "grainy surface"
+    ],
+    "caption": "Light brown dried earth split into polygon-shaped cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreBaseBush.blp": {
+    "surface": "flowers",
+    "words": [
+      "yellow wildflowers",
+      "prairie flowers",
+      "field of yellow flowers"
+    ],
+    "colour": [
+      "golden yellow",
+      "green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "dense tiny yellow blossoms"
+    ],
+    "caption": "Green prairie ground thickly covered with tiny golden-yellow flowers.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreBaseDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "golden brown dirt",
+      "prairie dirt path",
+      "dry dirt"
+    ],
+    "colour": [
+      "golden brown",
+      "ochre"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "fine grit"
+    ],
+    "caption": "Golden-brown dry dirt with fine grit and a few small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreBaseGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "green prairie grass",
+      "fresh grass",
+      "plains grass"
+    ],
+    "colour": [
+      "fresh green",
+      "bright green tips"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fine swept blades"
+    ],
+    "caption": "Fresh green prairie grass with fine wind-swept blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreBaseGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "golden grass",
+      "dry yellow prairie grass",
+      "wheat coloured grass"
+    ],
+    "colour": [
+      "golden yellow",
+      "straw"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept blades"
+    ],
+    "caption": "Long golden-yellow dry prairie grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreBaseRock01.blp": {
+    "surface": "rock",
+    "words": [
+      "rough tan rock",
+      "crumbly sandstone",
+      "pebbly rock"
+    ],
+    "colour": [
+      "tan",
+      "light brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small flakes",
+      "grainy crumbs"
+    ],
+    "caption": "Tan crumbly rock made of small flakes and grainy bits.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreCrackedDirt.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked dry clay",
+      "sun baked earth",
+      "dry lake bed"
+    ],
+    "colour": [
+      "pale pinkish white",
+      "tan cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "large curling plates",
+      "deep cracks"
+    ],
+    "caption": "Pale sun-baked clay broken into large curling plates.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreRoad01.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "pebble road",
+      "white stone path",
+      "river stone road"
+    ],
+    "colour": [
+      "off-white stones",
+      "sandy tan"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "rounded white stones",
+      "sand between stones"
+    ],
+    "caption": "Off-white rounded stones set in sandy tan earth, a rough prairie road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Mullgore\\MullgoreRockSolid.blp": {
+    "surface": "rock",
+    "words": [
+      "pale sandstone",
+      "light tan rock",
+      "mesa rock"
+    ],
+    "colour": [
+      "pale tan",
+      "cream"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "smooth layered slabs"
+    ],
+    "caption": "Smooth pale tan sandstone in soft layered slabs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Outland\\OutlandDirt02.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "red cracked earth",
+      "orange cracked clay",
+      "scorched cracked ground"
+    ],
+    "colour": [
+      "orange",
+      "rust red"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "thin dark cracks",
+      "flat plates"
+    ],
+    "caption": "Orange-red baked clay split by thin dark cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLands\\PlaguedEarthcreep01.blp": {
+    "surface": "slime",
+    "words": [
+      "earth creep",
+      "yellow-brown fleshy growth",
+      "corrupted crust"
+    ],
+    "colour": [
+      "amber",
+      "golden brown"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "web of ridges",
+      "dark hollows"
+    ],
+    "caption": "Amber-brown organic crust with a web of ridges and dark hollows.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLands\\PlaguedEarthcreep02.blp": {
+    "surface": "slime",
+    "words": [
+      "pale fleshy creep",
+      "blistered ground",
+      "bubbly corrupted crust"
+    ],
+    "colour": [
+      "cream",
+      "orange-pink hollows"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "pale ridges",
+      "orange pockets"
+    ],
+    "caption": "Cream-coloured blistered crust with orange-pink pockets, like bubbling flesh.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLands\\PlaguedEarthcreep03.blp": {
+    "surface": "other",
+    "words": [
+      "red flesh ground",
+      "blood red creep",
+      "crimson crust"
+    ],
+    "colour": [
+      "bright red",
+      "dark crimson"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "swirled lumpy surface"
+    ],
+    "caption": "Bright red lumpy, swirled crust that looks like raw flesh.",
+    "confidence": "low",
+    "note": "Could also read as molten rock; rarely used.",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLands\\PlaguedEarthRed01.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "red plagued earth",
+      "rust veined ground",
+      "scarred orange earth"
+    ],
+    "colour": [
+      "rust orange",
+      "red veins"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "red vein-like cracks",
+      "rough lumps"
+    ],
+    "caption": "Rust-orange rough earth laced with red vein-like cracks.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedBaseDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "plagued dirt",
+      "dark purple-brown soil",
+      "blighted earth"
+    ],
+    "colour": [
+      "dark maroon brown",
+      "purple tint"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "small lumps",
+      "fine grit"
+    ],
+    "caption": "Dark maroon-brown lumpy soil with a sickly purple tint.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedBaseGround.blp": {
+    "surface": "grass",
+    "words": [
+      "dead brown grass",
+      "plagued grass",
+      "withered grass"
+    ],
+    "colour": [
+      "rusty brown",
+      "orange tips",
+      "purple shadows"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "wiry dry blades"
+    ],
+    "caption": "Rusty brown withered grass with orange tips and purplish shadows.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedBaseRock.blp": {
+    "surface": "rock",
+    "words": [
+      "plagued rock",
+      "tan rock with purple stains",
+      "blighted stone"
+    ],
+    "colour": [
+      "tan orange",
+      "purple blotches"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "smooth slabs",
+      "purple staining"
+    ],
+    "caption": "Smooth tan rock blotched with purple stains.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedCorruptPurple.blp": {
+    "surface": "slime",
+    "words": [
+      "plague sores",
+      "diseased pocked ground",
+      "festering ground"
+    ],
+    "colour": [
+      "pale yellow",
+      "dark red holes"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "round pits",
+      "red rimmed holes"
+    ],
+    "caption": "Pale yellow fleshy ground riddled with dark red-rimmed pits, like infected skin.",
+    "confidence": "medium",
+    "note": "Organic corruption overlay rather than a walkable everyday surface.",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedCracks.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "plagued cracked earth",
+      "cracked ground with purple cracks",
+      "blighted dry earth"
+    ],
+    "colour": [
+      "tan brown",
+      "purple cracks"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "large plates",
+      "purple filled cracks"
+    ],
+    "caption": "Tan-brown cracked earth with purple ooze in the cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedCreep01.blp": {
+    "surface": "slime",
+    "words": [
+      "plague creep",
+      "pustule covered ground",
+      "festering yellow ground"
+    ],
+    "colour": [
+      "mustard yellow",
+      "red-orange lumps"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "red blisters",
+      "slimy sheen"
+    ],
+    "caption": "Mustard-yellow slimy ground covered in red-orange blisters.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedCreep03.blp": {
+    "surface": "slime",
+    "words": [
+      "purple creep",
+      "purple blight",
+      "corrupted purple ground"
+    ],
+    "colour": [
+      "dark purple",
+      "violet"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "wrinkled fleshy surface",
+      "thin yellow strands"
+    ],
+    "caption": "Dark purple wrinkled, fleshy growth with thin yellow strands.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedCreep04.blp": {
+    "surface": "other",
+    "words": [
+      "blood red ground",
+      "red flesh",
+      "crimson creep"
+    ],
+    "colour": [
+      "deep red",
+      "crimson"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "mottled clotted surface"
+    ],
+    "caption": "Deep crimson mottled ground that looks like raw flesh or dried blood.",
+    "confidence": "low",
+    "note": "Hard to tell if it is flesh, blood or red rock; used in a single place.",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedDeadGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "dead grass",
+      "burnt brown grass",
+      "withered dark grass"
+    ],
+    "colour": [
+      "dark brown",
+      "orange strands"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "wavy matted strands"
+    ],
+    "caption": "Dark brown matted dead grass with wavy orange strands.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedMudGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "plagued grass",
+      "sickly reddish grass",
+      "dying grass"
+    ],
+    "colour": [
+      "reddish brown",
+      "purple tint",
+      "yellow flecks"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "thin wiry blades"
+    ],
+    "caption": "Reddish-brown sickly grass with purple tints and yellow flecks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsEast\\EastPlaguedRoadBase.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "plagued cobblestone road",
+      "old brown stone road",
+      "ruined road"
+    ],
+    "colour": [
+      "tan brown stones",
+      "purple-brown joints"
+    ],
+    "mood": "corrupted",
+    "made": "man-made",
+    "detail": [
+      "irregular cobbles",
+      "dark purple mortar"
+    ],
+    "caption": "Tan-brown irregular cobblestones with dark purplish joints, an old blighted road.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedBaseDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "plain brown dirt",
+      "fine dirt",
+      "dusty earth"
+    ],
+    "colour": [
+      "medium brown",
+      "tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine even grain"
+    ],
+    "caption": "Even medium-brown dirt with a fine sandy grain.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedCorrupt.blp": {
+    "surface": "slime",
+    "words": [
+      "plague sores",
+      "pocked diseased ground",
+      "infected ground"
+    ],
+    "colour": [
+      "pale grey-cream",
+      "red rims",
+      "dark green pits"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "round dark pits",
+      "red inflamed rims"
+    ],
+    "caption": "Pale fleshy ground pocked with dark pits ringed in inflamed red.",
+    "confidence": "medium",
+    "note": "Organic corruption overlay.",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedDirtRock.blp": {
+    "surface": "rock",
+    "words": [
+      "rocky dirt",
+      "orange-brown rough rock",
+      "crumbly rock and dirt"
+    ],
+    "colour": [
+      "orange brown",
+      "pale tan patches"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "pale flaky patches",
+      "grainy dirt"
+    ],
+    "caption": "Orange-brown grainy dirt broken by pale flaky rock patches.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedGrass01.blp": {
+    "surface": "grass",
+    "words": [
+      "red plagued grass",
+      "crimson grass",
+      "blighted red weeds"
+    ],
+    "colour": [
+      "crimson red",
+      "olive green",
+      "purple"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "red tufts",
+      "streaks of green blades"
+    ],
+    "caption": "Crimson and purple tufted growth mixed with streaks of olive grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedMudGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "dark muddy grass",
+      "sparse grass over mud",
+      "gloomy grass"
+    ],
+    "colour": [
+      "dark grey-green",
+      "brown"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "scattered stones",
+      "thin dull blades",
+      "mud patches"
+    ],
+    "caption": "Dull dark green thin grass over mud with scattered small stones.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\PlagueLandsWest\\WestPlaguedMudGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "patchy olive grass",
+      "scrubby grass and dirt",
+      "worn grass"
+    ],
+    "colour": [
+      "olive green",
+      "brown patches"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "dirt patches",
+      "small stones"
+    ],
+    "caption": "Patchy olive-green grass with brown dirt and small stones showing through.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedRidgeCrop.blp": {
+    "surface": "farmland",
+    "words": [
+      "crop rows",
+      "vegetable field",
+      "farm plot"
+    ],
+    "colour": [
+      "dark brown soil",
+      "golden pebbly ridges",
+      "green plants"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "diagonal furrows",
+      "leafy green crops",
+      "pebbles"
+    ],
+    "caption": "Dark tilled soil with pebbly ridges and diagonal rows of leafy green crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedridgeDirtBase.blp": {
+    "surface": "dirt",
+    "words": [
+      "red-orange dirt",
+      "red clay",
+      "rust coloured earth"
+    ],
+    "colour": [
+      "burnt orange",
+      "red-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "scooped ridges",
+      "small dark specks"
+    ],
+    "caption": "Burnt-orange clay dirt with scooped ridges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedridgeGrassDirtBase.blp": {
+    "surface": "grass",
+    "words": [
+      "sparse grass on red dirt",
+      "dry scrub grass",
+      "patchy grass"
+    ],
+    "colour": [
+      "olive green",
+      "rust brown soil"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "thin green blades",
+      "red-brown dirt showing"
+    ],
+    "caption": "Thin olive-green grass growing sparsely over rust-brown dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedridgeRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "red rock",
+      "orange cliff rock",
+      "red sandstone"
+    ],
+    "colour": [
+      "rust orange",
+      "blue-grey patches"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rough ridges",
+      "bluish hollows"
+    ],
+    "caption": "Rust-orange rough rock with bluish-grey hollows.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedridgeRockRoadBase.blp": {
+    "surface": "paved stone",
+    "words": [
+      "overgrown stone road",
+      "mossy flagstones",
+      "old rock road"
+    ],
+    "colour": [
+      "tan grey stones",
+      "green grass"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "large rough slabs",
+      "grass growing in joints"
+    ],
+    "caption": "Large rough tan-grey stone slabs with green grass growing in the joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\RedRidge\\RedridgeStoneHighlight.blp": {
+    "surface": "rock",
+    "words": [
+      "golden sandstone blocks",
+      "orange stacked rock",
+      "layered canyon rock"
+    ],
+    "colour": [
+      "golden orange",
+      "red-brown cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "blocky layers",
+      "rubble in the cracks"
+    ],
+    "caption": "Golden-orange sandstone in blocky stacked layers with rubble in the cracks.",
+    "confidence": "medium",
+    "note": "Reads like a cliff or wall face; barely used as ground.",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisRock.blp": {
+    "surface": "rock",
+    "words": [
+      "pale desert rock",
+      "light grey-tan stone",
+      "weathered stone"
+    ],
+    "colour": [
+      "pale grey-tan",
+      "beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "mottled smooth surface"
+    ],
+    "caption": "Smooth pale grey-tan desert rock with soft mottling.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisRockDark.blp": {
+    "surface": "rock",
+    "words": [
+      "dark desert rock",
+      "dark brown stone",
+      "shadowed rock"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "mottled grainy surface"
+    ],
+    "caption": "Dark olive-brown mottled rock.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisRockHighlight.blp": {
+    "surface": "slime",
+    "words": [
+      "glowing purple ooze",
+      "purple corruption",
+      "magic slime"
+    ],
+    "colour": [
+      "vivid purple",
+      "magenta",
+      "orange-green cores"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "glowing veins",
+      "bubble-like cells"
+    ],
+    "caption": "Vivid purple and magenta glowing ooze with bubble-like cells.",
+    "confidence": "low",
+    "note": "Looks like a special effect or placeholder highlight rather than a normal ground; rarely used.",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisRockHighlight2.blp": {
+    "surface": "sand",
+    "words": [
+      "pale sand",
+      "white desert sand",
+      "fine sand"
+    ],
+    "colour": [
+      "cream",
+      "pale beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine even grain"
+    ],
+    "caption": "Fine pale cream sand.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisSand01.blp": {
+    "surface": "sand",
+    "words": [
+      "dark desert sand",
+      "brown gritty sand",
+      "coarse sand"
+    ],
+    "colour": [
+      "dusty brown",
+      "olive tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "coarse grit",
+      "tiny pink specks"
+    ],
+    "caption": "Dusty brown coarse sand with tiny pink specks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisSandDetail.blp": {
+    "surface": "sand",
+    "words": [
+      "pitted dark sand",
+      "insect burrowed sand",
+      "rough brown sand"
+    ],
+    "colour": [
+      "dark brown",
+      "faint purple specks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "swirled pits",
+      "burrow marks",
+      "small pebbles"
+    ],
+    "caption": "Dark brown rough sand marked with swirled pits like insect burrows.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Silithis\\SilithisSandHighlight.blp": {
+    "surface": "sand",
+    "words": [
+      "rippled desert sand",
+      "sand dunes",
+      "wind-blown sand"
+    ],
+    "colour": [
+      "tan",
+      "pale beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "diagonal wind ripples",
+      "coarse grit in the troughs"
+    ],
+    "caption": "Tan desert sand with soft diagonal wind ripples and gritty troughs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineBlight.blp": {
+    "surface": "dirt",
+    "words": [
+      "blighted ground",
+      "plagued earth",
+      "dead grey ground"
+    ],
+    "colour": [
+      "grey",
+      "grey-green"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "rough mottled clumps",
+      "ashy patches"
+    ],
+    "caption": "Rough grey-green blighted ground, lifeless and ashy looking.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineCropBase.blp": {
+    "surface": "farmland",
+    "words": [
+      "crop rows",
+      "farm field",
+      "planted field"
+    ],
+    "colour": [
+      "dark brown soil",
+      "green plants"
+    ],
+    "mood": "lush",
+    "made": "man-made",
+    "detail": [
+      "diagonal rows of leafy plants",
+      "furrows",
+      "small stones"
+    ],
+    "caption": "Dark tilled soil with diagonal rows of green leafy crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineDirt.blp": {
+    "surface": "forest floor",
+    "words": [
+      "dark forest dirt",
+      "gloomy forest floor",
+      "dark earth"
+    ],
+    "colour": [
+      "dark green-grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "scattered twigs",
+      "tiny pale specks"
+    ],
+    "caption": "Dark green-grey forest dirt scattered with small twigs and specks.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "dark forest grass",
+      "dense dark grass",
+      "mossy grass"
+    ],
+    "colour": [
+      "dark green",
+      "yellow-green flecks"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "fine dense texture",
+      "mottled patches"
+    ],
+    "caption": "Dense dark green forest grass with yellow-green mottling.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineGrassFlowers.blp": {
+    "surface": "flowers",
+    "words": [
+      "red flowers",
+      "flower meadow",
+      "pink flower patch"
+    ],
+    "colour": [
+      "red",
+      "pink",
+      "dark green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "many small blossoms",
+      "dark grass between"
+    ],
+    "caption": "A thick carpet of small red and pink flowers over dark grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "grey stone road",
+      "cobblestone road",
+      "flagstone path"
+    ],
+    "colour": [
+      "grey-green"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "large irregular flat stones",
+      "dark mossy gaps"
+    ],
+    "caption": "A road of large irregular grey-green stones with dark mossy gaps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineRock.blp": {
+    "surface": "rock",
+    "words": [
+      "lichen rock",
+      "grey-green rock",
+      "mossy cliff rock"
+    ],
+    "colour": [
+      "grey-green",
+      "pale lichen speckles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "pale lichen patches",
+      "cracked slabs"
+    ],
+    "caption": "Grey-green rock broken into slabs and speckled with pale lichen.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\SilverPine\\SilverPineShore.blp": {
+    "surface": "mud",
+    "words": [
+      "dark shore mud",
+      "lake bed",
+      "plain dark ground"
+    ],
+    "colour": [
+      "dark olive"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "very fine grain",
+      "almost featureless"
+    ],
+    "caption": "Flat, almost featureless dark olive shore mud.",
+    "confidence": "medium",
+    "note": "Nearly uniform colour; used mostly as a bottom layer for shores and lake beds.",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonBrushAlpha.blp": {
+    "surface": "grass",
+    "words": [
+      "scrub brush",
+      "yellow-green brush",
+      "bushy grass"
+    ],
+    "colour": [
+      "yellow-green",
+      "olive"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "soft clumps",
+      "tufted patches"
+    ],
+    "caption": "Clumpy yellow-green scrub brush seen from above.",
+    "confidence": "medium",
+    "note": "An overlay texture, painted in patches over other ground.",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "yellow-green grass",
+      "leafy grass",
+      "mountain grass"
+    ],
+    "colour": [
+      "yellow-green",
+      "olive"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small leaf-like blades",
+      "even speckle"
+    ],
+    "caption": "Fine yellow-green grass made of many small leafy blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonRockBrown.blp": {
+    "surface": "rock",
+    "words": [
+      "orange rock",
+      "smooth sandstone",
+      "orange cliff rock"
+    ],
+    "colour": [
+      "orange",
+      "light brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rounded smooth lumps",
+      "dark crevices"
+    ],
+    "caption": "Smooth orange sandstone in rounded lumps with dark crevices.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonRockRed.blp": {
+    "surface": "dirt",
+    "words": [
+      "red-brown earth",
+      "rust dirt",
+      "red ground"
+    ],
+    "colour": [
+      "rust brown",
+      "dark red-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fibrous mottling",
+      "fine texture"
+    ],
+    "caption": "Dark rust-brown earth with a fine fibrous mottled look.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonRocksAlpha.blp": {
+    "surface": "gravel",
+    "words": [
+      "rocky red ground",
+      "loose orange stones",
+      "stony dirt"
+    ],
+    "colour": [
+      "orange",
+      "red-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "chunky stones of mixed size",
+      "red dirt between"
+    ],
+    "caption": "Chunky orange stones scattered thickly over red-brown dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stonetalon Mts\\StonetalonSand.blp": {
+    "surface": "sand",
+    "words": [
+      "coarse sand",
+      "gritty sand",
+      "sandy gravel"
+    ],
+    "colour": [
+      "tan brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "coarse grit"
+    ],
+    "caption": "Coarse tan-brown sand full of grit and small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornCobbleStoneRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "sandy cobblestone road",
+      "jungle stone road",
+      "yellow cobbles"
+    ],
+    "colour": [
+      "sandy yellow",
+      "olive gaps"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "irregular rounded stones",
+      "mossy yellow-green gaps"
+    ],
+    "caption": "A road of irregular sandy-yellow cobbles with mossy gaps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornDirt03.blp": {
+    "surface": "dirt",
+    "words": [
+      "jungle dirt",
+      "tan dirt with pebbles",
+      "dirt path"
+    ],
+    "colour": [
+      "tan",
+      "golden brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "scattered pebbles",
+      "fine grit"
+    ],
+    "caption": "Tan golden-brown dirt dotted with scattered pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "jungle grass",
+      "thick green grass",
+      "lush grass"
+    ],
+    "colour": [
+      "rich green",
+      "yellow tips"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "short dense blades",
+      "yellow highlights"
+    ],
+    "caption": "Thick rich green jungle grass with yellow-tipped blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornMossroot01.blp": {
+    "surface": "roots",
+    "words": [
+      "mossy roots",
+      "root-covered ground",
+      "jungle roots"
+    ],
+    "colour": [
+      "olive green",
+      "pale yellow-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "tangled thin roots",
+      "moss between"
+    ],
+    "caption": "A tangle of pale roots over mossy olive jungle ground.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornMossroot01Alpha.blp": {
+    "surface": "roots",
+    "words": [
+      "mossy roots",
+      "root-covered ground",
+      "jungle roots"
+    ],
+    "colour": [
+      "olive green",
+      "brownish green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "tangled thin roots",
+      "darker moss between"
+    ],
+    "caption": "Tangled pale roots over dark mossy jungle ground, slightly browner.",
+    "confidence": "high",
+    "note": "Overlay version of the mossy root ground, almost identical in look.",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornMossrootDirt01.blp": {
+    "surface": "roots",
+    "words": [
+      "roots over dirt",
+      "rooty dirt",
+      "jungle roots on sand"
+    ],
+    "colour": [
+      "sandy tan",
+      "pale green roots"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "thin tangled roots",
+      "small pebbles",
+      "bare dirt between"
+    ],
+    "caption": "Thin pale-green roots sprawling over bare sandy dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornplants01.blp": {
+    "surface": "leaves",
+    "words": [
+      "jungle leaves",
+      "broad leaf plants",
+      "leafy undergrowth"
+    ],
+    "colour": [
+      "green",
+      "yellow-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad pointed leaves",
+      "dense cover"
+    ],
+    "caption": "Dense jungle undergrowth of broad green and yellow leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornplantsAlpha01.blp": {
+    "surface": "leaves",
+    "words": [
+      "jungle leaves",
+      "broad leaf plants",
+      "leafy undergrowth"
+    ],
+    "colour": [
+      "green",
+      "yellow-green",
+      "brown gaps"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad pointed leaves",
+      "bits of dirt showing through"
+    ],
+    "caption": "Broad green and yellow jungle leaves with a little dirt showing between.",
+    "confidence": "high",
+    "note": "Overlay version of the jungle leaf ground.",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornRock05.blp": {
+    "surface": "rock",
+    "words": [
+      "tan rock",
+      "pale sandstone",
+      "jungle cliff rock"
+    ],
+    "colour": [
+      "tan",
+      "beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "smooth rounded slabs",
+      "shallow cracks"
+    ],
+    "caption": "Smooth tan sandstone in rounded slabs with shallow cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Stranglethorn\\StrangleThornRockCracked.blp": {
+    "surface": "rock",
+    "words": [
+      "cracked rock",
+      "broken stone ground",
+      "small stone crazing"
+    ],
+    "colour": [
+      "tan brown",
+      "dark olive cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "many small cracked pieces",
+      "moss in cracks"
+    ],
+    "caption": "Tan-brown rock crazed into many small pieces with dark mossy cracks.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsdirt02.blp": {
+    "surface": "dirt",
+    "words": [
+      "yellow swamp dirt",
+      "pale yellow dirt",
+      "sandy mud"
+    ],
+    "colour": [
+      "pale yellow",
+      "yellow-green"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "small bumps",
+      "tiny pebbles"
+    ],
+    "caption": "Pale yellow bumpy swamp dirt with tiny pebbles.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsMuckdark01.blp": {
+    "surface": "swamp",
+    "words": [
+      "yellow swamp muck",
+      "golden muck",
+      "swamp ground"
+    ],
+    "colour": [
+      "golden yellow",
+      "orange-brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "fine web of bright veins",
+      "slimy sheen"
+    ],
+    "caption": "Golden-yellow swamp muck laced with a fine web of bright veins.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsMuckdark02.blp": {
+    "surface": "swamp",
+    "words": [
+      "dark swamp muck",
+      "boggy ground",
+      "swamp tussocks"
+    ],
+    "colour": [
+      "dark green",
+      "brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "cell-like ridges",
+      "brown grass tufts in hollows"
+    ],
+    "caption": "Dark green boggy muck in cell-like ridges with brown grass tufts in the hollows.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsMuckdark05.blp": {
+    "surface": "grass",
+    "words": [
+      "grass tufts",
+      "bright green tussocks",
+      "swamp grass"
+    ],
+    "colour": [
+      "bright green",
+      "yellow-green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "spiky round clumps",
+      "dark gaps between"
+    ],
+    "caption": "Bright green spiky grass tussocks packed close together.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsRock02.blp": {
+    "surface": "rock",
+    "words": [
+      "dark swamp rock",
+      "dark olive rock",
+      "muddy rock"
+    ],
+    "colour": [
+      "dark olive brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "faint cracks",
+      "smooth worn slabs"
+    ],
+    "caption": "Dark olive-brown swamp rock with faint cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Swamp of Sorrows\\SwampSorrowsStoneRoad07.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "yellow stone road",
+      "swamp road",
+      "rough stone path"
+    ],
+    "colour": [
+      "mustard yellow",
+      "pale stones"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "rough grainy stones",
+      "pale loose rocks",
+      "cracks between"
+    ],
+    "caption": "A rough mustard-yellow stone road with a few pale loose rocks.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisCrackedGround.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "cracked desert ground",
+      "cracked sand",
+      "dry cracked earth"
+    ],
+    "colour": [
+      "pale sandy yellow",
+      "orange cracks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "thin orange cracks",
+      "large plates",
+      "sandy grain"
+    ],
+    "caption": "Pale sandy desert ground split into large plates by thin orange cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisDirtFootprint.blp": {
+    "surface": "sand",
+    "words": [
+      "sand with footprints",
+      "trampled sand",
+      "dimpled sand"
+    ],
+    "colour": [
+      "cream",
+      "pale yellow"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "many small dents",
+      "footprint-like hollows"
+    ],
+    "caption": "Pale cream sand covered in small dents like footprints.",
+    "confidence": "high",
+    "note": "An overlay for trodden areas, not a full base surface.",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisPurpleBug01.blp": {
+    "surface": "other",
+    "words": [
+      "insect hive flesh",
+      "purple bug ground",
+      "fleshy pods"
+    ],
+    "colour": [
+      "pink",
+      "purple",
+      "amber"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "large glossy pods",
+      "purple sinew between",
+      "amber highlights"
+    ],
+    "caption": "Glossy pink fleshy pods held in purple sinew, like the inside of an insect hive.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisPurpleBug02.blp": {
+    "surface": "other",
+    "words": [
+      "insect hive ground",
+      "purple blistered ground",
+      "bug eggs"
+    ],
+    "colour": [
+      "purple",
+      "amber"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "many small amber blisters",
+      "ridged purple membrane"
+    ],
+    "caption": "Purple hive membrane covered in small amber blisters or eggs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisPurpleBug03.blp": {
+    "surface": "other",
+    "words": [
+      "dark purple hive ground",
+      "purple corrupted ground",
+      "purple rock"
+    ],
+    "colour": [
+      "dark purple"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "rough crusty surface",
+      "faint cracks"
+    ],
+    "caption": "Dark purple crusty ground of an insect hive.",
+    "confidence": "low",
+    "note": "Could be read as purple rock or hardened hive resin.",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisRockBase01.blp": {
+    "surface": "rock",
+    "words": [
+      "orange desert rock",
+      "golden rock",
+      "bright sandstone"
+    ],
+    "colour": [
+      "bright orange",
+      "gold"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rough blotchy surface",
+      "yellow highlights"
+    ],
+    "caption": "Bright orange-gold desert rock with a rough blotchy surface.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisRockBaseBurn.blp": {
+    "surface": "rock",
+    "words": [
+      "burnt rock",
+      "dark cracked rock",
+      "scorched desert rock"
+    ],
+    "colour": [
+      "dark brown",
+      "golden cracks"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "pale gold veins",
+      "dark plates"
+    ],
+    "caption": "Dark burnt-brown rock split by pale golden veins.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisSandBase01.blp": {
+    "surface": "sand",
+    "words": [
+      "desert sand",
+      "fine pale sand",
+      "smooth sand"
+    ],
+    "colour": [
+      "pale cream yellow"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine even grain"
+    ],
+    "caption": "Fine, smooth pale cream desert sand.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Tanaris\\TanarisSandStones.blp": {
+    "surface": "sand",
+    "words": [
+      "white sand dunes",
+      "rippled pale sand",
+      "desert dune sand"
+    ],
+    "colour": [
+      "off-white",
+      "pale cream"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "soft wavy ripples",
+      "sparkling grain"
+    ],
+    "caption": "Very pale cream sand with soft wavy dune ripples.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "red dirt",
+      "red badlands earth",
+      "pebbly red ground"
+    ],
+    "colour": [
+      "rust red",
+      "orange-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "gritty clumps"
+    ],
+    "caption": "Rust-red gritty badlands dirt with small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsGrass2.blp": {
+    "surface": "grass",
+    "words": [
+      "dry grass tufts on red dirt",
+      "desert scrub",
+      "sparse dry grass"
+    ],
+    "colour": [
+      "rust red",
+      "dull yellow-green"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "spiky star-shaped tufts",
+      "red dirt between"
+    ],
+    "caption": "Spiky dry yellow-green grass tufts scattered over red dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsRock.blp": {
+    "surface": "rock",
+    "words": [
+      "orange-red rock",
+      "red canyon rock",
+      "badlands rock"
+    ],
+    "colour": [
+      "orange",
+      "terracotta"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "layered broken slabs",
+      "dark crevices"
+    ],
+    "caption": "Orange-red canyon rock in layered broken slabs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsRockRed.blp": {
+    "surface": "rock",
+    "words": [
+      "teal and rust rock",
+      "weathered green-grey rock",
+      "mineral-stained rock"
+    ],
+    "colour": [
+      "grey-teal",
+      "rust orange"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "rust-coloured crevices",
+      "layered slabs"
+    ],
+    "caption": "Grey-teal rock slabs with rust-orange staining in the crevices.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsSand.blp": {
+    "surface": "sand",
+    "words": [
+      "red windswept sand",
+      "red desert sand",
+      "streaked sand"
+    ],
+    "colour": [
+      "dusty red-pink",
+      "terracotta"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "swirling wind streaks",
+      "scattered grit"
+    ],
+    "caption": "Dusty red sand streaked and swirled by the wind.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\BadlandsSandWaves.blp": {
+    "surface": "sand",
+    "words": [
+      "red sand dunes",
+      "rippled red sand",
+      "orange dune sand"
+    ],
+    "colour": [
+      "burnt orange",
+      "red-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "broad smooth waves"
+    ],
+    "caption": "Burnt-orange sand in broad smooth dune waves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\CobraPillarTile01.blp": {
+    "surface": "paved stone",
+    "words": [
+      "large sandstone tiles",
+      "orange paving slabs",
+      "temple floor"
+    ],
+    "colour": [
+      "orange",
+      "sandy tan"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "big square slabs",
+      "thin dark seams"
+    ],
+    "caption": "Big square orange sandstone paving slabs with thin seams.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Badlands\\CobraPillarTile02Alpha.blp": {
+    "surface": "paved stone",
+    "words": [
+      "pink stone blocks",
+      "square paving stones",
+      "ruin floor tiles"
+    ],
+    "colour": [
+      "dusty pink",
+      "mauve",
+      "rust seams"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "small square blocks",
+      "deep dark joints",
+      "rust dirt in joints"
+    ],
+    "caption": "Small square dusty-pink stone blocks with deep rust-filled joints.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsBlack.blp": {
+    "surface": "other",
+    "words": [
+      "black",
+      "pure black ground",
+      "scorch darkening"
+    ],
+    "colour": [
+      "black"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [],
+    "caption": "A solid black texture with no visible detail.",
+    "confidence": "low",
+    "note": "Completely black; looks like a darkening or scorch overlay rather than a real surface.",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsChardRock.blp": {
+    "surface": "lava rock",
+    "words": [
+      "charred rock",
+      "burnt rock with red cracks",
+      "scorched stone"
+    ],
+    "colour": [
+      "grey-brown",
+      "dark red cracks"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "crusty lumps",
+      "red glowing-looking cracks"
+    ],
+    "caption": "Crusty grey-brown charred rock with dark red cracks.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsDirt01.blp": {
+    "surface": "dirt",
+    "words": [
+      "blasted red earth",
+      "red wasteland dirt",
+      "scorched red ground"
+    ],
+    "colour": [
+      "deep red",
+      "orange-red"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "fine crusty pattern",
+      "faint ridges"
+    ],
+    "caption": "Deep red crusty wasteland earth.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsRoad.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "purple stone road",
+      "dark cobblestone road",
+      "wasteland road"
+    ],
+    "colour": [
+      "purple-brown",
+      "rust gaps"
+    ],
+    "mood": "scorched",
+    "made": "man-made",
+    "detail": [
+      "large irregular flat stones",
+      "rust-coloured gaps"
+    ],
+    "caption": "A road of large purple-brown stones with rust-coloured gaps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsRock.blp": {
+    "surface": "rock",
+    "words": [
+      "crusty tan rock",
+      "wasteland rock",
+      "golden-brown rock"
+    ],
+    "colour": [
+      "golden tan",
+      "brown shadows"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "crusty lumps",
+      "dark fissures"
+    ],
+    "caption": "Crusty golden-tan rock with dark brown fissures.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsRockCrackHighlight.blp": {
+    "surface": "rock",
+    "words": [
+      "bright orange crusty rock",
+      "glowing orange rock",
+      "sunlit wasteland rock"
+    ],
+    "colour": [
+      "bright orange",
+      "yellow highlights"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "crusty lumps",
+      "darker orange fissures"
+    ],
+    "caption": "Bright orange crusty rock with yellow highlights, as if lit by fire.",
+    "confidence": "medium",
+    "note": "A highlight overlay, painted on top of the plain rock.",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsRockHighlight01.blp": {
+    "surface": "rock",
+    "words": [
+      "orange-red rock",
+      "blistered red rock",
+      "wasteland rock highlight"
+    ],
+    "colour": [
+      "deep orange",
+      "red"
+    ],
+    "mood": "scorched",
+    "made": "natural",
+    "detail": [
+      "blobby raised patches",
+      "bright edges"
+    ],
+    "caption": "Deep orange-red rock with blobby raised patches and bright edges.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\The Blasted Lands\\BlastedLandsRockHighlight01new.blp": {
+    "surface": "rock",
+    "words": [
+      "smooth orange ground",
+      "orange sandstone",
+      "warm orange rock"
+    ],
+    "colour": [
+      "orange",
+      "yellow blotches"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "soft blotches",
+      "very little relief"
+    ],
+    "caption": "Smooth orange ground with soft yellow blotches.",
+    "confidence": "low",
+    "note": "Blurry highlight overlay; could read as smooth rock or packed sand.",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesDirt.blp": {
+    "surface": "dirt",
+    "words": [
+      "red-brown dirt",
+      "canyon dirt",
+      "pebbly brown dirt"
+    ],
+    "colour": [
+      "red-brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small pebbles",
+      "coarse grit"
+    ],
+    "caption": "Coarse red-brown canyon dirt with small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesRock.blp": {
+    "surface": "rock",
+    "words": [
+      "lumpy brown rock",
+      "canyon rock",
+      "tan mesa rock"
+    ],
+    "colour": [
+      "tan brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rounded lumps",
+      "soft ridges"
+    ],
+    "caption": "Lumpy tan-brown canyon rock with soft rounded ridges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesRockHighlight.blp": {
+    "surface": "rock",
+    "words": [
+      "pale peach rock",
+      "light sandstone",
+      "sunlit canyon rock"
+    ],
+    "colour": [
+      "peach",
+      "light orange-tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "faint bumps",
+      "smooth surface"
+    ],
+    "caption": "Smooth pale peach sandstone with faint bumps.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesRockHighlight02.blp": {
+    "surface": "rock",
+    "words": [
+      "very pale rock",
+      "cream sandstone",
+      "bleached rock"
+    ],
+    "colour": [
+      "cream",
+      "pale pink-beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "faint rough grain"
+    ],
+    "caption": "Bleached cream-coloured sandstone with a faint rough grain.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesSaltFlats.blp": {
+    "surface": "cracked earth",
+    "words": [
+      "salt flats",
+      "cracked salt pan",
+      "dry cracked lake bed"
+    ],
+    "colour": [
+      "pale beige",
+      "off-white"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "thin cracks",
+      "large flat plates"
+    ],
+    "caption": "Pale beige salt pan cracked into large flat plates.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesSaltFlats2.blp": {
+    "surface": "gravel",
+    "words": [
+      "salt crust gravel",
+      "pale gritty ground",
+      "salt flat rubble"
+    ],
+    "colour": [
+      "grey-beige"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "small lumps",
+      "crumbly crust"
+    ],
+    "caption": "Crumbly grey-beige salt crust with small lumps and grit.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\ThousandNeedles\\ThousandNeedlesSaltFlats3.blp": {
+    "surface": "sand",
+    "words": [
+      "white salt",
+      "salt flat",
+      "white powdery ground"
+    ],
+    "colour": [
+      "off-white",
+      "faint pink"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "fine bumpy grain"
+    ],
+    "caption": "Off-white powdery salt ground with a fine bumpy grain.",
+    "confidence": "medium",
+    "note": "Salt rather than sand; could also pass for pale snow.",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallDirtRock02.blp": {
+    "surface": "dirt",
+    "words": [
+      "rocky dirt",
+      "khaki dirt",
+      "pale stony ground"
+    ],
+    "colour": [
+      "khaki",
+      "grey-tan"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "mottled lumps",
+      "streaky patches"
+    ],
+    "caption": "Mottled khaki rocky dirt with streaky lumps.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallDirtRock07.blp": {
+    "surface": "dirt",
+    "words": [
+      "red-brown rocky dirt",
+      "orange earth",
+      "rough dirt"
+    ],
+    "colour": [
+      "red-brown",
+      "orange",
+      "yellow flecks"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "streaky clumps",
+      "gritty patches"
+    ],
+    "caption": "Rough red-brown and orange earth in streaky clumps.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallgrass01.blp": {
+    "surface": "grass",
+    "words": [
+      "dead grass with purple patches",
+      "sickly grass",
+      "haunted grass"
+    ],
+    "colour": [
+      "grey-brown",
+      "purple"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "wispy dry blades",
+      "purple blotches"
+    ],
+    "caption": "Wispy grey-brown dead grass blotched with purple.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallRockyMudGrass.blp": {
+    "surface": "grass",
+    "words": [
+      "muddy grass with stones",
+      "patchy dark grass",
+      "rocky grass"
+    ],
+    "colour": [
+      "dark green",
+      "olive brown"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small stones",
+      "mud patches",
+      "thin grass"
+    ],
+    "caption": "Patchy dark green grass over mud with small stones showing through.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallRockyMudGrassHighlight.blp": {
+    "surface": "grass",
+    "words": [
+      "grass with clover",
+      "yellow-green meadow",
+      "weedy grass"
+    ],
+    "colour": [
+      "yellow-green",
+      "light green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "round clover leaves",
+      "yellowish blades"
+    ],
+    "caption": "Yellow-green grass mixed with round clover leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisfallShore.blp": {
+    "surface": "gravel",
+    "words": [
+      "pebbly shore",
+      "gravel beach",
+      "stony dirt"
+    ],
+    "colour": [
+      "mustard brown",
+      "grey pebbles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "grey pebbles",
+      "brown dirt between"
+    ],
+    "caption": "Grey pebbles scattered thickly over mustard-brown shore dirt.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\TirisFall\\TirisFallStoneRoad01.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "grey cobblestone road",
+      "old stone road",
+      "cobbles with moss"
+    ],
+    "colour": [
+      "light grey",
+      "olive green gaps"
+    ],
+    "mood": "neutral",
+    "made": "man-made",
+    "detail": [
+      "irregular rough stones",
+      "moss between stones"
+    ],
+    "caption": "An old road of rough light-grey cobbles with moss between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\UnGoro\\UnGoroPlantsAlpha.blp": {
+    "surface": "leaves",
+    "words": [
+      "jungle leaves",
+      "leafy plants",
+      "broad leaf undergrowth"
+    ],
+    "colour": [
+      "green",
+      "yellow",
+      "orange tinges"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad pointed leaves",
+      "dense cover"
+    ],
+    "caption": "Dense broad jungle leaves in green and yellow with orange tinges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\UnGoro\\UnGoroRock.blp": {
+    "surface": "rock",
+    "words": [
+      "tan rock",
+      "sandy brown rock",
+      "crater rock"
+    ],
+    "colour": [
+      "tan",
+      "golden brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "rounded slabs",
+      "olive-brown cracks"
+    ],
+    "caption": "Tan golden-brown rock in rounded slabs with darker cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\AlphaWestFallLeaf.blp": {
+    "surface": "leaves",
+    "words": [
+      "autumn leaves",
+      "fallen leaves",
+      "orange leaf litter"
+    ],
+    "colour": [
+      "orange",
+      "yellow",
+      "brown"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "maple-like leaves",
+      "thick layer"
+    ],
+    "caption": "A thick layer of fallen orange and yellow autumn leaves.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallCobbleStoneBase.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "grey cobblestones with dry grass",
+      "farm road",
+      "cobblestone road"
+    ],
+    "colour": [
+      "grey",
+      "golden yellow gaps"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "irregular rough stones",
+      "dry yellow grass between stones"
+    ],
+    "caption": "Rough grey cobbles with dry golden grass growing between them.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallCropBase.blp": {
+    "surface": "farmland",
+    "words": [
+      "golden crop rows",
+      "wheat field",
+      "farm field"
+    ],
+    "colour": [
+      "golden yellow",
+      "ochre soil"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "diagonal rows of yellow plants",
+      "furrows",
+      "small stones"
+    ],
+    "caption": "Ochre farm soil with diagonal rows of golden-yellow crops.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallCropBurned.blp": {
+    "surface": "farmland",
+    "words": [
+      "burned field",
+      "dead crop rows",
+      "charred farmland"
+    ],
+    "colour": [
+      "dark grey",
+      "black",
+      "grey-green"
+    ],
+    "mood": "scorched",
+    "made": "man-made",
+    "detail": [
+      "withered grey plants in rows",
+      "dark furrows"
+    ],
+    "caption": "A burned farm field with rows of withered grey plants on dark soil.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallDirtBase.blp": {
+    "surface": "dirt",
+    "words": [
+      "golden-brown dirt",
+      "farm dirt",
+      "dirt with pebbles"
+    ],
+    "colour": [
+      "golden brown",
+      "ochre"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "scattered grey pebbles",
+      "fine grit"
+    ],
+    "caption": "Golden-brown dirt with scattered grey pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "golden dry grass",
+      "yellow prairie grass",
+      "sun-baked grass"
+    ],
+    "colour": [
+      "golden yellow",
+      "orange"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept blades"
+    ],
+    "caption": "Long golden-yellow dry prairie grass swept in one direction.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallOceanFloorBase.blp": {
+    "surface": "water bed",
+    "words": [
+      "sea floor",
+      "green ocean bed",
+      "underwater rock"
+    ],
+    "colour": [
+      "sea green",
+      "teal"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "cracked rocky surface",
+      "pale ridges"
+    ],
+    "caption": "Sea-green rocky ocean floor with pale cracked ridges.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "grey rock",
+      "plain grey-brown rock",
+      "weathered stone"
+    ],
+    "colour": [
+      "grey",
+      "grey-beige"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "fine mottling",
+      "rough grain"
+    ],
+    "caption": "Plain weathered grey-beige rock with fine mottling.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallRubbleBase.blp": {
+    "surface": "rubble",
+    "words": [
+      "stone rubble with straw",
+      "broken stones",
+      "rubble"
+    ],
+    "colour": [
+      "grey",
+      "yellow straw"
+    ],
+    "mood": "dry",
+    "made": "man-made",
+    "detail": [
+      "angular broken stones",
+      "scattered straw"
+    ],
+    "caption": "Grey broken stone rubble with yellow straw scattered through it.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallSandBase.blp": {
+    "surface": "sand",
+    "words": [
+      "beach sand",
+      "tan sand",
+      "sand with small stones"
+    ],
+    "colour": [
+      "sandy tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "a few small pebbles",
+      "soft grain"
+    ],
+    "caption": "Tan beach sand with a few small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestfallSandBaseWet.blp": {
+    "surface": "sand",
+    "words": [
+      "wet sand",
+      "damp beach sand",
+      "dark sand"
+    ],
+    "colour": [
+      "dark tan",
+      "olive brown"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "a few small pebbles",
+      "soft grain"
+    ],
+    "caption": "Dark damp beach sand with a few small pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallSandGrassBase.blp": {
+    "surface": "grass",
+    "words": [
+      "dry grass on sand",
+      "sparse yellow grass",
+      "sandy grass"
+    ],
+    "colour": [
+      "golden yellow",
+      "sandy tan"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "thin dry blades",
+      "sand showing through"
+    ],
+    "caption": "Thin dry golden grass with sand showing through.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Westwood\\WestFallStrawBase.blp": {
+    "surface": "grass",
+    "words": [
+      "straw",
+      "golden hay",
+      "long dry grass"
+    ],
+    "colour": [
+      "bright gold",
+      "amber"
+    ],
+    "mood": "dry",
+    "made": "natural",
+    "detail": [
+      "long swept strands",
+      "glossy highlights"
+    ],
+    "caption": "Long bright golden straw swept in flowing strands.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\WetlandsBaseRock.blp": {
+    "surface": "rock",
+    "words": [
+      "grey-brown rock",
+      "speckled rock",
+      "lichen rock"
+    ],
+    "colour": [
+      "grey-brown",
+      "pale speckles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "pale lichen-like speckles",
+      "rough grain"
+    ],
+    "caption": "Grey-brown rock covered in pale speckles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\Wetlandsdirt01.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark dirt with pebbles",
+      "plain dirt",
+      "olive-brown earth"
+    ],
+    "colour": [
+      "olive brown",
+      "blue-grey pebbles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "blue-grey pebbles",
+      "gritty soil"
+    ],
+    "caption": "Olive-brown gritty dirt dotted with blue-grey pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\Wetlandsdirtmoss01.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark mossy dirt",
+      "dark brown earth",
+      "marsh dirt"
+    ],
+    "colour": [
+      "dark brown",
+      "dark olive"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "fine mossy mottling"
+    ],
+    "caption": "Dark brown earth with a fine mossy mottling.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\WetlandsGrassDark01.blp": {
+    "surface": "grass",
+    "words": [
+      "brown dead grass",
+      "withered grass",
+      "dry brown grass"
+    ],
+    "colour": [
+      "brown",
+      "tan blades"
+    ],
+    "mood": "dead",
+    "made": "natural",
+    "detail": [
+      "thin tangled blades"
+    ],
+    "caption": "Thin tangled brown withered grass.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\WetlandsGrassDark02.blp": {
+    "surface": "grass",
+    "words": [
+      "dark green grass",
+      "marsh grass",
+      "wild grass"
+    ],
+    "colour": [
+      "dark green",
+      "yellow-green blades"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "long glossy blades"
+    ],
+    "caption": "Dark green wild grass with long yellow-green blades.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Wetlands\\Wetlandsroad01.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "mossy stone road",
+      "green cobblestone road",
+      "overgrown road"
+    ],
+    "colour": [
+      "grey-green",
+      "moss green"
+    ],
+    "mood": "wet",
+    "made": "man-made",
+    "detail": [
+      "large irregular flat stones",
+      "moss on stones",
+      "dark gaps"
+    ],
+    "caption": "A road of large flat stones heavily overgrown with green moss.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\GreenSlime.blp": {
+    "surface": "slime",
+    "words": [
+      "green slime",
+      "toxic ooze",
+      "bright green goo"
+    ],
+    "colour": [
+      "bright green"
+    ],
+    "mood": "corrupted",
+    "made": "natural",
+    "detail": [
+      "soft blotches",
+      "glossy smooth surface"
+    ],
+    "caption": "Bright green glossy slime with soft darker blotches.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringDirt.blp": {
+    "surface": "gravel",
+    "words": [
+      "grey gravel",
+      "grey stony dirt",
+      "cold pebbly ground"
+    ],
+    "colour": [
+      "grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "small rounded pebbles",
+      "grey grit"
+    ],
+    "caption": "Grey gritty ground packed with small rounded pebbles.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringFootprints.blp": {
+    "surface": "snow",
+    "words": [
+      "snow with footprints",
+      "trampled snow",
+      "dimpled snow"
+    ],
+    "colour": [
+      "white",
+      "faint blue shadows"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "many small dents"
+    ],
+    "caption": "White snow covered in small dents like footprints.",
+    "confidence": "high",
+    "note": "An overlay for trodden snow.",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringIce.blp": {
+    "surface": "ice",
+    "words": [
+      "frosted ice",
+      "pale ice",
+      "frozen lake"
+    ],
+    "colour": [
+      "pale grey-blue"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "cloudy swirls",
+      "frosty haze"
+    ],
+    "caption": "Pale grey-blue frosted ice with cloudy swirls.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringIceCracked.blp": {
+    "surface": "ice",
+    "words": [
+      "cracked ice",
+      "shattered ice",
+      "frozen lake cracks"
+    ],
+    "colour": [
+      "grey-blue",
+      "white cracks"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "web of white cracks",
+      "small ice plates"
+    ],
+    "caption": "Grey-blue ice shattered into small plates by a web of white cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringIceSmooth.blp": {
+    "surface": "ice",
+    "words": [
+      "smooth ice",
+      "flat ice",
+      "frozen pond"
+    ],
+    "colour": [
+      "slate blue-grey"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "almost featureless",
+      "very fine grain"
+    ],
+    "caption": "Smooth, almost featureless slate-blue ice.",
+    "confidence": "medium",
+    "note": "Nearly a flat colour.",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringIceSnowAlpha.blp": {
+    "surface": "ice",
+    "words": [
+      "ice with snow patches",
+      "snowy ice",
+      "patchy snow on ice"
+    ],
+    "colour": [
+      "white",
+      "pale teal"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "raised white snow patches",
+      "teal ice showing between"
+    ],
+    "caption": "Pale teal ice covered in raised white patches of snow.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringRock.blp": {
+    "surface": "rock",
+    "words": [
+      "grey rock slabs",
+      "grey mountain rock",
+      "cold cliff rock"
+    ],
+    "colour": [
+      "mid grey"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "large smooth slabs",
+      "thin cracks"
+    ],
+    "caption": "Mid-grey mountain rock in large smooth slabs.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringRockSnow.blp": {
+    "surface": "rock",
+    "words": [
+      "snowy rock",
+      "frost-covered rock",
+      "icy rock slabs"
+    ],
+    "colour": [
+      "pale grey",
+      "white"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "snow in the cracks",
+      "frosted slabs"
+    ],
+    "caption": "Pale grey rock slabs dusted with frost, with snow lining the cracks.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringSnowRipple.blp": {
+    "surface": "snow",
+    "words": [
+      "frosty snow",
+      "snow over frozen grass",
+      "icy snow"
+    ],
+    "colour": [
+      "pale ice blue",
+      "white"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "frosted grass blades",
+      "small snow clumps"
+    ],
+    "caption": "Pale blue frosty snow over frozen grass with small white clumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\Winterspring Grove\\WinterspringSnowSolid.blp": {
+    "surface": "snow",
+    "words": [
+      "fresh snow",
+      "pure white snow",
+      "deep snow"
+    ],
+    "colour": [
+      "white"
+    ],
+    "mood": "frozen",
+    "made": "natural",
+    "detail": [
+      "faint soft drifts"
+    ],
+    "caption": "Clean, smooth pure white snow.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulAman\\ZulAmanRockBase.blp": {
+    "surface": "rock",
+    "words": [
+      "mossy green rock",
+      "green lichen rock",
+      "forest rock"
+    ],
+    "colour": [
+      "dark green",
+      "pale green speckles"
+    ],
+    "mood": "neutral",
+    "made": "natural",
+    "detail": [
+      "pale green speckles",
+      "rough grain"
+    ],
+    "caption": "Dark green rock speckled with pale green lichen.",
+    "confidence": "medium",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulGurub\\ZulGurubDirt01.blp": {
+    "surface": "dirt",
+    "words": [
+      "dark jungle dirt",
+      "dark green earth",
+      "mossy jungle soil"
+    ],
+    "colour": [
+      "dark olive green"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "small green lumps",
+      "damp soil"
+    ],
+    "caption": "Dark olive-green damp jungle soil with small lumps.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulGurub\\ZulGurubFerns.blp": {
+    "surface": "leaves",
+    "words": [
+      "ferns",
+      "blue-green jungle leaves",
+      "lush undergrowth"
+    ],
+    "colour": [
+      "vivid green",
+      "blue"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "broad glossy leaves",
+      "blue highlights"
+    ],
+    "caption": "Vivid glossy jungle leaves in green with blue highlights.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulGurub\\ZulGurubRoad01.blp": {
+    "surface": "cobblestone",
+    "words": [
+      "jungle stone road",
+      "rounded stone path",
+      "troll road"
+    ],
+    "colour": [
+      "pale grey",
+      "green moss gaps"
+    ],
+    "mood": "wet",
+    "made": "man-made",
+    "detail": [
+      "smooth rounded stones",
+      "bright moss between"
+    ],
+    "caption": "A path of smooth rounded pale-grey stones with bright moss between.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulGurub\\ZulGurubRock01.blp": {
+    "surface": "rock",
+    "words": [
+      "blue-grey jungle rock",
+      "smooth grey rock",
+      "temple rock"
+    ],
+    "colour": [
+      "blue-grey",
+      "yellow edges"
+    ],
+    "mood": "wet",
+    "made": "natural",
+    "detail": [
+      "rounded glossy lumps",
+      "yellow-green crevices"
+    ],
+    "caption": "Glossy blue-grey rock in rounded lumps with yellowish crevices.",
+    "confidence": "high",
+    "source": "vision pass"
+  },
+  "Tileset\\ZulGurub\\ZulGurubVines.blp": {
+    "surface": "roots",
+    "words": [
+      "jungle vines",
+      "tangled vines",
+      "creeper-covered ground"
+    ],
+    "colour": [
+      "green",
+      "dark green"
+    ],
+    "mood": "lush",
+    "made": "natural",
+    "detail": [
+      "thick twisting vines",
+      "thin tendrils",
+      "dark gaps"
+    ],
+    "caption": "A dense tangle of thick green jungle vines and thin tendrils.",
+    "confidence": "high",
+    "source": "vision pass"
+  }
+}

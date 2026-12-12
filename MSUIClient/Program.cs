@@ -1623,6 +1623,7 @@ public sealed partial class GameLoop : IDisposable
         UpdateSpellShowcase();
         UpdateLessons();
         UpdateWorldBuilderScript();
+        UpdateModelTagStation();
         UpdateXrayProbe();
 
         // Scripted Encounter Lab raid proof (MSUI_ENCLAB_PROBE).
@@ -2352,7 +2353,7 @@ public sealed partial class GameLoop : IDisposable
         // Command View the target is the eased rig, or the locked primary (GameLoop.Control.cs).
         _window.Camera.Target = _freeView
             ? CommandViewCameraTarget(dt, _commandViewYawDelta)
-            : _controller.Position;
+            : _tagCameraTarget ?? _controller.Position;
         UpdateViewSubject();
 
         // 1.12 cameraSmoothStyle: command-word EDGES arm one cosine-smoothed return. This is not
@@ -2874,6 +2875,8 @@ public sealed partial class GameLoop : IDisposable
         if (_xrayActive) ApplyXrayLayers();
         // Creator void stage: same contract as X-ray, ground disc only (Creator.Stage.cs).
         ApplyCreatorStageLayers();
+        // Model tagging station: the empty backdrop around the model on show (Creator.ModelTags.cs).
+        ApplyModelTagBackdrop();
         // A prepared portal owns a fully isolated destination scene. Render it
         // before the source world so the pass can restore GL/atmosphere state,
         // then composite its completed texture later through the aperture.

@@ -3275,7 +3275,7 @@ public sealed partial class DoodadRenderer : IDisposable
                 _shader.Set("uInstanceLight",
                     InteriorLighting ? instance.Light : ExteriorLight);
                 _shader.Set("uAppearStart", instance.AppearStart);
-                _shader.Set("uHighlight",
+                _shader.Set("uHighlight", 
                     ReferenceEquals(instance, highlighted) ? DynamicHighlightBoost : 0f);
 
                 // Blended batches (M2 blend modes 2-6) are deferred until all

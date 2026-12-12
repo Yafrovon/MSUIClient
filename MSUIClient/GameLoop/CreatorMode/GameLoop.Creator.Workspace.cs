@@ -434,6 +434,7 @@ public sealed partial class GameLoop
                     CreatorPanel.Spells => ("Spells", "Spell Workshop"),
                     CreatorPanel.XRay => ("XRay", "Collision X-Ray"),
                     CreatorPanel.World => ("World", "World Builder"),
+                    CreatorPanel.Tags => ("Tags", "Model Tags"),
                     _ => ("", ""),
                 };
         if (panelId.Length == 0) return;

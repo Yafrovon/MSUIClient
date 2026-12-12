@@ -74,6 +74,8 @@ public sealed partial class GameLoop
                 "docs" => _wbDocsTask is null && _wbDocs is not null,
                 "questsave" => _wbOps.Count == 0 && WbScriptQuestSaveStep(),
                 "verify" => _wbVerifyTask is null,
+                "tagmodel" => (_tagPlaced && TagFurnitureReady(now)) || _tagFailed,
+                "tagfamily" => TagFamilyReady(now),
                 _ => true,
             };
             if (waitFor == "build" && _wbStatusTask is null && now - _wbStatusAt > 2.0)
@@ -171,6 +173,8 @@ public sealed partial class GameLoop
             RunWorldBuilderUiProbe(a, now);
             return;
         }
+
+        if (RunModelTagScriptCommand(a, now)) return;
 
         switch (a[0].ToLowerInvariant())
         {
