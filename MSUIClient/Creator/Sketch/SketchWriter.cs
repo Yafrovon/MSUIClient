@@ -280,6 +280,8 @@ public static partial class SketchWriter
         // ── name ────────────────────────────────────────────────────────────
         var route = (doc.IsMissile || World.Units.SpellMissileLaw.IsProjection(doc.FlightPath)) && doc.FlightPath != 0
             ? "_" + doc.FlightPath : "";
+        if (doc.IsMissile && doc.FlightTuning is { Valid: true } motion && motion != World.Units.FlightTuning.Default)
+            route = FormattableString.Invariant($"_{doc.FlightPath}_v1_{motion.Pace}_{motion.Bend}_{motion.Strength}");
         var modelName = doc.RifleTiming && doc.Stage == "cast" && doc.FlightPath == World.Units.SpellFlightPath.ForgeAbove
             ? World.Units.SpellMissileLaw.RifleCast : $"sketch_{SketchDoc.Sanitize(doc.Stage)}{route}";
         byte[] name = Encoding.ASCII.GetBytes(modelName + "\0");

@@ -87,7 +87,7 @@ public static partial class StudioSketch
 
     public static SketchDoc Orb(StudioPlan plan)
     {
-        var doc = new SketchDoc { Stage = "cast", FlightPath = plan.Path };
+        var doc = new SketchDoc { Stage = "cast", FlightPath = plan.Path, FlightTuning = plan.Motion };
         var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
         SketchPiece Piece(string name, SketchShapeKind kind, float width, float height, Vector3 colour)
         {
@@ -115,7 +115,8 @@ public static partial class StudioSketch
 
         var ink = Vector3.Lerp(main * .13f, new Vector3(.025f,.008f,.09f), .48f);
         bool curved = plan.Path != 0;
-        float streakLength = plan.Wake * (curved ? .46f : 1);
+        bool sharp = plan.Path >= World.Units.SpellFlightPath.Zigzag;
+        float streakLength = plan.Wake * (sharp ? .23f : curved ? .46f : 1);
         var shadow = Aura("Penumbra", 1.34f, SketchSurface.Veil, ink, .88f);
         shadow.Look.Blend = SketchBlend.Alpha;
         if (plan.Trail)
@@ -173,7 +174,7 @@ public static partial class StudioSketch
         if (plan.Trail)
         {
             core.Extras.Trail.Preset = SketchTrailPreset.Glow;
-            core.Extras.Trail.Length = (curved ? .56f : .34f)*plan.Wake;
+            core.Extras.Trail.Length = (sharp ? .29f : curved ? .56f : .34f)*plan.Wake;
             core.Extras.Trail.Colour = main;
         }
         var shell = Piece("Veil", SketchShapeKind.Sphere, 1.04f, 1.04f, main);

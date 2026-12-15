@@ -463,6 +463,57 @@ void Check(bool condition, string message)
             Check(bend.GetDeterminant() > start.GetDeterminant() * 10 && end.GetDeterminant() < .02f, "Fan opens and closes");
         else Check((bend.Translation != span * .3f) == (route != 0), route + " bend");
     }
+    // Motion belongs to the rendered missile. Every pacing choice preserves the
+    // launch, arrival and one-hit contract, including the three-way split.
+    foreach (var (route, label, _) in SpellStudioLaw.Routes)
+    foreach (var pace in Enum.GetValues<SpellFlightPace>())
+    {
+        var tuning = new FlightTuning(pace, 137, 83);
+        var plan = SpellStudioLaw.Highlights[0].Plan with { Path = route, Pace = pace, Bend = 137, Strength = 83 };
+        Check(SpellStudioLaw.Supported(plan), label + " supported");
+        var doc = StudioSketch.Flight(plan).Clone();
+        var copy = SketchJson.Deserialize(SketchJson.Serialize(doc))!;
+        var baked = SketchWriter.Build(copy, 403, label, writer, studioCache, archive: path => mpq.ReadFile(path))!;
+        var parsed = M2Reader.Parse(baked.Model)!;
+        Check(SpellMissileLaw.AuthoredPath(parsed.Name, out var actual) == route && actual == tuning,
+            label + " stored motion");
+        float previous = 0;
+        for (int i = 0; i <= 100; i++)
+        {
+            float time = i / 100f;
+            float progress = SpellMissileLaw.FlightProgress(route, tuning, time);
+            Check(progress >= previous && progress <= 1, label + " monotonic timing");
+            previous = progress;
+            Vector3 span = new(9, -4, 2);
+            var frame = SpellMissileLaw.CurvedFrame(route, time * span, span, span, time, tuning);
+            Check(float.IsFinite(frame.GetDeterminant()) && (i is not (0 or 100) || frame.Translation == time * span),
+                label + " finite pose and exact endpoints");
+        }
+        if (route != SpellFlightPath.Convergence || pace != SpellFlightPace.Bell) continue;
+        var fx = new SpellEffectSource(mpq);
+        const string file = @"Spells\StudioConvergence.m2";
+        fx.SetModelOverride(file, baked.Model);
+        int hits = 0;
+        SpellUnitPose Pose(ulong id) => new(true, id == 1 ? Vector3.Zero : new Vector3(8, 0, 0),
+            0, Matrix4x4.CreateTranslation(id == 1 ? 0 : 8, 0, 0), null, null);
+        fx.SpawnMissile(1, 403, file, 2, 0, 8, 0, false, 0, null, Pose, (_, _, _, _) => hits++);
+        fx.Tick(0, Pose);
+        fx.Tick(.5, Pose);
+        var draws = fx.MeshInstances(.5, Pose).ToArray();
+        Check(draws.Length == 3 && draws.Select(d => d.Transform.Translation).Distinct().Count() == 3 &&
+              draws.Select(d => d.Id).Distinct().Count() == 3 && hits == 0, "Three independent render branches");
+        Check(fx.RibbonInstances(.5, Pose).Select(r => r.Id).Distinct().Count() == 3, "Three ribbon histories");
+        fx.Tick(1, Pose);
+        fx.Tick(2, Pose);
+        Check(hits == 1 && !fx.MeshInstances(2, Pose).Any(), "One convergence impact, all branches retire");
+    }
+    foreach (float t in new[] { .39f, .74f })
+    {
+        var span = Vector3.UnitX * 10;
+        var contact = SpellMissileLaw.CurvedFrame(SpellFlightPath.Ricochet, span * t, span, span, t,
+            ground: (x, _) => .1f * x - 2);
+        Check(MathF.Abs(contact.Translation.Z - (t - 1.82f)) < .001f, "Ricochet follows sloped terrain");
+    }
     foreach (uint channel in SpellStudioLaw.GroundChannels)
     {
         Check(spells.TryGet(channel, out var ch) && ch.DurationMs > 0 && ch.ChannelInterruptFlags != 0 &&

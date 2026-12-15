@@ -260,7 +260,7 @@ public sealed partial class GameLoop
             PlayStudio(doc);
             if (plan.Swing != (previous?.Studio?.Swing == true) ||
                 plan.Projected != (previous?.Studio?.Projected == true) ||
-                plan.Projected && previous?.Studio?.Path != plan.Path) FrameStudio();
+                (plan.Projected || plan.Orb) && previous?.Studio?.Path != plan.Path) FrameStudio();
             return true;
         }
         catch (Exception ex)

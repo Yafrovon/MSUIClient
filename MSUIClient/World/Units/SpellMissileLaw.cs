@@ -7,7 +7,17 @@ public enum SpellFlightPath
 {
     Straight, HookLeft, HookRight, Lob, Weave, Corkscrew, Overhead, Sweep,
     ForgeRight, ForgeLeft, BowRight, BowLeft,
-    ForgeAbove, BowAbove, Orrery, Watcher, Antlers, Wings, Knives
+    ForgeAbove, BowAbove, Orrery, Watcher, Antlers, Wings, Knives,
+    Zigzag, Skyfall, Slingshot, Predator, Convergence, Ricochet
+}
+
+public enum SpellFlightPace { Auto, Steady, Accelerate, Brake, Bell, Pounce }
+
+// Whole percentages survive both the session and the internal M2 name without rounding drift.
+public readonly record struct FlightTuning(SpellFlightPace Pace, int Bend, int Strength)
+{
+    public static readonly FlightTuning Default = new(SpellFlightPace.Auto, 100, 100);
+    public bool Valid => Enum.IsDefined(Pace) && Bend is >= 40 and <= 160 && Strength is >= 0 and <= 100;
 }
 
 /// <summary>
@@ -28,7 +38,27 @@ public static class SpellMissileLaw
 
     // The M2 internal name survives renaming the model file during publication.
     // Older clients still fly this ordinary missile along the original line.
-    public static SpellFlightPath AuthoredPath(string? modelName) => modelName switch
+    public static SpellFlightPath AuthoredPath(string? modelName) => AuthoredPath(modelName, out _);
+
+    public static SpellFlightPath AuthoredPath(string? modelName, out FlightTuning tuning)
+    {
+        tuning = FlightTuning.Default;
+        if (modelName == null || !modelName.StartsWith("sketch_cast_", StringComparison.Ordinal))
+            return SpellFlightPath.Straight;
+        int tag = modelName.IndexOf("_v1_", StringComparison.Ordinal);
+        if (tag < 0) return NamedPath(modelName);
+        var path = NamedPath(modelName[..tag]);
+        var fields = modelName[(tag + 4)..].Split('_');
+        if ((path != SpellFlightPath.Straight || modelName[..tag] == "sketch_cast_Straight") &&
+            !IsSwing(path) && !IsProjection(path) && path != SpellFlightPath.Knives &&
+            fields.Length == 3 && Enum.TryParse<SpellFlightPace>(fields[0], out var pace) &&
+            int.TryParse(fields[1], out int bend) && int.TryParse(fields[2], out int strength) &&
+            new FlightTuning(pace, bend, strength) is { Valid: true } parsed)
+            tuning = parsed;
+        return path;
+    }
+
+    private static SpellFlightPath NamedPath(string modelName) => modelName switch
     {
         "sketch_cast_HookLeft" => SpellFlightPath.HookLeft,
         "sketch_cast_HookRight" => SpellFlightPath.HookRight,
@@ -48,6 +78,12 @@ public static class SpellMissileLaw
         "sketch_cast_Antlers" => SpellFlightPath.Antlers,
         "sketch_cast_Wings" => SpellFlightPath.Wings,
         "sketch_cast_Knives" => SpellFlightPath.Knives,
+        "sketch_cast_Zigzag" => SpellFlightPath.Zigzag,
+        "sketch_cast_Skyfall" => SpellFlightPath.Skyfall,
+        "sketch_cast_Slingshot" => SpellFlightPath.Slingshot,
+        "sketch_cast_Predator" => SpellFlightPath.Predator,
+        "sketch_cast_Convergence" => SpellFlightPath.Convergence,
+        "sketch_cast_Ricochet" => SpellFlightPath.Ricochet,
         _ => SpellFlightPath.Straight
     };
 
@@ -187,13 +223,44 @@ public static class SpellMissileLaw
             centre.X, centre.Y, centre.Z, 1);
     }
 
+    public static SpellFlightPace DefaultPace(SpellFlightPath path) => path switch
+    {
+        SpellFlightPath.Skyfall => SpellFlightPace.Accelerate,
+        SpellFlightPath.Predator => SpellFlightPace.Pounce,
+        SpellFlightPath.Convergence => SpellFlightPace.Bell,
+        _ => SpellFlightPace.Steady
+    };
+
+    // Timing is a monotone remapping of the original flight, never a second clock.
+    public static float FlightProgress(SpellFlightPath path, FlightTuning tuning, float t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        if (t == 0 || t == 1) return t;
+        var pace = tuning.Pace == SpellFlightPace.Auto ? DefaultPace(path) : tuning.Pace;
+        float u = pace switch
+        {
+            SpellFlightPace.Accelerate => t * (.22f + .78f * t),
+            SpellFlightPace.Brake => t * (1.78f - .78f * t),
+            SpellFlightPace.Bell => t * t * (3 - 2 * t),
+            // Drift, hang just short of the prey, then snap forward.
+            SpellFlightPace.Pounce when t < .54f => .56f * (1 - MathF.Pow(1 - t / .54f, 2)),
+            SpellFlightPace.Pounce when t < .71f => .56f + .02f * ((t - .54f) / .17f),
+            SpellFlightPace.Pounce => .58f + .42f * MathF.Pow((t - .71f) / .29f, 1.65f),
+            _ => t
+        };
+        return t + (u - t) * (tuning.Strength / 100f);
+    }
+
     // Displace only the render frame. Homing and the server arrival deadline
     // still use the centre line. Both endpoints meet it exactly.
     public static Matrix4x4 CurvedFrame(SpellFlightPath path, Vector3 position, Vector3 direction,
-        Vector3 launchLine, float progress)
+        Vector3 launchLine, float progress, FlightTuning? style = null, int branch = 0,
+        Func<float, float, float?>? ground = null)
     {
         float distance = launchLine.Length();
-        if (distance < .01f || path == SpellFlightPath.Straight) return FlightTransform(position, direction);
+        var tuning = style ?? FlightTuning.Default;
+        if (distance < .01f || path == SpellFlightPath.Straight && tuning.Pace is SpellFlightPace.Auto or SpellFlightPace.Steady)
+            return FlightTransform(position, direction);
         if (path == SpellFlightPath.Knives)
         {
             // A single missile deadline drives the whole fan, including short and long casts.
@@ -205,13 +272,49 @@ public static class SpellMissileLaw
         }
         var lateral = Vector3.Cross(Vector3.UnitZ, launchLine);
         lateral = lateral.LengthSquared() < .0001f ? Vector3.UnitY : Vector3.Normalize(lateral);
-        float width = MathF.Min(distance * .37f, 6);
-        Vector3 Offset(float t)
+        float width = MathF.Min(distance * .37f, 6) * (tuning.Bend / 100f);
+        float t = Math.Clamp(progress, 0, 1);
+        Vector3 Offset(float time)
         {
-            float arch = 4 * t * (1 - t);
-            float angle = MathF.Tau * t;
+            if (time <= 0 || time >= 1) return Vector3.Zero;
+            float u = FlightProgress(path, tuning, time);
+            float arch = 4 * u * (1 - u);
+            float angle = MathF.Tau * u;
             var up = Vector3.UnitZ;
-            return width * arch * (path switch
+            var shift = launchLine * (u - time);
+            switch (path)
+            {
+                case SpellFlightPath.Zigzag:
+                    // Four sharp banks with a little lift at each reversal.
+                    float saw = 1 - 4 * MathF.Abs(u * 2 - MathF.Floor(u * 2 + .25f) - .25f);
+                    return shift + width * (.58f * saw * lateral + (.18f * arch + .09f * MathF.Abs(saw)) * up);
+                case SpellFlightPath.Skyfall:
+                    // The tangent starts nearly vertical. The dive steepens again past the crest.
+                    return shift + arch * (.245f * (2 * u - 1) * launchLine + width * 1.53f * up);
+                case SpellFlightPath.Slingshot:
+                    float orbit = MathF.Min(1, u / .57f);
+                    float theta = MathF.Tau * orbit;
+                    float radius = width * .78f * MathF.Sin(MathF.PI * orbit);
+                    Vector3 forward = Vector3.Cross(lateral, up);
+                    return shift + (MathF.Max(0, (u - .57f) / .43f) - u) * launchLine +
+                        radius * (MathF.Sin(theta) * forward + MathF.Cos(theta) * lateral) + arch * width * .42f * up;
+                case SpellFlightPath.Predator:
+                    return shift + width * arch * (.63f * lateral + (.36f - .24f * MathF.Sin(angle)) * up);
+                case SpellFlightPath.Convergence:
+                    float turn = angle * .65f + branch * MathF.Tau / 3;
+                    return shift + width * arch * (.74f * MathF.Cos(turn) * lateral +
+                        (.44f + .62f * MathF.Sin(turn)) * up);
+                case SpellFlightPath.Ricochet:
+                    // Two contacts on the local floor. The final hop meets the target attachment.
+                    var point = position + (u - t) * launchLine;
+                    float floor = ground?.Invoke(point.X, point.Y) is float z && MathF.Abs(z - point.Z) < 5
+                        ? z + .18f : point.Z - MathF.Min(1.1f, distance * .13f);
+                    float leg = u < .39f ? u / .39f : u < .74f ? (u - .39f) / .35f : (u - .74f) / .26f;
+                    float drop = u < .39f ? leg : u < .74f ? 1 : 1 - leg;
+                    float bounce = u < .39f ? .42f : u < .74f ? .61f : .26f;
+                    return shift + up * ((floor - point.Z) * drop + width * bounce * 4 * leg * (1 - leg));
+            }
+            return shift + width * arch * (path switch
             {
                 SpellFlightPath.HookLeft => lateral + .26f * up,
                 SpellFlightPath.HookRight => -lateral + .26f * up,
@@ -221,7 +324,6 @@ public static class SpellMissileLaw
                 _ => Vector3.Zero
             });
         }
-        float t = Math.Clamp(progress, 0, 1);
         float left = MathF.Max(0, t - .002f), right = MathF.Min(1, t + .002f);
         var tangent = direction.LengthSquared() > .0001f ? Vector3.Normalize(direction) * distance : launchLine;
         return FlightTransform(position + Offset(t), tangent + (Offset(right) - Offset(left)) / (right - left));

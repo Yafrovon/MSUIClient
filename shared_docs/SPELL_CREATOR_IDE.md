@@ -459,6 +459,13 @@ client. It reopens all starters through session JSON in memory, checks undo and 
 captures gameplay frames including two intensity levels, checks manual edit handoff and
 exits. Check for `[studio-probe] PASS` in stdout. It does not publish spells.
 
-**Starters → Signatures** lists the nine class signatures. `MSUI_STUDIO_PROBE=proof`
+**Starters → Signatures** lists the nine class signatures. For a live viewing in
+offline Creator, use `MSUI_STUDIO_PROBE=watch` with `MSUI_WB_BACKGROUND=0`.
+It loops each of the ten variants for six seconds at normal speed with no frame
+dumps, then exits. Run capture separately so PNG writes never stall the viewing.
+
+`MSUI_STUDIO_PROBE=proof`
 samples four frames per cast. `MSUI_STUDIO_PROBE=signatures` captures all ten
 class previews including the alternate hunter bow at 30 simulation steps per second.
+Check for 600 PNGs (60 per cast). A minimized window can produce JSON without a
+picture even when the probe completes.

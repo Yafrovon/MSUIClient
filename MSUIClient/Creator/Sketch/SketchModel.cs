@@ -485,6 +485,7 @@ public sealed class SketchDoc
     /// <summary>The stage this Sketch belongs to: "cast", "impact", "missile", ...</summary>
     public string Stage = "cast";
     public World.Units.SpellFlightPath FlightPath;
+    public World.Units.FlightTuning FlightTuning = World.Units.FlightTuning.Default;
     // Older ForgeAbove designs use the original half-second flash.
     public bool RifleTiming;
 
@@ -527,7 +528,7 @@ public sealed class SketchDoc
 
     public SketchDoc Clone()
     {
-        var copy = new SketchDoc { Stage = Stage, FlightPath = FlightPath, RifleTiming = RifleTiming };
+        var copy = new SketchDoc { Stage = Stage, FlightPath = FlightPath, FlightTuning = FlightTuning, RifleTiming = RifleTiming };
         foreach (SketchPiece piece in Pieces) copy.Pieces.Add(piece.Clone());
         return copy;
     }

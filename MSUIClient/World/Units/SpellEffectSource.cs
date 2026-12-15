@@ -53,6 +53,7 @@ public sealed class SpellEffectSource
         public Matrix4x4? ProjectionPose;
         public double ProjectionDelay;
         public SpellFlightPath Path;
+        public FlightTuning Tuning = FlightTuning.Default;
         public Vector3? FixedDestination;
         public float Speed;
         public double ReleaseAt;
@@ -363,11 +364,34 @@ public sealed class SpellEffectSource
         return Vector3.Transform(Vector3.UnitX * (SpellMissileLaw.ProjectionTip(projection.Path) * projection.Scale), pose);
     }
 
+    // A split is one missile with three render identities. Each has an independent
+    // trail history. Only the single simulation instance can fire sounds or hit.
+    private long MissileId(SpellFlightPath route)
+    {
+        long first = ++_nextId;
+        if (route == SpellFlightPath.Convergence) _nextId += 2;
+        return first;
+    }
+
+    private IEnumerable<(Instance Instance, int Branch)> VisualBranches()
+    {
+        foreach (var instance in _instances)
+        {
+            yield return (instance, 0);
+            if (instance.Missile && instance.Path == SpellFlightPath.Convergence)
+            {
+                yield return (instance, 1);
+                yield return (instance, 2);
+            }
+        }
+    }
+
     /// <summary>Fixed-endpoint entry used by Creator and diagnostics.</summary>
     public void SpawnMissile(ulong caster, uint spell, string path, Vector3 from, Vector3 to,
         double now, double duration, float scale = 1f)
     {
         Asset? asset = Load(path);
+        var route = SpellMissileLaw.AuthoredPath(asset?.Model.Name, out var tuning);
         var projection = FindProjection(caster, spell, now);
         if (projection != null)
         {
@@ -376,10 +400,10 @@ public sealed class SpellEffectSource
         }
         _instances.Add(new Instance
         {
-            Id = ++_nextId, Asset = asset, Unit = caster, Spell = spell,
+            Id = MissileId(route), Asset = asset, Unit = caster, Spell = spell,
             Life = StageLife.SelfTerminating, Started = now, Ends = now + Math.Max(.05, duration),
             Missile = true, Launched = projection == null, Projection = projection, Position = from, Direction = to - from,
-            LaunchOrigin = from, SwingDestination = to, LaunchLine = to - from, Path = SpellMissileLaw.AuthoredPath(asset?.Model.Name),
+            LaunchOrigin = from, SwingDestination = to, LaunchLine = to - from, Path = route, Tuning = tuning,
             FixedDestination = to, Target = 0, ReleaseAt = now + (projection?.ProjectionDelay ?? 0),
             LaunchedAt = now,
             Remaining = Math.Max(.05, duration), TravelSeconds = Math.Max(.05, duration),
@@ -404,7 +428,7 @@ public sealed class SpellEffectSource
         SpellUnitPose source = unitPose(caster);
         Vector3 from = source.Position;
         Asset? asset = string.IsNullOrWhiteSpace(path) ? null : Load(path);
-        var route = SpellMissileLaw.AuthoredPath(asset?.Model.Name);
+        var route = SpellMissileLaw.AuthoredPath(asset?.Model.Name, out var tuning);
         var projection = FindProjection(caster, spell, now);
         if (projection != null)
         {
@@ -417,7 +441,7 @@ public sealed class SpellEffectSource
         var release = SpellMissileLaw.IsSwing(route) ? default : SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
         _instances.Add(new Instance
         {
-            Id = ++_nextId,
+            Id = MissileId(route),
             Asset = asset,
             Unit = caster,
             Spell = spell,
@@ -426,6 +450,7 @@ public sealed class SpellEffectSource
             Ends = double.PositiveInfinity,
             Missile = true,
             Path = route,
+            Tuning = tuning,
             Projection = projection,
             Target = target,
             FixedDestination = destination,
@@ -785,10 +810,10 @@ public sealed class SpellEffectSource
         Func<ulong, SpellUnitPose> unitPose, bool billboardJointPoseB = false,
         Vector3 cameraWorld = default, Vector3 cameraForwardWorld = default)
     {
-        foreach (Instance instance in _instances)
+        foreach (var (instance, branch) in VisualBranches())
         {
             if (instance.Asset is not { } asset || !instance.Launched && instance.Missile) continue;
-            if (!TryTransform(instance, unitPose, out Matrix4x4 transform)) continue;
+            if (!TryTransform(instance, unitPose, out Matrix4x4 transform, branch)) continue;
             double age = InstanceAge(instance, now);
             int sequence = instance.Playback.SequenceIndex;
             Matrix4x4[]? effectSkin = null;
@@ -829,7 +854,7 @@ public sealed class SpellEffectSource
                     }
                     else origin = Vector3.Transform(emitterPosition, effectSkin[emitter.Bone]);
                 }
-                yield return ($"spell:{asset.Path}#{instance.Id}", transform,
+                yield return ($"spell:{asset.Path}#{instance.Id + branch}", transform,
                     emitter, i, asset.EmitterTextures[i], age, sequence, origin, frame,
                     // Free missiles bake ordinary births into world history: old sparks and ice
                     // motes remain behind the moving projectile instead of being translated with
@@ -936,12 +961,12 @@ public sealed class SpellEffectSource
 
     public IEnumerable<SpellMeshDraw> MeshInstances(double now, Func<ulong, SpellUnitPose> unitPose)
     {
-        foreach (Instance instance in _instances)
+        foreach (var (instance, branch) in VisualBranches())
         {
             if (instance.Asset is not { } asset || !asset.Model.IsValid ||
                 !instance.Launched && instance.Missile) continue;
-            if (!TryTransform(instance, unitPose, out Matrix4x4 transform)) continue;
-            yield return new SpellMeshDraw(instance.Id, asset.Path, asset.Model, transform,
+            if (!TryTransform(instance, unitPose, out Matrix4x4 transform, branch)) continue;
+            yield return new SpellMeshDraw(instance.Id + branch, asset.Path, asset.Model, transform,
                 (float)InstanceAge(instance, now), instance.Playback.SequenceIndex,
                 !instance.Missile && instance.Attachment == 0x13, instance.CustomTexture,
                 Vector3.One, instance.SwingLanded ? Math.Clamp((float)(instance.Ends - now) / .14f, 0, 1) : 1f);
@@ -959,12 +984,12 @@ public sealed class SpellEffectSource
     public IEnumerable<(long Id, string Path, M2Model Model, Matrix4x4 Transform,
         float Age, int SequenceIndex)> RibbonInstances(double now, Func<ulong, SpellUnitPose> unitPose)
     {
-        foreach (Instance instance in _instances)
+        foreach (var (instance, branch) in VisualBranches())
         {
             if (instance.Asset is not { } asset || asset.Model.RibbonEmitters.Count == 0 ||
                 !instance.Launched && instance.Missile) continue;
-            if (!TryTransform(instance, unitPose, out Matrix4x4 transform)) continue;
-            yield return (instance.Id, asset.Path, asset.Model, transform,
+            if (!TryTransform(instance, unitPose, out Matrix4x4 transform, branch)) continue;
+            yield return (instance.Id + branch, asset.Path, asset.Model, transform,
                 (float)InstanceAge(instance, now), instance.Playback.SequenceIndex);
         }
         foreach (ItemGlowInstance glow in _itemGlows.Values)
@@ -990,20 +1015,22 @@ public sealed class SpellEffectSource
     /// Null (the game) = the identity.
     /// </summary>
     public Func<Vector3, Vector3>? FixedPointView { get; set; }
+    public Func<float, float, float?>? TerrainHeight { get; set; }
 
     private Vector3 ViewOf(Vector3 world) => FixedPointView is { } view ? view(world) : world;
 
     private bool TryTransform(Instance instance, Func<ulong, SpellUnitPose> unitPose,
-        out Matrix4x4 transform)
+        out Matrix4x4 transform, int branch = 0)
     {
-        if (!TryTransformUnscaled(instance, unitPose, out transform)) return false;
-        if (instance.Scale != 1f && instance.Scale > 0f && !SpellMissileLaw.IsSwing(instance.Path))
-            transform = Matrix4x4.CreateScale(instance.Scale) * transform;
+        if (!TryTransformUnscaled(instance, unitPose, out transform, branch)) return false;
+        float scale = instance.Scale * (instance.Path == SpellFlightPath.Convergence ? .63f : 1);
+        if (scale != 1f && scale > 0f && !SpellMissileLaw.IsSwing(instance.Path))
+            transform = Matrix4x4.CreateScale(scale) * transform;
         return true;
     }
 
     private bool TryTransformUnscaled(Instance instance, Func<ulong, SpellUnitPose> unitPose,
-        out Matrix4x4 transform)
+        out Matrix4x4 transform, int branch)
     {
         if (instance.ProjectionPose is { } projection)
         {
@@ -1031,10 +1058,11 @@ public sealed class SpellEffectSource
                     (float)(1 - instance.Remaining / instance.TravelSeconds), instance.Scale);
                 return true;
             }
-            transform = instance.Path == SpellFlightPath.Straight || instance.TravelSeconds <= 0
+            transform = instance.TravelSeconds <= 0
                 ? SpellMissileLaw.FlightTransform(instance.Position, instance.Direction)
                 : SpellMissileLaw.CurvedFrame(instance.Path, instance.Position, instance.Direction,
-                    instance.LaunchLine, (float)(1 - instance.Remaining / instance.TravelSeconds));
+                    instance.LaunchLine, (float)(1 - instance.Remaining / instance.TravelSeconds),
+                    instance.Tuning, branch, TerrainHeight);
             return true;
         }
 

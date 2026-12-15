@@ -171,6 +171,7 @@ public sealed partial class GameLoop
         if (_mpq is not null)
         {
             _spellEffects = new SpellEffectSource(_mpq) { KitShake = StartKitCameraShake, KitWorldEffect = PlantKitWorldEffect, KitWeaponTrail = PlayKitWeaponTrail };
+            _spellEffects.TerrainHeight = (x, y) => _terrain?.SampleHeight(x, y);
             if (_spellVisualCatalog is not null)
                 _spellChainBeams = new SpellChainBeamSource(_spellVisualCatalog);
             _questMarkerModels = new QuestMarkerModelSource(_mpq);

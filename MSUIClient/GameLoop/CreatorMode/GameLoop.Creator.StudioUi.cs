@@ -17,6 +17,9 @@ public sealed partial class GameLoop
     private int _studioShelf, _studioTheme;
     private bool _studioSlow;
     private bool _studioFine;
+    private bool _studioFlights;
+    private static readonly string[] StudioRouteNames = SpellStudioLaw.Routes.Select(r => r.Label).ToArray();
+    private static readonly string[] StudioPaceNames = ["Auto", "Steady", "Speed up", "Slow down", "Bell curve", "Pounce"];
     private string? _studioDrag;
     private float _studioDragValue;
     private List<string>? _studioSaved;
@@ -201,6 +204,13 @@ public sealed partial class GameLoop
         cam.OrbitYaw = spell?.Swing == true && spell.Axe ? 1.22f : .94f;
         cam.Pitch = spell?.Swing == true ? .29f : .24f;
         cam.Distance = spell?.Swing == true ? (spell.Axe ? 15.5f : 12.5f) : 8.5f;
+        if (spell is { Orb: true, Path: >= SpellFlightPath.Zigzag })
+        {
+            bool high = spell.Path == SpellFlightPath.Skyfall;
+            cam.OrbitYaw = high || spell.Path == SpellFlightPath.Ricochet ? 1.19f : .94f;
+            cam.Pitch = high ? .12f : spell.Path == SpellFlightPath.Zigzag ? .56f : .35f;
+            cam.Distance = high ? 12.5f : 10.4f;
+        }
         if (spell?.Projected == true && !SpellMissileLaw.IsHunter(spell.Path))
         {
             cam.OrbitYaw = spell.Path == SpellFlightPath.Wings ? .78f : .62f;
@@ -257,6 +267,20 @@ public sealed partial class GameLoop
         {
             StudioHeading(p.Swing || p.Projected ? "Conjuration" : "In flight");
             p = p with { Halo = StudioDial("Glow", p.Halo, 0, 200) };
+            if (p.Orb && p.Path != SpellFlightPath.Straight)
+            {
+                string label = p.Path switch
+                {
+                    SpellFlightPath.Skyfall or SpellFlightPath.Lob => "Arc height",
+                    SpellFlightPath.Ricochet => "Bounce height",
+                    SpellFlightPath.Slingshot => "Sling radius",
+                    SpellFlightPath.Convergence => "Split width",
+                    _ => "Bend width"
+                };
+                p = p with { Bend = (int)MathF.Round(100 * StudioDial(label, p.Bend / 100f, 40, 160)) };
+            }
+            if (p.Orb && (p.Pace == SpellFlightPace.Auto ? SpellMissileLaw.DefaultPace(p.Path) : p.Pace) != SpellFlightPace.Steady)
+                p = p with { Strength = (int)MathF.Round(100 * StudioDial("Timing effect", p.Strength / 100f, 0, 100)) };
             if (p.Orb && p.Fins > 0) p = p with { Orbit = StudioDial("Orbit width", p.Orbit, 60, 175) };
             if (p.CustomFlight && p.Trail) p = p with { Wake = StudioDial("Trail length", p.Wake, 40, 180) };
         }
@@ -352,8 +376,12 @@ public sealed partial class GameLoop
         }
         else
         {
-            StudioHeading("Choose a starting spell");
-            ImGui.TextWrapped("Each plays in the world. Change how it works, borrow art from another spell or shape your own.");
+            bool flights = StudioRow("featured", _studioFlights ? 1 : 0, "Essentials", "New flights") == 1;
+            if (flights != _studioFlights) _studioPending = null;
+            _studioFlights = flights;
+            if (flights) starters = SpellStudioLaw.Flights;
+            ImGui.TextWrapped(flights ? "Choose a cast. Mix its path and timing under Sequence. Each shot hits once."
+                : "Each plays in the world. Change how it works, borrow art from another spell or shape your own.");
         }
         if (_creatorSpell != null) ImGui.TextDisabled("A new starter replaces the open draft.");
         for (int i = 0; i < starters.Length; i++)
@@ -385,6 +413,7 @@ public sealed partial class GameLoop
                 Lightning = p.Lightning, Size = p.Size, HitSize = p.HitSize, Core = p.Core, Satellite = p.Satellite,
                 Intensity = p.Intensity, Scatter = p.Scatter, Halo = p.Halo, Orbit = p.Orbit,
                 Wake = p.Wake, Reach = p.Reach, Afterglow = p.Afterglow, Blade = p.Blade, Axe = p.Axe,
+                Pace = p.Pace, Bend = p.Bend, Strength = p.Strength,
                 Path = SpellMissileLaw.IsProjection(p.Path) ? SpellFlightPath.Straight : p.Path };
         }
         ImGui.TextWrapped(p.Source switch
@@ -430,7 +459,14 @@ public sealed partial class GameLoop
             else if (p.Orb)
             {
                 StudioHeading("Flight path");
-                p = p with { Path = (SpellFlightPath)StudioRow("path", (int)p.Path, "Straight", "Hook left", "Hook right", "High arc", "Weave", "Spiral") };
+                var routes = SpellStudioLaw.Routes;
+                var route = routes[StudioRow("path", Array.FindIndex(routes, r => r.Path == p.Path), StudioRouteNames)];
+                p = p with { Path = route.Path };
+                ImGui.TextWrapped(route.Hint);
+                StudioHeading("Flight timing");
+                p = p with { Pace = (SpellFlightPace)StudioRow("pace", (int)p.Pace, StudioPaceNames) };
+                string timing = p.Pace == SpellFlightPace.Auto ? $"Auto uses {StudioPaceNames[(int)SpellMissileLaw.DefaultPace(p.Path)]}. " : "";
+                ImGui.TextWrapped(timing + "Path and timing change the look. Travel sets the hit time.");
             }
             else ImGui.TextWrapped("For curved flight, choose Art > Flight > Orb.");
         }

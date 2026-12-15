@@ -50,7 +50,7 @@ public sealed partial class GameLoop
     // Isolated offline proof. Round trip through the actual session payload in memory.
     private void UpdateStudioProbe(ref float dt)
     {
-        if (_studioProbe is not ("1" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "proof" or "export")
+        if (_studioProbe is not ("1" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export")
             || _gl == null || NowSeconds() < _studioAt) return;
         if (_studioStep < 0)
         {
@@ -80,20 +80,24 @@ public sealed partial class GameLoop
                 _quitRequested = true;
                 return;
             }
-            // Capture the actual casts at fixed simulation steps, independent
-            // of how long the framebuffer readback and PNG writer take.
-            if (_studioProbe is "swing-reel" or "visions" or "signatures" or "proof")
+            // Watch uses the normal frame clock and loops each cast for six seconds.
+            // Only the capture modes need fixed simulation steps and framebuffer reads.
+            if (_studioProbe is "swing-reel" or "visions" or "signatures" or "watch" or "flights" or "watch-flights" or "proof")
             {
+                bool watch = _studioProbe is "watch" or "watch-flights";
+                bool flights = _studioProbe is "flights" or "watch-flights";
+                int frames = flights ? 84 : 60;
                 bool visions = _studioProbe != "swing-reel";
-                int takes = _studioProbe switch { "swing-reel" => 2, "visions" => 3, _ => StudioTakes.Length };
-                if (_studioStep >= takes*60)
+                int takes = flights ? SpellStudioLaw.Flights.Length :
+                    _studioProbe switch { "swing-reel" => 2, "visions" => 3, _ => StudioTakes.Length };
+                if (_studioStep >= takes * frames)
                 {
                     Console.WriteLine("[studio-probe] PASS");
                     _quitRequested = true;
                     return;
                 }
-                dt = 1f / 30;
-                if (visions && _studioStep > 0 && _studioStep % 60 == 0 && _studioSettle < 55)
+                if (!watch) dt = 1f / 30;
+                if (!watch && visions && _studioStep > 0 && _studioStep % frames == 0 && _studioSettle < 55)
                 {
                     if (_studioSettle++ == 0 && _creatorLoopOn) ToggleCreatorLoop();
                     return;
@@ -104,14 +108,21 @@ public sealed partial class GameLoop
                     OpenSpellStudio();
                     _uiHidden = true;
                 }
-                if (visions && _studioStep % 60 == 0)
+                if (visions && _studioStep % frames == 0)
                 {
-                    int take = _studioStep / 60;
-                    StudioPreviewActor(take);
-                    var s = starters.First(s => s.Name == StudioTakes[take].Name);
+                    if (watch && _creatorLoopOn) ToggleCreatorLoop();
+                    int take = _studioStep / frames;
+                    if (!flights) StudioPreviewActor(take);
+                    var s = flights ? SpellStudioLaw.Flights[take] : starters.First(s => s.Name == StudioTakes[take].Name);
                     Console.WriteLine($"[studio-probe] {s.Name}");
                     if (!BuildStudio(s.Plan, s.Name)) throw new Exception(_studioMessage);
                     FrameStudio();
+                    if (watch)
+                    {
+                        _studioAt = NowSeconds() + 6;
+                        _studioStep += frames;
+                        return;
+                    }
                 }
                 else if (_studioStep is 0 or 60)
                 {
@@ -121,7 +132,7 @@ public sealed partial class GameLoop
                     FrameStudio();
                 }
                 string prefix = _studioProbe switch { "swing-reel" => "reel", "visions" => "vision",
-                    "signatures" => "sig", _ => "proof" };
+                    "signatures" => "sig", "flights" => "flight", _ => "proof" };
                 if (_studioProbe != "proof" || _studioStep % 60 is 12 or 20 or 26 or 33)
                     ArmGameplayDumpNamed($"studio-{prefix}{_studioStep:D3}");
                 _studioStep++;

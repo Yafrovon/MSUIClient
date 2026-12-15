@@ -13,8 +13,9 @@ public sealed record StudioPlan(
     float HitSize = 1, bool Shake = false, bool Linger = false, int Core = 0, int Satellite = 0,
     float Intensity = 1, float Halo = 1, float Reach = 1, float Wake = 1, float Orbit = 1,
     float Afterglow = 1, float Scatter = 1, SpellFlightPath Path = 0, bool Place = false, bool Blade = false,
-    bool Axe = false)
+    bool Axe = false, SpellFlightPace Pace = SpellFlightPace.Auto, int Bend = 100, int Strength = 100)
 {
+    public FlightTuning Motion => new(Pace, Bend, Strength);
     public bool Projectile => Source == 403 || Ground && !Place;
     public bool CustomFlight => Projectile && Flight == 0;
     public bool Swing => CustomFlight && SpellMissileLaw.IsSwing(Path);
@@ -29,12 +30,40 @@ public sealed record StudioPlan(
     public bool Channel => After is 689 or 15407 || Ground && After != 0;
     public StudioPlan ResetDials() => this with
     {
-        Intensity = 1, Halo = 1, Reach = 1, Wake = 1, Orbit = 1, Afterglow = 1, Scatter = 1
+        Intensity = 1, Halo = 1, Reach = 1, Wake = 1, Orbit = 1, Afterglow = 1, Scatter = 1,
+        Bend = 100, Strength = 100
     };
 }
 
 public static class SpellStudioLaw
 {
+    // The picker order is independent of the persisted enum (which also includes conjurations).
+    public static readonly (SpellFlightPath Path, string Label, string Hint)[] Routes =
+    [
+        (SpellFlightPath.Straight, "Straight", "Fly directly to the target."),
+        (SpellFlightPath.HookLeft, "Hook left", "Sweep left and cut back in."),
+        (SpellFlightPath.HookRight, "Hook right", "Sweep right and cut back in."),
+        (SpellFlightPath.Lob, "High arc", "Lob the shot over the ground."),
+        (SpellFlightPath.Weave, "Weave", "Sweep gently from side to side."),
+        (SpellFlightPath.Corkscrew, "Spiral", "Turn a full circle around the flight line."),
+        (SpellFlightPath.Zigzag, "Zigzag", "Snap through four sharp turns."),
+        (SpellFlightPath.Skyfall, "Skyfall", "Rise almost vertically, crest and plunge."),
+        (SpellFlightPath.Slingshot, "Slingshot", "Circle the caster before shooting forward."),
+        (SpellFlightPath.Predator, "Predator", "Flank the target, hesitate and pounce with Auto timing."),
+        (SpellFlightPath.Convergence, "Converge", "Three bolts spiral together for one hit."),
+        (SpellFlightPath.Ricochet, "Ricochet", "Skip twice over the ground. Only the last contact hits.")
+    ];
+
+    public static readonly (string Name, string Description, StudioPlan Plan)[] Flights =
+    [
+        ("Storm stitch", "Zigzag through four lightning turns", new(403, 0, 403, 0, 8042, Speed: 5, Palette: 1, Fins: 2, Burst: 2, Path: SpellFlightPath.Zigzag, Size: .7f)),
+        ("Skyfall", "A molten comet climbs and dives", new(403, 0, 133, 0, 14914, Speed: 5, Palette: 2, Fins: 6, Core: 2, Satellite: 2, Lightning: false, Burst: 1, Shake: true, Path: SpellFlightPath.Skyfall)),
+        ("Sun sling", "Whip a ring of stars around yourself", new(403, 0, 2812, 0, 2812, Speed: 5, Palette: 5, Fins: 4, Satellite: 1, Spin: 2, Lightning: false, Burst: 3, Path: SpellFlightPath.Slingshot, Size: .7f)),
+        ("Night stalker", "Glide wide, hang in the air and strike", new(403, 0, 686, 0, 8092, Speed: 5, Palette: 7, Core: 3, Fins: 2, Spin: -1, Burst: 2, Path: SpellFlightPath.Predator)),
+        ("Triune frost", "Three icy stars twist into a single hit", new(403, 0, 116, 0, 116, Speed: 5, Palette: 4, Core: 1, Fins: 2, Satellite: 2, Lightning: false, Burst: 3, Path: SpellFlightPath.Convergence)),
+        ("Skipping spark", "Bounce twice and crack the floor", new(403, 0, 421, 0, 8042, Speed: 5, Palette: 3, Core: 2, Fins: 0, Burst: 1, Path: SpellFlightPath.Ricochet, Size: .7f))
+    ];
+
     public static readonly (string Name, string Description, StudioPlan Plan)[] Highlights =
     [
         ("Moonstorm", "Spinning crescents and a lightning core", new(403, 11426, 403, 0, 403, CastMs: 1500, Palette: 1, Burst: 2)),
@@ -117,7 +146,7 @@ public static class SpellStudioLaw
 
     public static readonly string[] Themes = ByClass.Keys.ToArray();
     public static readonly (string Name, string Description, StudioPlan Plan)[] Starters =
-        [.. Highlights, .. ByClass.Values.SelectMany(s => s)];
+        [.. Highlights, .. ByClass.Values.SelectMany(s => s), .. Flights];
     // Reference the class recipes directly so edits also reach the quick picker.
     public static readonly (string Name, string Description, StudioPlan Plan)[] Signatures =
         Themes.Select(theme => ByClass[theme].First(s =>
@@ -145,7 +174,7 @@ public static class SpellStudioLaw
         p.Satellite is >= 0 and <= 2 && p.Burst is >= 0 and <= 3 &&
         p.Fins is 0 or 2 or 4 or 6 && p.Spin is >= -1 and <= 2 &&
         p.CastMs is 0 or 1000 or 1500 or 2500 && (!(p.Dash || p.Ward) || p.CastMs == 0) &&
-        p.Speed is 5 or 8 or 14 or 24 && Enum.IsDefined(p.Path) && (!p.Place || p.Ground) &&
+        p.Speed is 5 or 8 or 14 or 24 && Enum.IsDefined(p.Path) && p.Motion.Valid && (!p.Place || p.Ground) &&
         (!SpellMissileLaw.IsProjection(p.Path) || p.Flight != 0) &&
         !(p.Axe && p.Blade) &&
         (p.After == 0 || p.CanFollow && FollowUps.Contains(p.After) || p.Ground && !p.Linger && GroundChannels.Contains(p.After)) &&
