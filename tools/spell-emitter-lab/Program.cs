@@ -493,19 +493,19 @@ void Check(bool condition, string message)
         var fx = new SpellEffectSource(mpq);
         const string file = @"Spells\StudioConvergence.m2";
         fx.SetModelOverride(file, baked.Model);
-        int hits = 0;
+        int convergenceHits = 0;
         SpellUnitPose Pose(ulong id) => new(true, id == 1 ? Vector3.Zero : new Vector3(8, 0, 0),
             0, Matrix4x4.CreateTranslation(id == 1 ? 0 : 8, 0, 0), null, null);
-        fx.SpawnMissile(1, 403, file, 2, 0, 8, 0, false, 0, null, Pose, (_, _, _, _) => hits++);
+        fx.SpawnMissile(1, 403, file, 2, 0, 8, 0, false, 0, null, Pose, (_, _, _, _) => convergenceHits++);
         fx.Tick(0, Pose);
         fx.Tick(.5, Pose);
         var draws = fx.MeshInstances(.5, Pose).ToArray();
         Check(draws.Length == 3 && draws.Select(d => d.Transform.Translation).Distinct().Count() == 3 &&
-              draws.Select(d => d.Id).Distinct().Count() == 3 && hits == 0, "Three independent render branches");
+              draws.Select(d => d.Id).Distinct().Count() == 3 && convergenceHits == 0, "Three independent render branches");
         Check(fx.RibbonInstances(.5, Pose).Select(r => r.Id).Distinct().Count() == 3, "Three ribbon histories");
         fx.Tick(1, Pose);
         fx.Tick(2, Pose);
-        Check(hits == 1 && !fx.MeshInstances(2, Pose).Any(), "One convergence impact, all branches retire");
+        Check(convergenceHits == 1 && !fx.MeshInstances(2, Pose).Any(), "One convergence impact, all branches retire");
     }
     foreach (float t in new[] { .39f, .74f })
     {
