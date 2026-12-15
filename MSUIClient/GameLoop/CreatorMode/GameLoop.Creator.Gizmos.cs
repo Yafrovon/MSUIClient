@@ -50,7 +50,7 @@ public sealed partial class GameLoop
 
     private bool CreatorGizmosVisible =>
         _creatorWorldRequested && !_worldLoading &&
-        _creatorPanel == CreatorPanel.Spells && _creatorSpell is not null;
+        _creatorPanel == CreatorPanel.Spells && _creatorSpell is not null && !_studioOpen;
 
     private int CreatorEmitterLabelCount => _gizmoLabels.Count(l => l.Kind == GizmoLabelKind.Emitter);
 
@@ -63,7 +63,17 @@ public sealed partial class GameLoop
         _creatorBoneFrames.Clear();
         _gizmoHandles.Clear();
         _gizmoOverlayLines.Clear();
-        if (_spellGizmos is null || !CreatorGizmosVisible) return;
+        if (_spellGizmos is null) return;
+        if (_studioOpen && _creatorGroundPickArmed && _creatorSpell is { Studio.Ground: true } ground &&
+            _creatorWorldRequested && !_worldLoading && _window.MousePosition.X > _creatorSidebarRight &&
+            TryPickGround(_window.MousePosition, out var point))
+        {
+            AddCreatorRulesRings(_gizmoLines, ground, point);
+            _spellGizmos.DepthTest = false;
+            _spellGizmos.Render(_window.Camera, _gizmoLines);
+            return;
+        }
+        if (!CreatorGizmosVisible) return;
 
         var settings = Settings.Creator;
         if (settings.SpellGrid && _controller is not null)

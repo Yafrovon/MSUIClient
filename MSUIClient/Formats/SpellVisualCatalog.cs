@@ -230,6 +230,14 @@ public sealed class SpellVisualCatalog
     /// <summary>Every SpellEffectCameraShakes id, for pickers.</summary>
     public IEnumerable<uint> SpellCameraShakeIds => _spellShakes.Keys.OrderBy(k => k);
     private readonly Dictionary<uint, string> _effects = [];
+    private readonly Dictionary<uint, float> _customScales = [];
+
+    // PatchBuilderService.CUSTOM_VISUAL_FLOOR. Only composed rows use the workshop's
+    // scale convention. Stock kit playback and the ammo fallback retain their usual size.
+    public static float WorkshopScale(uint id, float scale) =>
+        id is >= 10000 and < uint.MaxValue && float.IsFinite(scale) && scale > 0 ? scale : 1f;
+
+    public float MissileScale(in SpellVisualStages stages) => _customScales.GetValueOrDefault(stages.MissileEffect, 1f);
     private readonly Dictionary<string, string> _hardcodedEffects =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, SpellChainEffectInfo> _chainEffects = [];
@@ -307,7 +315,7 @@ public sealed class SpellVisualCatalog
         {
             if (Fk(raw.Effects[i]) is not uint effect) continue;
             if (!_effects.TryGetValue(effect, out var visual) || visual.Length == 0) continue;
-            effects.Add(new SpellVisualKitEffect(KitAttachmentIds[i], ModelPath(visual)));
+            effects.Add(new SpellVisualKitEffect(KitAttachmentIds[i], ModelPath(visual), _customScales.GetValueOrDefault(effect, 1f)));
         }
         string? world = Fk(raw.World ?? 0) is uint worldId && _effects.TryGetValue(worldId, out string? worldPath) && worldPath.Length > 0
             ? ModelPath(worldPath) : null;
@@ -415,7 +423,11 @@ public sealed class SpellVisualCatalog
             string label = names.GetString(row, 1);
             string path = names.GetString(row, 2);
             if (id != 0 && path.Length > 0)
+            {
                 result._effects[id] = path;
+                float scale = WorkshopScale(id, names.GetFloat(row, 4));
+                if (scale != 1f) result._customScales[id] = scale;
+            }
             if (label.StartsWith("HARDCODED ", StringComparison.OrdinalIgnoreCase) &&
                 path.Length > 0)
                 result._hardcodedEffects[label] = path;

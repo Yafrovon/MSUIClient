@@ -161,6 +161,8 @@ public sealed partial class GameLoop
     private sealed class CreatorSpellDoc
     {
         public required SpellInfo Info;
+        public Engine.UI.StudioPlan? Studio;
+        public string? StudioBaseline;
         public SpellVisualStages Stages;
         public readonly List<(SpellStage Stage, string Path)> PhaseModels = [];
         public string? MissilePath;
@@ -284,6 +286,7 @@ public sealed partial class GameLoop
     private void UpdateCreatorSpellLoop()
     {
         if (!_creatorWorldRequested) return;
+        if (_studioChannel != 0 && (!_creatorLoopOn || SpellClockNow >= _studioChannelEnd)) EndStudioChannel();
         UpdateCreatorAreaVisual(SpellClockNow);
         // A paused effect clock holds the loop too: nothing re-presents mid-hold.
         if (!_creatorLoopOn || _creatorSpell is null || CreatorSpellPaused) return;
@@ -321,7 +324,8 @@ public sealed partial class GameLoop
         if (now >= _creatorLoopMissileAt)
         {
             _creatorLoopMissileAt = double.MaxValue;
-            double flight = SketchSoloBlocks(SpellStage.Impact) ? 0 : SpawnCreatorMissile();
+            double flight = SketchSoloBlocks(SpellStage.Impact) ? 0 :
+                _creatorSpell.Studio?.Dash == true ? StartStudioDash(_creatorSpell) : SpawnCreatorMissile();
             if (flight > 0)
             {
                 StartCreatorAudio(CreatorAudioCue.Missile, LocalPlayerGuid,
@@ -345,10 +349,10 @@ public sealed partial class GameLoop
             }
             if (_creatorLoopImpactPhase)
             {
-                ulong target = CreatorMissileTargetGuid();
+                ulong target = _creatorSpell.Studio is { Ward: true } or { Ground: true } ? 0 : CreatorMissileTargetGuid();
                 ulong anchor = target != 0 ? target : LocalPlayerGuid;
                 // A ground spell lands on its SPOT unless a dummy stands there to be hit.
-                Vector3? spot = target == 0 && CreatorGroundTargeted(_creatorSpell) ? CreatorGroundPreviewPoint() : null;
+                Vector3? spot = target == 0 && CreatorGroundTargeted(_creatorSpell) ? CreatorAreaPosition() : null;
                 if (!SketchSoloBlocks(SpellStage.Impact) &&
                     PresentSpellEffect(spell, "impact", target != 0 ? target : null, spot))
                 {
@@ -359,6 +363,7 @@ public sealed partial class GameLoop
             }
             // After the impact: presenting the impact reaps the held kits, the state among them.
             if (_creatorLoopStateAtLanding) PresentCreatorLoopState(spell, now);
+            if (_creatorLoopImpactPhase && _creatorSpell.Studio is { } plan) PresentStudioFollowUp(plan, now);
             BumpCreatorLoopEnd(now + CreatorLoopLandingTail);
         }
         // ── the channel runs out ──
@@ -374,6 +379,7 @@ public sealed partial class GameLoop
         }
 
         if (now < _creatorLoopNextAt) return;
+        _studioDashDuration = 0;
         // A new cycle, from the top: whatever the last one left held (a precast nobody
         // released, a channel, the state) goes, so each pass starts from a clean caster.
         ReapPresentedEffect();
@@ -414,7 +420,7 @@ public sealed partial class GameLoop
         else if (_creatorLoopImpactPhase)
         {
             // No missile to carry it: impact lands a beat after the cast release.
-            _creatorLoopImpactAt = release + (_creatorLoopCast ? 0.6 : 0.0);
+            _creatorLoopImpactAt = release + (_creatorSpell.Studio != null ? 0.08 : _creatorLoopCast ? 0.6 : 0.0);
             BumpCreatorLoopEnd(_creatorLoopImpactAt + CreatorLoopLandingTail);
         }
         // The aura goes up when the spell lands on its target; a spell that lands nothing
@@ -678,7 +684,7 @@ public sealed partial class GameLoop
         Vector3 from = _controller.Position with { Z = _controller.Position.Z + 1.5f };
         Vector3 to;
         ulong targetGuid = CreatorMissileTargetGuid();
-        if (CreatorGroundTargeted(missileDoc) && targetGuid == 0)
+        if (CreatorGroundTargeted(missileDoc) && (targetGuid == 0 || missileDoc.Studio?.Ground == true))
             to = CreatorGroundPreviewPoint() + new Vector3(0f, 0f, 0.3f);   // the live client flies to the spot itself
         else if (targetGuid != 0 && _entities.TryGet(targetGuid, out var dummy))
             to = dummy.Position with { Z = dummy.Position.Z + 1.5f };
@@ -691,6 +697,7 @@ public sealed partial class GameLoop
         float ruleSpeed = CreatorMissileSpeed(missileDoc);
         float speed = ruleSpeed > 0.4f ? ruleSpeed : 20f;
         double duration = Vector3.Distance(from, to) / speed;
+        if (missileDoc.Studio?.Swing == true) _studioSwingDuration = (float)duration;
         _spellEffects.SpawnMissile(LocalPlayerGuid, _creatorSpell.Info.Id, path,
             from, to, SpellClockNow, duration, missileDoc.MissileScale);
         return duration;
@@ -829,6 +836,8 @@ public sealed partial class GameLoop
 
     private void SelectCreatorSpell(in SpellInfo info)
     {
+        _studioDashDuration = 0;
+        EndStudioChannel();
         // Clear any overrides, tints and color hues the previous document installed.
         if (_creatorSpell is not null)
         {
@@ -1283,6 +1292,7 @@ public sealed partial class GameLoop
     private void DrawCreatorSpellPickerBody()
     {
         float cs = CreatorUiScale;
+        if (!EditingCreatorChild && CreatorButton("Spell Studio  -  build by sight", 0f)) OpenSpellStudio();
         DrawCreatorLessonsButton();
         if (_spellCatalog is null || _spellVisualCatalog is null || _spellEffects is null)
         {
@@ -1460,11 +1470,18 @@ public sealed partial class GameLoop
     /// strip's. Stopping reaps the presented kit and silences creator audio.</summary>
     private void ToggleCreatorLoop()
     {
+        if (_studioSwingDuration > 0 || _creatorWorldRequested)
+        {
+            _spellEffects?.StopPreviewConjuration(LocalPlayerGuid);
+            _studioSwingDuration = 0;
+        }
+        _studioDashDuration = 0;
         _creatorLoopOn = !_creatorLoopOn;
         _creatorLoopNextAt = 0;
         _creatorLoopCastAt = _creatorLoopMissileAt = _creatorLoopImpactAt = _creatorLoopChannelEndAt = double.MaxValue;
         if (!_creatorLoopOn)
         {
+            EndStudioChannel();
             ReapPresentedEffect();
             StopAllCreatorAudio();
         }

@@ -120,6 +120,10 @@ public sealed partial class GameLoop
         if (doc.Rules is { } rules && rules.ChangedColumns.Any()) design["rules"] = rules.ToJson();
         if (doc.Children.Count > 0) design["children"] = CaptureCreatorChildren(doc);
         if (CreatorActorJson(doc.Actor) is { } actor) design["actor"] = actor;
+        // A manual edit in the advanced workshop supersedes the recipe. Never regenerate
+        // over those edits when the user returns to Studio or reopens a session.
+        if (doc.Studio is { } recipe && design.ToJsonString() == doc.StudioBaseline)
+            design["studio"] = JsonSerializer.SerializeToNode(recipe);
         return design;
     }
 
@@ -374,7 +378,17 @@ public sealed partial class GameLoop
                 if (slot >= 0) { _sketchStage = stage; _sketchSlot = slot; break; }
             }
         }
-        if (doc.Sketches.Values.Any(s => s.Pieces.Count > 0)) SketchChanged();   // recompile for the editing loop
+        if (design["studio"] is JsonObject studio && problems == 0)
+        {
+            try
+            {
+                if (studio.Deserialize<Engine.UI.StudioPlan>() is { } recipe && recipe.Source == doc.Info.Id &&
+                    Engine.UI.SpellStudioLaw.Supported(recipe))
+                    AttachStudioPlan(doc, recipe);
+            }
+            catch (JsonException) { /* The full design above remains editable. */ }
+        }
+        if (doc.Studio == null && doc.Sketches.Values.Any(s => s.Pieces.Count > 0)) SketchChanged();
 
         ReapPresentedEffect();
         _creatorLoopNextAt = 0;

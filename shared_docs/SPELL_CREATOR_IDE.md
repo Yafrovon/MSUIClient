@@ -434,3 +434,31 @@ a trail") is its own spec: `shared_docs/SPELL_SKETCH.md`.
   reach rays pointing where the cone actually goes. Clock: Pause → the cloud
   holds; drag Speed on an emitter → the held cloud re-lays with the new reach;
   Step ±; Scrub. Resume restores everything; Stage off restores the world.
+
+## 6. Spell Studio (2026-12-14)
+
+Open **Spell Studio** in the spell picker. Choose a starter to loop it in the world.
+See the [spellbook](SPELL_STUDIO_SPELLBOOK.md) for the featured and class starters.
+**Sequence** sets the delivery, timing and compatible follow-up. **Art** borrows one
+moment at a time from the loaded catalog. Under Flight choose a shape or Bolt only.
+Giant gun and Moonbow default to Above & behind. Left and Right are still available
+under both Sequence and Art. The two hunter shapes and the four caster shapes
+can fire any borrowed bolt. **Finish** sets
+colour, size and landing effects and saves a named local copy. Reopen via Starters →
+My spells. Frame restores the preview camera. Dash moves the preview pose only.
+
+**Fine tune** opens from the current step. Intensity and spark density affect the whole
+design. The orb adds glow, orbit width and trail length when applicable. Impact layers
+add burst width and fade time. Release commits a single edit and replays. Reset keeps
+the basic choices. **Advanced workshop** opens the same document for individual edits.
+Save a guided copy first. A manual change detaches the recipe so a rebuild cannot
+overwrite it. Undo can restore the guided version.
+
+For offline verification use Creator launch mode and `MSUI_STUDIO_PROBE=1` in an isolated
+client. It reopens all starters through session JSON in memory, checks undo and redo,
+captures gameplay frames including two intensity levels, checks manual edit handoff and
+exits. Check for `[studio-probe] PASS` in stdout. It does not publish spells.
+
+**Starters → Signatures** lists the nine class signatures. `MSUI_STUDIO_PROBE=proof`
+samples four frames per cast. `MSUI_STUDIO_PROBE=signatures` captures all ten
+class previews including the alternate hunter bow at 30 simulation steps per second.

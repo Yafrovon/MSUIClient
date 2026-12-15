@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using ImGuiNET;
 using MSUIClient.Net;
 using MSUIClient.Creator.Sketch;
+using MSUIClient.Creator.Spells;
 
 namespace MSUIClient;
 
@@ -75,6 +76,7 @@ public sealed partial class GameLoop
         File.WriteAllText(CreatorSessionPath, session.ToJsonString(
             new JsonSerializerOptions { WriteIndented = true }));
         _creatorSessionEntries = null;   // re-list on next draw
+        _studioSaved = null;
     }
 
     private List<(string Name, int Models, int Audio)> CreatorSessionEntries()
@@ -163,11 +165,23 @@ public sealed partial class GameLoop
             sketchTextures.AddRange(built.Textures);
         }
 
+        // Only the active Hunter cast with its dedicated donor gets the vanilla
+        // launch. Swapping the missile or reusing it in a kit leaves it untouched.
+        byte[]? launch = null;
+        CreatorModelDoc? launchModel = null;
+        if (doc.Sketches.TryGetValue(SpellStage.Cast, out var cast) &&
+            World.Units.SpellMissileLaw.IsHunter(cast.FlightPath) &&
+            doc.Composition[SpellStage.Cast].Slots[2] is { } castBase && sketchBytes.ContainsKey(castBase) &&
+            doc.Models.TryGetValue(HunterMissile.Donor(cast.FlightPath), out var donor) && CreatorModelPhases(doc, donor) == "missile")
+        {
+            launch = HunterMissile.Bake(donor.Working, cast.FlightPath, CreatorMissileSpeed(doc));
+            if (launch != null) launchModel = donor;
+        }
         var modified = doc.Models.Values
-            .Where(m => m.Modified || sketchBytes.ContainsKey(m.Path)).ToList();
+            .Where(m => m.Modified || sketchBytes.ContainsKey(m.Path) || m == launchModel).ToList();
         bool composed = CreatorCompositionChanged(doc);
         bool ruled = doc.Rules is { } authoredRules && authoredRules.ChangedColumns.Any();
-        if (modified.Count == 0 && doc.Audio.Count == 0 && !composed && !ruled)
+        if (modified.Count == 0 && doc.Audio.Count == 0 && !composed && !ruled && doc.Studio == null)
         {
             _creatorExportStatus = "Nothing modified - tune the look, the composition or the audio before adding it.";
             return null;
@@ -177,8 +191,8 @@ public sealed partial class GameLoop
         foreach (var model in modified)
         {
             bool authored = sketchBytes.TryGetValue(model.Path, out byte[]? authoredBytes);
-            bool byteModified = authored || !model.Working.AsSpan().SequenceEqual(model.Original);
-            byte[] shipped = authoredBytes ?? model.Working;
+            byte[] shipped = authoredBytes ?? (model == launchModel ? launch! : model.Working);
+            bool byteModified = authored || !shipped.AsSpan().SequenceEqual(model.Original);
             var entry = new JsonObject
             {
                 ["path"] = model.Path,

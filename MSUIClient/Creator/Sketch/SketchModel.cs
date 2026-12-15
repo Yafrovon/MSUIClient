@@ -47,6 +47,8 @@ public enum SketchShapeKind
     /// <summary>Two crossed planes along the piece's FORWARD axis (Width = length): a bolt, a beam,
     /// a streak - readable from any side, the way Blizzard builds lightning bolts.</summary>
     Beam,
+    BevelBlock,
+    FacetedBlade,
 }
 
 public static class SketchShapes
@@ -54,7 +56,7 @@ public static class SketchShapes
     /// <summary>A solid mesh (wrapped image) rather than a painted plane (drawn mask).</summary>
     public static bool IsSolid(SketchShapeKind kind) =>
         kind is SketchShapeKind.Sphere or SketchShapeKind.Cylinder or SketchShapeKind.Cone or
-            SketchShapeKind.Torus or SketchShapeKind.Beam;
+            SketchShapeKind.Torus or SketchShapeKind.Beam or SketchShapeKind.BevelBlock or SketchShapeKind.FacetedBlade;
 }
 
 /// <summary>Material blend, named as the emitter help in GameLoop.Creator.Spells.cs names them.</summary>
@@ -169,6 +171,7 @@ public sealed class SketchLook
     /// <summary>Any archive image (BLP path) to wear INSTEAD of the generated shape mask - a
     /// lightning sheet, an energy swirl. Null = the drawn shape. The colour record still tints it.</summary>
     public string? Image;
+    public SketchSurface Surface;
 
     /// <summary>Texture scroll in image widths / heights per second (0 = still).</summary>
     public Vector2 UvScroll;
@@ -289,6 +292,8 @@ public sealed class SketchMotion
 
     public float FadeIn;
     public float FadeOut = 0.2f;
+    // Optional lifetime for a short flash within a longer multi-piece burst.
+    public bool EndAtDuration;
 
     // ── MODIFIERS (P3.8): their own looping clock, on top of everything above ──
 
@@ -320,6 +325,7 @@ public sealed class SketchMotion
         get
         {
             float span = 0f;
+            if (EndAtDuration) span = MathF.Max(span, Duration);
             if (Path.Count > 1 || Distance > 0f) span = MathF.Max(span, Duration);
             if (GrowFrom != GrowTo) span = MathF.Max(span, Duration);
             if (SwingDegrees != 0f) span = MathF.Max(span, Duration);
@@ -478,6 +484,9 @@ public sealed class SketchDoc
 {
     /// <summary>The stage this Sketch belongs to: "cast", "impact", "missile", ...</summary>
     public string Stage = "cast";
+    public World.Units.SpellFlightPath FlightPath;
+    // Older ForgeAbove designs use the original half-second flash.
+    public bool RifleTiming;
 
     public List<SketchPiece> Pieces = new();
 
@@ -518,7 +527,7 @@ public sealed class SketchDoc
 
     public SketchDoc Clone()
     {
-        var copy = new SketchDoc { Stage = Stage };
+        var copy = new SketchDoc { Stage = Stage, FlightPath = FlightPath, RifleTiming = RifleTiming };
         foreach (SketchPiece piece in Pieces) copy.Pieces.Add(piece.Clone());
         return copy;
     }

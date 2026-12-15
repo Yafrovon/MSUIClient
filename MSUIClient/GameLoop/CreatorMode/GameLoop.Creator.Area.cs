@@ -139,6 +139,7 @@ public sealed partial class GameLoop
     /// <summary>Does the area wait for the missile? A deferred ground missile places its lasting area
     /// on arrival; anything else has it up from the cast.</summary>
     private bool CreatorAreaWaitsForArrival(CreatorSpellDoc doc) =>
+        doc.Studio is { Place: true, Linger: true } ||
         doc.Rules is { } r && r.Deferred && r.GroundTargeted && r.Speed > 0f && _creatorLoopMissilePhase;
 
     /// <summary>How long the previewed area lives: the rules' duration row, else 6 s.</summary>

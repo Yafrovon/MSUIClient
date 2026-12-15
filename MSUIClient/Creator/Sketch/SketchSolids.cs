@@ -41,6 +41,12 @@ public static class SketchSolids
         var indices = new List<int>();
         switch (shape.Kind)
         {
+            case SketchShapeKind.FacetedBlade:
+                FacetedBlade(vertices, indices, radius, height);
+                break;
+            case SketchShapeKind.BevelBlock:
+                BevelBlock(vertices, indices, radius, height * .5f);
+                break;
             case SketchShapeKind.Sphere:
                 Sphere(vertices, indices, radius, height * 0.5f, segments);
                 break;
@@ -67,6 +73,62 @@ public static class SketchSolids
         for (int i = 0; i < placed.Length; i++)
             placed[i] = vertices[i] with { Position = vertices[i].Position + pivot };
         return (placed, indices.ToArray());
+    }
+
+    // A diamond section with long planar facets. Keep the ridge sharp and
+    // carry the same UVs across the shoulder into the point.
+    private static void FacetedBlade(List<Vertex> v, List<int> idx, float r, float h)
+    {
+        Vector3[] rim = [new(r,0,0), new(0,r*.32f,0), new(-r,0,0), new(0,-r*.32f,0)];
+        Vector3 bottom = new(0,0,-h*.5f), shoulder = new(0,0,h*.31f), top = new(0,0,h*.5f);
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 a = rim[i], b = rim[(i+1)%4];
+            var normal = Vector3.Normalize(Vector3.Cross(b-a, shoulder-bottom-.22f*a));
+            int start = v.Count;
+            v.Add(new(bottom+a, normal, 0, 1));
+            v.Add(new(bottom+b, normal, 1, 1));
+            v.Add(new(shoulder+.78f*a, normal, 0, .19f));
+            v.Add(new(shoulder+.78f*b, normal, 1, .19f));
+            v.Add(new(top, Vector3.Normalize(Vector3.Cross(b-a, top-shoulder-.78f*a)), .5f, 0));
+            v.Add(new(bottom, -Vector3.UnitZ, .5f, .5f));
+            idx.AddRange([start,start+1,start+2, start+2,start+1,start+3, start+2,start+3,start+4,
+                start+1,start,start+5]);
+        }
+    }
+
+    // Six inset faces with shared chamfer positions. Each face gets the full
+    // artwork, so an inscription remains legible as the object turns.
+    private static void BevelBlock(List<Vertex> v, List<int> idx, float length, float depth)
+    {
+        float bevel = Math.Min(length, depth) * .26f;
+        Vector3 half = new(length, depth, depth);
+        Vector3 inset = half - new Vector3(bevel);
+        float[] Span(float r) => [-r, bevel - r, r - bevel, r];
+        void Face(Vector3 normal, Vector3 across, Vector3 vertical)
+        {
+            int start = v.Count;
+            float w = Math.Abs(Vector3.Dot(half, across)), h = Math.Abs(Vector3.Dot(half, vertical));
+            var xs = Span(w);
+            var ys = Span(h);
+            for (int j = 0; j < 4; j++)
+            for (int i = 0; i < 4; i++)
+            {
+                var p = half * normal + across * xs[i] + vertical * ys[j];
+                var inner = Vector3.Clamp(p, -inset, inset);
+                var n = Vector3.Normalize(p - inner);
+                v.Add(new Vertex(inner + bevel * n, n, .5f + xs[i]/(2*w), .5f - ys[j]/(2*h)));
+                if (i == 3 || j == 3) continue;
+                int k = start + 4*j + i;
+                idx.AddRange([k, k+1, k+5, k, k+5, k+4]);
+            }
+        }
+        foreach (int sign in new[] { -1, 1 })
+        {
+            Face(sign * Vector3.UnitX, sign * Vector3.UnitY, Vector3.UnitZ);
+            Face(sign * Vector3.UnitY, -sign * Vector3.UnitX, Vector3.UnitZ);
+            Face(sign * Vector3.UnitZ, Vector3.UnitX, sign * Vector3.UnitY);
+        }
     }
 
     // u around (θ), v top to bottom (φ). The seam column is duplicated so u runs 0..1.

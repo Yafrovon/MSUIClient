@@ -43,6 +43,7 @@ touching the code:
 - `shared_docs/SPELL_CREATOR_IDE.md` — the Spell Creator IDE: the void stage, the
   effect clock (pause/step/scrub + deterministic replay) and the grid/emitter
   gizmos in Creator Mode's spell workshop; the emitter frame chain and slice order.
+- `shared_docs/SPELL_STUDIO_SPELLBOOK.md` — Spell Studio's starter spells, quick recipes, class themes and ideas for future mechanics.
 - `shared_docs/SPELL_SKETCH.md` — SPEC (unbuilt): free-form effect authoring in the
   Spell Workshop — draw or pick a shape, place it, give it travel/path/spin/fade,
   hang trails and sparks off it — compiled into real vanilla M2s + BLPs so every

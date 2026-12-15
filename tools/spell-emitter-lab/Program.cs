@@ -5,11 +5,14 @@ using System.Text;
 using MSUIClient;
 using MSUIClient.Creator;
 using MSUIClient.Creator.Sketch;
+using MSUIClient.Engine.UI;
+using MSUIClient.Creator.Spells;
 #if WEB_M2READER
 using WebM2 = MangosSuperUI.Services;
 #endif
 using MSUIClient.Formats;
 using MSUIClient.World.Spells;
+using MSUIClient.World.Units;
 using SkiaSharp;
 
 if (args.Length is < 1 or > 2)
@@ -295,6 +298,22 @@ SpellCatalog spells = SpellCatalog.Load(mpq)
 SpellVisualCatalog visuals = SpellVisualCatalog.Load(mpq)
     ?? throw new InvalidOperationException("SpellVisual catalogs could not be loaded");
 
+if (Environment.GetEnvironmentVariable("MSUI_STUDIO_DONORS") is { Length: > 0 } studioIds)
+{
+    if (AnimationDataCatalog.Load(mpq) is { } animations)
+        Console.WriteLine(string.Join(" ", animations.Rows.Where(r =>
+            r.Name.Contains("Rifle") || r.Name.Contains("Bow") || r.Name.Contains("2H")).Select(r => $"{r.Id}={r.Name}")));
+    foreach (var id in studioIds.Split(',').Select(uint.Parse))
+        if (spells.TryGet(id, out var s))
+        {
+            var parts = Enum.GetValues<SpellStage>().Where(stage => SpellStudioLaw.HasArt(visuals, s, stage, out _));
+            Console.WriteLine($"{id} {s.Name} {string.Join(',',parts)} " +
+                $"{(SpellStudioLaw.HasArt(visuals,s,null,out _) ? "flight" : "")} " +
+                $"effects={string.Join(',',s.EffectIds ?? [])} {s.DurationMs}ms target={s.Targets} channel={s.ChannelInterruptFlags}");
+        }
+    return 0;
+}
+
 var uses = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 void Add(string? path, string use)
 {
@@ -339,6 +358,251 @@ void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 (string Path, byte[] Bytes)? patchFixture = null;
+{
+    var studioTables = SpellRuleTables.Load(mpq)!;
+    Check(SpellVisualCatalog.WorkshopScale(9999, 2) == 1 && SpellVisualCatalog.WorkshopScale(10000, 1.4f) == 1.4f &&
+          SpellVisualCatalog.WorkshopScale(10001, float.NaN) == 1 && SpellVisualCatalog.WorkshopScale(10002, 0) == 1,
+          "Custom spell scale and stock fallback");
+    var writer = new BlpWriterService();
+    var studioCache = new SketchWriter.SketchTextureCache();
+    foreach (var path in Enum.GetValues<SpellFlightPath>().Where(SpellMissileLaw.IsHunter))
+    {
+        var source = mpq.ReadFile(HunterMissile.Donor(path))!;
+        var original = source.ToArray();
+        var donor = M2Reader.Parse(source)!;
+        var axis = Vector3.Transform(Vector3.UnitX, SpellMissileLaw.StockAim(path));
+        var tip = SpellMissileLaw.ProjectionOffset(path) + axis * SpellMissileLaw.ProjectionTip(path);
+        var target = SpellMissileLaw.StockAimTarget;
+        Check(axis.Z < 0 && NearV(axis, Vector3.Normalize(target - tip)), path + " stock sight line");
+        foreach (int speed in new[] { 5, 8, 14, 24 })
+        {
+            var baked = HunterMissile.Bake(source, path, speed) ?? throw new InvalidOperationException(path + " launch");
+            var bolt = M2Reader.Parse(baked)!;
+            var track = bolt.Bones[0].Translation;
+            Check(source.SequenceEqual(original) && HunterMissile.Bake(baked, path, speed) == null &&
+                HunterMissile.Bake([], path, speed) == null, path + " clone isolation");
+            int flight = SpellEffectPlaybackLaw.Resolve(bolt, missile: true).SequenceIndex;
+            var clip = bolt.Sequences[flight];
+            Check(bolt.Sequences.Count == 1 && flight == 0 && clip.AnimationId == 0 &&
+                clip.Flags == 1 && clip.DurationMs == 6500 &&
+                track.EnumerateSequenceKeys(flight, clip.StartTimestamp, clip.EndTimestamp).Count() == 2 &&
+                track.Keys.Count == 2 && track.Keys[1] == Vector3.Zero && track.IsLinear &&
+                bolt.Bones.Skip(1).All(b => b.ParentBone >= 0), path + " single linear launch");
+            var socket = new Vector3(.58f, 0, .85f);
+            float duration = (track.Timestamps[1] - track.Timestamps[0]) / 1000f;
+            Check(Math.Abs(duration * speed - (target.X - socket.X)) <= .013f, path + " flight speed");
+            for (int frame = 0; frame <= 20; frame++)
+            {
+                float t = frame / 20f;
+                var delta = Vector3.Lerp(track.Keys[0], track.Keys[1], t);
+                var world = Vector3.Lerp(socket, target, t) + new Vector3(delta.X, -delta.Z, delta.Y);
+                Check(NearV(world, Vector3.Lerp(tip, target, t)), path + " straight stock shot");
+            }
+#if WEB_M2READER
+            Check(WebM2.M2Reader.Parse(baked) != null, path + " web reader");
+#endif
+            SpellMissileLaw.UseLiveOrigin(bolt, baked);
+            Check(bolt.Bones[0].Translation.Keys.Count == 0 &&
+                bolt.Sequences.Select(s => (s.AnimationId, s.StartTimestamp, s.EndTimestamp, s.Flags))
+                    .SequenceEqual(donor.Sequences.Select(s => (s.AnimationId, s.StartTimestamp, s.EndTimestamp, s.Flags))) &&
+                bolt.Bones.Select(b => b.ParentBone).SequenceEqual(donor.Bones.Select(b => b.ParentBone)),
+                path + " MSUI restores original rig");
+        }
+    }
+    Check(SpellStudioLaw.ByClass.Count == 9 && SpellStudioLaw.ByClass.Values.All(s => s.Length >= 3), "Class shelf");
+    Check(SpellStudioLaw.Signatures.Length == 9 && SpellStudioLaw.ByClass.Values.All(group =>
+        group.Count(starter => SpellStudioLaw.Signatures.Any(sig => sig.Name == starter.Name)) == 1), "One signature per class");
+    foreach (var route in Enum.GetValues<SpellFlightPath>())
+    {
+        var span = new Vector3(12, 0, -1);
+        if (SpellMissileLaw.IsProjection(route))
+        {
+            foreach (double duration in new[] { .15, .5, 1, 3 })
+            {
+                double beat = SpellMissileLaw.ProjectionDelay(duration);
+                Check(beat < duration && SpellMissileLaw.ProjectionAge(beat, beat) == SpellMissileLaw.ProjectionBeat,
+                    route + " synchronized release");
+            }
+            var pose = SpellMissileLaw.ProjectionFrame(route, Vector3.Zero, span);
+            var close = new Vector3(2,0,1);
+            var near = SpellMissileLaw.ProjectionFrame(route, Vector3.Zero, close, 1.4f);
+            Check(Vector3.Transform(Vector3.UnitX * (1.4f * SpellMissileLaw.ProjectionTip(route)), near).X < close.X,
+                route + " short-range shot travels forward");
+            var tip = Vector3.Transform(Vector3.UnitX * SpellMissileLaw.ProjectionTip(route), pose);
+            if (SpellMissileLaw.IsAbove(route) || !SpellMissileLaw.IsHunter(route))
+                Check(pose.Translation.Y == 0 && pose.Translation.X < 0 && pose.Translation.Z > 2.5f, route + " above and behind");
+            else Check(pose.Translation.Y * (SpellMissileLaw.OnLeft(route) ? 1 : -1) > 1, route + " side");
+            Check(tip.X > pose.Translation.X &&
+                Vector3.Distance(Vector3.Normalize(span - tip), Vector3.Normalize(tip - pose.Translation)) < .001f,
+                route + " aligned with bolt");
+            continue;
+        }
+        if (SpellMissileLaw.IsSwing(route))
+        {
+            Matrix4x4 Swing(float t) => SpellMissileLaw.SwingFrame(route, Vector3.Zero, span, t, 1);
+            Check(Swing(0).Translation.X > 0 && Swing(.5f).Translation.Z > 1 && Vector3.Distance(Swing(1).Translation, span) < .0001f, "Conjure arc");
+            foreach (float width in new[] { .7f, 1, 1.4f, 1.9f })
+            for (int i = 0; i <= 100; i++)
+            {
+                float t = i / 100f;
+                var hand = new Vector3(t, MathF.Cos(4*t), MathF.Sin(6*t));
+                var target = span + new Vector3(0, 2*t, t);
+                var swing = SpellMissileLaw.SwingFrame(route, hand, target, t, width);
+                var grip = Vector3.Transform(-Vector3.UnitY * SpellMissileLaw.SwingGrip, swing);
+                Check(Vector3.Distance(grip, hand) < .0001f, "Conjured grip stays at the hand");
+                if (i == 100) Check(Vector3.Distance(swing.Translation, target) < .0001f, "Head contacts moving target");
+            }
+            Check(Swing(0).GetDeterminant() < Swing(.5f).GetDeterminant() && Swing(1).GetDeterminant() > .99f, "Conjure growth");
+            continue;
+        }
+        var start = SpellMissileLaw.CurvedFrame(route, Vector3.Zero, span, span, 0);
+        var end = SpellMissileLaw.CurvedFrame(route, span, span, span, 1);
+        Check(start.Translation == Vector3.Zero && end.Translation == span, route + " endpoints");
+        var bend = SpellMissileLaw.CurvedFrame(route, span * .3f, span, span, .3f);
+        if (route == SpellFlightPath.Knives)
+            Check(bend.GetDeterminant() > start.GetDeterminant() * 10 && end.GetDeterminant() < .02f, "Fan opens and closes");
+        else Check((bend.Translation != span * .3f) == (route != 0), route + " bend");
+    }
+    foreach (uint channel in SpellStudioLaw.GroundChannels)
+    {
+        Check(spells.TryGet(channel, out var ch) && ch.DurationMs > 0 && ch.ChannelInterruptFlags != 0 &&
+            (ch.Targets & 64) != 0 && visuals.TryGetAreaVisual(ch.VisualId, out _) &&
+            visuals.TryGetStageKit(ch.VisualId, SpellStage.Channel, out _, out _), $"Ground channel {channel}");
+    }
+    foreach (var (name, _, plan) in SpellStudioLaw.Starters)
+    {
+        Check(SpellStudioLaw.Supported(plan) && !SpellStudioLaw.Supported(plan with { Orbit = float.NaN }) &&
+            !SpellStudioLaw.Supported(plan with { Fins = 5 }), name + " supported controls");
+        Check(studioTables.TryGetSpellRow(plan.Source, out var row), name);
+        foreach (uint follow in plan.CanFollow ? SpellStudioLaw.FollowUps : new uint[] { plan.After })
+        {
+            var rules = SpellRules.FromDbcRow(plan.Source, row);
+            SpellStudioLaw.ApplyRules(plan with { After = follow }, rules, studioTables);
+            var errors = SpellLegality.Validate(rules, studioTables, id => studioTables.TryGetSpellRow(id, out _))
+                .Where(l => l.Severity == SpellLegality.Severity.Error).ToList();
+            Check(errors.Count == 0, name + " " + string.Join(", ", errors));
+            if (follow != 0 && !plan.Ground)
+            {
+                int e = plan.Dash ? 3 : 2;
+                Check(rules.EffectType(e) == 64 && rules.GetInt($"effectTriggerSpell{e}") == follow &&
+                      rules.GetInt($"effectImplicitTargetA{e}") == 6, name + " follow-up");
+            }
+            if (plan.Dash) Check(rules.EffectType(1) == 96 && rules.Speed > 0, name + " charge");
+            if (plan.Ground)
+            {
+                Check(rules.Deferred == !plan.Place && rules.GroundTargeted && (rules.Speed == 0) == plan.Place, name + " spot");
+                if (plan.Linger) Check(rules.EffectType(2) == 27 &&
+                    studioTables.Durations[(uint)rules.GetInt("durationIndex")].BaseMs == 6000, name + " storm");
+                if (follow != 0) Check(rules.EffectType(2) == 32 && rules.GetInt("effectImplicitTargetA2") == 1 &&
+                    rules.GetInt("effectTriggerSpell2") == follow, name + " ground trigger");
+            }
+        }
+        void Art(uint id, SpellStage? stage)
+        {
+            Check(spells.TryGet(id, out var source) && SpellStudioLaw.HasArt(visuals, source, stage, out _),
+                $"{name} missing {stage} from {id}");
+        }
+        if (plan.CastMs > 0) Art(plan.Charge, SpellStage.Precast);
+        Art(plan.Release, SpellStage.Cast);
+        Art(plan.Hit, plan.Ward ? SpellStage.State : SpellStage.Impact);
+        if (plan.Projectile && !plan.CustomFlight) Art(plan.Flight, null);
+        void Compile(SketchDoc sketch)
+        {
+            var copy = SketchJson.Deserialize(SketchJson.Serialize(sketch))!;
+            var build = SketchWriter.Build(copy, (int)plan.Source, name, writer, studioCache, archive: path => mpq.ReadFile(path));
+            Check(build != null && M2Reader.Parse(build.Model) != null && build.Notes is not { Count: > 0 },
+                $"{name} {copy.Stage} missing art: " + string.Join(", ", build?.Notes ?? []));
+            Check(copy.IsMissile == (copy.Stage == "cast" && !plan.Projected), name + " delivery");
+            if (copy.Stage == "cast")
+                Check(SpellMissileLaw.AuthoredPath(M2Reader.Parse(build!.Model)!.Name) == sketch.FlightPath, name + " route");
+#if WEB_M2READER
+            Check(WebM2.M2Reader.Parse(build!.Model) != null, name + " web reader");
+#endif
+            Check(build!.Textures.Select(t => t.Path).Distinct().Count() == build.Textures.Count, name + " duplicate surface");
+            // The runtime reader can play a clip directly and ignores BLP pixel
+            // format on palettized art. Build 5875 needs the actual file tables.
+            var bytes = build.Model;
+            int At(int offset) => BitConverter.ToInt32(bytes, offset);
+            int view = At(0x50);
+            Check(At(0x24) == 1 && At(0x28) >= 0x144 && BitConverter.ToUInt16(bytes, At(0x28)) == 0 &&
+                BitConverter.ToUInt16(bytes, At(0x20) + 20) == 32767, name + " Stand lookup and weight");
+            Check(At(0x2c) == 203 && At(0x30) >= 0x144 &&
+                bytes.AsSpan(At(0x30), 203 * 4).IndexOfAnyExcept((byte)0) < 0, name + " playable fallback");
+            Check(At(view + 16) == build.VertexCount && At(view + 20) >= 0x144 &&
+                bytes.AsSpan(At(view + 20), build.VertexCount * 4).IndexOfAnyExcept((byte)0) < 0,
+                name + " local bone indices");
+            if (copy.Stage == "cast" && plan.Projected)
+            {
+                var rest = SpellMissileLaw.ProjectionOffset(plan.Path);
+                var root = M2Reader.Parse(bytes)!.Bones[0];
+                Check((root.Flags & 0x200) != 0 && root.Translation.Keys is [var key] &&
+                    NearV(key, new(rest.X, rest.Z, -rest.Y)), name + " stock projection position");
+                if (SpellMissileLaw.IsHunter(plan.Path))
+                {
+                    var stock = M2Reader.Parse(bytes)!;
+                    var q = stock.Bones[0].Rotation.Keys.Single();
+                    var barrel = Vector3.Transform(Vector3.UnitX, new Quaternion(q.X, -q.Z, q.Y, q.W));
+                    Check(NearV(barrel, Vector3.Normalize(SpellMissileLaw.StockAimTarget - rest)),
+                        name + " encoded aim");
+                    SpellMissileLaw.UseLiveOrigin(stock);
+                    Check(stock.Bones[0].Rotation.Keys.Count == 0, name + " live aim replaces stock rotation");
+                }
+                if (plan.Path == SpellFlightPath.ForgeAbove)
+                {
+                    var clip = M2Reader.Parse(bytes)!.Name;
+                    var flash = copy.Pieces.Single(p => p.Name == "Release").Motion;
+                    Check(copy.RifleTiming && clip == SpellMissileLaw.RifleCast &&
+                        Math.Abs(flash.StartAt + .085f - SpellMissileLaw.RifleBeat) < .001f &&
+                        SpellMissileLaw.ProjectionAge(.2, .2, clip) == SpellMissileLaw.RifleBeat &&
+                        SpellMissileLaw.ProjectionAge(.2, .2, "sketch_cast_ForgeAbove") == SpellMissileLaw.ProjectionBeat,
+                        name + " stock flash, compressed release and legacy timing");
+                }
+            }
+            foreach (var texture in build.Textures)
+                Check(texture.Blp.Length >= 1172 && texture.Blp[8] == 1 && texture.Blp[9] == 8 && texture.Blp[10] == 8 &&
+                    BlpDecoder.GetPixels(texture.Blp, 0, out _, out _).Length > 0, name + " invalid palettized BLP");
+        }
+        if (plan.Orb || plan.Knives) Compile(StudioSketch.Flight(plan));
+        if (plan.Projected)
+        {
+            var projection = StudioSketch.Projection(plan);
+            Check(projection.Pieces.Where(p => p.Name != "Release").All(p => p.Motion.GrowFrom == 1 &&
+                p.Motion.GrowTo == 1), name + " full size from first frame");
+            Compile(projection);
+        }
+        if (plan.Swing)
+        {
+            var sweep = plan with { Path = SpellFlightPath.Sweep, Halo = 0, Lightning = false };
+            Compile(StudioSketch.Flight(plan));
+            Compile(StudioSketch.Flight(sweep));
+        }
+        if (name == "Moonstorm")
+        {
+            var loud = plan with { Intensity = 1.65f, Orbit = 1.6f, Afterglow = 1.6f, Scatter = 2f, Wake = 1.55f };
+            Check(loud.ResetDials() == plan, "Reset dials preserves simple design");
+            Check(StudioSketch.Landing(loud).Length > StudioSketch.Landing(plan).Length, "Impact fade");
+            Check(StudioSketch.Orb(loud).Pieces.First(p => p.Name == "Veil").Extras.Sparks.Rate >
+                StudioSketch.Orb(plan).Pieces.First(p => p.Name == "Veil").Extras.Sparks.Rate, "Spark density");
+            Compile(StudioSketch.Orb(loud));
+            Compile(StudioSketch.Landing(loud));
+            foreach (int ms in new[] { 0, 1000, 1500, 2500 })
+            {
+                var rules = SpellRules.FromDbcRow(plan.Source, row);
+                SpellStudioLaw.ApplyRules(plan with { CastMs = ms }, rules, studioTables);
+                Check(studioTables.CastTimes[(uint)rules.GetInt("castingTimeIndex")].BaseMs == ms, "Studio wind-up");
+            }
+            for (int core = 0; core < 4; core++)
+                for (int shape = 0; shape < 3; shape++)
+                    Compile(StudioSketch.Orb(plan with { Core = core, Satellite = shape, Fins = 6 }));
+        }
+        if (plan.Burst != 0) Compile(StudioSketch.Landing(plan));
+    }
+    var hits = SpellStudioLaw.Browse(spells, visuals, SpellStage.Impact, "Fireball").ToArray();
+    Check(hits.Any(h => h.Id == 133), "Find Fireball's impact");
+    Console.WriteLine($"[emitter-lab] studio: {SpellStudioLaw.Starters.Length} starters, " +
+        $"{SpellStudioLaw.Browse(spells, visuals, null, "").Count()} flights, " +
+        $"{SpellStudioLaw.Browse(spells, visuals, SpellStage.Impact, "").Count()} impacts");
+}
 (string Path, byte[] Bytes)? meshFixture = null;
 (string Path, byte[] Bytes)? ribbonFixture = null;
 int meshLayers = 0, meshLayersWithColour = 0, ribbonCount = 0;

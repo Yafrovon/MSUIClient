@@ -798,7 +798,7 @@ public class BlpWriterService
             bw.Write((uint)1);    // type = 1 (direct content)
             bw.Write((byte)1);    // compression = 1 (UNCOMPRESSED, palettized)  â† the fix
             bw.Write((byte)8);    // alpha_depth = 8 (separate 8-bit alpha plane)
-            bw.Write((byte)0);    // alpha_type = 0 (unused when not DXT)
+            bw.Write((byte)8);    // BLP2 palettized pixel format. 0 makes 1.12.1 read DXT1 blocks.
             bw.Write((byte)1);    // has_mips = true
             bw.Write((uint)width);
             bw.Write((uint)height);

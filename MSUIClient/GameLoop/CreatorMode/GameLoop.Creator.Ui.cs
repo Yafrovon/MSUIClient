@@ -174,6 +174,10 @@ public sealed partial class GameLoop
             DrawCreatorMenuBar();
             DrawTabletopUi();
         }
+        else if (_studioOpen && _creatorPanel == CreatorPanel.Spells)
+        {
+            DrawSpellStudio();
+        }
         else if (Settings.Creator.Workspace)
         {
             // The docked layout: rails + bottom deck instead of floating panels.
@@ -198,6 +202,7 @@ public sealed partial class GameLoop
             // draws it from DrawCreatorSpellFocus, this one draws it here.
             DrawSketchWindow();
         }
+        if (_creatorPanel != CreatorPanel.Spells) _studioOpen = false;
         DrawSpellShowcase();
         DrawCreatorLessons();
         DrawModelTagLabels();

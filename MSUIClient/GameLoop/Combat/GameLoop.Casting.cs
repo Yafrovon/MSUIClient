@@ -131,7 +131,7 @@ public sealed partial class GameLoop
         if (kit is { } castKit)
         {
             _spellEffects?.SpawnKit(packet.Caster, packet.SpellId, castKit,
-                StageLife.SelfTerminating, NowSeconds(), "CAST");
+                StageLife.SelfTerminating, now, "CAST");
             _spellChainBeams?.Play(packet.Caster, packet.SpellId, visual, castKit,
                 liveChannelSpell: 0, liveChannelObject: null, now);
         }
@@ -172,6 +172,7 @@ public sealed partial class GameLoop
         SpellVisualStages visualStages = default;
         bool hasStages = _spellVisualCatalog?.TryGetStages(visual, out visualStages) == true;
         string? missilePath = hasStages ? _spellVisualCatalog!.MissilePath(visualStages) : null;
+        float missileScale = missilePath == null ? 1 : _spellVisualCatalog!.MissileScale(visualStages);
         if (hasStages && visualStages.MissileEffect != 0 && missilePath is null)
             missilePath = SpellVisualCatalog.ErrorCube;
         bool ammoFallback = missilePath is null;
@@ -190,6 +191,19 @@ public sealed partial class GameLoop
                              info is { Speed: > 0 } && _spellEffects is not null;
         if (packet.Targets.Destination is { } destination)
         {
+            // A workshop floor sketch belongs to the picked point, once. In particular
+            // a ground channel's trigger can list the caster as the only GO hit.
+            bool floorSketch = visual >= 10000 && (packet.Targets.Mask & GroundTargetMask) != 0 &&
+                info is { EffectIds: [2, 0 or 27 or 32, 0] } &&
+                ResolveSpellKit(visual, static s => s.Impact) is { } landing &&
+                landing.Effects.Any(e => e.ModelPath.EndsWith(@"\sketch_impact.m2", StringComparison.OrdinalIgnoreCase));
+            if (floorSketch && info is { Speed: 0 })
+            {
+                ApplyGroundImpact(packet.Caster, packet.SpellId, visual, destination);
+                foreach (var miss in packet.Misses)
+                    OnSpellMissileArrived(miss.Guid, packet.SpellId, visual, true, miss.Reason);
+                return;
+            }
             if (_spellVisualCatalog?.TryGetDestinationBurst(visual, out string burst) == true)
                 _spellEffects?.SpawnGroundBurst(packet.Caster, packet.SpellId, burst, destination, now);
             bool legacyGround = packet.Hits.Length == 0 && packet.Misses.Length == 0 &&
@@ -203,7 +217,7 @@ public sealed partial class GameLoop
                 uint spell = packet.SpellId;
                 // A deferred destination lists nobody at GO: whoever the server damages with it
                 // at arrival gets the impact kit (P2.3, ObserveDeferredImpact).
-                DeferredImpact? deferred = hits.Length == 0 && misses.Length == 0
+                DeferredImpact? deferred = !floorSketch && hits.Length == 0 && misses.Length == 0
                     ? TrackDeferredImpact(caster, spell, visual, now) : null;
                 _spellEffects!.SpawnMissile(packet.Caster, packet.SpellId, missilePath, 0,
                     SpellVisualCatalog.NoMissileAttachment, groundInfo.Speed, now, false, 0,
@@ -212,16 +226,17 @@ public sealed partial class GameLoop
                     {
                         PlaySpellSoundAt(caster, ResolveSpellKit(visual, static s => s.AreaKit)?.Sound, destination,
                             forceLoop: false, trackHold: false);
-                        if (hits.Length == 0 && misses.Length == 0)
+                        if (floorSketch || hits.Length == 0 && misses.Length == 0)
                             ApplyGroundImpact(caster, spell, visual, destination);
                         if (deferred is not null) ArriveDeferredImpact(deferred);
-                        foreach (ulong hit in hits) OnSpellMissileArrived(hit, spell, visual, false, 0);
+                        if (!floorSketch)
+                            foreach (ulong hit in hits) OnSpellMissileArrived(hit, spell, visual, false, 0);
                         foreach ((ulong guid, byte reason) in misses) OnSpellMissileArrived(guid, spell, visual, true, reason);
                     },
                     ammoTexture,
                     launched: () => groundVoice = PlaySpellSound(caster,
                         hasStages ? visualStages.MissileSound : 0, forceLoop: true, trackHold: false),
-                    ended: () => _spellSounds?.Stop(groundVoice), destination: destination);
+                    ended: () => _spellSounds?.Stop(groundVoice), destination: destination, scale: missileScale);
             }
         }
         if (groundMissile) return;   // the units were handed to the one ground missile above
@@ -245,7 +260,7 @@ public sealed partial class GameLoop
                 launched: () => missileVoice = PlaySpellSound(packet.Caster,
                     hasStages ? visualStages.MissileSound : 0, forceLoop: true,
                     trackHold: false),
-                ended: () => _spellSounds?.Stop(missileVoice));
+                ended: () => _spellSounds?.Stop(missileVoice), scale: missileScale);
         }
     }
 

@@ -1621,6 +1621,7 @@ public sealed partial class GameLoop : IDisposable
         UpdateCreatorProbe();
         UpdateSpellPipeProbe();
         UpdateSpellShowcase();
+        UpdateStudioProbe(ref dt);
         UpdateLessons();
         UpdateWorldBuilderScript();
         UpdateModelTagStation();
@@ -2343,7 +2344,9 @@ public sealed partial class GameLoop : IDisposable
 
         _walking = input.Walking;
         phaseStarted = Stopwatch.GetTimestamp();
-        _character?.Update(dt, BuildUnitState());
+        _character?.Update(dt, BuildUnitState(),
+            _creatorWorldRequested && _creatorLoopOn && _creatorSpell?.Studio?.Swing == true
+                ? _studioSwingDuration / (_studioOpen && _studioSlow ? .32f : 1f) : 0);
         SampleMovementTrace(dt, input, turn);
         SampleCombatTrace(dt);
         AdvanceMovementSuiteAfterSample();
@@ -2682,10 +2685,11 @@ public sealed partial class GameLoop : IDisposable
         // The creator's sandbox has no server auras: its body preview stands in (BodyProcs.cs).
         AuraVisualState? aura = !includeAuraVisual ? null
             : CreatorBodyAura ?? (_entities.TryGet(ControlledGuid, out WorldEntity visualUnit) ? visualUnit.AuraVisual : null);
+        bool dashing = StudioDashPose(out var dashPosition, out bool inFlight);
         return new()
         {
         Guid = ControlledGuid,
-        Position = _controller?.Position ?? Vector3.Zero,
+        Position = dashing ? dashPosition : _controller?.Position ?? Vector3.Zero,
         Yaw = _controller?.Yaw ?? 0f,
         Grounded = _controller?.Grounded ?? true,
         VerticalVelocity = _controller?.Velocity.Z ?? 0f,
@@ -2709,9 +2713,9 @@ public sealed partial class GameLoop : IDisposable
         BodyAlpha = aura?.Alpha ?? 1f,
         BodyTint = aura?.Tint ?? Vector3.One,
 
-        Forward = _moveForward,
+        Forward = inFlight ? 1 : _moveForward,
         Strafe = _moveStrafe,
-        Speed = _controller?.PlanarSpeed ?? 0f,
+        Speed = inFlight ? 7 : _controller?.PlanarSpeed ?? 0f,
         Steering = _steering,
         HasIntent = _controller is not null,
         // Gated on ServerRideMayOwnController for the same reason the ride itself is: in SUI

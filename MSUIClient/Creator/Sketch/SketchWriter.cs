@@ -67,6 +67,10 @@ public static partial class SketchWriter
     private const int HdrGlobalFlags = 0x010;
     private const int HdrGlobalSequences = 0x014;
     private const int HdrSequences = 0x01C;
+    private const int HdrSequenceLookup = 0x024;
+    private const int HdrPlayableAnimations = 0x02C;
+    private const int PlayableAnimationCount = 203; // AnimationData IDs 0..202 in the 5875 spell models
+    private const uint BoneFlagTransformed = 0x200;
     private const int HdrBones = 0x034;
     private const int HdrKeyBoneLookup = 0x03C;
     private const int HdrVertices = 0x044;
@@ -152,6 +156,7 @@ public static partial class SketchWriter
 
         var textures = new List<SketchTextureFile>(doc.Pieces.Count);
         var piecePaths = new List<string>(doc.Pieces.Count);
+        var surfaces = new Dictionary<SketchSurface, string>();
         foreach (SketchPiece piece in doc.Pieces)
         {
             // An IMAGE piece wears an archive BLP as it is: nothing to rasterize, nothing to ship.
@@ -160,11 +165,20 @@ public static partial class SketchWriter
                 piecePaths.Add(image);
                 continue;
             }
+            var surface = piece.Look.Surface;
+            if (surface != SketchSurface.Plain && surfaces.TryGetValue(surface, out var shared))
+            {
+                piecePaths.Add(shared);
+                continue;
+            }
             byte[]? bytes = cache is null
                 ? SketchTextures.BuildBlp(piece, blp)
                 : cache.Get(piece, blp);
             if (bytes == null) return null;      // a piece with no texture is not a piece
-            string path = SketchDoc.TexturePath(spellId, spellName, doc.Stage, piece.Name);
+            string path = surface == SketchSurface.Plain
+                ? SketchDoc.TexturePath(spellId, spellName, doc.Stage, piece.Name)
+                : $@"Spells\Custom\Surfaces\studio_{surface}.blp";
+            if (surface != SketchSurface.Plain) surfaces[surface] = path;
             textures.Add(new SketchTextureFile(path, bytes));
             piecePaths.Add(path);
         }
@@ -264,7 +278,11 @@ public static partial class SketchWriter
         ExpectStride(b, 0, 1, PayloadStart, "header");
 
         // ── name ────────────────────────────────────────────────────────────
-        byte[] name = Encoding.ASCII.GetBytes($"sketch_{SketchDoc.Sanitize(doc.Stage)}\0");
+        var route = (doc.IsMissile || World.Units.SpellMissileLaw.IsProjection(doc.FlightPath)) && doc.FlightPath != 0
+            ? "_" + doc.FlightPath : "";
+        var modelName = doc.RifleTiming && doc.Stage == "cast" && doc.FlightPath == World.Units.SpellFlightPath.ForgeAbove
+            ? World.Units.SpellMissileLaw.RifleCast : $"sketch_{SketchDoc.Sanitize(doc.Stage)}{route}";
+        byte[] name = Encoding.ASCII.GetBytes(modelName + "\0");
         int nameOffset = b.Append(name);
         b.PatchArray(HdrName, name.Length, nameOffset);
 
@@ -272,13 +290,20 @@ public static partial class SketchWriter
         // Flags bit 0 SET means "play once and clamp" (M2Sequence.IsLooping is
         // (Flags & 1) == 0). SpellAttachment.SelfTerminatingSpan reads End - Start
         // off THIS record, so the Sketch's Length is also the effect's life.
-        (Vector3 min, Vector3 max) bounds = ComputeBounds(doc);
+        // Stock clients attach the cast to the feet. Give a projection a usable
+        // resting position even without our target-aware SpellEffectSource.
+        Vector3 rest = doc.Stage == "cast" && World.Units.SpellMissileLaw.IsProjection(doc.FlightPath)
+            ? World.Units.SpellMissileLaw.ProjectionOffset(doc.FlightPath) : Vector3.Zero;
+        Quaternion aim = rest == Vector3.Zero ? Quaternion.Identity : World.Units.SpellMissileLaw.StockAim(doc.FlightPath);
+        (Vector3 min, Vector3 max) bounds = ComputeBounds(doc, aim);
+        bounds.min += rest;
+        bounds.max += rest;
         int sequenceOffset = b.Mark();
         b.U16(0); b.U16(0);                                    // id, variationId
         b.U32(0); b.U32(lengthMs);                             // start, end (absolute ms)
         b.F32(0f);                                             // movespeed
         b.U32(loopForEditing ? 0u : 1u);                       // bit 0 SET = play once and stop
-        b.U16(0); b.U16(0);                                    // frequency, padding
+        b.U16(32767); b.U16(0);                                // the sole variation has full weight
         b.U32(0); b.U32(0);                                    // min/max repetitions
         b.U32(0);                                              // blendTime
         b.Vec3(bounds.min); b.Vec3(bounds.max);
@@ -286,6 +311,16 @@ public static partial class SketchWriter
         b.I16(-1); b.U16(0);                                   // next variation, alias
         ExpectStride(b, sequenceOffset, 1, SequenceStride, "sequence");
         b.PatchArray(HdrSequences, 1, sequenceOffset);
+
+        // Build 5875 looks up the requested animation even on one-clip effects.
+        // Every playable {animation, flags} pair maps to Stand, whose lookup
+        // points to sequence 0. Empty tables crash the game on cast (#132).
+        int sequenceLookupOffset = b.Mark();
+        b.U16(0);
+        b.PatchArray(HdrSequenceLookup, 1, sequenceLookupOffset);
+        int playableOffset = b.Mark();
+        b.Zero(PlayableAnimationCount * 4);
+        b.PatchArray(HdrPlayableAnimations, PlayableAnimationCount, playableOffset);
 
         // ── bones ───────────────────────────────────────────────────────────
         // Every bone's three tracks are written FIRST so the 108-byte records can
@@ -308,7 +343,9 @@ public static partial class SketchWriter
 
         boneRecords[0] = new BoneRecord(
             Flags: 0, Parent: -1, Pivot: Vector3.Zero,
-            Translation: TrackRef.Absent, Rotation: TrackRef.Absent, Scale: TrackRef.Absent);
+            Translation: rest == Vector3.Zero ? TrackRef.Absent : WriteVectorTrack(b, [0], [rest]),
+            Rotation: aim == Quaternion.Identity ? TrackRef.Absent : WriteQuaternionTrack(b, [0], [aim]),
+            Scale: TrackRef.Absent);
 
         for (int i = 0; i < doc.Pieces.Count; i++)
         {
@@ -336,7 +373,8 @@ public static partial class SketchWriter
         foreach (BoneRecord bone in boneRecords)
         {
             b.I32(-1);                                         // keyBoneId: none
-            b.U32(bone.Flags);
+            bool transformed = bone.Translation.KeysCount + bone.Rotation.KeysCount + bone.Scale.KeysCount > 0;
+            b.U32(bone.Flags | (transformed ? BoneFlagTransformed : 0u));
             b.I16(bone.Parent);
             b.U16(0);                                          // submeshId
             b.Track(bone.Translation);
@@ -391,6 +429,10 @@ public static partial class SketchWriter
             vertexBase += quads[q].Vertices.Length;
         }
 
+        // Skin indices are local to the submesh's bone palette. Every vertex
+        // uses its submesh's sole bone, so all four byte indices are zero.
+        int propertiesOffset = b.Mark();
+        b.Zero(vertexCount * 4);
         int submeshOffset = b.Mark();
         for (int q = 0; q < quads.Count; q++)
         {
@@ -443,7 +485,7 @@ public static partial class SketchWriter
         int viewOffset = b.Mark();
         b.U32((uint)vertexCount); b.U32((uint)lookupOffset);
         b.U32((uint)indexCount); b.U32((uint)triangleOffset);
-        b.U32(0); b.U32(0);                                    // vertex properties: none
+        b.U32((uint)vertexCount); b.U32((uint)propertiesOffset);
         b.U32((uint)quads.Count); b.U32((uint)submeshOffset);
         b.U32((uint)quads.Count); b.U32((uint)batchOffset);
         b.U32(1);                                              // bones per vertex / lod
@@ -754,7 +796,7 @@ public static partial class SketchWriter
     }
 
     /// <summary>Where a piece ends up, so culling never clips a flying slash (§4.6).</summary>
-    private static (Vector3 Min, Vector3 Max) ComputeBounds(SketchDoc doc)
+    private static (Vector3 Min, Vector3 Max) ComputeBounds(SketchDoc doc, Quaternion aim)
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
@@ -770,8 +812,9 @@ public static partial class SketchWriter
 
             foreach (Vector3 point in MotionExtremes(piece))
             {
-                min = Vector3.Min(min, point - new Vector3(reach));
-                max = Vector3.Max(max, point + new Vector3(reach));
+                var centre = Vector3.Transform(point, aim);
+                min = Vector3.Min(min, centre - new Vector3(reach));
+                max = Vector3.Max(max, centre + new Vector3(reach));
             }
         }
 
@@ -1043,6 +1086,14 @@ public static partial class SketchWriter
         var times = new List<uint>();
         var keys = new List<short>();
         uint startMs = StartMs(piece, lengthMs);
+
+        if (!missile && piece.Motion.EndAtDuration)
+        {
+            lengthMs = Math.Min(lengthMs, startMs + (uint)Math.Max(2, MathF.Round(1000 * piece.Motion.Duration)));
+            float span = (lengthMs - startMs) / 1000f;
+            fadeIn = Math.Min(fadeIn, span * .5f);
+            fadeOut = Math.Clamp(fadeOut, .002f, Math.Max(.002f, span - fadeIn));
+        }
 
         // FLASH: hard strikes every FlashEvery from the start, each FlashOn long, nothing
         // between; the fade-out scales the strikes that fall inside it down to nothing. A

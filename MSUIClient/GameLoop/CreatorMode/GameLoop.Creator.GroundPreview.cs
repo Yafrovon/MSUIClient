@@ -39,8 +39,10 @@ public sealed partial class GameLoop
     {
         if (_creatorGroundPoint is { } picked) return picked;
         if (_controller is null) return default;
+        if (_creatorSpell?.Studio?.Ground == true && _entities.TryGet(CreatorMissileTargetGuid(), out var dummy))
+            return dummy.Position;
         var forward = new Vector3(MathF.Cos(_controller.Yaw), MathF.Sin(_controller.Yaw), 0f);
-        Vector3 spot = _controller.Position + forward * 15f;
+        Vector3 spot = _controller.Position + forward * (_creatorSpell?.Studio?.Ground == true ? 7f : 15f);
         if (_terrain?.SampleHeight(spot.X, spot.Y) is float ground) spot.Z = ground;
         return spot;
     }
@@ -55,20 +57,21 @@ public sealed partial class GameLoop
         {
             _creatorGroundPoint = spot;
             _creatorLoopNextAt = 0;
+            if (_studioOpen && _creatorSpell is { Studio.Ground: true } doc) PlayStudio(doc);
             _rulesStatus = $"The spot is {Vector3.Distance(spot, _controller?.Position ?? spot):0.#} yd away.";
         }
         return true;
     }
 
     /// <summary>Range ring around the caster, the spot and its blast radius.</summary>
-    private void AddCreatorRulesRings(List<GizmoLine> lines, CreatorSpellDoc doc)
+    private void AddCreatorRulesRings(List<GizmoLine> lines, CreatorSpellDoc doc, Vector3? cursor = null)
     {
         if (_controller is null || doc.Rules is not { } rules || SpellRuleTablesLoaded is not { } tables) return;
         if (tables.Ranges.TryGetValue((uint)rules.GetInt("rangeIndex"), out var range) && range.Max > 0.5f)
             Ring(lines, _controller.Position + new Vector3(0f, 0f, 0.08f), range.Max, CreatorRangeRingColour, 64);
         if (!CreatorGroundTargeted(doc)) return;
 
-        Vector3 spot = CreatorGroundPreviewPoint() + new Vector3(0f, 0f, 0.08f);
+        Vector3 spot = (cursor ?? CreatorGroundPreviewPoint()) + new Vector3(0f, 0f, 0.08f);
         const float cross = 0.6f;
         lines.Add(new GizmoLine(spot - Vector3.UnitX * cross, spot + Vector3.UnitX * cross, CreatorSpotColour));
         lines.Add(new GizmoLine(spot - Vector3.UnitY * cross, spot + Vector3.UnitY * cross, CreatorSpotColour));

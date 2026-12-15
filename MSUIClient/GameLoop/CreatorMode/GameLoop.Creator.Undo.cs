@@ -73,6 +73,11 @@ public sealed partial class GameLoop
         DesignSnapshot current = CaptureDesignSnapshot(doc);
         if (_designCommitted is null) { _designCommitted = current; return; }
         if (current.Json == _designCommitted.Json) return;
+        if (!_studioOpen && doc.Studio != null && JsonNode.Parse(current.Json)?["studio"] == null)
+        {
+            doc.Studio = null;
+            doc.StudioBaseline = null;
+        }
         Push(_designUndo, _designCommitted);
         _designRedo.Clear();
         _designCommitted = current;
@@ -106,6 +111,7 @@ public sealed partial class GameLoop
         {
             _designCommitted = CaptureDesignSnapshot(reopened);
             _designCommittedDoc = reopened;
+            if (_studioOpen && reopened.Studio != null) PlayStudio(reopened);
         }
         _creatorExportStatus = $"{verb}: {what}." + (verdict.Contains("missing", StringComparison.OrdinalIgnoreCase) || !verdict.StartsWith("Reopened", StringComparison.Ordinal)
             ? $" ({verdict})" : "");

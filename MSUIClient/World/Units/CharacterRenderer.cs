@@ -2718,7 +2718,7 @@ public sealed partial class CharacterRenderer : IDisposable
         }
     }
 
-    public void Update(float dt, in UnitState state)
+    public void Update(float dt, in UnitState state, float previewSwingSeconds = 0)
     {
         if (_m2 is null || dt <= 0f) return;
 
@@ -2866,9 +2866,13 @@ public sealed partial class CharacterRenderer : IDisposable
         // advances on its OWN clock here and ends on its own duration. The whole-body expiry
         // above only fires while the action IS _clip.
         bool masked = _combatAction is not null && _combatActionMasked;
+        // Creator's conjuration uses the attack clip's forward stroke. Only stretch
+        // that action with the preview, leaving locomotion and other clips alone.
+        float swingRate = previewSwingSeconds > 0 && _combatAction is { AnimationId: 17 or 18 } swing
+            ? Math.Clamp(.68f * swing.DurationSeconds / previewSwingSeconds, .05f, 5f) : 1f;
         if (masked)
         {
-            _actionOverlayTime += dt;   // ChooseClip hands the base clip back at rate 1
+            _actionOverlayTime += dt * swingRate;
             if (!_combatAction!.Looping && _actionOverlayTime >= _combatAction.DurationSeconds)
             {
                 _combatAction = null;   // one-shot done: upper body falls back to the base pose
@@ -2878,6 +2882,7 @@ public sealed partial class CharacterRenderer : IDisposable
         _torsoOverlayForRender = masked ? _combatAction : null;
 
         var next = ChooseClip(state, out float rate);
+        if (!masked && ReferenceEquals(next, _combatAction)) rate *= swingRate;
 
         // ORDER MATTERS. SwitchClip snapshots _clipRate as the rate the OUTGOING
         // clip should keep striding at while it fades. Assigning the new rate

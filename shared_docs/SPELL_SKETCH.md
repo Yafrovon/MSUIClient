@@ -717,3 +717,113 @@ Turning a from-scratch spell into real DBC rows is the Completer's job, and its 
 template row to clone" gap (§5) is still open — that is the remaining blocker on S7 for
 spells that were never derived from anything.
 
+## 13. Studio materials and timing (2026-12-14)
+
+`StudioSketch` assembles the editable orb and landing pieces. `SketchLook.Surface`
+selects a procedural greyscale mask in `StudioSurfaces`. A generated BLP is shared
+by pieces using the same mask. Existing archive images take precedence. Plain retains
+the original shape rasterizer. The colours, UV motion and blending remain M2 tracks.
+
+For an impact, opt into `EndAtDuration` to fade a piece at its own end. This allows a
+short flash, an expanding wave and longer ground cracks in one model. Missile animation
+continues to loop for the flight. The default stays off for existing sketches.
+
+The cast Sketch stores `flightPath` in the design. Curved flights append the route to
+the internal M2 name. `SpellMissileLaw.CurvedFrame` offsets the shared mesh, particle
+and ribbon frame and points it along the bend. The homing calculation and arrival
+time are unchanged. Stock models and older clients fly straight.
+
+### 13.1 Conjured objects
+
+Stormcarver uses a shared swing pose. Author the head at the model origin and put
+the grip at raw Z = minus `SpellMissileLaw.SwingGrip`. The parsed grip lies along
+negative Y. `SwingFrame` solves from the caster's animated right hand (attachment
+0x16) to the destination each frame. Growth and rotation happen about the hand.
+Width scales only the two transverse axes, so changing it cannot move the grip.
+The impact callback runs once, then the object holds contact and fades over 210 ms.
+The two modes are Overhead and Sweep. These are MSUI model-name extensions.
+
+The Sketch Block solid has chamfered edges and maps a full image to each face.
+Runestone and ThunderSigil are editable surface choices. See `StudioSketch.Hammer`
+for an example with the two surfaces, animated trim, arcs and trails.
+
+### 13.2 Side casts and blades
+
+Starforge and Moonstring place a stationary Sketch in cast slot 2 and use a
+separate borrowed missile. The cast model's internal name carries ForgeLeft,
+ForgeRight, BowLeft or BowRight. These are MSUI extensions. The source pairs
+cast and missile by caster, spell and cast time. Local X follows the shot and
+the endpoint is shared by the Sketch and the projectile launch. The silhouette
+fades in at full scale. The light pulse and released bowstring share the shot's
+clock. Short flights compress the wind-up to keep the original arrival time.
+
+Dawnbreaker shares Stormcarver's swing. The Blade solid has a diamond section,
+a defined ridge and a tapered point. Its local Z axis runs from base to tip.
+
+### 13.3 Class signatures
+
+ForgeAbove and BowAbove position the hunter shapes above the back by default.
+The original four side names still resolve for saved sessions. Orrery, Watcher,
+Antlers and Wings use the same projection timing. Their local YZ plane spans
+the shoulders. The projection tracks both actors through the wind-up, locks at
+release and fades as the borrowed bolt travels. Worldsplitter uses the shared
+swing pose. Knives scales the transverse axes of a single spinning missile by
+flight progress, so the five blades converge at any travel speed and hit once.
+Feather, Leaf, Cleaver and Iris are reusable Sketch surfaces. See
+`StudioSketch.Signatures.cs` for the recipes.
+
+### 13.4 Original 1.12.1 client compatibility
+
+The stock cast path needs data that the preview reader skips. For the single
+Stand clip, write the animation ID lookup at 0x24, playable fallbacks at 0x2C
+and weight 32767. Each submesh uses one bone, so the view stores four zero
+local bone indices per vertex. Bones with tracks carry the transformed flag.
+The spell-emitter lab checks the raw tables independently of M2Reader.
+
+For palettized BLP2 art with eight-bit alpha, bytes 8–10 are 1, 8, 8. Using
+zero for byte 10 made all five Starforge surfaces appear striped in build
+5875, even in a standalone UI texture. Changing only that byte in each
+texture restored the distinct images.
+
+Projected casts bake a constant root translation from ProjectionOffset into
+the model. This places the shape relative to a stock base attachment. MSUI
+subtracts that key when applying its live aim pose. A legacy projection with
+no root track still uses its original pose. Stock missiles use the normal
+caster attachment. Build 5875 can simulate a different launch point by
+animating the missile's visual relative to that attachment.
+
+### 13.5 Starforge and Moonstring in build 5875
+
+The cast kit's animation 49 (AttackRifle) works even with the two Fireball
+hand effects and the SpellVisual missile disabled. For the overhead starter,
+keep the native missile and omit the two hand effects. New casts use a
+one-second release flash and a 1.73-second silhouette. The rifleTiming field
+survives Sketch copy and JSON. MSUI uses the internal cast name to map its
+shorter wind-up onto this flash. Existing projects retain their original beat.
+
+In MSUI all six Hunter placements track the live target during wind-up.
+At release the visual travels from the aimed tip straight to the target's
+position at that instant. A moving target can leave the line. The server
+still controls the hit and the impact follows the actual target.
+
+The vanilla cast kit has no live target transform. SketchWriter rotates
+the exported model toward (14, 0, 0.85) in caster-local Z-up coordinates.
+HunterMissile.Bake uses the same angle and tip for the dedicated missile
+clone. The offset from the observed human release point (0.58, 0, 0.85)
+to the tip falls linearly to zero over 13.42 yards of travel at the spell's
+speed (1,678 ms at speed 8). This replaces the earlier 720 ms correction.
+The reference assumes level ground, a stationary target and forward facing.
+Short shots can arrive high, longer shots can level out and the native
+missile still follows moving targets. Release time varies with the pose.
+
+Only the expected Fireball_Missile_Low and ArcaneShot_Missile rigs qualify.
+Arcane Shot's separate InFlight animation (144) dipped early in build 5875.
+Expose just Stand in the clone's sequence and lookup counts and keep its
+second record intact. Five independent roots ride the otherwise idle root
+for the duration of the flight. Before MSUI builds the animator,
+SpellMissileLaw.UseLiveOrigin clears the static angle and offset and
+restores the original loops and parents so live aiming applies once.
+
+Existing published bytes need a new export or a local model and texture
+override. See the Starforge comparison in SPELL_CREATOR_PLAN.
+

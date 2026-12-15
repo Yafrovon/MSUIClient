@@ -85,7 +85,7 @@ public sealed partial class GameLoop
             ApplyCreatorPauseLock();
             return;
         }
-        float step = MathF.Max(0f, dt) * Math.Clamp(_creatorClockSpeed, 0.05f, 1f);
+        float step = MathF.Max(0f, dt) * (_studioOpen ? (_studioSlow ? .32f : 1f) : Math.Clamp(_creatorClockSpeed, 0.05f, 1f));
         _creatorClockNow += step;
         _creatorClockDelta = step;
     }

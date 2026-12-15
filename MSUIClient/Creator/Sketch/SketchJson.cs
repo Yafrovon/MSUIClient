@@ -27,8 +27,10 @@ public static class SketchJson
         {
             ["version"] = FormatVersion,
             ["stage"] = doc.Stage,
+            ["flightPath"] = doc.FlightPath.ToString(),
             ["pieces"] = JsonSerializer.SerializeToNode(doc.Pieces, CreatorJson.Options),
         };
+        if (doc.RifleTiming) node["rifleTiming"] = true;
         return node;
     }
 
@@ -41,6 +43,9 @@ public static class SketchJson
         if (version is < 1 or > FormatVersion) return null;
         if (obj["pieces"] is not JsonArray pieces) return null;
         var doc = new SketchDoc { Stage = obj["stage"]?.GetValue<string>() ?? "cast" };
+        if (Enum.TryParse<World.Units.SpellFlightPath>(obj["flightPath"]?.ToString(), out var path) && Enum.IsDefined(path))
+            doc.FlightPath = path;
+        doc.RifleTiming = obj["rifleTiming"]?.GetValue<bool>() ?? false;
         foreach (JsonNode? pieceNode in pieces)
         {
             if (pieceNode is null) continue;

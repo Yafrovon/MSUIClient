@@ -73,14 +73,14 @@ public sealed partial class GameLoop
 
     private static readonly string[] SketchShapeNames =
         { "Crescent", "Ring", "Disc", "Arrow", "Line", "Star", "Rect",
-          "Sphere", "Cylinder", "Cone", "Torus", "Beam" };
+          "Sphere", "Cylinder", "Cone", "Torus", "Beam", "Block", "Blade" };
     private static readonly SketchShapeKind[] SketchShapeKinds =
     {
         SketchShapeKind.Crescent, SketchShapeKind.Ring, SketchShapeKind.Disc,
         SketchShapeKind.Arrow, SketchShapeKind.Line, SketchShapeKind.Star, SketchShapeKind.Rect,
         // Solids (SPELL_CREATOR_PLAN.md P3.5): real meshes an image wraps round.
         SketchShapeKind.Sphere, SketchShapeKind.Cylinder, SketchShapeKind.Cone,
-        SketchShapeKind.Torus, SketchShapeKind.Beam,
+        SketchShapeKind.Torus, SketchShapeKind.Beam, SketchShapeKind.BevelBlock, SketchShapeKind.FacetedBlade,
     };
 
     // The LOOK card's archive image picker (P3.6): every effect image in the game, searchable,
@@ -818,8 +818,18 @@ public sealed partial class GameLoop
         }
 
         bool solid = SketchShapes.IsSolid(piece.Shape.Kind);
+        if (piece.Look.Image == null)
+        {
+            int surface = (int)piece.Look.Surface;
+            ImGui.SetNextItemWidth(150f * cs);
+            if (ImGui.Combo("Surface", ref surface, StudioSurfaceNames, StudioSurfaceNames.Length))
+            {
+                piece.Look.Surface = (Creator.Sketch.SketchSurface)surface;
+                SketchChanged();
+            }
+        }
         float glow = piece.Look.Glow;
-        ImGui.BeginDisabled(solid || piece.Look.Image is not null);
+        ImGui.BeginDisabled(solid || piece.Look.Image is not null || piece.Look.Surface != Creator.Sketch.SketchSurface.Plain);
         ImGui.SetNextItemWidth(110f * cs);
         if (LessonMarked("look.glow", ImGui.SliderFloat("Glow", ref glow, 0f, 1f, "%.2f")))
         {
@@ -1132,12 +1142,14 @@ public sealed partial class GameLoop
             SketchShapeKind.Cylinder or SketchShapeKind.Cone => "Width = the diameter, height = the length along its own axis.",
             SketchShapeKind.Torus => "Width = the ring's diameter. Tube (below) is how fat the ring is.",
             SketchShapeKind.Beam => "Width = the length along the piece's forward axis, height = how thick the bolt is.",
+            SketchShapeKind.BevelBlock => "Width runs forward. Height sets the square cross section of the bevelled block.",
+            SketchShapeKind.FacetedBlade => "Width sets the span across the facets. Height runs from base to tip.",
             _ => "How big the drawn shape is, in yards. A human is about two yards tall.",
         });
 
         if (SketchShapes.IsSolid(piece.Shape.Kind))
         {
-            if (piece.Shape.Kind != SketchShapeKind.Beam)
+            if (piece.Shape.Kind is not (SketchShapeKind.Beam or SketchShapeKind.BevelBlock or SketchShapeKind.FacetedBlade))
             {
                 int segments = piece.Shape.Segments;
                 ImGui.SetNextItemWidth(110f * cs);
@@ -1371,6 +1383,8 @@ public sealed partial class GameLoop
         }
         CreatorHelp("Seconds to fade up at the start and down at the end. A piece that pops out of " +
                     "existence reads as a bug, so a short fade out is the default.");
+        if (piece.Motion.Mode != SketchTravelMode.ToTarget &&
+            ImGui.Checkbox("End this piece at its own duration", ref piece.Motion.EndAtDuration)) SketchChanged();
 
         if (piece.Motion.Path.Count > 1)
         {

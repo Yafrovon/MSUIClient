@@ -709,3 +709,88 @@ impact and field appear on arrival; bots in the radius take nature damage per ti
   rules card was reachable only from the docked layout's inspector), the Sketch window drawn in this
   layout, full height, foldable anatomy, a 7-row piece list box and cards never under 420 px; Body
   (aura) dials one per line and `CreatorFlow` wrapping for the weapon-trail row. Lab 40,202.
+- 2026-12-14 — **Spell Studio** in the Creator spell picker. Eight starters use real spell rows.
+  `SpellStudioLaw` maps choices to workshop rules, and `GameLoop.Creator.Studio` builds the normal
+  composition and Sketch models. Bolt, Strike and Dash can trigger one of three instant spells or
+  two channels on the same enemy. Dash keeps the charge and replaces the slow when a follow-up
+  is chosen. Smash is a visual layer. Ground can leave a six-second periodic area on arrival.
+  See SPELL_CREATOR_IDE §6 for the controls and offline proof. The lab checks legality and art,
+  including Sketch compilation. Live movement, hit timing, channels and deployment of the new
+  templates still need an end-to-end server run.
+  - Extended to 35 starters and six orb trajectories. Ground now has direct and travelling
+    delivery, a cursor ring and three channel choices. Effect 32 with implicit target 1
+    reuses the destination rule from Thunder Mortar above. Check the caster-only hit case
+    and empty ground in live QA. The offline probe exercises the ground click handler.
+  - Starter 36, Stormcarver, adds a hand-anchored conjuration with overhead and side
+    swings. The lab checks contact and grip position at multiple widths against moving
+    sockets. `MSUI_STUDIO_PROBE=hammer` captures both swings in offline Creator.
+    `MSUI_STUDIO_PROBE=swing-reel` records 120 frames at 30 simulation steps per second.
+    See SPELL_SKETCH §13.1 for the model convention and limits.
+  - Studio now has 39 starters. Hunter's Starforge and Moonstring pair a full-size
+    cast Sketch with a separate borrowed shot. Paladin's Dawnbreaker uses a new
+    faceted solid on the swing. See SPELL_SKETCH §13.2. In isolated offline Creator
+    `MSUI_STUDIO_PROBE=visions` records 60 frames each with a dwarf hunter, night
+    elf hunter and human paladin. It changes the probe renderer's appearance only.
+  - 45 starters. The Signatures shelf references one recipe per class. Hunter's
+    Moonstring remains a second choice under By class. New signatures cover the
+    remaining six classes. See SPELL_STUDIO_SPELLBOOK and SPELL_SKETCH §13.3.
+    This is an offline visual pass. No cooldown or balance changes.
+  - Original client test (2026-12-14). In offline Creator, `MSUI_STUDIO_PROBE=export`
+    with `MSUI_STUDIO_STARTER=Starforge` writes one workshop entry to a new
+    `studio-entry.json` in the launch directory. The probe does not publish.
+    Starforge was published once via Completer as **40039** on the test realm.
+    Reuse that ID. The isolated 1.12.1 build 5875 copy in `scratch/starforge-112/WoW`
+    has the rebuilt patch. Verified server lookup and visual 10012's cast, missile
+    and impact assets in the archive. Magetest learned Starforge and retained it
+    after reconnecting (General, page 2, slot 13 overall). **Original export failed twice.**
+    In Northshire Valley, target a Kobold Worker and cast Starforge. Both StudioCheck
+    and a direct spellbook click with StudioCheck disabled triggered error #132 at
+    0x00711C22 (null read) at cast start. Adding skin properties alone reproduced it.
+  - **Build 5875 retest passed on the corrected local export** (2026-12-14).
+    The first working variant added the sequence lookup, playable fallback and
+    full sequence weight together. It hit for 16 Nature damage, but had striped
+    textures and appeared at the feet. See SPELL_SKETCH §13.4 for the writer fix.
+    A fresh export replaced just the two Sketch M2s and nine surface BLPs in
+    the isolated client's local patch-4.MPQ. Four casts against Kobold Workers
+    completed including a direct click on page 2. The stock missile still starts
+    at the hands. Only Starforge was cast in 1.12.1. All ten signature variants
+    ran in MSUI's offline proof.
+    Local evidence under `scratch/starforge-112` includes `take2/Starforge-112.webp`,
+    `evidence/Starforge-fixed-spellbook-hit.jpeg`, the old reports in `WoW/Errors`
+    and the tested overlay in `fixed/patch-4.MPQ`. The realm's original patch-3.MPQ
+    still has the pre-fix export. Keep the overlay in the isolated test client.
+  - **Starforge launch comparison in build 5875** (2026-12-14). Same spell
+    40039, human male Magetest, no server changes. In the isolated copy,
+    clearing cast kit 10020's hand effects and visual 10012's missile
+    flag, model and sound retained AttackRifle and 16 Nature damage.
+    This trial kept the native missile with a baked opening curve
+    (SPELL_SKETCH §13.5). A 340 ms version dropped vertically on early
+    releases. The 720 ms version kept forward travel. Five final hits
+    dealt 15, 17, 17, 17 and 17 Nature damage. Very short shots can
+    reach the impact before the offset finishes. A first-frame particle
+    can still appear on the caster when vanilla releases immediately.
+    The fixed flash beat cannot follow every release on this client.
+    Evidence in `scratch/starforge-112` includes `no-shot/Starforge-112.webp`
+    (control), `smooth1/Starforge-112.webp` (short), `smooth2/Starforge-112.webp`
+    (early) and `smooth5/Starforge-112.webp` (long, clip ends before impact).
+    The final `smooth/studio-entry.json` supplied the cast and missile M2s.
+    Local `test-smooth.MPQ` was installed as patch-5 above patch-4, with the
+    hand slots cleared in the existing kit. Keep both overlays together
+    with this exact patch-3 only. StudioCheck was disabled after testing.
+  - **Aimed Hunter shots** (2026-12-14). Replaced the opening curve with
+    a shared 14-yard reference angle and linear launch correction in vanilla.
+    MSUI aims at release and keeps a straight line after release. See
+    SPELL_SKETCH §13.5 for the range and movement limitations.
+    The offline Studio proof passed all ten presets. The emitter lab covers
+    six placements, four speeds, both M2 readers and donor restoration.
+    In build 5875 Magetest cast 40039 with local visual swaps. Starforge
+    hit for 16 Nature. Moonstring used animation 46, its own projection,
+    surfaces and missile, retaining Starforge's rules and impact. The
+    single-clip version hit for 17, 16, 17 and 16 Nature. The final export
+    from `aim3-Moonstring` produced a byte-identical overlay to the trial.
+    See `scratch/starforge-112/gun1/Starforge-112.webp` and
+    `scratch/starforge-112/bow4/Moonstring-112.webp` (short) or
+    `scratch/starforge-112/bow7/Moonstring-112.webp` (moving target).
+    In the isolated test copy, patch-5 is back to `test-aim-Starforge.MPQ`
+    over the required patch-4. StudioCheck is disabled. The published
+    patch-3 still contains the original crash-prone export.

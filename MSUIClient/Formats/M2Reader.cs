@@ -1960,7 +1960,7 @@ public class M2Reader
     //  +60   float  boundsRadius
     //  +64   int16  next variation index (skipped; all 6,885 mounted links keep animation ID)
     //  +66   uint16 aliasNextId     (skipped)
-    private static void ParseSequences(byte[] data, uint count, uint offset, M2Model model)
+    internal static void ParseSequences(byte[] data, uint count, uint offset, M2Model model)
     {
         if (count == 0 || offset == 0) return;
         if (offset + count * SEQUENCE_STRIDE_VANILLA > data.Length) return;

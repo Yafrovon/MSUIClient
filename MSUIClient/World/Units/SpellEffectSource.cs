@@ -45,6 +45,14 @@ public sealed class SpellEffectSource
         public ushort DestinationAttachment;
         public Vector3 Position;
         public Vector3 Direction = Vector3.UnitX;
+        public Vector3 LaunchLine;
+        public Vector3 LaunchOrigin;
+        public Vector3 SwingDestination;
+        public bool SwingLanded;
+        public Instance? Projection;
+        public Matrix4x4? ProjectionPose;
+        public double ProjectionDelay;
+        public SpellFlightPath Path;
         public Vector3? FixedDestination;
         public float Speed;
         public double ReleaseAt;
@@ -324,6 +332,7 @@ public sealed class SpellEffectSource
                 Ends = life == StageLife.SelfTerminating ? now + span : double.PositiveInfinity,
                 Stage = stage,
                 Scale = effect.Scale,
+                Path = SpellMissileLaw.AuthoredPath(asset.Model.Name),
                 Playback = SpellEffectPlaybackLaw.Resolve(asset.Model, missile: false),
             });
             spawned++;
@@ -331,17 +340,47 @@ public sealed class SpellEffectSource
         return spawned;
     }
 
-    /// <summary>Legacy fixed-endpoint entry used by diagnostics.</summary>
+    private Instance? FindProjection(ulong caster, uint spell, double now)
+    {
+        for (int i = _instances.Count - 1; i >= 0; --i)
+        {
+            var fx = _instances[i];
+            if (fx.Unit == caster && fx.Spell == spell && !fx.Missile && SpellMissileLaw.IsProjection(fx.Path) &&
+                Math.Abs(fx.Started - now) < .05) return fx;
+        }
+        return null;
+    }
+
+    private static Vector3 PlaceProjection(Instance projection, Vector3 feet, Vector3 target)
+    {
+        var pose = SpellMissileLaw.ProjectionFrame(projection.Path, feet, target, projection.Scale);
+        // Replace the stock client's fixed root offset with the live aim pose.
+        // Older Sketches have no root translation. Use the actual parsed key
+        // so a previously published model keeps working if the offsets change.
+        var bones = projection.Asset!.Model.Bones;
+        var rest = bones.Count > 0 && bones[0].Translation.Keys is [var key] ? key : Vector3.Zero;
+        projection.ProjectionPose = Matrix4x4.CreateTranslation(-rest * projection.Scale) * pose;
+        return Vector3.Transform(Vector3.UnitX * (SpellMissileLaw.ProjectionTip(projection.Path) * projection.Scale), pose);
+    }
+
+    /// <summary>Fixed-endpoint entry used by Creator and diagnostics.</summary>
     public void SpawnMissile(ulong caster, uint spell, string path, Vector3 from, Vector3 to,
         double now, double duration, float scale = 1f)
     {
         Asset? asset = Load(path);
+        var projection = FindProjection(caster, spell, now);
+        if (projection != null)
+        {
+            projection.ProjectionDelay = SpellMissileLaw.ProjectionDelay(duration);
+            PlaceProjection(projection, from - Vector3.UnitZ * 1.5f, to);
+        }
         _instances.Add(new Instance
         {
             Id = ++_nextId, Asset = asset, Unit = caster, Spell = spell,
             Life = StageLife.SelfTerminating, Started = now, Ends = now + Math.Max(.05, duration),
-            Missile = true, Launched = true, Position = from, Direction = to - from,
-            FixedDestination = to, Target = 0, ReleaseAt = now,
+            Missile = true, Launched = projection == null, Projection = projection, Position = from, Direction = to - from,
+            LaunchOrigin = from, SwingDestination = to, LaunchLine = to - from, Path = SpellMissileLaw.AuthoredPath(asset?.Model.Name),
+            FixedDestination = to, Target = 0, ReleaseAt = now + (projection?.ProjectionDelay ?? 0),
             LaunchedAt = now,
             Remaining = Math.Max(.05, duration), TravelSeconds = Math.Max(.05, duration),
             LastMotionAt = now,
@@ -360,12 +399,22 @@ public sealed class SpellEffectSource
         ushort destinationAttachment, float speed, double now, bool missed, byte missReason,
         ushort? castAnimation, Func<ulong, SpellUnitPose> unitPose,
         Action<ulong, uint, bool, byte> arrived, string? customTexture = null,
-        Action? launched = null, Action? ended = null, Vector3? destination = null)
+        Action? launched = null, Action? ended = null, Vector3? destination = null, float scale = 1f)
     {
         SpellUnitPose source = unitPose(caster);
         Vector3 from = source.Position;
-        SpellMissileLaw.Release release = SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
         Asset? asset = string.IsNullOrWhiteSpace(path) ? null : Load(path);
+        var route = SpellMissileLaw.AuthoredPath(asset?.Model.Name);
+        var projection = FindProjection(caster, spell, now);
+        if (projection != null)
+        {
+            var to = destination ?? unitPose(target).Position + Vector3.UnitZ * 1.3f;
+            PlaceProjection(projection, source.Position, to);
+            projection.ProjectionDelay = SpellMissileLaw.ProjectionDelay(Vector3.Distance(source.Position, to) / Math.Max(.1f, speed));
+        }
+        // The wind-up belongs to the swing. Waiting for a cast release marker
+        // would hide the conjuration until the hand had already swung.
+        var release = SpellMissileLaw.IsSwing(route) ? default : SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
         _instances.Add(new Instance
         {
             Id = ++_nextId,
@@ -376,13 +425,15 @@ public sealed class SpellEffectSource
             Started = now,
             Ends = double.PositiveInfinity,
             Missile = true,
+            Path = route,
+            Projection = projection,
             Target = target,
             FixedDestination = destination,
             DestinationAttachment = destinationAttachment,
             Position = from,
             Speed = speed,
-            ReleaseAt = now + release.DelaySeconds,
-            ReleaseStrictlyAfter = release.StrictlyAfterDelay,
+            ReleaseAt = now + (projection?.ProjectionDelay ?? release.DelaySeconds),
+            ReleaseStrictlyAfter = projection == null && release.StrictlyAfterDelay,
             LastMotionAt = now,
             Missed = missed,
             MissReason = missReason,
@@ -393,6 +444,7 @@ public sealed class SpellEffectSource
             LaunchEvent = launched,
             EndEvent = ended,
             CustomTexture = customTexture,
+            Scale = scale,
             Stage = "MISSILE",
             Playback = asset is null ? default : SpellEffectPlaybackLaw.Resolve(asset.Model, missile: true),
         });
@@ -535,6 +587,10 @@ public sealed class SpellEffectSource
         => _instances.RemoveAll(i => i.Unit == unit && i.Spell == spell &&
             i.Life != StageLife.SelfTerminating && (life is null || i.Life == life));
 
+    public void StopPreviewConjuration(ulong unit) =>
+        _instances.RemoveAll(i => i.Unit == unit && (SpellMissileLaw.IsSwing(i.Path) ||
+            SpellMissileLaw.IsProjection(i.Path) || i.Projection != null));
+
     /// <summary>
     /// Starting any new cast releases the unit's previous precast/channel hold,
     /// even when the new spell has no effect model of its own. Aura-state and
@@ -550,6 +606,11 @@ public sealed class SpellEffectSource
         for (int i = _instances.Count - 1; i >= 0; i--)
         {
             Instance instance = _instances[i];
+            if (instance.SwingLanded)
+            {
+                if (now >= instance.Ends) _instances.RemoveAt(i);
+                continue;
+            }
             if (!instance.Missile)
             {
                 FireAnimationSounds(instance, now, unitPose);
@@ -560,9 +621,17 @@ public sealed class SpellEffectSource
 
             if (!instance.Launched)
             {
-                if (instance.ReleaseStrictlyAfter
-                    ? now <= instance.ReleaseAt
-                    : now < instance.ReleaseAt) continue;
+                if (instance.ReleaseStrictlyAfter ? now <= instance.ReleaseAt : now < instance.ReleaseAt)
+                {
+                    if (instance.Projection is { } charging && unitPose(instance.Unit) is { Found: true } caster)
+                    {
+                        if (instance.FixedDestination is { } fixedPoint)
+                            PlaceProjection(charging, caster.Position, ViewOf(fixedPoint));
+                        else if (unitPose(instance.Target) is { Found: true } aim)
+                            PlaceProjection(charging, caster.Position, ResolveMissileDestination(aim, instance.DestinationAttachment));
+                    }
+                    continue;
+                }
                 SpellUnitPose launchPose = unitPose(instance.Unit);
                 SpellUnitPose targetPose = unitPose(instance.Target);
                 if (!launchPose.Found || instance.Target != 0 && !targetPose.Found)
@@ -574,13 +643,28 @@ public sealed class SpellEffectSource
                 instance.Position = instance.HasReleaseMarker
                     ? ResolveModelPoint(launchPose, instance.ReleaseBone, instance.ReleasePosition)
                     : launchPose.Position;
+                if (SpellMissileLaw.IsSwing(instance.Path))
+                    instance.Position = SwingHand(launchPose);
+                instance.LaunchOrigin = instance.Position;
                 Vector3 launchDestination = instance.Target == 0
                     ? (instance.FixedDestination is { } fixedLaunch ? ViewOf(fixedLaunch) : instance.Position)
                     : ResolveMissileDestination(targetPose, instance.DestinationAttachment);
                 double queuedSeconds = Math.Max(0, now - instance.Started);
-                instance.Remaining = SpellMissileLaw.RemainingAtRelease(
-                    Vector3.Distance(instance.Position, launchDestination), instance.Speed,
-                    queuedSeconds);
+                instance.LaunchLine = launchDestination - instance.Position;
+                if (instance.Path != SpellFlightPath.Straight) instance.Direction = instance.LaunchLine;
+                if (instance.Projection is { } projection)
+                {
+                    instance.Remaining = instance.Speed > 0
+                        ? SpellMissileLaw.RemainingAtRelease(Vector3.Distance(launchPose.Position, launchDestination),
+                            instance.Speed, queuedSeconds)
+                        : instance.Ends - now;
+                    instance.Position = PlaceProjection(projection, launchPose.Position, launchDestination);
+                    instance.Direction = launchDestination - instance.Position;
+                    instance.LaunchOrigin = instance.Position;
+                    instance.LaunchLine = instance.Direction;
+                }
+                else instance.Remaining = SpellMissileLaw.RemainingAtRelease(
+                    Vector3.Distance(instance.Position, launchDestination), instance.Speed, queuedSeconds);
                 instance.TravelSeconds = Math.Max(0, instance.Remaining);
                 if (instance.Remaining <= 0)
                 {
@@ -604,17 +688,30 @@ public sealed class SpellEffectSource
                 instance.EndEvent?.Invoke();
                 continue;
             }
-            Vector3 destination = instance.Target == 0
+            // Aim until release, then fire along the barrel/string. A moving
+            // attachment must not steer the shot once it has left the tip.
+            Vector3 destination = instance.Target != 0 && instance.Projection is { } sight &&
+                SpellMissileLaw.IsHunter(sight.Path)
+                ? instance.LaunchOrigin + instance.LaunchLine
+                : instance.Target == 0
                 ? (instance.FixedDestination is { } fixedDestination ? ViewOf(fixedDestination) : instance.Position)
                 : ResolveMissileDestination(liveTarget, instance.DestinationAttachment);
 
+            if (SpellMissileLaw.IsSwing(instance.Path)) instance.SwingDestination = destination;
             SpellMissileLaw.Motion motion = SpellMissileLaw.Advance(instance.Position,
                 destination, instance.Direction, instance.Remaining, now - instance.LastMotionAt);
             if (motion.Arrived)
             {
-                // The impact handoff happens before a final visual snap, matching the reference
-                // projectile integrator and avoiding a one-frame teleport on moving targets.
-                _instances.RemoveAt(i);
+                // A conjured swing needs visible contact while the impact starts. Keep
+                // solving from the hand to the hit point as it dissipates. Normal
+                // projectiles still disappear without a final snap to the target.
+                if (SpellMissileLaw.IsSwing(instance.Path) && !instance.Missed)
+                {
+                    instance.SwingLanded = true;
+                    instance.Remaining = 0;
+                    instance.Ends = now + .21;
+                }
+                else _instances.RemoveAt(i);
                 instance.EndEvent?.Invoke();
                 instance.Arrived?.Invoke(instance.Target, instance.Spell, instance.Missed,
                     instance.MissReason);
@@ -832,7 +929,9 @@ public sealed class SpellEffectSource
     /// </summary>
     private static double InstanceAge(Instance instance, double now)
     {
-        return Math.Max(0, now - (instance.Missile ? instance.LaunchedAt : instance.Started));
+        var age = Math.Max(0, now - (instance.Missile ? instance.LaunchedAt : instance.Started));
+        return instance.ProjectionDelay > 0
+            ? SpellMissileLaw.ProjectionAge(age, instance.ProjectionDelay, instance.Asset?.Model.Name) : age;
     }
 
     public IEnumerable<SpellMeshDraw> MeshInstances(double now, Func<ulong, SpellUnitPose> unitPose)
@@ -845,7 +944,7 @@ public sealed class SpellEffectSource
             yield return new SpellMeshDraw(instance.Id, asset.Path, asset.Model, transform,
                 (float)InstanceAge(instance, now), instance.Playback.SequenceIndex,
                 !instance.Missile && instance.Attachment == 0x13, instance.CustomTexture,
-                Vector3.One, 1f);
+                Vector3.One, instance.SwingLanded ? Math.Clamp((float)(instance.Ends - now) / .14f, 0, 1) : 1f);
         }
         foreach (ItemGlowInstance glow in _itemGlows.Values)
         {
@@ -898,7 +997,7 @@ public sealed class SpellEffectSource
         out Matrix4x4 transform)
     {
         if (!TryTransformUnscaled(instance, unitPose, out transform)) return false;
-        if (instance.Scale != 1f && instance.Scale > 0f)
+        if (instance.Scale != 1f && instance.Scale > 0f && !SpellMissileLaw.IsSwing(instance.Path))
             transform = Matrix4x4.CreateScale(instance.Scale) * transform;
         return true;
     }
@@ -906,6 +1005,11 @@ public sealed class SpellEffectSource
     private bool TryTransformUnscaled(Instance instance, Func<ulong, SpellUnitPose> unitPose,
         out Matrix4x4 transform)
     {
+        if (instance.ProjectionPose is { } projection)
+        {
+            transform = projection;
+            return true;
+        }
         if (instance.Area)
         {
             // Model space is Y-up ((x, z, -y) from WoW; M2Reader convention) — the world is
@@ -919,7 +1023,18 @@ public sealed class SpellEffectSource
         if (instance.Missile)
         {
             if (!instance.Launched) { transform = default; return false; }
-            transform = SpellMissileLaw.FlightTransform(instance.Position, instance.Direction);
+            if (SpellMissileLaw.IsSwing(instance.Path) && instance.TravelSeconds > 0)
+            {
+                var caster = unitPose(instance.Unit);
+                transform = SpellMissileLaw.SwingFrame(instance.Path,
+                    caster.Found ? SwingHand(caster) : instance.LaunchOrigin, instance.SwingDestination,
+                    (float)(1 - instance.Remaining / instance.TravelSeconds), instance.Scale);
+                return true;
+            }
+            transform = instance.Path == SpellFlightPath.Straight || instance.TravelSeconds <= 0
+                ? SpellMissileLaw.FlightTransform(instance.Position, instance.Direction)
+                : SpellMissileLaw.CurvedFrame(instance.Path, instance.Position, instance.Direction,
+                    instance.LaunchLine, (float)(1 - instance.Remaining / instance.TravelSeconds));
             return true;
         }
 
@@ -930,6 +1045,11 @@ public sealed class SpellEffectSource
         else transform = pose.UnitTransform;
         return true;
     }
+
+    private static Vector3 SwingHand(in SpellUnitPose pose) =>
+        pose.Model != null && SpellAttachment.ResolveExact(pose.Model, 0x16) is { } socket
+            ? SpellAttachment.World(pose.Model, socket, pose.UnitTransform, pose.BoneMatrix).Translation
+            : pose.Position + 1.25f * Vector3.UnitZ;
 
     private static Vector3 ResolveUnitPoint(in SpellUnitPose pose, ushort attachment)
     {
@@ -1015,6 +1135,7 @@ public sealed class SpellEffectSource
         M2Model? model = bytes is null ? null : M2Reader.Parse(bytes);
         long t2 = Stopwatch.GetTimestamp();
         if (model is null) { _assetFailures[path] = now; return null; }
+        SpellMissileLaw.UseLiveOrigin(model, bytes);
         var asset = new Asset { Path = path, Model = model, Emitters = model.ParticleEmitters.ToArray(),
             Animator = M2Animator.Build(model, model.Sequences.Select(s => (int)s.AnimationId),
                 includeStaticSequences: true) };

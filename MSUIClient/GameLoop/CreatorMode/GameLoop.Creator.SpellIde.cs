@@ -68,7 +68,7 @@ public sealed partial class GameLoop
     /// for the Encounter Lab and the Character Customizer.
     /// </summary>
     private bool SpellFocusActive =>
-        CreatorWorkspaceActive && Settings.Creator.SpellFocus && !_spellFocusSuppressed &&
+        CreatorWorkspaceActive && Settings.Creator.SpellFocus && !_spellFocusSuppressed && !_studioOpen &&
         _creatorPanel == CreatorPanel.Spells && _workspaceView == WorkspaceView.Root &&
         _encounterPlayerSetupKey is null;
 

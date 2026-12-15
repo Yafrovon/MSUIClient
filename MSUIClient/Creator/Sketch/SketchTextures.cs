@@ -87,6 +87,7 @@ public static class SketchTextures
     /// never while a motion dial is being dragged.</summary>
     public static string CacheKey(SketchPiece piece)
     {
+        if (piece.Look.Surface != SketchSurface.Plain) return $"surface:{piece.Look.Surface}";
         SketchShape shape = piece.Shape;
         var key = new StringBuilder(64);
         key.Append((int)shape.Kind).Append('|')
@@ -114,6 +115,7 @@ public static class SketchTextures
     /// without going through the BLP encoder.</summary>
     public static SKBitmap BuildBitmap(SketchPiece piece)
     {
+        if (piece.Look.Surface != SketchSurface.Plain) return StudioSurfaces.Render(piece.Look.Surface);
         SketchShape shape = piece.Shape;
         int size = SizeFor(shape);
 

@@ -166,7 +166,7 @@ Where a row is a gap, the §5 slice that closes it is named.
 | Field | Real use | Runtime | See | Set | Export | Note |
 |---|---|---|---|---|---|---|
 | f2 model path | 472 distinct | yes | yes | yes (picker: this spell / any spell / path) | yes | |
-| f4 scale | 26% ≠ 1 | yes | yes | yes | yes | no scale HANDLE yet (slice F) |
+| f4 scale | 26% ≠ 1 | custom effect ids ≥ 10000 | yes | yes | yes | kit attachments and ground/unit projectiles, stock playback unchanged |
 | f1 label, f3/f5 (min/max?) | — | no | no | no | inherited | |
 
 ### 3.5 The M2 model (per slot fill or missile)
@@ -247,6 +247,18 @@ Where a row is a gap, the §5 slice that closes it is named.
 
 | Intent | Path today |
 |---|---|
+| start with a finished look and change it | Spell Studio → Starters → Sequence → Art → Finish |
+| compare signature casts for all nine classes | Starters → Signatures → Art → Flight to swap shapes |
+| dash and smash the floor on arrival | Fault line → Sequence → Cast on arrival, then Finish → Smash |
+| start a beam after an instant missile | Soul thread → Sequence → Drain Life or Mind Flay |
+| orbit half moons around a ball | Moonstorm → Art → Flight → Half moons, count and spin |
+| bend a projectile back into its target | By class → Hunter → Falcon's return → Sequence → Flight path |
+| grow a hammer out from the hand to the enemy | By class → Shaman → Stormcarver → Art → Flight → Overhead or Side sweep |
+| conjure a giant shape beside the caster and fire a different spell from it | By class → Hunter → Starforge or Moonstring → Sequence for side, Art → Flight for the shot |
+| bring down a two-handed blade of light | By class → Paladin → Dawnbreaker → Finish for width or Art → Flight for swing |
+| explode at a picked point and channel | By class → Mage → Frozen caldera → Pick a spot → Channel |
+| adjust the intensity, glow or fade | Fine tune → release a slider to replay, Undo to compare |
+| borrow only one moment from an existing spell | Art → choose the moment → search by name |
 | start a spell from nothing | New spell (above search) → Anatomy preset |
 | start from Fireball and change it | search → the spell → tree |
 | decide which parts it has | Anatomy ticks / presets |
