@@ -89,13 +89,17 @@ public sealed partial class GameLoop
         dl.PushClipRect(a, b, true);
         float titleScale = Math.Clamp((b.X - at.X - 8) / Math.Max(1, ImGui.CalcTextSize(title).X), .76f, 1f);
         dl.AddText(ImGui.GetFont(), f * titleScale, at, active ? VanillaGold : 0xffe2eafa, title);
+        bool showTooltip = titleScale < 1;
+        // Art results have no subtitle. ImGui.NET cannot measure an empty string.
         if (detail.Length > 0)
         {
-            float scale = Math.Clamp((b.X - at.X - 8) / Math.Max(1, ImGui.CalcTextSize(detail).X), .8f, 1f);
+            float detailWidth = ImGui.CalcTextSize(detail).X;
+            float scale = Math.Clamp((b.X - at.X - 8) / Math.Max(1, detailWidth), .8f, 1f);
+            showTooltip |= detailWidth > b.X - at.X;
             dl.AddText(ImGui.GetFont(), f * scale, at + new Vector2(0, (compact ? 1.13f : 1.31f)*f), 0xffb0b7c3, detail);
         }
         dl.PopClipRect();
-        if (hover && (titleScale < 1 || ImGui.CalcTextSize(detail).X > b.X - at.X)) ImGui.SetTooltip(title + "\n" + detail);
+        if (hover && showTooltip) ImGui.SetTooltip(detail.Length == 0 ? title : title + "\n" + detail);
         return click;
     }
 
@@ -747,7 +751,9 @@ public sealed partial class GameLoop
         for (int i = _studioOffset; i < Math.Min(_studioLooks.Length, _studioOffset + count); i++)
         {
             var s = _studioLooks[i];
-            if (!StudioCard($"look{i}", s.Id, s.Name, "", SpellStudioLaw.Colours[p.Palette].Main, donor == s.Id)) continue;
+            bool picked = StudioCard($"look{i}", s.Id, s.Name, "", SpellStudioLaw.Colours[p.Palette].Main, donor == s.Id);
+            if (_studioProbe == "art" && i == _studioOffset) ProbeStudioArtCard();
+            if (!picked) continue;
             p = stage switch
             {
                 SpellStage.Precast => p with { Charge = s.Id },

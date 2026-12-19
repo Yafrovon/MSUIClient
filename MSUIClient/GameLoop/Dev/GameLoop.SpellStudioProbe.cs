@@ -59,10 +59,55 @@ public sealed partial class GameLoop
         _character.Reload();
     }
 
+    // Hover a real title-only result in each picker. Merely rendering the page
+    // misses tooltip failures. Use the background mouse, never the desktop cursor.
+    private static readonly (string Name, int Part, SpellStage? Stage)[] StudioArtCases =
+    [
+        ("First light", 0, SpellStage.Precast),
+        ("First light", 1, SpellStage.Cast),
+        ("First light", 2, SpellStage.Impact),
+        ("Moonstorm", 2, null),
+        ("Winter veil", 1, SpellStage.State)
+    ];
+    private bool _studioArtHovered;
+    private void ProbeStudioArtCard()
+    {
+        if (_studioArtHovered) return;
+        ImGuiNET.ImGui.SetScrollHereY(.5f);
+        _liveGuiPointer = (ImGuiNET.ImGui.GetItemRectMin() + ImGuiNET.ImGui.GetItemRectMax()) / 2;
+        _studioArtHovered = ImGuiNET.ImGui.IsItemHovered();
+    }
+
+    private void UpdateStudioArtProbe()
+    {
+        if (_studioStep > 0)
+        {
+            var previous = StudioArtCases[_studioStep - 1];
+            string stage = previous.Stage?.ToString() ?? "Flight";
+            if (!_studioArtHovered || _studioFilter is not { } filter || filter.Stage != previous.Stage)
+                throw new Exception($"No {stage} art result hovered for {previous.Name}");
+            Console.WriteLine($"[studio-probe] hovered {previous.Name} / {stage}");
+            _studioArtHovered = false;
+        }
+        if (_studioStep == StudioArtCases.Length)
+        {
+            Console.WriteLine("[studio-probe] PASS art");
+            _quitRequested = true;
+            return;
+        }
+        if (_studioStep == 0) OpenSpellStudio();
+        var test = StudioArtCases[_studioStep++];
+        if (!BuildStudio(SpellStudioLaw.Starters.Single(s => s.Name == test.Name).Plan, test.Name))
+            throw new Exception(test.Name + " " + _studioMessage);
+        _studioPage = 2;
+        _studioPart = test.Part;
+        _studioAt = NowSeconds() + 1;
+    }
+
     // Isolated offline proof. Round trip through the actual session payload in memory.
     private void UpdateStudioProbe(ref float dt)
     {
-        if (_studioProbe is not ("1" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
+        if (_studioProbe is not ("1" or "art" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             || _gl == null || NowSeconds() < _studioAt) return;
         if (_studioStep < 0)
         {
@@ -75,6 +120,7 @@ public sealed partial class GameLoop
         if (_worldLoading || !_creatorWorldRequested || _spellEffects == null || _spellCatalog == null) return;
         try
         {
+            if (_studioProbe == "art") { UpdateStudioArtProbe(); return; }
             var starters = SpellStudioLaw.Starters;
             // The stock-client test needs one normal workshop payload without a
             // second MSUI process consuming its test-live request. Export only.

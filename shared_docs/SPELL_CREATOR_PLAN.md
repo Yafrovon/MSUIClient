@@ -885,3 +885,16 @@ also compiles release Sketches, including melee swings. The offline Studio
 probe reopened all 240 starters. The reel tools capture named takes and
 record frame counts for the vision review loop. See the handoff for
 preview-only weapon behaviour and unverified live mechanics.
+
+### 2026-12-19 · Spell Studio art picker
+
+The Art page uses cards with a title alone. Hovering a result used to
+pass an empty subtitle to ImGui.NET for measurement. This could happen
+immediately after **Choose the art** if a result appeared under the
+pointer. The later Silk.NET `Reset` error came from window cleanup.
+The card now measures the subtitle only when present.
+
+Run `tools/spell-studio-reel/run.ps1 -mode art -tag art-hover -wait`
+with a fresh tag for each run. The offline probe checks actual hover on
+Gather, Release and Hit for First light, Flight for Moonstorm and Aura
+for Winter veil. It uses the client's background mouse.

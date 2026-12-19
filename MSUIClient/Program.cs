@@ -692,7 +692,7 @@ public sealed partial class GameLoop : IDisposable
         _variantBatchOptions = variantBatch;
         _movementSuiteOptions = movementSuite;
         _liveRunOptions = liveRun;
-        if (liveRun is not null || WbScriptPath is not null)
+        if (liveRun is not null || WbScriptPath is not null || _studioProbe == "art")
             window.GuiInputFactory = input => LiveGuiInputProxy.Wrap(input,
                 () => _liveGuiPointer ?? new Vector2(-1000, -1000), () => _liveGuiDown,
                 () => _liveGuiRightDown);
