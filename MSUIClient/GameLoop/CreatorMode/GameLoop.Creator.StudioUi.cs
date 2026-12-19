@@ -15,9 +15,12 @@ public sealed partial class GameLoop
     private StudioPlan? _studioClean;
     private string? _studioPending;
     private int _studioShelf, _studioTheme;
+    private int _studioBook;
     private bool _studioSlow;
     private bool _studioFine;
-    private bool _studioFlights;
+    private int _studioFeatured;
+    private int _studioVolleyBook;
+    private int _studioArsenal;
     private static readonly string[] StudioRouteNames = SpellStudioLaw.Routes.Select(r => r.Label).ToArray();
     private static readonly string[] StudioPaceNames = ["Auto", "Steady", "Speed up", "Slow down", "Bell curve", "Pounce"];
     private string? _studioDrag;
@@ -53,7 +56,8 @@ public sealed partial class GameLoop
         float w = ImGui.GetContentRegionAvail().X;
         int columns = choices.Length;
         float min = choices.Max(x => ImGui.CalcTextSize(x).X) + 16;
-        while (columns > 1 && ((w + gap) / columns < min + gap || choices.Length % columns != 0)) columns--;
+        while (columns > 1 && ((w + gap) / columns < min + gap ||
+            choices.Length <= 8 && choices.Length % columns != 0)) columns--;
         int picked = current;
         for (int i = 0; i < choices.Length; i++)
         {
@@ -83,14 +87,15 @@ public sealed partial class GameLoop
                 new Vector2(.06f), new Vector2(.94f), 0xffffffff, 4);
         var at = a + new Vector2(h + f * .43f, (compact ? .21f : .48f) * f);
         dl.PushClipRect(a, b, true);
-        dl.AddText(at, active ? VanillaGold : 0xffe2eafa, title);
+        float titleScale = Math.Clamp((b.X - at.X - 8) / Math.Max(1, ImGui.CalcTextSize(title).X), .76f, 1f);
+        dl.AddText(ImGui.GetFont(), f * titleScale, at, active ? VanillaGold : 0xffe2eafa, title);
         if (detail.Length > 0)
         {
             float scale = Math.Clamp((b.X - at.X - 8) / Math.Max(1, ImGui.CalcTextSize(detail).X), .8f, 1f);
             dl.AddText(ImGui.GetFont(), f * scale, at + new Vector2(0, (compact ? 1.13f : 1.31f)*f), 0xffb0b7c3, detail);
         }
         dl.PopClipRect();
-        if (hover && ImGui.CalcTextSize(detail).X > b.X - at.X) ImGui.SetTooltip(detail);
+        if (hover && (titleScale < 1 || ImGui.CalcTextSize(detail).X > b.X - at.X)) ImGui.SetTooltip(title + "\n" + detail);
         return click;
     }
 
@@ -103,12 +108,19 @@ public sealed partial class GameLoop
         if (BeginSpellIdeWindow("##spell-studio", new Vector2(8, 8), new Vector2(width, display.Y - 16),
             ImGuiCond.Always, ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove, .45f))
         {
+            // Keep the close and playback controls reachable at large UI scales.
+            float maxFont = Math.Min(width / 24, display.Y / 36);
+            if (ImGui.GetFontSize() > maxFont)
+                ImGui.SetWindowFontScale(CreatorTextScale * maxFont / ImGui.GetFontSize());
             float f = ImGui.GetFontSize();
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(.42f, .39f) * f);
             ImGui.TextColored(SpellIdeGold, "SPELL STUDIO");
             ImGui.SameLine();
+            if (ImGui.SmallButton(_voicePanel ? "Back" : "Voice")) ToggleStudioVoice();
+            ImGui.SameLine();
             if (ImGui.SmallButton("Advanced workshop"))
             {
+                if (_voicePanel) ToggleStudioVoice();
                 _creatorGroundPickArmed = false;
                 _studioOpen = false;
                 _spellIdeHidden = _spellIdeInspectorHidden = false;
@@ -117,6 +129,7 @@ public sealed partial class GameLoop
             ImGui.SameLine();
             if (ImGui.SmallButton("Close"))
             {
+                if (_voicePanel) ToggleStudioVoice();
                 _creatorGroundPickArmed = false;
                 _studioOpen = false;
                 _creatorPanel = CreatorPanel.None;
@@ -133,14 +146,15 @@ public sealed partial class GameLoop
                     _studioPending = null;
                     _studioFine = false;
                     _creatorGroundPickArmed = false;
+                    if (_voicePanel) ToggleStudioVoice();
                 }
                 _studioPage = page;
-                string action = p.Swing ? "Swing" : p.Projected ? "Conjure" : p.Dash ? "Dash" : p.Ground ? "Land" : p.Ward ? "Shield" :
+                string action = p.Imbue ? "Infuse" : p.Swing ? "Swing" : p.Projected ? "Conjure" : p.Dash ? "Dash" : p.Ground ? "Land" : p.Ward ? "Shield" :
                     p.Projectile ? "Fly" : p.Source == 2050 ? "Heal" : "Strike";
                 string opening = p.CastMs == 0 ? "Instant" : $"Gather {p.CastMs / 1000f:0.#}s";
                 string after = p.After != 0 ? "  >  " + StudioName(p.After) : p.Linger ? "  >  Storm" : "";
                 ImGui.TextColored(SpellIdeGold, $"{opening}  >  {action}{after}");
-                if (_studioPage != 0)
+                if (_studioPage != 0 && !_voicePanel)
                 {
                     if (ImGui.GetWindowPos().X + ImGui.GetWindowWidth() - ImGui.GetItemRectMax().X >
                         ImGui.CalcTextSize("Fine tune").X + 2 * f) ImGui.SameLine();
@@ -173,8 +187,9 @@ public sealed partial class GameLoop
             }
             else _studioPage = 0;
             if (_studioMessage.Length > 0) ImGui.TextWrapped(_studioMessage);
-            ImGui.BeginChild($"##studio-page{_studioPage}-{_studioFine}", Vector2.Zero, false);
-            if (_studioPage == 0 || p == null) DrawStudioStarters();
+            ImGui.BeginChild(_voicePanel ? "##studio-voice" : $"##studio-page{_studioPage}-{_studioFine}", Vector2.Zero, false);
+            if (_voicePanel) DrawStudioVoice(p);
+            else if (_studioPage == 0 || p == null) DrawStudioStarters();
             else if (ReferenceEquals(doc, _creatorSpell))
             {
                 var next = _studioFine ? DrawStudioDials(p) : _studioPage switch
@@ -203,14 +218,35 @@ public sealed partial class GameLoop
         var spell = _creatorSpell?.Studio;
         cam.OrbitYaw = spell?.Swing == true && spell.Axe ? 1.22f : .94f;
         cam.Pitch = spell?.Swing == true ? .29f : .24f;
-        cam.Distance = spell?.Swing == true ? (spell.Axe ? 15.5f : 12.5f) : 8.5f;
-        if (spell is { Orb: true, Path: >= SpellFlightPath.Zigzag })
+        cam.Distance = spell?.Swing == true ? (spell.Axe ? 15.5f : 14.5f) : 8.5f;
+        if (spell?.Imbue == true) { cam.OrbitYaw = 1.65f; cam.Distance = 4.85f; cam.Pitch = .13f; }
+        if (spell?.Armour == true) { cam.OrbitYaw = 2.67f; cam.Distance = 3.85f; cam.Pitch = .14f; }
+        if (spell?.Ray.Active == true) { cam.OrbitYaw = 1.07f; cam.Distance = 9.25f; cam.Pitch = .105f; }
+        if (spell is { Routed: true, Path: >= SpellFlightPath.Zigzag })
         {
             bool high = spell.Path == SpellFlightPath.Skyfall;
             cam.OrbitYaw = high || spell.Path == SpellFlightPath.Ricochet ? 1.19f : .94f;
             cam.Pitch = high ? .12f : spell.Path == SpellFlightPath.Zigzag ? .56f : .35f;
-            cam.Distance = high ? 12.5f : 10.4f;
+            cam.Distance = high ? 11.6f : 9.4f;
+            if (spell.Path >= SpellFlightPath.Choir)
+            {
+                bool wide = spell.Path is SpellFlightPath.Choir or SpellFlightPath.Cascade;
+                cam.OrbitYaw = wide ? .82f : 1.06f;
+                cam.Distance = wide ? 10.65f : 9.55f;
+                cam.Pitch = wide || SpellMissileLaw.Raised(spell.Path) ? .13f : spell.Ground ? .36f : .23f;
+            }
         }
+        // The sculpted set pieces are watched in profile, far enough back to hold the caster
+        // and the target at one depth. A totem's wings face the usual camera, so it keeps that.
+        if (spell is { Burst: >= 31, Gather: not StudioGather.Totem } or
+            { Routed: true, Form: StudioForm.Dice or StudioForm.Aurochs or StudioForm.Panther or StudioForm.Eagle })
+        {
+            cam.OrbitYaw = 1.6f;
+            cam.Pitch = .18f;
+            cam.Distance = 11.5f;
+        }
+        else if (spell?.Gather == StudioGather.Totem) cam.Distance = 10;
+        if (spell?.Melee == true) { cam.OrbitYaw = 1.65f; cam.Pitch = .16f; cam.Distance = 7.5f; }
         if (spell?.Projected == true && !SpellMissileLaw.IsHunter(spell.Path))
         {
             cam.OrbitYaw = spell.Path == SpellFlightPath.Wings ? .78f : .62f;
@@ -267,7 +303,7 @@ public sealed partial class GameLoop
         {
             StudioHeading(p.Swing || p.Projected ? "Conjuration" : "In flight");
             p = p with { Halo = StudioDial("Glow", p.Halo, 0, 200) };
-            if (p.Orb && p.Path != SpellFlightPath.Straight)
+            if (p.Routed && p.Path != SpellFlightPath.Straight)
             {
                 string label = p.Path switch
                 {
@@ -279,7 +315,7 @@ public sealed partial class GameLoop
                 };
                 p = p with { Bend = (int)MathF.Round(100 * StudioDial(label, p.Bend / 100f, 40, 160)) };
             }
-            if (p.Orb && (p.Pace == SpellFlightPace.Auto ? SpellMissileLaw.DefaultPace(p.Path) : p.Pace) != SpellFlightPace.Steady)
+            if (p.Routed && (p.Pace == SpellFlightPace.Auto ? SpellMissileLaw.DefaultPace(p.Path) : p.Pace) != SpellFlightPace.Steady)
                 p = p with { Strength = (int)MathF.Round(100 * StudioDial("Timing effect", p.Strength / 100f, 0, 100)) };
             if (p.Orb && p.Fins > 0) p = p with { Orbit = StudioDial("Orbit width", p.Orbit, 60, 175) };
             if (p.CustomFlight && p.Trail) p = p with { Wake = StudioDial("Trail length", p.Wake, 40, 180) };
@@ -302,8 +338,9 @@ public sealed partial class GameLoop
         {
             _studioOpen = false;
             _spellIdeHidden = _spellIdeInspectorHidden = false;
-            _sketchOpen = p.CustomFlight || p.Projected || p.Burst != 0;
-            _sketchStage = p.CustomFlight || p.Projected ? SpellStage.Cast : SpellStage.Impact;
+            bool gather = p.CastMs > 0 && p.Gather != StudioGather.None;
+            _sketchOpen = p.CustomFlight || p.Projected || p.Burst != 0 || gather;
+            _sketchStage = p.CustomFlight || p.Projected ? SpellStage.Cast : p.Burst != 0 ? SpellStage.Impact : SpellStage.Precast;
             _sketchSelected = 0;
             _sketchSlot = 2;
         }
@@ -328,7 +365,7 @@ public sealed partial class GameLoop
 
     private void DrawStudioStarters()
     {
-        int shelf = StudioRow("shelf", _studioShelf, "Featured", "By class", "My spells", "Signatures");
+        int shelf = StudioRow("shelf", _studioShelf, "Featured", "By class", "My spells", "Signatures", "Tomes", "Basics");
         if (shelf != _studioShelf) _studioPending = null;
         _studioShelf = shelf;
         if (_studioShelf == 2)
@@ -360,34 +397,69 @@ public sealed partial class GameLoop
             return;
         }
         var starters = SpellStudioLaw.Highlights;
-        if (_studioShelf == 3)
+        SpellStudioLaw.Signature[]? signatures = null;
+        if (_studioShelf is 4 or 5)
         {
-            ImGui.TextWrapped("For Moonstring, choose By class > Hunter.");
-            starters = SpellStudioLaw.Signatures;
+            if (_studioShelf == 4)
+            {
+                int book = StudioRow("book", _studioBook, "Light", "Anima", "Dark");
+                if (book != _studioBook) _studioPending = null;
+                _studioBook = book;
+                ImGui.TextWrapped("Choose a visual theme. Sequence shows the actual spell rules.");
+            }
+            starters = StudioBooks.Shelves[_studioShelf == 5 ? "Basics" : StudioBooks.Names[_studioBook]];
         }
-        else if (_studioShelf == 1)
+        else if (_studioShelf is 1 or 3)
         {
-            StudioHeading("Choose a class style");
-            int theme = StudioRow("theme", _studioTheme, SpellStudioLaw.Themes);
-            if (theme != _studioTheme) _studioPending = null;
-            _studioTheme = theme;
-            ImGui.TextWrapped("These are themes. Sequence shows the actual spell rules and targeting.");
-            starters = SpellStudioLaw.ByClass[SpellStudioLaw.Themes[theme]];
+            StudioHeading(_studioShelf == 3 ? "Signatures by talent tree" : "Choose a class style");
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.Combo("##theme", ref _studioTheme, SpellStudioLaw.Themes, SpellStudioLaw.Themes.Length))
+                _studioPending = null;
+            ImGui.TextWrapped("Visual themes only. See Sequence for spell rules.");
+            string chosen = SpellStudioLaw.Themes[_studioTheme];
+            if (_studioShelf == 3)
+            {
+                signatures = SpellStudioLaw.Signatures.Where(s => s.Class == chosen).ToArray();
+                starters = signatures.Select(s => (s.Name, s.Description, s.Plan)).ToArray();
+            }
+            else starters = SpellStudioLaw.ByClass[chosen];
         }
         else
         {
-            bool flights = StudioRow("featured", _studioFlights ? 1 : 0, "Essentials", "New flights") == 1;
-            if (flights != _studioFlights) _studioPending = null;
-            _studioFlights = flights;
-            if (flights) starters = SpellStudioLaw.Flights;
-            ImGui.TextWrapped(flights ? "Choose a cast. Mix its path and timing under Sequence. Each shot hits once."
+            int group = StudioRow("featured", _studioFeatured, "Essentials", "New flights", "Charged rays", "Volleys", "Arsenal");
+            if (group != _studioFeatured) _studioPending = null;
+            _studioFeatured = group;
+            if (group == 1) starters = SpellStudioLaw.Flights;
+            if (group == 2) starters = SpellStudioLaw.Charges;
+            if (group == 3)
+            {
+                ImGui.SetNextItemWidth(-1);
+                if (ImGui.Combo("##volley", ref _studioVolleyBook, StudioVolleys.Names, StudioVolleys.Names.Length))
+                    _studioPending = null;
+                starters = StudioVolleys.Books[StudioVolleys.Names[_studioVolleyBook]];
+                ImGui.TextWrapped("Unit shots follow an enemy. Ground shots hit the chosen spot on arrival. Aim in Sequence.");
+            }
+            else if (group == 4)
+            {
+                int kind = StudioRow("arsenal", _studioArsenal, StudioArsenal.Names);
+                if (kind != _studioArsenal) _studioPending = null;
+                _studioArsenal = kind;
+                starters = StudioArsenal.Books[StudioArsenal.Names[kind]];
+                ImGui.TextWrapped(kind == 0 ? "Weapon attacks made in reach of a sparring target. The effect rides the swing and the hit."
+                    : kind == 1 ? "Shots from a bow, a gun or the hand. Each is a shaped missile with its own landing."
+                    : "Casts with a subject of their own: weather, wonders and traps.");
+            }
+            else ImGui.TextWrapped(group == 2 ? "Build the charge on your caster, then release it in a single hit. Change the focus in Sequence."
+                : group == 1 ? "Choose a cast. Mix its path and timing under Sequence. Each shot hits once."
                 : "Each plays in the world. Change how it works, borrow art from another spell or shape your own.");
         }
         if (_creatorSpell != null) ImGui.TextDisabled("A new starter replaces the open draft.");
         for (int i = 0; i < starters.Length; i++)
         {
             var (name, detail, plan) = starters[i];
-            string title = _studioShelf == 3 ? $"{SpellStudioLaw.Themes[i]}   /   {name}" : name;
+            string title = signatures != null ? $"{signatures[i].Spec}   /   {name}" : name;
+            if (_studioShelf == 4 && StudioBooks.Inspirations.TryGetValue(name, out var inspiration))
+                title = $"{name}    /    FE8   {inspiration}";
             if (!StudioCanSwitch(name, StudioCard(name, plan.Ward ? plan.Hit : plan.Ground && plan.Channel ? plan.After : plan.Release,
                 title, detail, SpellStudioLaw.Colours[plan.Palette].Main, compact: _studioShelf == 3))) continue;
             if (BuildStudio(plan, name))
@@ -403,17 +475,41 @@ public sealed partial class GameLoop
 
     private StudioPlan DrawStudioSequence(StudioPlan p)
     {
+        if (p.Imbue)
+        {
+            StudioHeading("Infuse   /   20 seconds");
+            ImGui.TextWrapped("Draw your main hand while moving. The next successful melee swing or melee ability adds one damage proc. A missed swing leaves it armed.");
+            StudioHeading("Bonus damage before resistance");
+            int[] amounts = [20, 40, 80];
+            p = p with { Infusion = amounts[StudioRow("power", Array.IndexOf(amounts,p.Infusion), "+20", "+40", "+80")] };
+            ImGui.TextWrapped("Finish sets the shell colour and the burst on contact.");
+            StudioHeading("Practice target");
+            if (ImGui.Checkbox("Wait for my strike", ref _studioHoldCharge) && _creatorSpell != null)
+                PlayStudio(_creatorSpell);
+            if (_studioHoldCharge && _studioChargedUntil > SpellClockNow)
+            {
+                if (_creatorLoopImpactAt < double.MaxValue) ImGui.Text("Swinging");
+                else if (StudioButton("Strike", false)) _studioStrikeAt = SpellClockNow;
+                ImGui.SameLine();
+                ImGui.Text($"{_studioChargedUntil-SpellClockNow:0.0}s");
+            }
+            else ImGui.TextWrapped("Auto preview swings after a short pause. Replay starts a new charge.");
+            return p;
+        }
         StudioHeading("How does it reach the target?");
         uint[] sources = [403, 1906, 13900, 585, 2050, 324];
         int delivery = StudioRow("delivery", Array.IndexOf(sources, p.Source), "Bolt", "Dash", "Ground", "Strike", "Heal", "Ward");
         if (sources[delivery] != p.Source)
         {
+            if (p.Routed && sources[delivery] is 403 or 13900)
+                return p with { Source = sources[delivery], AimRadius = sources[delivery] == 13900 ? 5 : 0,
+                    Linger = false, After = 0, Place = false };
             var next = SpellStudioLaw.Starters.First(s => s.Plan.Source == sources[delivery]).Plan;
             return next with { Palette = p.Palette, Fins = p.Fins, Spin = p.Spin, Trail = p.Trail,
                 Lightning = p.Lightning, Size = p.Size, HitSize = p.HitSize, Core = p.Core, Satellite = p.Satellite,
                 Intensity = p.Intensity, Scatter = p.Scatter, Halo = p.Halo, Orbit = p.Orbit,
                 Wake = p.Wake, Reach = p.Reach, Afterglow = p.Afterglow, Blade = p.Blade, Axe = p.Axe,
-                Pace = p.Pace, Bend = p.Bend, Strength = p.Strength,
+                Form = p.Form, Gather = p.Gather, Pace = p.Pace, Bend = p.Bend, Strength = p.Strength,
                 Path = SpellMissileLaw.IsProjection(p.Path) ? SpellFlightPath.Straight : p.Path };
         }
         ImGui.TextWrapped(p.Source switch
@@ -439,6 +535,23 @@ public sealed partial class GameLoop
                 if (_creatorSpell != null) PlayStudio(_creatorSpell);
             }
             p = p with { Place = StudioRow("aim", p.Place ? 0 : 1, "Blast in place", "Send a bolt") == 0 };
+            if (p.Place) p = p with { AimRadius = 0 };
+            else
+            {
+                StudioHeading("Blast radius");
+                int[] yards = [0,3,5,8];
+                p = p with { AimRadius = yards[StudioRow("radius", Array.IndexOf(yards,p.AimRadius),
+                    "Original", "3 yd", "5 yd", "8 yd")] };
+                if (p.AimRadius != 0)
+                    ImGui.TextWrapped($"{p.AimDamage} base damage per enemy within {p.AimRadius} yards on arrival. A shot at empty ground misses.");
+            }
+        }
+        if (p.Source == 585)
+        {
+            StudioHeading("Lightning strands");
+            int[] counts = [0,2,3,4];
+            p = p with { Strands = counts[StudioRow("strands", Array.IndexOf(counts,p.Strands), "None", "Two", "Three", "Four")] };
+            if (p.Strands > 0) ImGui.TextWrapped("All strands hit the same target once. Choose Crackle in Finish for lingering sparks.");
         }
         if (!p.Dash && !p.Ward)
         {
@@ -446,6 +559,7 @@ public sealed partial class GameLoop
             int[] times = [0, 1000, 1500, 2500];
             int ms = times[StudioRow("wind", Array.IndexOf(times, p.CastMs), "Instant", "1 sec", "1.5 sec", "2.5 sec")];
             p = p with { CastMs = ms, Charge = p.Charge == 0 && ms > 0 ? (p.Source == 403 ? 403u : 585u) : p.Charge };
+            if (ms > 0) p = StudioGatherLayer(p);
         }
         if (p.Projectile)
         {
@@ -456,7 +570,7 @@ public sealed partial class GameLoop
             if (p.Swing) p = StudioSwing(p);
             else if (p.Projected) p = StudioSide(p);
             else if (p.Knives) ImGui.TextWrapped("The fan closes as the blades reach the target.");
-            else if (p.Orb)
+            else if (p.Routed)
             {
                 StudioHeading("Flight path");
                 var routes = SpellStudioLaw.Routes;
@@ -468,7 +582,7 @@ public sealed partial class GameLoop
                 string timing = p.Pace == SpellFlightPace.Auto ? $"Auto uses {StudioPaceNames[(int)SpellMissileLaw.DefaultPace(p.Path)]}. " : "";
                 ImGui.TextWrapped(timing + "Path and timing change the look. Travel sets the hit time.");
             }
-            else ImGui.TextWrapped("For curved flight, choose Art > Flight > Orb.");
+            else ImGui.TextWrapped("For curved flight, choose Art > Flight > Shape.");
         }
         if (p.CanFollow)
         {
@@ -476,6 +590,12 @@ public sealed partial class GameLoop
             uint[] ids = SpellStudioLaw.FollowUps;
             int i = StudioRow("follow", Array.IndexOf(ids, p.After), "None", "Earth Shock", "Fire Blast", "Frost Shock", "Drain Life", "Mind Flay");
             p = p with { After = ids[i] };
+            if (p.Channel)
+            {
+                bool coil = p.Coil;
+                if (ImGui.Checkbox("Wind this spell's colour around the beam", ref coil)) p = p with { Coil = coil };
+            }
+            else p = p with { Coil = false };
             ImGui.TextWrapped(p.Channel ? "Starts a channel on the enemy after the hit. Preview shows the channel pose and timing." :
                 p.After == 0 ? (p.Dash ? "Keep the charge's normal slow." : "End on impact.") :
                 "Trigger an instant spell on the same enemy." + (p.Dash ? " This replaces the slow." : ""));
@@ -517,6 +637,17 @@ public sealed partial class GameLoop
         return p with { Path = side == 0 ? SpellFlightPath.Overhead : SpellFlightPath.Sweep };
     }
 
+    private static StudioPlan StudioGatherLayer(StudioPlan p)
+    {
+        StudioHeading("Around the caster");
+        int option = StudioRow("gather", (int)p.Gather, SpellStudioLaw.GatherNames);
+        ImGui.TextWrapped(SpellStudioLaw.GatherHints[option]);
+        if (p.Source == 585 && option is >= (int)StudioGather.Furnace and <= (int)StudioGather.Rift)
+            ImGui.TextWrapped(p.Strands == 0 ? "A ray fires from the focus when the wind-up finishes."
+                : "Turn off lightning strands to fire a ray from this focus.");
+        return p with { Gather = (StudioGather)option };
+    }
+
     private StudioPlan DrawStudioArt(StudioPlan p)
     {
         var parts = new List<(string Label, SpellStage? Stage, uint Donor)>();
@@ -529,17 +660,27 @@ public sealed partial class GameLoop
         _studioPart = StudioRow("part", Math.Min(_studioPart, parts.Count - 1), parts.Select(a => a.Label).ToArray());
         if (_studioPart != before) _studioSearch = "";
         var (_, stage, donor) = parts[_studioPart];
+        if (stage == SpellStage.Precast) p = StudioGatherLayer(p);
+        if (stage == SpellStage.State)
+        {
+            p = p with { Armour = StudioRow("armour", p.Armour ? 1 : 0,"Borrowed aura","Body shell") == 1 };
+            if (p.Armour)
+            {
+                ImGui.TextWrapped("Follows your moving body, helmet and shoulders. Choose the metal colour in Finish. Keeps the ward's rules.");
+                return p;
+            }
+        }
         if (stage != null || !p.CustomFlight) StudioHeading($"Now playing   /   {StudioName(donor)}");
         if (stage == null)
         {
-            int current = p.Swing ? (p.Axe ? 3 : p.Blade ? 2 : 1) : p.Knives ? 4 : p.Orb ? 0 :
+            int current = p.Swing ? (p.Axe ? 3 : p.Blade ? 2 : 1) : p.Knives ? 4 : p.Routed ? 0 :
                 !p.Projected ? 11 : p.Path switch
                 {
                     SpellFlightPath.Orrery => 7, SpellFlightPath.Watcher => 8,
                     SpellFlightPath.Antlers => 9, SpellFlightPath.Wings => 10,
                     _ => p.Bow ? 6 : 5
                 };
-            int form = StudioRow("form", current, "Orb", "Hammer", "Blade", "Axe", "Knives", "Giant gun",
+            int form = StudioRow("form", current, "Shape", "Hammer", "Blade", "Axe", "Knives", "Giant gun",
                 "Moonbow", "Orrery", "Eye", "Antlers", "Wings", "Bolt only");
             if (form != current)
             {
@@ -560,6 +701,12 @@ public sealed partial class GameLoop
             }
             if (p.Projected) p = StudioSide(p);
             if (p.Swing) p = StudioSwing(p);
+            if (p.Routed)
+            {
+                StudioHeading("Projectile shape");
+                p = p with { Form = (StudioForm)StudioRow("shape", (int)p.Form, SpellStudioLaw.FormNames) };
+                ImGui.TextWrapped(SpellStudioLaw.Forms[(int)p.Form].Hint);
+            }
             if (p.Orb)
             {
                 StudioHeading("Core");
@@ -622,15 +769,16 @@ public sealed partial class GameLoop
 
     private StudioPlan DrawStudioFinish(StudioPlan p)
     {
-        StudioHeading("Colour");
+        StudioHeading(p.Imbue ? "Shell colour" : "Colour");
+        if (p.Imbue) ImGui.TextWrapped("Auto picks one of six colours from the main-hand display. The impact keeps its original tint.");
         var colours = SpellStudioLaw.Colours;
-        for (int i = 0; i < colours.Length; i++)
+        for (int i = 0; i < (p.Imbue ? 7 : colours.Length); i++)
         {
             if (i % 2 != 0) ImGui.SameLine();
             float w = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) * .5f;
             ImGui.PushID(i);
             var pos = ImGui.GetCursorScreenPos();
-            if (StudioButton("    " + colours[i].Name, p.Palette == i, i % 2 == 0 ? w : -1)) p = p with { Palette = i };
+            if (StudioButton("    " + (p.Imbue && i==0 ? "Auto" : colours[i].Name), p.Palette == i, i % 2 == 0 ? w : -1)) p = p with { Palette = i };
             var dl = ImGui.GetWindowDrawList();
             var centre = pos + new Vector2(1, .59f) * ImGui.GetFrameHeight();
             dl.AddCircleFilled(centre, ImGui.GetFontSize() * .48f, ImGui.ColorConvertFloat4ToU32(new Vector4(colours[i].Main, 1)));
@@ -646,13 +794,17 @@ public sealed partial class GameLoop
         if (!p.Ward)
         {
             StudioHeading("Extra layer on impact");
-            p = p with { Burst = StudioRow("burst", p.Burst, "None", "Smash", "Sparks", "Spiral") };
+            p = p with { Burst = StudioRow("burst", p.Burst, SpellStudioLaw.LandingNames) };
+            ImGui.TextWrapped(SpellStudioLaw.LandingHints[p.Burst]);
             bool shake = p.Shake;
             ImGui.Checkbox("Shake the camera on impact", ref shake);
             p = p with { Shake = shake };
         }
-        StudioHeading(p.Ward ? "Aura size" : "Impact size");
-        p = p with { HitSize = sizes[StudioRow("hit", Array.IndexOf(sizes, p.HitSize), "Small", "Normal", "Large", "Huge")] };
+        if (!p.Armour)
+        {
+            StudioHeading(p.Ward ? "Aura size" : "Impact size");
+            p = p with { HitSize = sizes[StudioRow("hit", Array.IndexOf(sizes, p.HitSize), "Small", "Normal", "Large", "Huge")] };
+        }
         StudioHeading("Keep this spell");
         ImGui.SetNextItemWidth(-1);
         ImGui.InputText("##name", _creatorSessionNameBuf, (uint)_creatorSessionNameBuf.Length);

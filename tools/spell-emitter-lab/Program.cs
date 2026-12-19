@@ -15,9 +15,24 @@ using MSUIClient.World.Spells;
 using MSUIClient.World.Units;
 using SkiaSharp;
 
+// Voice planning needs neither game archives nor a graphics context.
+if (args is ["--voice-check"]) return VoiceLab.Check();
+if (args is ["--studio-reference", var query]) return VoiceLab.Reference(query);
+if (args is ["--studio-reference"])
+{
+    Console.Error.WriteLine("Supply a starter name or a quoted description after --studio-reference.");
+    return 2;
+}
+if (args is ["--voice"]) return VoiceLab.Run();
+if (args is ["--voice-tools"])
+{
+    Console.WriteLine(MSUIClient.Creator.Voice.SpellVoiceTools.Definitions().ToJsonString());
+    return 0;
+}
+
 if (args.Length is < 1 or > 2)
 {
-    Console.Error.WriteLine("usage: spell-emitter-lab <client-config.json> [output.csv]");
+    Console.Error.WriteLine("usage: spell-emitter-lab <client-config.json> [output.csv] | --studio-reference QUERY | --voice-check | --voice | --voice-tools");
     return 2;
 }
 
@@ -307,6 +322,11 @@ if (Environment.GetEnvironmentVariable("MSUI_STUDIO_DONORS") is { Length: > 0 } 
         if (spells.TryGet(id, out var s))
         {
             var parts = Enum.GetValues<SpellStage>().Where(stage => SpellStudioLaw.HasArt(visuals, s, stage, out _));
+            foreach (var stage in Enum.GetValues<SpellStage>())
+                if (visuals.TryGetStageKit(s.VisualId, stage, out var kit, out _) &&
+                    SpellVisualCatalog.TryGetChainProc(kit, out var chain) &&
+                    visuals.TryGetChainEffect(chain.EffectId, out var effect))
+                    Console.WriteLine($"{id} {stage} {chain} {effect}");
             Console.WriteLine($"{id} {s.Name} {string.Join(',',parts)} " +
                 $"{(SpellStudioLaw.HasArt(visuals,s,null,out _) ? "flight" : "")} " +
                 $"effects={string.Join(',',s.EffectIds ?? [])} {s.DurationMs}ms target={s.Targets} channel={s.ChannelInterruptFlags}");
@@ -410,8 +430,111 @@ void Check(bool condition, string message)
         }
     }
     Check(SpellStudioLaw.ByClass.Count == 9 && SpellStudioLaw.ByClass.Values.All(s => s.Length >= 3), "Class shelf");
-    Check(SpellStudioLaw.Signatures.Length == 9 && SpellStudioLaw.ByClass.Values.All(group =>
-        group.Count(starter => SpellStudioLaw.Signatures.Any(sig => sig.Name == starter.Name)) == 1), "One signature per class");
+    var signatures = SpellStudioLaw.Signatures;
+    Check(SpellStudioLaw.Themes.All(theme => signatures.Where(s => s.Class == theme)
+        .GroupBy(s => s.Spec).ToArray() is { Length: 3 } trees && trees.All(tree => tree.Count(s => !s.Alternate) == 1)),
+        "One primary signature per talent tree");
+    Check(SpellStudioLaw.Starters.DistinctBy(s => s.Name).Count() == SpellStudioLaw.Starters.Length &&
+        signatures.All(s => SpellStudioLaw.Starters.Single(b => b.Name == s.Name).Plan == s.Plan), "Unique signature recipes");
+    Check(SpellStudioLaw.Forms.Select(f => f.Form).SequenceEqual(Enum.GetValues<StudioForm>()) &&
+        SpellStudioLaw.Forms.All(f => f.Cues.Length > 0 && SpellStudioLaw.Starters.Any(s => s.Plan.Routed && s.Plan.Form == f.Form)),
+        "Shape vocabulary matches picker and recipes");
+    Check(SpellStudioLaw.Flights.DistinctBy(s => s.Plan.Form).Count() == 6, "Distinct flight silhouettes");
+    var tomes = StudioBooks.Shelves.Where(x => x.Key != "Basics").SelectMany(x => x.Value).ToArray();
+    Check(tomes.Length == 20 && StudioBooks.Inspirations.Count == 20 &&
+        tomes.Select(t => StudioBooks.Inspirations[t.Name]).Distinct().Count() == 20, "One inspiration per tome");
+    var rainPlan = SpellStudioLaw.Starters.Single(s => s.Name == "Mending rain").Plan;
+    var rain = StudioSketch.Landing(rainPlan);
+    var drops = rain.Pieces.Where(p => p.Name.StartsWith("Drop ", StringComparison.Ordinal)).ToArray();
+    Check(rainPlan.Source == 2050 && rainPlan.Palette == 4 && SpellStudioLaw.LandingNames[rainPlan.Burst] == "Upwell" &&
+        drops.Length >= 40 && drops.Max(p => p.Motion.StartAt) > 1 && rain.Pieces.Count <= SketchWriter.MaxPieces,
+        "Mending rain remains a cyan heal with staggered drops within the Sketch budget");
+    Check(drops.All(p => p.Place.Origin.Z is > 0 and < .15f && p.Motion.Direction == SketchDirection.Up &&
+        p.Motion.Distance > 2 && p.Motion.Path.Count == 0), "Every drop rises from the ground");
+    Check(StudioBooks.Shelves["Light"].Length == 6 && StudioBooks.Shelves["Dark"].Length == 7 &&
+        StudioBooks.Shelves["Anima"].Length == 7, "Twenty tome studies");
+    for (int n = 2; n<=4; n++)
+    {
+        var lightning = new SpellVisualKitInfo(null,null,[],[new(12,[1,n,0,SpellVisualCatalog.DischargeTag])]);
+        var discharge = new SpellChainBeamSource(visuals);
+        discharge.StoreHops(1,[2]);
+        Check(discharge.Play(1,585,0,lightning,0,null,0) && discharge.Snapshot(.16).Single().StrandCount == n &&
+            discharge.Snapshot(.36).Count == 0, $"Lightning {n} strands, one target, fast release");
+        var stock = lightning with { CharProcs = [new(12,[1,4,0,0])] };
+        Check(SpellVisualCatalog.TryGetChainProc(stock,out var original) && !original.Discharge && original.BeamCount==3,
+            "Untagged chains preserve stock cap");
+    }
+    for (int palette=0; palette<=6; palette++)
+        Check(InfusionLaw.Palette([InfusionLaw.Marker(palette)]) == palette,
+            "Infusion colour round trip");
+    Check(Enumerable.Range(1,6).Select(id=>InfusionLaw.Tint(0,(uint)id)).Distinct().Count()==6, "Six automatic shell colours");
+    for (int i=0;i<8;i++)
+    {
+        var marker=InfusionLaw.ArmourMarker(i);
+        Check(InfusionLaw.Armour([marker])==i && InfusionLaw.Palette([marker])==null &&
+            InfusionLaw.Armour([InfusionLaw.Marker(i%7)])==null, "Armour and weapon markers stay independent");
+    }
+    var plate=SpellStudioLaw.Starters.Single(s=>s.Name=="Iron resolve").Plan;
+    Check(plate.Ward && plate.Armour && !SpellStudioLaw.Supported(plate with { Infusion=20 }) &&
+          !SpellStudioLaw.Supported(plate with { Source=403 }), "Body shell is a ward only");
+    Check(SpellStudioLaw.Starters.Single(s=>s.Name=="Rime spindle").Plan is { CustomFlight:false, Flight:116, Gather:StudioGather.Vortex } &&
+          SpellStudioLaw.Starters.Single(s=>s.Name=="Hollow breath").Plan is { Channel:true, Projectile:false, After:689 },
+          "A gather can precede a borrowed bolt or lead into a channel");
+    var eclipse = SpellStudioLaw.Starters.Single(s => s.Name == "Event horizon").Plan;
+    float[] DiskRates(SketchDoc doc) => doc.Pieces.Where(p => p.Look.Surface == SketchSurface.Accretion &&
+        p.Place.Facing != SketchFacing.FaceCamera).Select(p => p.Motion.SpinDegreesPerSecond).Order().ToArray();
+    var rates = DiskRates(StudioSketch.Flight(eclipse));
+    Check(rates is [< 0, > 0] && rates.SequenceEqual(DiskRates(StudioSketch.Gather(eclipse))),
+        "Event horizon counter-rotates both before and after release");
+    var wings = SpellStudioLaw.Starters.Single(s => s.Name == "Winged writ").Plan;
+    foreach (var stage in new[] { StudioSketch.Gather(wings), StudioSketch.Landing(wings) })
+    {
+        var feathers = stage.Pieces.Where(p => p.Look.Surface == SketchSurface.Feather).ToArray();
+        Check(feathers.Length > 0 && feathers.All(p => p.Place.Facing != SketchFacing.FaceCamera &&
+            p.Motion.SwingDegrees != 0), "Feather turns survive the billboard pass");
+    }
+    var rapids = SpellStudioLaw.Starters.Single(s => s.Name == "White rapids").Plan;
+    Check(StudioSketch.Landing(rapids).Pieces.Any(p => p.Look.Blend == SketchBlend.Alpha &&
+        p.Place.Facing == SketchFacing.Flat && p.Look.Surface == SketchSurface.Veil),
+        "The whirlpool uses an alpha-cut ground mask");
+    Check(SpellStudioLaw.GatherHints.Length == SpellStudioLaw.GatherNames.Length &&
+        SpellStudioLaw.LandingHints.Length == SpellStudioLaw.LandingNames.Length, "Layer descriptions match picker");
+    // Export a small vocabulary directly from the same bounded choices as the editor.
+    // Cast mechanics are intentionally absent. No runtime files or voice services are needed.
+    if (Environment.GetEnvironmentVariable("LAB_STUDIO_WORDS") is { Length: > 0 } wordsPath)
+    {
+        var words = new
+        {
+            version = 1,
+            form = SpellStudioLaw.Forms.Select(f => new { id = f.Form.ToString(), f.Hint, cues = f.Cues.Split(' ') }),
+            path = SpellStudioLaw.Routes.Select(r => new { id = r.Path.ToString(), r.Label, r.Hint,
+                auto = SpellMissileLaw.DefaultPace(r.Path).ToString() }),
+            pace = Enum.GetNames<SpellFlightPace>(),
+            gather = SpellStudioLaw.GatherNames.Select((id,i) => new { id, hint = SpellStudioLaw.GatherHints[i] }),
+            impact = SpellStudioLaw.LandingNames.Select((id,i) => new { id, hint = SpellStudioLaw.LandingHints[i] }),
+            starters = StudioVoiceLaw.Entries.Select(s =>
+            {
+                var p = s.Plan;
+                return new { s.Name, s.Description, book = s.Book, fe8 = s.Fe8,
+                    delivery = s.Delivery, cues = s.Cues.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                    strands = p.Strands > 0 ? (int?)p.Strands : null, theme = s.Class, spec = s.Spec,
+                    colour = p.Imbue && p.Palette == 0 ? "Auto" : SpellStudioLaw.Colours[p.Palette].Name,
+                    form = p.Routed ? p.Form.ToString() : null,
+                    path = p.Routed || p.Swing ? p.Path.ToString() : null,
+                    pace = p.Routed ? p.Pace.ToString() : null,
+                    gather = p.CastMs > 0 ? p.Gather.ToString() : null,
+                    impact = p.Ward ? null : SpellStudioLaw.LandingNames[p.Burst] };
+            })
+        };
+        using var vocabularyStream = new FileStream(wordsPath, FileMode.CreateNew, FileAccess.Write);
+        System.Text.Json.JsonSerializer.Serialize(vocabularyStream, words, new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        });
+    }
+    Check(!SpellStudioLaw.Supported(SpellStudioLaw.Highlights[0].Plan with { Form = (StudioForm)99 }) &&
+        !SpellStudioLaw.Supported(SpellStudioLaw.Highlights[0].Plan with { Gather = (StudioGather)99 }), "Unknown layer fallback");
     foreach (var route in Enum.GetValues<SpellFlightPath>())
     {
         var span = new Vector3(12, 0, -1);
@@ -489,7 +612,8 @@ void Check(bool condition, string message)
             Check(float.IsFinite(frame.GetDeterminant()) && (i is not (0 or 100) || frame.Translation == time * span),
                 label + " finite pose and exact endpoints");
         }
-        if (route != SpellFlightPath.Convergence || pace != SpellFlightPace.Bell) continue;
+        int branches = SpellMissileLaw.Branches(route);
+        if (pace != SpellFlightPace.Bell || branches == 1 && !SpellMissileLaw.Raised(route)) continue;
         var fx = new SpellEffectSource(mpq);
         const string file = @"Spells\StudioConvergence.m2";
         fx.SetModelOverride(file, baked.Model);
@@ -498,14 +622,27 @@ void Check(bool condition, string message)
             0, Matrix4x4.CreateTranslation(id == 1 ? 0 : 8, 0, 0), null, null);
         fx.SpawnMissile(1, 403, file, 2, 0, 8, 0, false, 0, null, Pose, (_, _, _, _) => convergenceHits++);
         fx.Tick(0, Pose);
-        fx.Tick(.5, Pose);
-        var draws = fx.MeshInstances(.5, Pose).ToArray();
-        Check(draws.Length == 3 && draws.Select(d => d.Transform.Translation).Distinct().Count() == 3 &&
-              draws.Select(d => d.Id).Distinct().Count() == 3 && convergenceHits == 0, "Three independent render branches");
-        Check(fx.RibbonInstances(.5, Pose).Select(r => r.Id).Distinct().Count() == 3, "Three ribbon histories");
+        fx.Tick(.41, Pose);
+        var draws = fx.MeshInstances(.41, Pose).ToArray();
+        Check(draws.Length == branches && draws.Select(d => d.Transform.Translation).Distinct().Count() == branches &&
+              draws.Select(d => d.Id).Distinct().Count() == branches && convergenceHits == 0, label+" independent render branches");
+        Check(fx.RibbonInstances(.41, Pose).Select(r => r.Id).Distinct().Count() == branches, label+" independent ribbon histories");
         fx.Tick(1, Pose);
         fx.Tick(2, Pose);
         Check(convergenceHits == 1 && !fx.MeshInstances(2, Pose).Any(), "One convergence impact, all branches retire");
+        var spot = new Vector3(0,8,0);
+        int arrivals = 0;
+        fx.SpawnMissile(1,13900,file,0,0,8,3,false,0,null,Pose,(_,_,_,_)=>arrivals++,destination:spot);
+        fx.Tick(3,Pose);
+        if (SpellMissileLaw.Raised(route))
+            Check(Math.Abs(fx.MeshInstances(3,Pose).Single().Transform.Translation.Z-SpellMissileLaw.ThrowHeight)<.001f,
+                label+" leaves the raised charge");
+        fx.Tick(3.999,Pose);
+        var arriving = fx.MeshInstances(3.999,Pose).ToArray();
+        Check(arrivals==0 && arriving.Length==branches &&
+            arriving.All(d=>Vector3.Distance(d.Transform.Translation,spot)<.12f), label+" held on the picked spot");
+        fx.Tick(4.001,Pose);
+        Check(arrivals==1 && !fx.MeshInstances(4.001,Pose).Any(), label+" one ground arrival");
     }
     foreach (float t in new[] { .39f, .74f })
     {
@@ -520,6 +657,8 @@ void Check(bool condition, string message)
             (ch.Targets & 64) != 0 && visuals.TryGetAreaVisual(ch.VisualId, out _) &&
             visuals.TryGetStageKit(ch.VisualId, SpellStage.Channel, out _, out _), $"Ground channel {channel}");
     }
+    Check(StudioVolleys.All.Length == 84 && StudioVolleys.All.DistinctBy(s=>s.Plan).Count()==84 &&
+        StudioVolleys.All.Count(s=>s.Plan.Ground)==36, "Volley coverage");
     foreach (var (name, _, plan) in SpellStudioLaw.Starters)
     {
         Check(SpellStudioLaw.Supported(plan) && !SpellStudioLaw.Supported(plan with { Orbit = float.NaN }) &&
@@ -529,6 +668,11 @@ void Check(bool condition, string message)
         {
             var rules = SpellRules.FromDbcRow(plan.Source, row);
             SpellStudioLaw.ApplyRules(plan with { After = follow }, rules, studioTables);
+            if (plan.Imbue)
+                Check(rules.GetInt("procFlags")==0x14 && rules.GetInt("procCharges")==1 && rules.GetInt("procChance")==100 &&
+                    rules.EffectAura(1)==43 && rules.GetInt("effectTriggerSpell1")==0 && rules.GetInt("effectBasePoints1")+1==plan.Infusion &&
+                    studioTables.Durations[(uint)rules.GetInt("durationIndex")].BaseMs==20000 && rules.GetInt("castingTimeIndex")==1,
+                    "One outgoing melee charge, 20 seconds, no inherited retaliation");
             var errors = SpellLegality.Validate(rules, studioTables, id => studioTables.TryGetSpellRow(id, out _))
                 .Where(l => l.Severity == SpellLegality.Severity.Error).ToList();
             Check(errors.Count == 0, name + " " + string.Join(", ", errors));
@@ -542,6 +686,11 @@ void Check(bool condition, string message)
             if (plan.Ground)
             {
                 Check(rules.Deferred == !plan.Place && rules.GroundTargeted && (rules.Speed == 0) == plan.Place, name + " spot");
+                if (plan.AimRadius != 0)
+                    Check(rules.EffectType(1)==2 && rules.Points(1)==(plan.AimDamage,plan.AimDamage) &&
+                        studioTables.Radii[(uint)rules.GetInt("effectRadiusIndex1")].Yards==plan.AimRadius &&
+                        !SpellStudioLaw.Supported(plan with { AimRadius=2 }) &&
+                        !SpellStudioLaw.Supported(plan with { Place=true }), name+" aimed damage at destination");
                 if (plan.Linger) Check(rules.EffectType(2) == 27 &&
                     studioTables.Durations[(uint)rules.GetInt("durationIndex")].BaseMs == 6000, name + " storm");
                 if (follow != 0) Check(rules.EffectType(2) == 32 && rules.GetInt("effectImplicitTargetA2") == 1 &&
@@ -563,7 +712,7 @@ void Check(bool condition, string message)
             var build = SketchWriter.Build(copy, (int)plan.Source, name, writer, studioCache, archive: path => mpq.ReadFile(path));
             Check(build != null && M2Reader.Parse(build.Model) != null && build.Notes is not { Count: > 0 },
                 $"{name} {copy.Stage} missing art: " + string.Join(", ", build?.Notes ?? []));
-            Check(copy.IsMissile == (copy.Stage == "cast" && !plan.Projected), name + " delivery");
+            Check(copy.IsMissile == (copy.Stage == "cast" && plan.CustomFlight), name + " delivery");
             if (copy.Stage == "cast")
                 Check(SpellMissileLaw.AuthoredPath(M2Reader.Parse(build!.Model)!.Name) == sketch.FlightPath, name + " route");
 #if WEB_M2READER
@@ -613,7 +762,52 @@ void Check(bool condition, string message)
                 Check(texture.Blp.Length >= 1172 && texture.Blp[8] == 1 && texture.Blp[9] == 8 && texture.Blp[10] == 8 &&
                     BlpDecoder.GetPixels(texture.Blp, 0, out _, out _).Length > 0, name + " invalid palettized BLP");
         }
-        if (plan.Orb || plan.Knives) Compile(StudioSketch.Flight(plan));
+        if (StudioSketch.Release(plan) is { } release)
+        {
+            Check(!plan.CustomFlight && !plan.Projected && !plan.Ray.Active, name + " duplicate cast sketch");
+            Compile(release);
+        }
+        if (plan.Routed || plan.Knives) Compile(StudioSketch.Flight(plan));
+        if (plan.CastMs > 0 && plan.Gather != StudioGather.None)
+        {
+            var gather = StudioSketch.Gather(plan);
+            Check(gather.IsHeld && !gather.IsMissile, name + " held gather");
+            if (plan.Ray.Active)
+            {
+                Check(gather.Length > plan.CastMs/1000f && gather.Pieces.Any(p => p.Motion.Path.Count > 0 &&
+                    !NearV(p.Motion.Path[0],plan.Focus.Origin) && NearV(p.Motion.Path[^1],plan.Focus.Origin)),
+                    name + " feeds the focus before the held animation wraps");
+                Check(plan.Ray.Active && !(plan with { CastMs=0 }).Ray.Active &&
+                    !(plan with { Strands=2 }).Ray.Active, name + " timed ray and strand override");
+                var recoil = StudioSketch.Recoil(plan);
+                Check(recoil.Pieces.All(p => NearV(p.Place.Origin, plan.Ray.Origin)), name+" muzzle alignment");
+                var root = Matrix4x4.CreateRotationX(MathF.PI/2)*Matrix4x4.CreateTranslation(17,-5,2);
+                Check(NearV(SpellChainBeamLaw.RayPoint(plan.Ray,root),plan.Ray.Origin+root.Translation),
+                    name+" raw M2 to world ray origin");
+                Compile(recoil);
+                for (int i=0;i<SpellStudioLaw.Colours.Length;i++)
+                {
+                    var ray = (plan with { Palette=i }).Ray;
+                    var shot = new SpellVisualKitInfo(null,null,[],[new(12,[1,1,0,ray.Tag])]);
+                    Check(SpellVisualCatalog.TryGetChainProc(shot with { CharProcs=[new(0,[1,1,0,ray.Tag])] }, out var stock)
+                        && !stock.Ray.Active && !SpellRay.Decode(ray.Tag+.25f).Active, name+" ray marker isolation");
+                    var source = new SpellChainBeamSource(visuals);
+                    source.StoreHops(1,[2]);
+                    Check(source.Play(1,585,0,shot,0,null,0) && source.Snapshot(.1).Single().Ray == ray &&
+                        source.Snapshot(.43).Count == 0, name+" ray palette and lifetime");
+                }
+            }
+            else if (plan.Focus.Active || plan.Gather >= StudioGather.Palms || SpellMissileLaw.Raised(plan.Path))
+            {
+                Check(gather.Length > plan.CastMs/1000f, name+" charge holds to release");
+                if (SpellMissileLaw.Raised(plan.Path))
+                    Check(gather.Pieces.Count(p=>p.Name.StartsWith("Held "))==StudioSketch.Flight(plan).Pieces.Count,
+                        name+" held and thrown geometry");
+            }
+            else Check(gather.Pieces.All(p => p.Motion.Path.Count == 0 ||
+                NearV(p.Motion.Path[0],p.Motion.Path[^1])), name + " seamless gather");
+            Compile(gather);
+        }
         if (plan.Projected)
         {
             var projection = StudioSketch.Projection(plan);

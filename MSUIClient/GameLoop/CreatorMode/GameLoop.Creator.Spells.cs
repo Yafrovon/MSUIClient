@@ -292,6 +292,8 @@ public sealed partial class GameLoop
         if (!_creatorLoopOn || _creatorSpell is null || CreatorSpellPaused) return;
         double now = SpellClockNow;
         uint spell = _creatorSpell.Info.Id;
+        UpdateStudioInfusion(now);
+        if (!_creatorLoopOn) return;
 
         UpdateCreatorSustainedAudio();
         if (now >= _creatorMissileSoundEndsAt)
@@ -306,8 +308,17 @@ public sealed partial class GameLoop
             _creatorLoopCastAt = double.MaxValue;
             StopCreatorAudio(CreatorAudioCue.Precast);
             if (_creatorLoopCast && !SketchSoloBlocks(SpellStage.Cast) && PresentSpellEffect(spell, "cast"))
+            {
                 StartCreatorAudio(CreatorAudioCue.Cast, LocalPlayerGuid,
                     _controller?.Position ?? Vector3.Zero);
+                if (_spellChainBeams != null && _creatorSpell.Composition.TryGetValue(SpellStage.Cast, out var cast) &&
+                    (cast.Body.Strands > 0 || cast.Body.Ray.Active) && CreatorMissileTargetGuid() is > 0 and var receiver)
+                {
+                    var kit = new SpellVisualKitInfo(null, null, [], CreatorComposedProcs(cast));
+                    _spellChainBeams.StoreHops(LocalPlayerGuid, [receiver]);
+                    _spellChainBeams.Play(LocalPlayerGuid, spell, _creatorSpell.Info.VisualId, kit, 0, null, now);
+                }
+            }
             else if (_presentedEffectStage == "PRECAST" && !SketchHoldsStage("precast"))
             {
                 // The cast bar is full: the charge-up ends whether or not a cast follows it
@@ -318,6 +329,17 @@ public sealed partial class GameLoop
             if (_creatorLoopChannelHold && !SketchSoloBlocks(SpellStage.Channel))
                 PresentSpellEffect(spell, "channel");
             if (_creatorLoopStateAtCast) PresentCreatorLoopState(spell, now);
+            if (_creatorLoopCast && _creatorSpell.Studio is { Imbue: true } charged)
+                StartStudioInfusion(charged, now);
+            if (_creatorLoopCast && _creatorSpell.Studio is { Melee: true } swing && _character != null)
+            {
+                // The weapon itself carries the attack: it lights in the spell's colour
+                // and leaves its afterimages along the swing.
+                // Original has no shell colour of its own (it picks one per item), so it takes the blue of its cut.
+                _character.InfusionPalette = swing.Palette == 0 ? 1 : swing.Palette;
+                _character.InfusionTrail = true;
+                _studioMeleeGlowUntil = now + 1.05;
+            }
             BumpCreatorLoopEnd(now + CreatorLoopCastTail);
         }
         // ── the missile leaves the hands ──
@@ -339,6 +361,11 @@ public sealed partial class GameLoop
         if (now >= _creatorLoopImpactAt)
         {
             _creatorLoopImpactAt = double.MaxValue;
+            if (_studioChargedUntil > 0)
+            {
+                _studioChargedUntil = 0;
+                if (_character != null) _character.InfusionPalette = null;
+            }
             StopCreatorAudio(CreatorAudioCue.Missile);
             _creatorMissileSoundEndsAt = double.MaxValue;
             if (CreatorAreaWaitsForArrival(_creatorSpell))
@@ -349,7 +376,8 @@ public sealed partial class GameLoop
             }
             if (_creatorLoopImpactPhase)
             {
-                ulong target = _creatorSpell.Studio is { Ward: true } or { Ground: true } ? 0 : CreatorMissileTargetGuid();
+                ulong target = _creatorSpell.Studio is { Ward: true } or { Ground: true } ? 0 :
+                    _studioPracticeTarget != 0 ? _studioPracticeTarget : CreatorMissileTargetGuid();
                 ulong anchor = target != 0 ? target : LocalPlayerGuid;
                 // A ground spell lands on its SPOT unless a dummy stands there to be hit.
                 Vector3? spot = target == 0 && CreatorGroundTargeted(_creatorSpell) ? CreatorAreaPosition() : null;
@@ -378,7 +406,21 @@ public sealed partial class GameLoop
             if (_creatorLoopStateAtChannelEnd) PresentCreatorLoopState(spell, now);
         }
 
+        if (_studioMeleeGlowUntil > 0 && now >= _studioMeleeGlowUntil)
+        {
+            _studioMeleeGlowUntil = 0;
+            if (_character != null)
+            {
+                _character.InfusionPalette = null;
+                _character.InfusionTrail = false;
+            }
+        }
         if (now < _creatorLoopNextAt) return;
+        if (_studioPracticeTarget != 0 && _creatorSpell?.Studio?.Melee != true)
+        {
+            EndStudioInfusion();
+            if (_studioHoldCharge) { ToggleCreatorLoop(); return; }
+        }
         _studioDashDuration = 0;
         // A new cycle, from the top: whatever the last one left held (a precast nobody
         // released, a channel, the state) goes, so each pass starts from a clean caster.
@@ -417,10 +459,10 @@ public sealed partial class GameLoop
             BumpCreatorLoopEnd(_creatorLoopChannelEndAt + 0.4);
         }
         if (_creatorLoopMissilePhase) _creatorLoopMissileAt = release;
-        else if (_creatorLoopImpactPhase)
+        else if (_creatorLoopImpactPhase && !(_creatorLoopCast && _creatorSpell.Studio?.Imbue == true))
         {
             // No missile to carry it: impact lands a beat after the cast release.
-            _creatorLoopImpactAt = release + (_creatorSpell.Studio != null ? 0.08 : _creatorLoopCast ? 0.6 : 0.0);
+            _creatorLoopImpactAt = release + (_creatorSpell.Studio is { Melee: true } ? 0.4 : _creatorSpell.Studio != null ? 0.08 : _creatorLoopCast ? 0.6 : 0.0);
             BumpCreatorLoopEnd(_creatorLoopImpactAt + CreatorLoopLandingTail);
         }
         // The aura goes up when the spell lands on its target; a spell that lands nothing
@@ -1481,6 +1523,7 @@ public sealed partial class GameLoop
         _creatorLoopCastAt = _creatorLoopMissileAt = _creatorLoopImpactAt = _creatorLoopChannelEndAt = double.MaxValue;
         if (!_creatorLoopOn)
         {
+            EndStudioInfusion();
             EndStudioChannel();
             ReapPresentedEffect();
             StopAllCreatorAudio();

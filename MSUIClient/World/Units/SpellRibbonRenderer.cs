@@ -25,6 +25,7 @@ public sealed class SpellRibbonRenderer : IDisposable
         public float U0, U1 = 1f, V0, V1 = 1f;
         public string Path = "";
         public int EmitterIndex;
+        public bool Filament;
     }
 
     private readonly GL _gl;
@@ -142,7 +143,14 @@ public sealed class SpellRibbonRenderer : IDisposable
                 seen.Add(key);
                 if (!_trails.TryGetValue(key, out Trail? trail))
                     _trails[key] = trail = new Trail();
-                trail.Model = instance.Model;
+                if (!ReferenceEquals(trail.Model, instance.Model))
+                {
+                    trail.Model = instance.Model;
+                    trail.Filament = def.TextureRows <= 1 && def.TextureColumns <= 1 &&
+                        (def.Material >= instance.Model.RenderFlags.Count ||
+                         instance.Model.RenderFlags[def.Material].BlendingMode is 3 or 4) &&
+                        SpellMissileLaw.AuthoredPath(instance.Model.Name) is >= SpellFlightPath.Zigzag;
+                }
                 trail.Definition = def;
                 trail.SequenceIndex = sequence;
                 trail.Path = instance.Path;
@@ -221,6 +229,8 @@ public sealed class SpellRibbonRenderer : IDisposable
                 M2RenderFlag? renderFlag = def.Material < instance.Model.RenderFlags.Count
                     ? instance.Model.RenderFlags[def.Material] : null;
                 trail.Blend = blend;
+                if (trail.Filament) FaceTrail(vertices, anchor - camera.Position);
+                _shader.Set("uFilament", trail.Filament ? 1 : 0);
                 trail.FogPolicy = renderFlag?.Unfogged == true
                     ? 0 : blend is 3 or 4 ? 2 : 1;
                 _shader.Set("uFogPolicy", trail.FogPolicy);
@@ -272,6 +282,8 @@ public sealed class SpellRibbonRenderer : IDisposable
                     trail.Color, trail.Alpha, trail.U0, trail.U1, trail.V0, trail.V1);
             }
             trail.Texture.Bind(0);
+            if (trail.Filament) FaceTrail(vertices, anchor - camera.Position);
+            _shader.Set("uFilament", trail.Filament ? 1 : 0);
             _shader.Set("uFogPolicy", trail.FogPolicy);
             _shader.Set("uAnchor", anchor - camera.Position);
             if (trail.Blend is 3 or 4)
@@ -322,6 +334,34 @@ public sealed class SpellRibbonRenderer : IDisposable
             indices[o + 5] = b + 2;
         }
         return indices;
+    }
+
+    // Keep the authored centre line and timestamps. Orient each cross section
+    // toward the eye so a bank or dive doesn't turn the luminous core edge-on.
+    private static void FaceTrail(float[] data, Vector3 eyeToAnchor)
+    {
+        Vector3 Read(int i) => new(data[i],data[i+1],data[i+2]);
+        Vector3 Centre(int i) => .5f*(Read(i)+Read(i+9));
+        Vector3 previous = Centre(0), across = Vector3.Zero;
+        for (int i=0; i<data.Length; i+=18)
+        {
+            Vector3 p = Centre(i), next = i+18<data.Length ? Centre(i+18) : p;
+            var axis = Vector3.Cross(next-previous, eyeToAnchor+p);
+            previous = p;
+            if (axis.LengthSquared() > 1e-10f)
+            {
+                if (Vector3.Dot(axis,across)<0) axis = -axis;
+                across = Vector3.Normalize(axis);
+            }
+            if (across == Vector3.Zero) continue;
+            float radius = Vector3.Distance(Read(i),p);
+            if (radius < 1e-6f) continue;
+            radius = Math.Clamp(radius*1.55f,.085f,.225f);
+            var delta = across*radius*(1-.49f*data[i+3]);
+            Vector3 top=p+delta, bottom=p-delta;
+            data[i]=top.X; data[i+1]=top.Y; data[i+2]=top.Z;
+            data[i+9]=bottom.X; data[i+10]=bottom.Y; data[i+11]=bottom.Z;
+        }
     }
 
     private static void WritePair(float[] dst, int pair, Vector3 top, Vector3 bottom,
@@ -437,6 +477,7 @@ in vec2 vUV;
 in vec4 vColor;
 in float vEyeDepth;
 uniform sampler2D uTexture;
+uniform int uFilament;
 uniform int uFogEnabled;
 uniform int uFogPolicy;
 uniform vec3 uFogColor;
@@ -447,6 +488,20 @@ out vec4 FragColor;
 void main(){
     if(uFarClip>0.0 && vEyeDepth>uFarClip) discard;
     FragColor=texture(uTexture,vUV)*vColor;
+    if(uFilament!=0){
+        float age=clamp(vUV.x,0.,1.);
+        float y=vUV.y*2.-1.;
+        float side=y+.075*sin(age*13.);
+        float core=exp(-side*side*42.);
+        float glass=exp(-y*y*4.2);
+        float glint=exp(-pow(abs(y+.39+.12*sin(18.*age))*13.,2.));
+        vec3 hue=vColor.rgb;
+        vec3 shade=mix(hue,hue.brg,.26+.22*age);
+        vec3 hot=mix(hue,vec3(1.,.985,.94),.83);
+        vec3 rgb=shade*.35 + hue*(.72*glass+.32*glint) + hot*core*(1.-.62*age);
+        float fade=1.-smoothstep(.08,1.,age);
+        FragColor=vec4(rgb, vColor.a*fade*(1.-smoothstep(.48,1.,abs(y))));
+    }
     if(uFogEnabled!=0 && uFogPolicy!=0){
         float visibility=clamp((uFogEnd-vEyeDepth)/max(0.001,uFogEnd-uFogStart),0.0,1.0);
         vec3 target=uFogPolicy==2?vec3(0.0):uFogColor;

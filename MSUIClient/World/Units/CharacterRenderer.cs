@@ -131,6 +131,7 @@ public sealed partial class CharacterRenderer : IDisposable
         public bool ApplyBodyVisual;
         public float BodyAlpha;
         public Vector3 BodyTint;
+        public int? ArmourPalette;
 
         // â”€â”€ intent â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
@@ -614,6 +615,8 @@ public sealed partial class CharacterRenderer : IDisposable
 
     public float ModelScale { get; set; } = 1f;
     public byte SheathState { get; set; }
+    public int? InfusionPalette { get; set; }
+    public bool InfusionTrail { get; set; }
     private float _bindPoseHeight = 1.8f;
 
     /// <summary>Standing model height at scale 1, derived once from bind-pose geometry.</summary>
@@ -3896,7 +3899,7 @@ public sealed partial class CharacterRenderer : IDisposable
 
         if (!state.FreezePose || state.Guid != _closedHandsOwner)
         {
-            _gripSheath = FishingLineLaw.PresentationSheath(SheathState,
+            _gripSheath = InfusionPalette.HasValue ? (byte)1 : FishingLineLaw.PresentationSheath(SheathState,
                 _combatAction?.AnimationId ?? -1, _spellHold?.AnimationId ?? -1);
             _gripMounts = _attached?.SnapshotMountSet();
             _closedHands = _attached?.Enabled == true
@@ -4030,6 +4033,20 @@ public sealed partial class CharacterRenderer : IDisposable
             }
 
             DrawPieces(transparentPass, bodyTranslucent, ref cullingOn);
+            if (transparentPass && state.ArmourPalette is int palette && !bodyTranslucent)
+            {
+                _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.One);
+                _shader.Set("uShell", new Vector4(InfusionLaw.ArmourTint(palette), .84f));
+                _shader.Set("uArmour", new Vector2(modelTransform.M43, 1f + _globalTime % 1024));
+                for (int layer=0; layer<2; layer++)
+                {
+                    _shader.Set("uShellWidth", layer==0 ? .019f : .054f);
+                    DrawPieces(false, false, ref cullingOn, true);
+                }
+                _shader.Set("uShellWidth", 0f);
+                _shader.Set("uArmour", Vector2.Zero);
+                _shader.Set("uShell", Vector4.Zero);
+            }
 
             if (transparentPass)
             {
@@ -4057,6 +4074,9 @@ public sealed partial class CharacterRenderer : IDisposable
             _attached.FogStart = FogStart;
             _attached.FogEnd = FogEnd;
             _attached.SheathState = _gripSheath;
+            _attached.InfusionPalette = InfusionPalette;
+            _attached.InfusionTrail = InfusionTrail;
+            _attached.ArmourPalette = bodyTranslucent ? null : state.ArmourPalette;
             _attached.BodyAlpha = bodyAlpha;
             _attached.BodyTint = bodyTint;
         }
@@ -4085,12 +4105,13 @@ public sealed partial class CharacterRenderer : IDisposable
         _attached?.FishingPoleTips ?? Array.Empty<FishingPoleTipPlacement>();
     public void BeginItemGlowFrame() => _attached?.BeginGlowFrame();
 
-    private unsafe void DrawPieces(bool transparentPass, bool bodyTranslucent, ref bool cullingOn)
+    private unsafe void DrawPieces(bool transparentPass, bool bodyTranslucent, ref bool cullingOn, bool shell = false)
     {
         foreach (var piece in _pieces)
         {
             if (!ShowAllGeosets && !piece.Visible) continue;
             if ((bodyTranslucent || piece.Transparent) != transparentPass) continue;
+            if (shell && piece.BlendMode > 1) continue;
 
             var slot = piece.SlotIndex >= 0 ? _slots[piece.SlotIndex] : null;
 
@@ -4160,7 +4181,7 @@ public sealed partial class CharacterRenderer : IDisposable
             _gl.DrawElements(PrimitiveType.Triangles, piece.IndexCount,
                 DrawElementsType.UnsignedShort, (void*)(piece.IndexStart * sizeof(ushort)));
 
-            VisiblePieces++;
+            if (!shell) VisiblePieces++;
         }
     }
 

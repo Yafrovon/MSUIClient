@@ -232,6 +232,12 @@ public sealed class AttachedItemRenderer : IDisposable
     public IReadOnlyList<CarriedLightPlacement> CarriedLights => _carriedLights;
     public IReadOnlyList<FishingPoleTipPlacement> FishingPoleTips => _fishingPoleTips;
     public string GlowOwnerKey { get; set; } = "local";
+    public int? InfusionPalette { get; set; }
+    /// <summary>Draw the infused weapon's afterimages along its swing (Studio melee attacks).</summary>
+    public bool InfusionTrail { get; set; }
+    private const float TrailSeconds = .2f;
+    private readonly List<(float Time, Matrix4x4 World)> _trail = new();
+    public int? ArmourPalette { get; set; }
     public byte SheathState { get; set; }
 
     public HandGrip ResolveHandGrip(M2Model? character)
@@ -958,6 +964,85 @@ public sealed class AttachedItemRenderer : IDisposable
                     InspectionMeshDraw?.Invoke(mount, batch, worldModel, _itemSkin, itemBoneCount);
                 }
 
+                // Same VAO, skin palette and hand transform as the item just drawn.
+                // Only solid/cutout material passes supply the silhouette. Do not
+                // expand the item's own particles, reflection passes or enchant cards.
+                // Offline outfits can carry just the inventory type, without a bag slot.
+                bool armour = ArmourPalette.HasValue && !bodyTranslucent &&
+                    attachmentId is AttachHelm or AttachShoulderLeft or AttachShoulderRight;
+                bool weapon = InfusionPalette.HasValue && attachmentId == AttachHandRight &&
+                    (mount.HeldSlot == 0 || mount.HeldSlot < 0 && mount.InventoryType is
+                        CharacterEquipment.Slot.Weapon or CharacterEquipment.Slot.MainHand or CharacterEquipment.Slot.TwoHand);
+                if (transparentPass && (armour || weapon))
+                {
+                    if (!depthTestOn) { _gl.Enable(EnableCap.DepthTest); depthTestOn = true; }
+                    if (cullingOn) { _gl.Disable(EnableCap.CullFace); cullingOn = false; }
+                    _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.One);
+                    var tint = armour ? InfusionLaw.ArmourTint(ArmourPalette!.Value)
+                        : InfusionLaw.Tint(InfusionPalette!.Value, mount.DisplayId);
+                    if (armour) shader.Set("uArmour",new Vector2(instance.M43, 1f + modelTime % 1024));
+                    shader.Set("uHasTexture2", 0);
+                    shader.Set("uEnvironmentMap", 0);
+                    shader.Set("uUvOffset", Vector2.Zero);
+                    shader.Set("uUvSet", 0);
+                    float pulse = .91f + .09f * MathF.Sin(5 * modelTime);
+                    foreach (var batch in mount.Model.Batches)
+                    {
+                        if (batch.BlendMode > 1 || !AttachedItemMaterialLaw.At(mount.Model.Source, batch.Source, modelTime).Visible) continue;
+                        batch.Texture?.Bind(0);
+                        shader.Set("uHasTexture", batch.Texture == null ? 0 : 1);
+                        shader.Set("uAlphaCutoff", batch.BlendMode == 1 ? AlphaCutoff : 0f);
+                        for (int layer = 0; layer < (armour ? 2 : 3); layer++)
+                        {
+                            shader.Set("uShellWidth", armour ? .019f + .035f * layer : (.018f + .026f * layer) * pulse);
+                            shader.Set("uShell", new Vector4(tint, armour ? .84f :
+                                bodyAlpha * pulse * (layer == 0 ? .54f : layer == 1 ? .29f : .13f)));
+                            _gl.DrawElements(PrimitiveType.Triangles, batch.IndexCount,
+                                DrawElementsType.UnsignedShort, (void*)(batch.IndexStart * sizeof(ushort)));
+                        }
+                    }
+                    if (weapon && InfusionTrail)
+                    {
+                        // The swing's wake: the blade as it stood over the last fifth of a second,
+                        // drawn as shells that thin and fade with age. Poses between two recorded
+                        // frames are blended so a slow frame rate still leaves a smooth fan.
+                        if (_trail.Count > 0 && (modelTime < _trail[^1].Time || modelTime - _trail[^1].Time > TrailSeconds))
+                            _trail.Clear();
+                        if (_trail.Count == 0 || modelTime > _trail[^1].Time) _trail.Add((modelTime, worldModel));
+                        _trail.RemoveAll(t => modelTime - t.Time > TrailSeconds);
+                        const int ghosts = 16;
+                        for (int g = 1; g <= ghosts && _trail.Count > 1; g++)
+                        {
+                            float age = TrailSeconds * g / ghosts, at = modelTime - age;
+                            if (at < _trail[0].Time) break;
+                            int k = _trail.FindLastIndex(t => t.Time <= at);
+                            var a = _trail[k];
+                            var b = _trail[Math.Min(k + 1, _trail.Count - 1)];
+                            var ghost = b.Time > a.Time ? Matrix4x4.Lerp(a.World, b.World, (at - a.Time) / (b.Time - a.Time)) : a.World;
+                            ghost.M41 -= camera.Position.X;
+                            ghost.M42 -= camera.Position.Y;
+                            ghost.M43 -= camera.Position.Z;
+                            shader.Set("uModel", ghost);
+                            shader.Set("uModelViewProjection", ghost * camera.RelativeViewProjection);
+                            float fade = 1 - (float)g / (ghosts + 1);
+                            shader.Set("uShellWidth", .012f + .03f * fade);
+                            shader.Set("uShell", new Vector4(tint, bodyAlpha * .42f * fade * fade));
+                            foreach (var batch in mount.Model.Batches)
+                            {
+                                if (batch.BlendMode > 1 || !AttachedItemMaterialLaw.At(mount.Model.Source, batch.Source, modelTime).Visible) continue;
+                                batch.Texture?.Bind(0);
+                                shader.Set("uHasTexture", batch.Texture == null ? 0 : 1);
+                                shader.Set("uAlphaCutoff", batch.BlendMode == 1 ? AlphaCutoff : 0f);
+                                _gl.DrawElements(PrimitiveType.Triangles, batch.IndexCount,
+                                    DrawElementsType.UnsignedShort, (void*)(batch.IndexStart * sizeof(ushort)));
+                            }
+                        }
+                    }
+                    else if (weapon) _trail.Clear();
+                    shader.Set("uShellWidth", 0f);
+                    shader.Set("uShell", Vector4.Zero);
+                    if (armour) shader.Set("uArmour",Vector2.Zero);
+                }
                 if (!transparentPass) DrawnLastFrame++;
             }
 

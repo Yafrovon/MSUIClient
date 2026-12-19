@@ -68,6 +68,10 @@ public enum SketchBlend
     Alpha = 1,
     /// <summary>M2 blend mode 5.</summary>
     Mod = 2,
+    /// <summary>M2 blend mode 1 (alpha key) with depth writes: a solid part that hides what is
+    /// behind it whatever order the pieces were added in. Blended pieces never write depth, so
+    /// a late one paints over a nearer early one. A fade on a solid part still blends.</summary>
+    Solid = 3,
 }
 
 /// <summary>The bone's rest orientation. "Vertical, forward" is a sword slash standing on edge.</summary>

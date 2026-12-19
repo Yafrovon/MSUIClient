@@ -66,6 +66,12 @@ public sealed partial class GameLoop
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
+            if (_studioReel && name.StartsWith("studio-reel-", StringComparison.Ordinal))
+            {
+                if (!TrySaveGameplayScreenshot(Path.ChangeExtension(pngPath, ".jpg"), reel: true))
+                    throw new InvalidOperationException("Unavailable reel frame.");
+                return;
+            }
             object dump = BuildGameplayDump(name);
             File.WriteAllText(jsonPath, JsonSerializer.Serialize(dump, DumpJson));
 
@@ -341,7 +347,7 @@ public sealed partial class GameLoop
             .Trim().Replace(' ', '-');
     }
 
-    private unsafe bool TrySaveGameplayScreenshot(string path)
+    private unsafe bool TrySaveGameplayScreenshot(string path, bool reel = false)
     {
         if (_gl is null) return false;
         Vector2 size = _window.FramebufferSize;
@@ -364,6 +370,13 @@ public sealed partial class GameLoop
         byte[] topDown = new byte[bottomUp.Length];
         for (int y = 0; y < height; y++)
             System.Buffer.BlockCopy(bottomUp, y * stride, topDown, (height - 1 - y) * stride, stride);
+        if (reel)
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(width,height,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Opaque);
+            System.Runtime.InteropServices.Marshal.Copy(topDown,0,bitmap.GetPixels(),topDown.Length);
+            using var file = File.Create(path);
+            return bitmap.Encode(file, SkiaSharp.SKEncodedImageFormat.Jpeg, 96);
+        }
         PortraitRenderTarget.SaveRgbaPng(path, width, height, topDown);
         return true;
     }

@@ -503,7 +503,10 @@ public static partial class SketchWriter
             Vector3 tint = quad.Glow
                 ? quad.Piece.Extras.Glow.Colour ?? quad.Piece.Look.Colour
                 : quad.Piece.Look.Colour;
-            colourRefs[q] = (WriteColourTrack(b, tint), WriteAlphaTrack(b, quad.Piece, lengthMs, doc.IsHeld));
+            // Short-lived pieces inside a timed precast use their own envelope.
+            // Ordinary held layers and all missiles still loop at constant alpha.
+            bool timed = doc.Stage == "precast" && quad.Piece.Motion.EndAtDuration;
+            colourRefs[q] = (WriteColourTrack(b, tint), WriteAlphaTrack(b, quad.Piece, lengthMs, doc.IsHeld && !timed));
         }
         int colourOffset = b.Mark();
         foreach ((TrackRef colour, TrackRef alpha) in colourRefs)
@@ -558,7 +561,7 @@ public static partial class SketchWriter
             ushort flags = 0x04;                               // two-sided: a plane is never backfaced away
             if (quad.Piece.Look.Unlit) flags |= 0x01;
             ushort blend = quad.Glow ? (ushort)4 : BlendMode(quad.Piece.Look.Blend);
-            if (blend != 0) flags |= 0x10;                     // no Z-write for anything blended
+            if (blend > 1) flags |= 0x10;                      // no Z-write for anything blended
             b.U16(flags);
             b.U16(blend);
         }
@@ -856,6 +859,7 @@ public static partial class SketchWriter
     {
         SketchBlend.Alpha => 2,
         SketchBlend.Mod => 5,
+        SketchBlend.Solid => 1,
         _ => 4,       // Additive
     };
 

@@ -19,6 +19,53 @@ public sealed partial class GameLoop
     private long _studioChannelVoice;
     private double _studioDashAt, _studioDashDuration;
     private Vector3 _studioDashFrom, _studioDashTo;
+    private ulong _studioPracticeTarget;
+    private double _studioChargedUntil, _studioStrikeAt;
+    private bool _studioHoldCharge;
+    private double _studioMeleeGlowUntil;
+
+    private void EndStudioInfusion()
+    {
+        if (_studioPracticeTarget != 0) DespawnCreatorCreature(_studioPracticeTarget);
+        _studioPracticeTarget = 0;
+        _studioChargedUntil = _studioStrikeAt = 0;
+        _studioMeleeGlowUntil = 0;
+        if (_creatorWorldRequested && _character != null)
+        {
+            _character.InfusionPalette = null;
+            _character.InfusionTrail = false;
+        }
+    }
+
+    private void StartStudioInfusion(StudioPlan plan, double now)
+    {
+        if (_character == null || _controller == null) return;
+        EndStudioInfusion();
+        SpawnCreatorCreature("Practice target", 10912, 0, 1.94f);
+        _studioPracticeTarget = _creatorSpawns[^1].Guid;
+        _character.InfusionPalette = plan.Palette;
+        _studioChargedUntil = now + World.Units.InfusionLaw.Lifetime;
+        _studioStrikeAt = _studioHoldCharge ? double.MaxValue : now + 1.19;
+        _creatorLoopNextAt = _studioChargedUntil + .6;
+    }
+
+    private void UpdateStudioInfusion(double now)
+    {
+        if (_studioChargedUntil == 0) return;
+        if (_creatorSpell?.Studio?.Imbue != true || _character == null) { EndStudioInfusion(); return; }
+        if (now >= _studioChargedUntil)
+        {
+            EndStudioInfusion();
+            if (_studioHoldCharge) ToggleCreatorLoop();
+            return;
+        }
+        if (now < _studioStrikeAt) return;
+        _studioStrikeAt = double.MaxValue;
+        _character.CancelSpellVisual();
+        _character.TriggerCombatSwing(false);
+        _creatorLoopImpactAt = now + .42;
+        _creatorLoopNextAt = _creatorLoopImpactAt + 1.33;
+    }
 
     // Drive only the offline render pose (including the spell attachments). The controller,
     // camera anchor and the position persisted by Creator remain where the author put them.
@@ -55,6 +102,7 @@ public sealed partial class GameLoop
 
     private void OpenSpellStudio()
     {
+        if (_voicePanel) ToggleStudioVoice();
         _creatorPanel = CreatorPanel.Spells;
         _studioOpen = true;
         _creatorGroundPickArmed = false;
@@ -82,8 +130,18 @@ public sealed partial class GameLoop
         _studioPlayingDesign = doc.DesignId;
         _studioPending = null;
         _creatorGroundPickArmed = false;
-        if (!plan.Ward && !plan.Ground && CreatorMissileTargetGuid() == 0) SpawnCreatorCreature("Kobold Worker", 10912, 0);
         if (_creatorLoopOn) ToggleCreatorLoop();
+        // A weapon attack is made in reach of a sparring target, which stays between passes.
+        if (plan.Melee)
+        {
+            if (_studioPracticeTarget == 0)
+            {
+                SpawnCreatorCreature("Practice target", 10912, 0, 1.94f);
+                _studioPracticeTarget = _creatorSpawns[^1].Guid;
+            }
+        }
+        else if (!plan.Imbue && _studioPracticeTarget != 0) EndStudioInfusion();
+        if (!plan.Melee && !plan.Ward && !plan.Imbue && !plan.Ground && CreatorMissileTargetGuid() == 0) SpawnCreatorCreature("Kobold Worker", 10912, 0);
         EndStudioChannel();
         SetCreatorClockPaused(false);
         _sketchOpen = _sketchHold = false;
@@ -167,8 +225,51 @@ public sealed partial class GameLoop
             }
 
             doc.PlanStarted = true;
-            if (plan.CastMs > 0) CopyKit(SpellStage.Precast, plan.Charge, 1);
+            if (plan.CastMs > 0)
+            {
+                CopyKit(SpellStage.Precast, plan.Charge, 1);
+                if (plan.Gather != StudioGather.None)
+                {
+                    var gather = doc.Composition[SpellStage.Precast];
+                    if (gather.Slots[2] != null && gather.WorldEffect != null)
+                        throw new InvalidOperationException("This gather already fills the floor. Choose simpler art or turn off the extra layer.");
+                    gather.WorldEffect ??= gather.Slots[2];
+                    gather.Slots[2] = Sketch(SpellStage.Precast, StudioSketch.Gather(plan));
+                    gather.Scales[2] = 1;
+                }
+            }
             CopyKit(SpellStage.Cast, plan.Release, 1);
+            if (plan.Strands > 0 || plan.Ray.Active)
+            {
+                var cast = doc.Composition[SpellStage.Cast];
+                cast.Body = cast.Body with { Strands = plan.Strands, Ray = plan.Ray };
+                if (plan.Ray.Active)
+                {
+                    if (cast.Slots[2] != null && cast.WorldEffect != null)
+                        throw new InvalidOperationException("Choose a simpler release to leave room for the flash.");
+                    cast.WorldEffect ??= cast.Slots[2];
+                    cast.Slots[2] = Sketch(SpellStage.Cast, StudioSketch.Recoil(plan));
+                    cast.Scales[2] = 1;
+                }
+            }
+            if (StudioSketch.Release(plan) is { } encore)
+            {
+                // What the gather built stays for the release: the pole sinks, the book shuts.
+                var cast = doc.Composition[SpellStage.Cast];
+                if (cast.Slots[2] != null && cast.WorldEffect != null)
+                    throw new InvalidOperationException("Choose a simpler release to leave room for this gather.");
+                cast.WorldEffect ??= cast.Slots[2];
+                cast.Slots[2] = Sketch(SpellStage.Cast, encore);
+                cast.Scales[2] = 1;
+            }
+            if (plan.Imbue)
+            {
+                var state = doc.Composition[SpellStage.State];
+                Array.Clear(state.Slots);
+                state.WorldEffect = null;
+                state.Body = state.Body with { Shell = plan.Palette };
+                doc.PlannedStages.Add(SpellStage.State);
+            }
             doc.PlannedMissile = plan.Projectile;
             if (plan.Projectile)
             {
@@ -204,7 +305,16 @@ public sealed partial class GameLoop
                 else throw new InvalidOperationException("That spell has no projectile.");
                 doc.MissileScale = plan.Size;
             }
+            if (plan.Attack != StudioAttack.None)
+                doc.Composition[SpellStage.Cast].AnimationId = plan.AttackAnimation;
             CopyKit(plan.Ward ? SpellStage.State : SpellStage.Impact, plan.Hit, plan.HitSize);
+            if (plan.Armour)
+            {
+                var state = doc.Composition[SpellStage.State];
+                Array.Clear(state.Slots);
+                state.WorldEffect = null;
+                state.Body = state.Body with { Armour = plan.Palette };
+            }
             if (!plan.Ward)
             {
                 var hit = doc.Composition[SpellStage.Impact];
@@ -240,6 +350,16 @@ public sealed partial class GameLoop
                     model.RateMul = plan.Intensity * plan.Scatter;
                     model.ScaleMul = MathF.Sqrt(plan.Intensity);
                     RebuildCreatorModel(model, replay: false);
+                    // A charge trail's colour is painted into its ribbon image, which the hue
+                    // above cannot reach. Recolour the image so the whole trail takes the palette.
+                    if (!plan.Dash || plan.Palette == 0) continue;
+                    foreach (var ribbon in model.Ribbons)
+                        if (model.Textures.Any(t => t.Index == ribbon.TextureSlot && t.Filename.Length > 0))
+                        {
+                            model.TextureTints[ribbon.TextureSlot] = new CreatorTexHue
+                                { On = true, Color = SpellStudioLaw.Colours[plan.Palette].Main };
+                            SetCreatorTextureTint(model, ribbon.TextureSlot, SpellStudioLaw.Colours[plan.Palette].Main);
+                        }
                 }
             }
             _sketchStage = plan.CustomFlight || plan.Projected ? SpellStage.Cast : SpellStage.Impact;
@@ -258,9 +378,12 @@ public sealed partial class GameLoop
             _designCommitted = CaptureDesignSnapshot(doc);
             _studioMessage = "";
             PlayStudio(doc);
-            if (plan.Swing != (previous?.Studio?.Swing == true) ||
+            if (plan.Armour != (previous?.Studio?.Armour == true) ||
+                plan.Ray.Focus != (previous?.Studio?.Ray.Focus ?? default) || plan.Imbue != (previous?.Studio?.Imbue == true) ||
+                plan.Swing != (previous?.Studio?.Swing == true) ||
+                plan.Melee != (previous?.Studio?.Melee == true) ||
                 plan.Projected != (previous?.Studio?.Projected == true) ||
-                (plan.Projected || plan.Orb) && previous?.Studio?.Path != plan.Path) FrameStudio();
+                (plan.Projected || plan.Routed) && previous?.Studio?.Path != plan.Path) FrameStudio();
             return true;
         }
         catch (Exception ex)
@@ -306,7 +429,8 @@ public sealed partial class GameLoop
                 radius > 0 ? radius : 8, now);
         }
         else if (!plan.Ground)
-            _spellChainBeams?.Play(LocalPlayerGuid, spell.Id, spell.VisualId, channel, spell.Id, target, now);
+            _spellChainBeams?.Play(LocalPlayerGuid, spell.Id, spell.VisualId, channel, spell.Id, target, now,
+                plan.Coil ? plan.Palette + 1 : 0);
         if (!ControlledBodyTacticallyFrozen) _character?.BeginSpellVisual(channel.AnimationId);
         var pos = _controller?.Position ?? Vector3.Zero;
         _studioChannelVoice = _spellSounds?.Play(channel.Sound, LocalPlayerGuid, pos, pos, true, false, category: "studio-channel") ?? 0;

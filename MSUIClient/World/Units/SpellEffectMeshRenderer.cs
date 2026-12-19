@@ -342,9 +342,15 @@ public sealed class SpellEffectMeshRenderer : IDisposable
                 _shader.Set("uBoneCount", boneCount);
                 _gl.BindVertexArray(mesh.Vao);
 
+                // A Sketch's solid parts are alpha-keyed and depth-writing by their own flags.
+                // While fully shown they belong with the opaque geometry, or the order the pieces
+                // were added in decides what is in front. A fade still blends. Stock models keep
+                // the pass they always had.
+                bool sketch = item.Source.Model.Name?.StartsWith("sketch_", StringComparison.Ordinal) == true;
                 foreach (Batch batch in mesh.Batches)
                 {
-                    if (batch.Transparent != transparent) continue;
+                    bool keyed = sketch && batch.Blend == 1 && batch.AnimatedAlpha && !batch.NoZWrite;
+                    if (!keyed && batch.Transparent != transparent) continue;
                     if (batch.TwoSided && culling) { _gl.Disable(EnableCap.CullFace); culling = false; }
                     else if (!batch.TwoSided && !culling) { _gl.Enable(EnableCap.CullFace); culling = true; }
                     Texture? drawTexture = batch.Texture ??
@@ -403,6 +409,11 @@ public sealed class SpellEffectMeshRenderer : IDisposable
                             $"age={item.Source.Age:0.00} seq={sequence} " +
                             $"blend={batch.Blend} ground={batch.Ground is not null} " +
                             $"tint=({tint.X:0.00},{tint.Y:0.00},{tint.Z:0.00}) opacity={opacity:0.000}");
+                    if (keyed)
+                    {
+                        if (opacity >= .995f == transparent) continue;
+                        if (transparent) _shader.Set("uAlphaCutoff", 0f);
+                    }
                     _shader.Set("uTint", tint);
                     _shader.Set("uOpacity", opacity);
                     _shader.Set("uUnlit", batch.Unlit ? 1 : 0);

@@ -35,6 +35,7 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUV2;
 
+uniform float uShellWidth;
 void main()
 {
     vec3 p = aPosition;
@@ -73,6 +74,8 @@ void main()
         }
     }
 
+    if (uShellWidth > 0.0)
+        p += (skinLinear * aNormal) * uShellWidth;
     vec4 world = uModel * vec4(p, 1.0);
 
     vWorldPos = world.xyz;

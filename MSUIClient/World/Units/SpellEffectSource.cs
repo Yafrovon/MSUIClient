@@ -364,12 +364,12 @@ public sealed class SpellEffectSource
         return Vector3.Transform(Vector3.UnitX * (SpellMissileLaw.ProjectionTip(projection.Path) * projection.Scale), pose);
     }
 
-    // A split is one missile with three render identities. Each has an independent
+    // A split is one missile with separate render identities. Each has an independent
     // trail history. Only the single simulation instance can fire sounds or hit.
     private long MissileId(SpellFlightPath route)
     {
         long first = ++_nextId;
-        if (route == SpellFlightPath.Convergence) _nextId += 2;
+        _nextId += SpellMissileLaw.Branches(route) - 1;
         return first;
     }
 
@@ -378,11 +378,8 @@ public sealed class SpellEffectSource
         foreach (var instance in _instances)
         {
             yield return (instance, 0);
-            if (instance.Missile && instance.Path == SpellFlightPath.Convergence)
-            {
-                yield return (instance, 1);
-                yield return (instance, 2);
-            }
+            if (instance.Missile)
+                for (int i=1; i<SpellMissileLaw.Branches(instance.Path); i++) yield return (instance, i);
         }
     }
 
@@ -392,6 +389,7 @@ public sealed class SpellEffectSource
     {
         Asset? asset = Load(path);
         var route = SpellMissileLaw.AuthoredPath(asset?.Model.Name, out var tuning);
+        if (SpellMissileLaw.Raised(route)) from.Z += SpellMissileLaw.ThrowHeight - 1.5f;
         var projection = FindProjection(caster, spell, now);
         if (projection != null)
         {
@@ -438,7 +436,8 @@ public sealed class SpellEffectSource
         }
         // The wind-up belongs to the swing. Waiting for a cast release marker
         // would hide the conjuration until the hand had already swung.
-        var release = SpellMissileLaw.IsSwing(route) ? default : SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
+        var release = SpellMissileLaw.IsSwing(route) || SpellMissileLaw.Raised(route)
+            ? default : SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
         _instances.Add(new Instance
         {
             Id = MissileId(route),
@@ -670,6 +669,8 @@ public sealed class SpellEffectSource
                     : launchPose.Position;
                 if (SpellMissileLaw.IsSwing(instance.Path))
                     instance.Position = SwingHand(launchPose);
+                if (SpellMissileLaw.Raised(instance.Path))
+                    instance.Position = launchPose.Position + Vector3.UnitZ * SpellMissileLaw.ThrowHeight;
                 instance.LaunchOrigin = instance.Position;
                 Vector3 launchDestination = instance.Target == 0
                     ? (instance.FixedDestination is { } fixedLaunch ? ViewOf(fixedLaunch) : instance.Position)
@@ -689,7 +690,8 @@ public sealed class SpellEffectSource
                     instance.LaunchLine = instance.Direction;
                 }
                 else instance.Remaining = SpellMissileLaw.RemainingAtRelease(
-                    Vector3.Distance(instance.Position, launchDestination), instance.Speed, queuedSeconds);
+                    Vector3.Distance(SpellMissileLaw.Raised(instance.Path) ? launchPose.Position : instance.Position,
+                        launchDestination), instance.Speed, queuedSeconds);
                 instance.TravelSeconds = Math.Max(0, instance.Remaining);
                 if (instance.Remaining <= 0)
                 {
@@ -1023,7 +1025,7 @@ public sealed class SpellEffectSource
         out Matrix4x4 transform, int branch = 0)
     {
         if (!TryTransformUnscaled(instance, unitPose, out transform, branch)) return false;
-        float scale = instance.Scale * (instance.Path == SpellFlightPath.Convergence ? .63f : 1);
+        float scale = instance.Scale * SpellMissileLaw.BranchScale(instance.Path);
         if (scale != 1f && scale > 0f && !SpellMissileLaw.IsSwing(instance.Path))
             transform = Matrix4x4.CreateScale(scale) * transform;
         return true;

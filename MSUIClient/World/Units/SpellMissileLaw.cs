@@ -8,7 +8,8 @@ public enum SpellFlightPath
     Straight, HookLeft, HookRight, Lob, Weave, Corkscrew, Overhead, Sweep,
     ForgeRight, ForgeLeft, BowRight, BowLeft,
     ForgeAbove, BowAbove, Orrery, Watcher, Antlers, Wings, Knives,
-    Zigzag, Skyfall, Slingshot, Predator, Convergence, Ricochet
+    Zigzag, Skyfall, Slingshot, Predator, Convergence, Ricochet,
+    Choir, Scissors, Cascade, Pincer, Braid, Hurl, Vault, Wheel, Surf, Salvo, Gallop
 }
 
 public enum SpellFlightPace { Auto, Steady, Accelerate, Brake, Bell, Pounce }
@@ -84,9 +85,38 @@ public static class SpellMissileLaw
         "sketch_cast_Predator" => SpellFlightPath.Predator,
         "sketch_cast_Convergence" => SpellFlightPath.Convergence,
         "sketch_cast_Ricochet" => SpellFlightPath.Ricochet,
+        "sketch_cast_Choir" => SpellFlightPath.Choir,
+        "sketch_cast_Scissors" => SpellFlightPath.Scissors,
+        "sketch_cast_Cascade" => SpellFlightPath.Cascade,
+        "sketch_cast_Pincer" => SpellFlightPath.Pincer,
+        "sketch_cast_Braid" => SpellFlightPath.Braid,
+        "sketch_cast_Hurl" => SpellFlightPath.Hurl,
+        "sketch_cast_Vault" => SpellFlightPath.Vault,
+        "sketch_cast_Wheel" => SpellFlightPath.Wheel,
+        "sketch_cast_Surf" => SpellFlightPath.Surf,
+        "sketch_cast_Salvo" => SpellFlightPath.Salvo,
+        "sketch_cast_Gallop" => SpellFlightPath.Gallop,
         _ => SpellFlightPath.Straight
     };
 
+    public static int Branches(SpellFlightPath path) => path switch
+    {
+        SpellFlightPath.Choir => 6,
+        SpellFlightPath.Cascade => 5,
+        SpellFlightPath.Salvo => 4,
+        SpellFlightPath.Convergence or SpellFlightPath.Braid => 3,
+        SpellFlightPath.Scissors or SpellFlightPath.Pincer => 2,
+        _ => 1
+    };
+
+    public static float BranchScale(SpellFlightPath path) => Branches(path) switch
+    {
+        1 => 1, 2 => .8f, 3 => .63f, _ => .52f
+    };
+
+    // The entire conjuration leaves its pedestal on release. Height measured from the feet.
+    public static bool Raised(SpellFlightPath path) => path is SpellFlightPath.Hurl or SpellFlightPath.Vault;
+    public const float ThrowHeight = 3.28f;
     public static bool IsSwing(SpellFlightPath path) => path is SpellFlightPath.Overhead or SpellFlightPath.Sweep;
 
     public static bool IsProjection(SpellFlightPath path) => IsHunter(path) || path is SpellFlightPath.Orrery or
@@ -225,7 +255,7 @@ public static class SpellMissileLaw
 
     public static SpellFlightPace DefaultPace(SpellFlightPath path) => path switch
     {
-        SpellFlightPath.Skyfall => SpellFlightPace.Accelerate,
+        SpellFlightPath.Skyfall or SpellFlightPath.Hurl or SpellFlightPath.Pincer or SpellFlightPath.Gallop => SpellFlightPace.Accelerate,
         SpellFlightPath.Predator => SpellFlightPace.Pounce,
         SpellFlightPath.Convergence => SpellFlightPace.Bell,
         _ => SpellFlightPace.Steady
@@ -284,6 +314,63 @@ public static class SpellMissileLaw
             var shift = launchLine * (u - time);
             switch (path)
             {
+                case SpellFlightPath.Choir:
+                {
+                    // Climb in the plane of the shoulders before gaining forward speed.
+                    // Each pair peels off at a different elevation and banks into the same hit.
+                    float pair = branch / 2, side = branch % 2 == 0 ? 1 : -1;
+                    float fan = MathF.Sin(MathF.PI * u);
+                    float advance = u*u*(.22f+.78f*u);
+                    return (advance-time)*launchLine + width * fan *
+                        (side*(.48f+.34f*pair)*lateral + (1.47f-.37f*pair+.18f*MathF.Cos(MathF.PI*u))*up);
+                }
+                case SpellFlightPath.Scissors:
+                    return shift + width * arch * ((branch==0 ? 1 : -1)*MathF.Sin(angle)*lateral + .42f*up);
+                case SpellFlightPath.Cascade:
+                {
+                    float lane = branch-2;
+                    float rise = MathF.Sin(MathF.PI*u*.5f);
+                    float fall = 1-MathF.Pow(u,5);
+                    return (rise*rise-time)*launchLine + width *
+                        (.42f*lane*arch*lateral + (1.86f-.29f*MathF.Abs(lane))*rise*fall*up);
+                }
+                case SpellFlightPath.Pincer:
+                    return shift + width*arch*((branch==0 ? 1 : -1)*1.27f*lateral + .16f*up);
+                case SpellFlightPath.Braid:
+                {
+                    float phase = 1.55f*angle + branch*MathF.Tau/3;
+                    return shift + width*arch*(.55f*MathF.Cos(phase)*lateral + (.52f+.49f*MathF.Sin(phase))*up);
+                }
+                case SpellFlightPath.Hurl:
+                    return shift + width*arch*(.42f*up-.18f*lateral);
+                case SpellFlightPath.Vault:
+                    return shift + .68f*width*arch*up + .28f*arch*(2*u-1)*launchLine;
+                case SpellFlightPath.Wheel:
+                    return shift + width*arch*(.74f*MathF.Sin(angle)*lateral + (1-MathF.Cos(angle))*.69f*up);
+                case SpellFlightPath.Surf:
+                {
+                    var skim = position + (u-t)*launchLine;
+                    float surface = ground?.Invoke(skim.X,skim.Y) is float h && MathF.Abs(h-skim.Z)<5
+                        ? h+.38f : skim.Z-MathF.Min(1,distance*.13f);
+                    return shift + MathF.Min(1,arch*1.8f)*(surface-skim.Z)*up + .42f*arch*width*MathF.Sin(angle)*lateral;
+                }
+                case SpellFlightPath.Gallop:
+                {
+                    // Reach the floor within the first stride and leave it on the last.
+                    // No weave: a runner keeps its line.
+                    var run = position + (u-t)*launchLine;
+                    float turf = ground?.Invoke(run.X,run.Y) is float g && MathF.Abs(g-run.Z)<5
+                        ? g+.38f : run.Z-MathF.Min(1,distance*.13f);
+                    float planted = MathF.Min(1, MathF.Min(u,1-u)/.08f);
+                    return shift + planted*planted*(3-2*planted)*(turf-run.Z)*up;
+                }
+                case SpellFlightPath.Salvo:
+                {
+                    float lag = branch*.112f;
+                    float v = MathF.Max(0,(u-lag)/(1-lag));
+                    return (v-time)*launchLine + 4*v*(1-v)*width*
+                        ((branch%2==0 ? -.4f : .4f)*lateral + (.86f-branch*.21f)*up);
+                }
                 case SpellFlightPath.Zigzag:
                     // Four sharp banks with a little lift at each reversal.
                     float saw = 1 - 4 * MathF.Abs(u * 2 - MathF.Floor(u * 2 + .25f) - .25f);
@@ -326,7 +413,10 @@ public static class SpellMissileLaw
         }
         float left = MathF.Max(0, t - .002f), right = MathF.Min(1, t + .002f);
         var tangent = direction.LengthSquared() > .0001f ? Vector3.Normalize(direction) * distance : launchLine;
-        return FlightTransform(position + Offset(t), tangent + (Offset(right) - Offset(left)) / (right - left));
+        var heading = tangent + (Offset(right) - Offset(left)) / (right - left);
+        // A runner stays level through the drop and the final leap.
+        if (path == SpellFlightPath.Gallop && heading.X*heading.X + heading.Y*heading.Y > 1e-6f) heading.Z = 0;
+        return FlightTransform(position + Offset(t), heading);
     }
 
     /// <summary>

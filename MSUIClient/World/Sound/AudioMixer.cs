@@ -67,6 +67,11 @@ public sealed class AudioMixer : IDisposable
     private static readonly bool DiagnosticToneSolo =
         Environment.GetEnvironmentVariable("MSUI_AUDIO_TONE") == "1";
 
+    /// <summary>Capture-only observer of every started and stopped voice ("play" or "stop",
+    /// voice id, request), called on the requesting thread. Null in normal play. A fixed-step
+    /// reel uses it to rebuild the soundtrack against frame numbers offline.</summary>
+    public Action<string, long, AudioPlayRequest>? CaptureTap { get; set; }
+
     public sealed record SoundPlayJournalEntry(long Sequence, double TimeSeconds,
         string Category, string RequestedCue, uint SoundId, string ResolvedPath,
         ulong Owner, bool Looping, bool TrackHold);
@@ -385,6 +390,7 @@ public sealed class AudioMixer : IDisposable
             ReleaseNoDuplicateReservation(request.NoDuplicateReservation);
             _live[voiceId] = requestState;
         }
+        CaptureTap?.Invoke("play", voiceId, request);
         string category = request.Category;
         float gain = request.Gain;
         bool looping = request.Looping;
@@ -420,6 +426,7 @@ public sealed class AudioMixer : IDisposable
     public void Stop(long voiceId)
     {
         if (voiceId == 0) return;
+        CaptureTap?.Invoke("stop", voiceId, default);
         RetireLive(voiceId);
         Enqueue(() => StopOnWorker(voiceId));
     }

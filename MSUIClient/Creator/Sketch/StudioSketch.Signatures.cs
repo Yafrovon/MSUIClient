@@ -11,6 +11,7 @@ public static partial class StudioSketch
     public static SketchDoc Flight(StudioPlan plan) => plan switch
     {
         { Orb: true } => Orb(plan),
+        { Routed: true } => ShapedFlight(plan),
         { Knives: true } => MidnightFan(plan),
         { Axe: true } => Worldsplitter(plan),
         { Blade: true } => Blade(plan),

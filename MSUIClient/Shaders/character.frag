@@ -95,6 +95,9 @@ float model2SunResponse(float mu)
 const float WorldModelSelfFill = 0.25;
 
 out vec4 FragColor;
+uniform vec4 uShell;
+uniform vec2 uArmour;
+uniform float uShellWidth;
 
 void main()
 {
@@ -122,6 +125,22 @@ void main()
     if (uAlphaCutoff > 0.0 && albedo.a < uAlphaCutoff) discard;
 
     vec3 normal = normalize(vNormal);
+    if (uShell.a > 0.0)
+    {
+        float edge = 1.0 - abs(dot(normal, normalize(uCameraPos - vWorldPos)));
+        if (uArmour.y > 0.) {
+            float z = vWorldPos.z - uArmour.x;
+            float wave = pow(.5+.5*cos(3.25*z-5.1*uArmour.y+normal.x*.8),9.);
+            float spec = pow(max(0.,dot(normal,normalize(vec3(.5,-.2,1.)))),6.);
+            float rim = smoothstep(.24,.96,edge);
+            vec3 hot = mix(uShell.rgb,vec3(1.,.98,.87),.84);
+            vec3 steel = uShell.rgb*(.065+.16*spec+.26*wave+.79*rim) + hot*(.68*rim*rim+.22*wave*spec);
+            FragColor = vec4(steel, uShell.a*(uShellWidth>.035 ? .29 : 1.));
+            return;
+        }
+        FragColor = vec4(uShell.rgb * (0.52 + 1.35 * edge * edge), uShell.a);
+        return;
+    }
 
     // Use the rasterized face side. Flipping toward the orbit camera makes a
     // fixed directional light change as the camera moves around the model.

@@ -1,0 +1,17 @@
+[
+ {
+  "take": 0,
+  "name": "Ossuary",
+  "spec": "Arsenal   /   Casts",
+  "ink": "8ff0a0",
+  "crop": "500:80",
+  "detail": {
+   "frames": [
+    38,
+    104
+   ],
+   "crop": "960:140",
+   "size": "960:540"
+  }
+ }
+]

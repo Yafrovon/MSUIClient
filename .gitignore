@@ -185,6 +185,7 @@ live-runs/N2-0-2-1-unit-frames-20260801-154500/
 live-runs/N2-0-2-1-unit-frames-20260801-155000/
 
 # --- session evidence (untracked, kept on disk) ---
+/.codex-attachments/
 /live-runs/
 /dumps/
 /scenarios/

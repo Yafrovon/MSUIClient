@@ -76,6 +76,8 @@ public sealed class AuraVisualState
     private double _rampStarted;
 
     public float Alpha => Math.Clamp(_currentAlpha, 0f, 1f);
+    public int? InfusionPalette { get; internal set; }
+    public int? ArmourPalette { get; internal set; }
     public Vector3 Tint => _tint.Count > 0 ? _tint[0].Value : Vector3.One;
     public float? AnimationRate => _rate.Count > 0 ? _rate[0].Value : null;
     /// <summary>The head scale node's factor on the model (1 = none).</summary>

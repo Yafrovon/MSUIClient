@@ -1,6 +1,321 @@
-# Spell Workshop handoff · December 14, 2026
+# Spell Workshop handoff · December 19, 2026
 
-## Resume here
+## Resume here · December 19 · Building from a visual brief
+
+Start with the [short route in the guide](agent-spell-building-guide.md#short-route-for-a-coding-model-with-vision).
+Run `--studio-reference "Ossuary"` in the emitter lab to see a recipe,
+piece counts and the current next landing index. Use PowerShell 7.4+
+and a new tag for each capture. With `-wait`, the runner checks the probe
+result and writes the take list to `reel.json` for sheets and movies.
+Keep these artifacts under ignored `scratch/reel`.
+
+## December 19 · Arsenal (forty spells)
+
+Nico asked for forty new spells that are not recolours: some signature
+grade, many on physical attacks (melee, and thrown, bow and gun shots)
+and some plain casts. He called the Stormfront thunderhead "gorgeous",
+so eight casts are weather. Studio now has 240 starters. The
+[spellbook](SPELL_STUDIO_SPELLBOOK.md) lists all forty under **Arsenal**.
+
+- **Where.** `Engine/UI/StudioArsenal.cs` holds the recipes (Melee 12,
+  Ranged 10, Casts 18). Art is in `StudioSketch.Arms.cs` (swings and
+  melee landings 52-63), `StudioSketch.Shots.cs` (nine missile forms,
+  landings 64-73) and `StudioSketch.Wonders.cs` (landings 74-91).
+- **Melee.** New plan field `Attack` (`StudioAttack`). Slash, Heavy and
+  Special on a strike make it melee: Studio keeps a sparring target at
+  1.94 yd, the cast plays the attack animation (17, 18 or 57) and the
+  hit lands 0.4 s later. `MeleeSwing` draws the cut on the caster in the
+  cast stage. `Cut` is the shared arc helper.
+- **Weapon glow and trail.** Nico's first look: the effects sat beside
+  the sword, with nothing on the weapon. A melee attack now lights the
+  equipped main hand with the infusion shell and
+  `AttachedItemRenderer.InfusionTrail` draws sixteen fading afterimages
+  of the blade over the last 0.2 s. Studio preview only.
+- **Ranged.** Bow, Gun and Throw set the cast animation (46, 49, 107) on
+  a shaped flight. The character holds no bow or gun model.
+- **Weather helpers.** `CloudBank`, `Fall`, `Puffs`, `Scatter`, `Stain`.
+  Additive clouds blow out fast: keep the tint near (.3, .35, .45).
+- **Blood tithe.** Nico found the serpent disjointed from the orb and
+  drain. It is now a strike: blood spirals out of the target into an orb
+  just overhead, veins join the two and the drain runs with its coil.
+- **Guide and tools.** [agent-spell-building-guide.md](agent-spell-building-guide.md)
+  explains how to build each kind of spell. The capture runner, contact
+  sheets and film cutter are now tracked in `tools/spell-studio-reel`
+  (they need ffmpeg: `MSUI_FFMPEG`, PATH or `pip install imageio-ffmpeg`).
+- **Checked.** Release and Debug build. Emitter lab exit 0, 240
+  starters, 80,317 checks, the same 18 unresolved models. Voice check
+  37,592 checks. Workflow probe, shared docs and ImGui policy pass.
+  Films on NICOMAIN, ignored `scratch/sig5/arsenal`: Arsenal-melee (87 s),
+  Arsenal-ranged (93 s), Arsenal-casts (225 s).
+- **Not done.** No export, publication, server or stock-client test.
+  Melee range and the attack animation are preview behaviour; the
+  exported rule is still the plain strike. Landings assume the target
+  faces along the line to the caster. Slopes, interiors and large or
+  moving targets are unchecked.
+
+## December 19 · Tome pass
+
+Nico asked for the mid FE8 tomes to be lifted. Nine got a modelled
+subject. Names, sequences and the FE8 pairing are unchanged, so saved
+spells reopen. Code is in `StudioSketch.Tomes.cs`.
+
+| Tome | Now | New part |
+|---|---|---|
+| Daybreak | Shards of light fall, ring and break | landing 45 Lance |
+| Gleam | A spinning star sheds glints | landing 46 Star |
+| Benediction | Seven candles send their light inward | landing 50 Votive, Palms gather |
+| Kindle | A fire of crossed logs | landing 47 Bonfire |
+| Gale feather | A solid white plume, larger funnel | form Plume |
+| Stormfront | A thunderhead strikes down | landing 51 Thunderhead |
+| Undertow | Bubbles boil out of a whirl | landing 48 Mire |
+| Black crescent | A horned moon of dark glass | form Moon |
+| Blood tithe | Drops feed an orb over the target | landing 49 Tithe, beam coil |
+
+- **Stray trail lines.** The Seal form's ribbon sat on a tooth of its
+  turning carrier. It now leaves the rim. This fixes Vesper choir,
+  Gleam, Sun sling and Oathwheel.
+- **Wyrm trail.** The ribbon leaves a still tail point. On Corkscrew the
+  donor ribbon still draws in straight pieces, so Blood tithe uses the
+  lowest Wake (.4).
+- **Shared strike.** `SkyStrike` draws the cloud and bolts for both
+  Stormhenge and Stormfront.
+- **Left alone.** High noon, Ivaldi, Kiln heart, Fimbulvetr, Excalibur,
+  Totality, Fenrir, Gleipnir and Naglfar already read well. Thunderclap
+  is still three arcs and a crackle. It is the plainest tome left.
+- **Checked.** Release and Debug build. Emitter lab exit 0, 200 starters,
+  78,752 checks, the same 18 unresolved models. Workflow probe, shared
+  docs and ImGui policy pass. Film: `scratch/sig5/video/Ten-tomes.mp4`
+  (local, git-ignored).
+- **Not checked.** Slopes, interiors, large or moving targets, a server
+  or a stock client. Nothing is exported or published.
+
+## December 19 · Eleven more sculpted signatures
+
+Nico accepted the first five and asked for the eleven I proposed. Studio
+now has 200 starters. Each old signature stays as the alternate for its
+tree. The [spellbook](SPELL_STUDIO_SPELLBOOK.md) lists all sixteen.
+
+| New | Tree | Replaces |
+|---|---|---|
+| Hooded asp | Rogue · Assassination | Glass venom |
+| Pounce | Druid · Feral Combat | Briar claw |
+| Jawtrap | Hunter · Survival | Briar trap |
+| Great eagle | Hunter · Beast Mastery | Wind caller |
+| Widow | Warlock · Affliction | Silk hunger |
+| Kraken | Priest · Shadow | Ink tide |
+| Signet | Paladin · Protection | Oathwheel |
+| Grimoire | Mage · Arcane | Mirror script |
+| Hellgrasp | Warlock · Destruction | Hell fissure |
+| Evensong | Priest · Discipline | Quiet vow |
+| Stormhenge | Shaman · Elemental | Cloud serpent |
+
+Code: `StudioSketch.Creatures.cs` and `StudioSketch.Relics.cs`. Appended
+choices: shapes Panther, Eagle and Glyph, gather Grimoire, landings Cobra,
+Maul, Snare, Widow, Kraken, Signet, Clench, Censer and Henge, materials
+Folio, Pawprint and Web. `Sculpt.Hinge` gives a joint about any axis from
+three nested carriers, and `Pose` aims a flat piece along two directions.
+The cobra's lunge, the trap's jaws, the tentacles, the hand's knuckles,
+the book's covers and the censer's swing all use it. A stage holds one
+Sketch, so a gather's release half is skipped when a shaped projectile
+owns the cast stage. The Grimoire's book therefore ends with the cast.
+
+Evidence on NICOMAIN, ignored `scratch/sig5/video`:
+`Eleven-signatures.mp4` (130 s, 720p, eleven chapters, normal speed with
+the game's sounds, then a half-speed close-up) and one clip per spell.
+The first five are in `scratch/sig5/video5`. Debug and Release build with
+no errors. The workflow probe reopened all 200 starters. The emitter lab
+passed with the same 18 unresolved paths. Shared-docs and ImGui policy
+checks pass.
+
+Nico watched the eleven and likes them all. He asked for the spell's own
+colours to spiral around the channel beam on Widow and Kraken while the
+beam keeps its colour. `StudioPlan.Coil` turns it on, the Sequence page
+has the tick box, and `SpellChainBeamRenderer.DrawCoil` draws it. His
+first look rejected two wide bright strands that overrode the beam. It is
+now one strand in the palette's main colour, wound close to the beam and
+no wider or brighter than it. Beams are additive, so the strand carries
+its side offset and depth per vertex and the shader drops it where it
+crosses behind the beam's core. Motes slide from the strand into the
+beam. It is a Studio preview effect:
+the follow-up is the stock Drain Life or Mind Flay, whose visual the
+Studio spell does not own, so a live cast would need a rule of its own.
+
+Not done: No export, publication, stock
+client or server test. Sounds are the donor spells' own. The Great eagle
+borrows the existing Plumes landing. Pieces that sit to one side of the
+target (the cobra, the paws, the press) follow the target's facing, not
+the caster's line. Slopes, interiors, large and moving targets are
+unchecked. Hellgrasp and Kraken use over 110 of the 128 pieces a Sketch
+allows, so add to them with care.
+
+## December 18 · Sculpted signatures
+
+Nico asked for five new spells at the fidelity of the bow, gun, sword and
+hammers, none of them a floating weapon, in place of the five weakest
+signatures and without removing any. Studio now has 189 starters. The
+replaced trees were chosen from their recipes and a baseline reel:
+Crosscut, Red wake, Iron keep, Second spring and Tide pool had no shaped
+flight or conjuration, and four of them shared two landings. They stay as
+alternates beside **Snake
+eyes**, **Bloodhorn**, **Bastion**, **Heartwood** and **Wellspring**. The
+[spellbook](SPELL_STUDIO_SPELLBOOK.md) describes each one.
+
+Code: `StudioSketch.SetPieces.cs` holds all five builders and a small
+sculpting kit. New choices were appended: shapes Dice and Aurochs, gather
+Totem, landings Jackpot, Gore, Rampart, Bower and Geyser, path Gallop
+(level, on the terrain) and six materials (Stud, Ivory, Mint, Masonry,
+Bark, Carving). `BuildStudio` adds the totem's release to the cast stage
+so the pole the gather raised stays, answers and sinks. A ribbon on a
+piece that rides a carrier draws stray lines, so riders use painted
+streaks. `SPELL_CREATOR_IDE.md` §6 covers the reel options.
+
+Evidence on NICOMAIN, ignored `scratch/sig5`: `video/Five-signatures.mp4`
+(64 s, 720p, five chapters, each a normal-speed pass with the game's own
+sounds and a half-speed close-up) plus one clip per spell. Debug and
+Release built with 31 warnings and no errors. The workflow probe reopened
+all 189 starters. The emitter lab passed 78,164 checks after the
+December 19 changes (78,165 before) with the same 18 unresolved paths.
+Shared-docs and ImGui policy checks pass.
+
+**December 19 review.** Nico accepted all five from the video and asked for
+three changes, now made. Bastion's portcullis drew over the near tower:
+blended pieces never write depth, so the last piece added won. Modelled
+parts now use the new **Solid** blend (alpha key, depth writing) and the
+mesh renderer draws a Sketch's solid parts with the opaque geometry while
+they are fully shown. Stock models keep their pass. Bastion's charge trail
+is blue: a dash now recolours its ribbon image as well as its hue. The
+totem read as an electrical transformer. It is the same size in timber:
+cedar and pine logs on a stump, rope bindings, carved wing boards (new
+Plank material) and only a low swirl of water at the foot.
+
+He also asked which of the other 23 deserve the same treatment. Proposed
+from a capture of all 23, not yet built: first Glass venom, Briar claw,
+Briar trap, Wind caller, Silk hunger and Ink tide, which put almost
+nothing on screen. Then Oathwheel, Mirror script, Hell fissure, Quiet vow
+and Cloud serpent. First light and Ashwing can stay. The ten references
+stand. Wait for his pick before building.
+
+Not done: no export, publication, stock client or server test. The
+sounds are the donor spells' own. The dice,
+keep and tree have no stone, coin or wood layer of their own. The two
+horns stand either side of the target's facing, so side on they read as
+one. Impacts on slopes, interiors, large targets and moving targets are
+unchecked. Keep the vanilla warning at the bottom in force.
+
+## December 18 · Body and motion
+
+Studio now has 184 starters. Try **By class → Warrior → Iron resolve**
+for the body shell on a moving character, **Mage → Rime spindle** for a
+spiral into a stock missile and **Warlock → Hollow breath** for the
+transition to a channel. Iron resolve uses the existing ward rules.
+
+For visual review, compare **Winter orrery** with **Volleys → Abyssal
+glass → Event horizon**. Check the silhouette, dark areas, independent
+movement and the handoff from cast to flight. Revisit the remaining
+repeated shapes in small groups. Keep the older signatures intact.
+Ground-hit and equipped-body checks in live combat are still pending.
+
+## December 18 · Volleys
+
+**Starters → Featured → Volleys** adds 84 recipes to the 97 already in
+Studio. The [spellbook](SPELL_STUDIO_SPELLBOOK.md) lists all twelve groups.
+Try Sixfold dawn, Sun bearer, Crucible and Festival night. Smaller ground
+circles trade coverage for higher base damage. Use Sequence to pick a spot
+or to swap between unit and ground delivery. No live publication this round.
+Next, verify casts against a moving enemy stepping into and out of a circle
+on the server, then tune the damage and timing. Leave existing spells alone.
+
+## Charged rays · December 18
+
+**Spell Studio → Starters → Featured → Charged rays** brings the total to 97.
+Watch Cinder zenith, Winterglass and Night seam in Slow. Each spends most of
+the cast moving energy to the point that will fire the beam. Cinder zenith
+draws on the owner's Kiln reference. The others use folding crystals and a
+closing rift. See the [spellbook](SPELL_STUDIO_SPELLBOOK.md) for controls.
+These use the existing timed single-target strike. Live publication and
+stock-client playback remain unverified. No FPS project changes are needed.
+
+## Resume here · December 15
+
+**Spell Studio → Voice** opens the [typed dictation rehearsal](VOICE_CREATOR.md).
+Try Growing sword, Preview, Change the swing, Preview and Undo.
+Run `dotnet run --project tools/spell-emitter-lab -- --voice-check` for offline
+coverage and `MSUI_STUDIO_PROBE=voice` for the Creator stage check.
+Live speech, the model adapter and the World Builder connection are pending.
+
+Start with **Starters → Tomes** for six Light, seven Anima and seven Dark
+themes. **Basics** adds Live wire, Ice needle, Hot coal, Mending rain and
+Infuse. The 28 signature options are intact. See the [spellbook](SPELL_STUDIO_SPELLBOOK.md)
+for the reference list and controls. Each Tome card identifies its FE8
+inspiration. `StudioBooks.Inspirations` feeds the picker and the optional
+`fe8` vocabulary field. Keep the saved starter names stable.
+
+For the revised review use `Tomes-FE8.mp4` (Light at 0s, Anima at 24s,
+Dark at 52s) and `Mending-Rain.mp4` (normal speed and a half-speed detail)
+in `scratch/studio-1215`. The earlier two reels predate the impact changes.
+Open `Tome-Review.html` beside both new videos to jump to a spell by
+Workshop name or FE8 name and optionally repeat its four-second clip.
+Vesper choir, Ivaldi, Fimbulvetr, Excalibur, Fenrir, Gleipnir and Naglfar
+have stronger finishes. **Finish → Extra layer on impact** adds Upwell,
+Glacier, Tempest and Fangs. The Mending rain starter uses Upwell with the
+Glacier colour. Spell rules are unchanged by these revisions.
+
+Storm stitch now represents a wisp.
+Live wire, Thunderclap and Stormfront connect immediately with two, three
+and four strands. Reuse Crackle, Sanctum, Cyclone, Bindings, Eclipse and
+Rift from Finish. Session defaults for Strands and Infusion are both zero.
+
+Infuse previews a 20-second self charge and a single melee hit. Test **Wait
+for my strike** in Sequence. The shader expands the actual equipped main-hand
+mesh with three pulsing layers. MSUI draws it in hand while the state marker
+is present. Offline outfits can omit the equipment slot, so keep the
+inventory-type fallback. Auto picks a colour by display ID. The default
+bonus is +40 before resistance. The practice swing uses a timed impact,
+while the gameplay hook waits for bonus damage. No gameplay publication
+or live acceptance this round. Verify moving casts, server validation of
+the generated rules, misses, resisted procs, weapon swaps, multi-target
+abilities and expiry in a separately authorized test.
+
+Local evidence in ignored `scratch/studio-1215` includes the labelled
+`Infuse-and-Lightning.mp4` and `Tomes.mp4` reviews. Debug and Release built
+with zero errors. The Creator probe reopened 94
+starters, checked visual lanes and tested manual spend and simulated
+expiry. The emitter lab passed 59,995 checks. The 18 unresolved archive
+paths and five stock area losses (2,172/2,177) remain. No server changes.
+Preserve the vanilla warning below.
+
+## Earlier variety pass · December 15
+
+Started from cleaned main `35985531`, including the travel PC changes. No transfer
+patch needed. Nico asked for variety across the whole cast, restrained options
+alongside spectacle, a visual signature per vanilla spec and useful names for future
+local voice control. The repeated orbiting half moons prompted the change. Keep
+the ten original examples. See the [spellbook](SPELL_STUDIO_SPELLBOOK.md) for the
+27 primary signatures plus Moonstring and the new controls.
+
+The local working tree now has 69 starters. The six flight starters use different
+generated shapes. `StudioSketch.Forms.cs` builds the new held gathers, routed
+models and landings. Missing Form and Gather fields mean Orb and None. See
+`SPELL_CREATOR_IDE.md` §6 for preview modes and the optional `LAB_STUDIO_WORDS`
+export. Run that separately from `LAB_ROUNDTRIP=1`, which exits early. Voice
+inference and speech capture are future work.
+
+Offline evidence on NICOMAIN in ignored `scratch/studio-1215`: Flights.mp4
+(504 frames) and Signatures.mp4 (720 frames, six examples) at 30 Hz. Use the
+final reels only. Earlier capture mode accidentally switched to Stormcarver
+at frame 60 of the first long take. The swing comparison now runs only in
+`swing-reel`. Both final builds had 31 warnings and zero errors. The Creator
+workflow reopened 69 starters and passed undo, manual handoff, ground and
+swing checks. Emitter lab passed 59,091 checks with 18 unresolved paths.
+Independent round trip preserved 2,172/2,177 visuals. The same five area model
+losses remain. No publishing, gameplay changes or server work.
+
+Next, review the reels with Nico and audition the rest with `watch-specs`.
+Check wing motion edge-on, short casts, camera framing, impacts on uneven ground,
+interiors and moving targets before judging visual acceptance. Keep the vanilla
+warning at the bottom of this document in force.
+
+## December 14 checkpoint · historical
 
 Nico paused for a PC swap after the first six projectile styles. The new Release client played all six in offline Creator. The next job is to **review the six flights in motion with Nico**, check framing and trails, then refine the controls from that evidence. No gameplay or balance changes were requested. Do not restart services or publish anything for this review.
 

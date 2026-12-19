@@ -240,6 +240,9 @@ public sealed partial class GameLoop
             }
         }
         if (groundMissile) return;   // the units were handed to the one ground missile above
+        // The self-cast arms an infusion. Its impact belongs to the subsequent
+        // proc damage event, never to SPELL_GO or natural aura expiry.
+        if (InfusionForVisual(visual) != null) return;
 
         foreach ((ulong target, bool missed, byte reason) in
             packet.Hits.Select(g => (g, false, (byte)0))
@@ -305,7 +308,11 @@ public sealed partial class GameLoop
 
     private void ObserveDeferredImpact(CombatEvent value)
     {
-        if (value is not CombatSpellDamage { Periodic: false } damage || _deferredImpacts.Count == 0) return;
+        if (value is not CombatSpellDamage { Periodic: false } damage) return;
+        if (_spellCatalog?.TryGet(damage.SpellId, out var spell) == true &&
+            InfusionForVisual(spell.VisualId) != null)
+            ApplySpellImpact(damage.Target, damage.SpellId, spell.VisualId);
+        if (_deferredImpacts.Count == 0) return;
         double now = NowSeconds();
         // The oldest cast still in the air or just landed: casts in flight together resolve in order.
         DeferredImpact? impact = _deferredImpacts.FirstOrDefault(d =>
@@ -1046,12 +1053,18 @@ public sealed partial class GameLoop
     /// <summary>Aura body looks already logged (`[aura-body]`, once per unit + spell while it lasts).</summary>
     private readonly HashSet<(ulong Unit, uint Spell)> _auraBodyLogged = new();
 
+    private int? InfusionForVisual(uint visual) =>
+        _spellVisualCatalog == null ? null : InfusionLaw.Palette(_spellVisualCatalog.StateProcs(visual));
+
     private void UpdateAuraStateVisuals(double now)
     {
+        int? infusion = null;
         var seen = new HashSet<(ulong Unit, uint Spell)>();
         foreach (WorldEntity unit in _entities.Entities.Values.Where(e => e.IsUnit))
         {
             var body = new List<AuraBodySpell>();
+            unit.AuraVisual.InfusionPalette = null;
+            unit.AuraVisual.ArmourPalette = null;
             foreach (uint spell in unit.Fields.Auras().Select(a => a.SpellId).Distinct())
             {
                 var key = (unit.Guid, spell);
@@ -1062,6 +1075,8 @@ public sealed partial class GameLoop
                         out SpellVisualKitInfo stateKit, out StageLife life) != true) continue;
 
                 AuraBodyNode[] nodes = AuraVisualLaw.Nodes(stateKit.CharProcs);
+                unit.AuraVisual.InfusionPalette ??= InfusionLaw.Palette(stateKit.CharProcs);
+                unit.AuraVisual.ArmourPalette ??= InfusionLaw.Armour(stateKit.CharProcs);
                 if (nodes.Length != 0)
                 {
                     body.Add(new AuraBodySpell(spell, nodes));
@@ -1076,6 +1091,7 @@ public sealed partial class GameLoop
                 // descriptor watcher retry instead of suppressing the aura for its whole lifetime.
                 if (spawned > 0) _activeAuraStateFx.Add(key);
             }
+            if (unit.Guid == ControlledGuid) infusion = unit.AuraVisual.InfusionPalette;
             unit.AuraVisual.Reconcile(_creatures?.DisplayBaseAlpha(unit.DisplayId) ?? 1f,
                 body, now);
         }
@@ -1084,6 +1100,8 @@ public sealed partial class GameLoop
             _spellEffects?.Reap(stale.Unit, stale.Spell, StageLife.AuraState);
             _activeAuraStateFx.Remove(stale);
         }
+        if (!_creatorWorldRequested && _character != null)
+            _character.InfusionPalette = ControlledBodyIsStreamed ? null : infusion;
         _auraBodyLogged.RemoveWhere(k => !seen.Contains(k));
         UpdateCreatorBodyPreview(now);
     }

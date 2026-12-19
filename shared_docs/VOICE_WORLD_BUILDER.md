@@ -4,7 +4,11 @@ Owner idea, 2026-12-08 (Nico): walk through Creator Mode, say what should be the
 A transcriber feeds a model; the model calls the World Builder's existing agent commands. The human keeps
 every creative decision; the machine does the tool work.
 
-## 0. Start here (state as of 2026-12-09)
+## 0. Start here (updated 2026-12-15)
+
+The [shared Creator voice plan](VOICE_CREATOR.md) sets the current input and
+send behaviour for both editors. Spell Studio has a typed rehearsal. The
+World Builder status below covers world tools only.
 
 **What this is.** Sections 1-6 are the design (written 2026-12-08 from a study of `WORLD_BUILDER.md`,
 `WORLD_BUILDER_HANDOFF.md` and the script driver). Section 7 is the dated log of what was actually built.
@@ -94,7 +98,7 @@ panel, nothing else.
 ## 3. Shape
 
 ```
-mic ─▶ sidecar (push-to-talk, transcriber, router)
+mic ─▶ sidecar (start/stop, transcriber, explicit send, router)
           │  reads   wb-voice-context.json   (client writes it about once a second)
           │  reads   wb-voice-results.jsonl  (client appends one line per finished command)
           ├─ fixed grammar: undo, bigger, smaller, left/right/forward/back a bit, rotate, publish
@@ -112,11 +116,11 @@ Decisions:
    the command set stays the same.
 3. **The model never computes geometry.** It picks a tool and fills names and intent. Code resolves
    positions, footprints, ground height, spacing and rotation.
-4. **An utterance ends at a pause.** Partial transcripts are shown but never executed. "Put a tavern there.
-   Actually, something smaller" is an instruction plus an amendment of that instruction.
-5. **Push-to-talk first.** Always-listening needs to tell thinking aloud from commanding; that is later work.
-6. **Every dictated edit stays an ordinary audited op.** Voice adds no second write path and no new
-   privileges. Publish by voice still shows the existing confirm dialog.
+4. **Send ends a turn.** A pause leaves the words editable. “Put a tavern there.
+   Actually, something smaller” stays one request until Send.
+5. **Start and Stop control capture.** A configurable shortcut (initially Space
+   while voice has focus) sends one turn and leaves capture on. Partial matches are read-only.
+6. **Every dictated edit stays an ordinary audited op.** Publishing remains a manual action.
 
 ## 4. Components
 
@@ -194,7 +198,7 @@ the result line carries the finding so the model can say "that clips the barn; m
 
 | slice | builds | done when |
 |---|---|---|
-| V1 loop | sidecar (push-to-talk, transcriber, fixed grammar + model), context line, results lines, `place-here`, `nudge`, `turn`, single-op undo | spoken "put a barrel here / left a bit / turn it / undo" works ten times in a row on a disabled QA pack; time from end of speech to ghost is measured and logged |
+| V1 loop | sidecar (start/stop, explicit send, transcriber, fixed grammar + model), context line, results lines, `place-here`, `nudge`, `turn`, single-op undo | spoken "put a barrel here / left a bit / turn it / undo" works ten times in a row on a disabled QA pack, measuring Send to ghost |
 | V2 undo | utterance id on ops, grouped undo | one sentence that makes 20 objects is removed by one "undo that"; audit rows show both |
 | V3 index | model index generator, `swap`, "bigger/smaller/another one like it" | "a small human house here" picks a model whose footprint fits the looked-at ground |
 | V4 checks | instant placement findings on drafts, auto `pad` offer | a building spoken onto a slope reports buried/floating before publish and is fixed by voice |

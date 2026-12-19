@@ -13,6 +13,16 @@ build it in, and the SPINE the whole tool hangs on so that a new author can unde
 it. §1 is the method, §2 the spine, §3 the inventory, §4 the task walk, §5 the next
 slices, §6 what landed today and how it was found.
 
+## December 15, 2026 · guided task walk
+
+The spellbook now covers choosing the gather around the caster, changing
+projectile shape independently of travel, then choosing the impact layer.
+The probe reopens 94 starters through the session format. The Tome and
+Basics shelves add direct lightning and a timed melee charge. The probe
+also checks their visual lanes after reopening and tests a spent charge
+and an expired charge separately. See
+SPELL_WORKSHOP_HANDOFF for the render review and remaining acceptance work.
+
 ## 0. The short version
 
 There is no need to guess at "hundreds of things". A 1.12 spell's visual is a FINITE
@@ -256,6 +266,13 @@ Where a row is a gap, the §5 slice that closes it is named.
 | grow a hammer out from the hand to the enemy | By class → Shaman → Stormcarver → Art → Flight → Overhead or Side sweep |
 | conjure a giant shape beside the caster and fire a different spell from it | By class → Hunter → Starforge or Moonstring → Sequence for side, Art → Flight for the shot |
 | bring down a two-handed blade of light | By class → Paladin → Dawnbreaker → Finish for width or Art → Flight for swing |
+| draw fire into a sun overhead and fire from its centre | Featured → Charged rays → Cinder zenith → Sequence → Wind-up and Around the caster |
+| throw that sun at a spot the enemy might leave | Featured → Volleys → The radiant host → Sun bearer → Sequence → Pick a spot |
+| release six streams into a single explosion | Featured → Volleys → The radiant host → Sixfold dawn → Sequence → Choir |
+| wrap the warrior in a moving shell | By class → Warrior → Iron resolve → Art → Aura → Body shell |
+| wind ice into a normal missile | By class → Mage → Rime spindle → Art → Gather → Vortex |
+| draw shadows up before a channel | By class → Warlock → Hollow breath → Art → Gather → Shroud |
+| throw a rotating eclipse | Featured → Volleys → Abyssal glass → Event horizon → Art → Flight → Shape → Umbra |
 | explode at a picked point and channel | By class → Mage → Frozen caldera → Pick a spot → Channel |
 | adjust the intensity, glow or fade | Fine tune → release a slider to replay, Undo to compare |
 | borrow only one moment from an existing spell | Art → choose the moment → search by name |

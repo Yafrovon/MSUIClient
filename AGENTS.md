@@ -44,7 +44,12 @@ touching the code:
   effect clock (pause/step/scrub + deterministic replay) and the grid/emitter
   gizmos in Creator Mode's spell workshop; the emitter frame chain and slice order.
 - `shared_docs/SPELL_WORKSHOP_HANDOFF.md` — read first for the creative brief, December 14 checkpoint, new flight controls, preview commands and cross-PC Git warning.
+- `shared_docs/agent-spell-building-guide.md` — how to BUILD new Spell Studio spells in code (added 2026-12-19): what a
+  recipe is made of, the sculpting kit, a step list per kind of spell (landing, missile form, gather, melee, ranged,
+  weather), worked examples from the castle to the impaling bolt, mistakes already made, and the capture/check loop
+  in `tools/spell-studio-reel`. Read it before adding a starter.
 - `shared_docs/SPELL_STUDIO_SPELLBOOK.md` — Spell Studio's starter spells, quick recipes, class themes and ideas for future mechanics.
+- `shared_docs/VOICE_CREATOR.md` — shared dictation design, explicit send, Spell Studio typed rehearsal, local tool contracts, preview and offline checks.
 - `shared_docs/SPELL_SKETCH.md` — SPEC (unbuilt): free-form effect authoring in the
   Spell Workshop — draw or pick a shape, place it, give it travel/path/spin/fade,
   hang trails and sparks off it — compiled into real vanilla M2s + BLPs so every

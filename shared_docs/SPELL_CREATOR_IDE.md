@@ -459,7 +459,8 @@ client. It reopens all starters through session JSON in memory, checks undo and 
 captures gameplay frames including two intensity levels, checks manual edit handoff and
 exits. Check for `[studio-probe] PASS` in stdout. It does not publish spells.
 
-**Starters → Signatures** lists the nine class signatures. For a live viewing in
+**Starters → Signatures** offers three talent trees per class plus the alternate
+Marksmanship bow. For a viewing of the original ten in
 offline Creator, use `MSUI_STUDIO_PROBE=watch` with `MSUI_WB_BACKGROUND=0`.
 It loops each of the ten variants for six seconds at normal speed with no frame
 dumps, then exits. Run capture separately so PNG writes never stall the viewing.
@@ -469,3 +470,83 @@ samples four frames per cast. `MSUI_STUDIO_PROBE=signatures` captures all ten
 class previews including the alternate hunter bow at 30 simulation steps per second.
 Check for 600 PNGs (60 per cast). A minimized window can produce JSON without a
 picture even when the probe completes.
+
+Use `watch-specs` for all 28 signature choices. `watch-showcase` previews
+First light, Cloud serpent, Mirror script, Ashwing, Tide pool and Ink tide.
+`watch-flights` previews the six shapes under Featured → New flights.
+Capture those two groups with `showcase` (6 × 120 frames) and `flights`
+(6 × 84). Set `MSUI_STUDIO_SIDE=1` for a second camera angle.
+The hammer comparison at frame 60 belongs only to `swing-reel`.
+
+Use `watch-tomes` for Ivaldi, Excalibur, Fimbulvetr, Totality, Gleipnir
+and Naglfar. Use `watch-basics` for Infuse, Live wire, Thunderclap, Stormfront,
+Storm stitch, Ice needle, Hot coal and Mending rain. These use the equipped
+preview character. Capture with `tomes` (6 × 120) and `basics` (8 × 96).
+For a custom `tomes` or `watch-tomes` order, set `MSUI_STUDIO_TAKES` to
+exact starter names separated by pipes, e.g. `Daybreak|Gleam|Benediction`.
+Use at most eight names per batch with tools expecting three-digit frame numbers.
+The full workflow probe checks all 94 reopenings, the exported character
+effect parameters, manual strike, rearming and simulated expiry at 20 seconds.
+The vocabulary export includes the book name and lightning strand count.
+The optional `fe8` field on the 20 tomes comes from `StudioBooks.Inspirations`,
+the same mapping used for the picker. The starter name remains the lookup key.
+
+For future local voice creation, set `LAB_STUDIO_WORDS` to a **new** scratch
+JSON filename when running the emitter lab. The file lists the editor's shape
+cues, paths, timing defaults, gather and impact descriptions, and starter
+choices. A phrase such as “three icy shards curling into one” can select
+Triune frost, or the Prism form and Convergence route. The names in each
+field have separate meanings. A Ward impact is visual. A Ward delivery
+would change rules. Only a timed cast accepts a gather, and only a generated
+shape accepts route changes. The export now includes delivery, search cues
+and swing paths. **Spell Studio → Voice** rehearses a transcript or JSON tool
+call locally. Inspect the match and click Preview to build it on stage.
+See [Voice Creator](VOICE_CREATOR.md) for the tested tools and the future
+capture and model boundary.
+
+**Charged rays (2026-12-18).** Featured has a third shelf. Sequence and
+Art → Gather share the Furnace, Lattice and Rift choices. Only a timed
+Strike with lightning strands off fires the corresponding ray. Use Slow
+to check that the recoil stays centred on the last frame of the wind-up
+and the far end meets the target. For an offline capture set
+`MSUI_STUDIO_PROBE=tomes` and
+`MSUI_STUDIO_TAKES=Cinder zenith|Winterglass|Night seam` in the same
+process. The three four-second takes run at 30 frames per second.
+
+**Volleys (2026-12-18).** Featured → Volleys uses a collection picker.
+Sequence → Ground → Send a bolt exposes the spell radius separately from
+visual scale. Bolt and Ground retain the current shaped projectile when
+switching between them. Use Pick a spot to preview away from the dummy.
+The normal stage ring reads the actual radius row.
+
+For long reels, add `MSUI_STUDIO_REEL=1` to the tomes probe with a
+pipe-separated list of starter names. This records 120 frames per take at
+24 fps to JPEG without touching the clipboard. Set `MSUI_STUDIO_OFFSET`
+to one 3-yard starter's name to place that shot five yards off the dummy.
+Include a unit shot first to spawn the dummy. Default QA dumps stay unchanged.
+
+**Sculpted signatures (2026-12-18).** Snake eyes, Bloodhorn, Bastion,
+Heartwood and Wellspring come from `StudioSketch.SetPieces.cs`. For a
+reel with sound, run the tomes probe with `MSUI_STUDIO_REEL=1` and the
+five names in `MSUI_STUDIO_TAKES`. `MSUI_STUDIO_FRAMES` sets the frames
+per take (24 to 600). `MSUI_STUDIO_CAM` takes `yaw,pitch,distance`, or
+one triple per take separated by pipes. A reel also writes
+`studio-cues.tsv` in the working folder, one line per sound started or
+stopped with its frame number, gain and file, and copies each sound into
+`studio-sounds`. Frames advance in fixed steps while sounds play in real
+time, so a film lays the sounds back at their frame times. Watch the
+totem from behind the caster. Its wings are edge on from the side.
+A Sketch piece's Blend now offers **Solid** beside Additive, Alpha and
+Modulate. A solid piece writes depth, so it hides what is behind it
+whatever order the pieces were added in. Use it for modelled parts and
+keep Alpha for soft masks and decals. A fading solid piece still blends.
+The sixteen sculpted signatures are filmed the same way. A piece that
+rides a carrier turns only about that carrier's own normal, so a joint
+about any other axis is three nested carriers (`Sculpt.Hinge`): one aims
+the normal, one turns, one undoes the aim. A stage holds one Sketch.
+
+**Body shell (2026-12-18).** In Spell Studio select a ward, then Art →
+Aura → Body shell. Finish picks the tint. The advanced inspector exposes
+the same choice under State → Body shell. Look at Iron resolve from the
+side while it turns. Check the helmet, shoulder pieces and silhouette
+through the whole animation. The underlying ward defines gameplay.

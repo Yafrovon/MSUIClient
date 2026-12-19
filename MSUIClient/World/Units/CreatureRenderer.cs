@@ -969,6 +969,28 @@ public sealed partial class CreatureRenderer : IDisposable
                 appearance.Textures[batchIndex]?.Bind(0);
                 DrawElements(b.Start, b.Count);
             }
+            if (!bodyTranslucent && e.AuraVisual.ArmourPalette is int plate)
+            {
+                _shader.Set("uPlate", new Vector4(InfusionLaw.ArmourTint(plate),1f+_globalTime%1024));
+                for (int i=0; i<model.Batches.Count; i++)
+                {
+                    var b=model.Batches[i];
+                    if (b.Blend > 1 || filter && !appearance.VisibleGeosets!.Contains(b.GeosetId)) continue;
+                    ApplyBatchCulling(b, ref cullingOn);
+                    if (!BindBatchMaterial(b,model.Source,pickClip?.SequenceIndex ?? -1,
+                            _animTime.GetValueOrDefault(e.Guid),false,bodyAlpha,bodyTint)) continue;
+                    _gl.DepthMask(false);
+                    _gl.BlendFunc(BlendingFactor.SrcAlpha,BlendingFactor.One);
+                    appearance.Textures[i]?.Bind(0);
+                    for (int layer=0; layer<2; layer++)
+                    {
+                        _shader.Set("uPlateWidth",.019f+.035f*layer);
+                        DrawElements(b.Start,b.Count);
+                    }
+                }
+                _shader.Set("uPlateWidth",0f);
+                _shader.Set("uPlate",Vector4.Zero);
+            }
             if (!cullingOn) _gl.Enable(EnableCap.CullFace);
             if (e.IsPlayer) PlayersDrawnLastFrame++;
             else
@@ -1216,7 +1238,7 @@ public sealed partial class CreatureRenderer : IDisposable
             return (frozen.AttachmentMounts, frozen.HeldSheath, frozen.ClosedHands);
 
         var mounts = PrepareUnitAttachments(entity, model, info)?.Mounts;
-        byte heldSheath = FishingLineLaw.PresentationSheath(entity.Fields.SheathState,
+        byte heldSheath = entity.AuraVisual.InfusionPalette.HasValue ? (byte)1 : FishingLineLaw.PresentationSheath(entity.Fields.SheathState,
             _combatActions.TryGetValue(entity.Guid, out CombatAction action) ? action.AnimationId : -1,
             _spellHolds.GetValueOrDefault(entity.Guid, -1));
         HandGrip closedHands = _attachedItems?.Enabled == true
@@ -1308,6 +1330,8 @@ public sealed partial class CreatureRenderer : IDisposable
             ? entity.AuraVisual.Alpha * Math.Clamp(alphaMultiplier, 0f, 1f)
             : 1f;
         _attachedItems.BodyTint = applyAuraVisual ? entity.AuraVisual.Tint : Vector3.One;
+        _attachedItems.InfusionPalette = applyAuraVisual ? entity.AuraVisual.InfusionPalette : null;
+        _attachedItems.ArmourPalette = applyAuraVisual ? entity.AuraVisual.ArmourPalette : null;
         _attachedItems.GlowOwnerKey = $"unit:{entity.Guid:X16}";
         _attachedItems.InteriorLight = _currentInteriorLight;
         _attachedItems.Render(camera, transform, model.Source, skin, mounts,
@@ -2819,6 +2843,7 @@ const int MAX_BONES = 160;
 uniform vec4 uBones[MAX_BONES * 3];
 uniform int uBoneCount;
 uniform vec2 uUvOffset;   // authored texture-transform translation for this batch
+uniform float uPlateWidth;
 out vec3 vNorm;
 out vec2 vUv;
 out float vDist;
@@ -2846,6 +2871,7 @@ void main(){
         }
         if (total > 0.0001){ position = sp / total; normal = sn / total; }
     }
+    if (uPlateWidth > 0.) position += normal*uPlateWidth;
     vec4 rel = uModel * vec4(position, 1.0);
     gl_Position = uViewProj * rel;
     vNorm = normalize(mat3(uModel) * normal);
@@ -2872,6 +2898,9 @@ uniform int uFogMode;    // 0 scene fog, 1 fog toward black (additive layers), 2
 uniform float uHighlight;
 uniform float uBodyAlpha;
 uniform vec3 uBodyTint;
+uniform vec4 uPlate;
+uniform float uPlateWidth;
+uniform mat4 uModel;
 uniform vec3 uAmbientColor;
 uniform float uAmbientIntensity;
 uniform vec4 uInteriorLight;     // room light under the feet: rgb MOCV/255, a interior weight (0 = daylight)
@@ -2904,6 +2933,16 @@ void main(){
     vec4 t = texture(uTex, vUv);
     if (t.a < uAlphaCut) discard;
     vec3 normal = normalize(vNorm);
+    if (uPlateWidth > 0.) {
+        float z=vWorld.z-uModel[3].z;
+        float rim=smoothstep(.24,.96,1.-abs(dot(normal,normalize(-vWorld))));
+        float wave=pow(.5+.5*cos(3.25*z-5.1*uPlate.w+normal.x*.8),9.);
+        float spec=pow(max(0.,dot(normal,normalize(vec3(.5,-.2,1.)))),6.);
+        vec3 hot=mix(uPlate.rgb,vec3(1.,.98,.87),.84);
+        vec3 steel=uPlate.rgb*(.065+.16*spec+.26*wave+.79*rim)+hot*(.68*rim*rim+.22*wave*spec);
+        frag=vec4(steel,.84*uBodyAlpha*(uPlateWidth>.035?.29:1.));
+        return;
+    }
     if (!gl_FrontFacing) normal = -normal;
     vec3 light;
     if (uUnlit == 1) {

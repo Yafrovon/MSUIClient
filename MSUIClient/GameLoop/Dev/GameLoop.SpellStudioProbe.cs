@@ -12,6 +12,18 @@ public sealed partial class GameLoop
     private double _studioAt;
     private double _swingStarted;
     private int _studioSettle;
+    // Bulk reels can omit per-frame gameplay JSON and clipboard updates.
+    private readonly bool _studioReel = Environment.GetEnvironmentVariable("MSUI_STUDIO_REEL") == "1";
+    // A reel can ask for longer takes, a fixed camera and a sound cue sheet keyed by frame.
+    private static readonly int StudioTakeFrames =
+        int.TryParse(Environment.GetEnvironmentVariable("MSUI_STUDIO_FRAMES"), out int n) && n is >= 24 and <= 600 ? n : 0;
+    private StreamWriter? _studioCues;
+    // Allow a focused retake without changing the shelf order or the user's outfit.
+    private static readonly string[] StudioTomes =
+        Environment.GetEnvironmentVariable("MSUI_STUDIO_TAKES")?.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            is { Length: > 0 } picks ? picks : ["Ivaldi", "Excalibur", "Fimbulvetr", "Totality", "Gleipnir", "Naglfar"];
+    private static readonly string[] StudioBasics = ["Infuse", "Live wire", "Thunderclap", "Stormfront", "Storm stitch", "Ice needle", "Hot coal", "Mending rain"];
+    private static readonly string[] StudioShowcase = ["First light", "Cloud serpent", "Mirror script", "Ashwing", "Tide pool", "Ink tide"];
 
     private static readonly (string Name, string Class, string Race, string Gender)[] StudioTakes =
     [
@@ -50,7 +62,7 @@ public sealed partial class GameLoop
     // Isolated offline proof. Round trip through the actual session payload in memory.
     private void UpdateStudioProbe(ref float dt)
     {
-        if (_studioProbe is not ("1" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export")
+        if (_studioProbe is not ("1" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             || _gl == null || NowSeconds() < _studioAt) return;
         if (_studioStep < 0)
         {
@@ -82,21 +94,30 @@ public sealed partial class GameLoop
             }
             // Watch uses the normal frame clock and loops each cast for six seconds.
             // Only the capture modes need fixed simulation steps and framebuffer reads.
-            if (_studioProbe is "swing-reel" or "visions" or "signatures" or "watch" or "flights" or "watch-flights" or "proof")
+            if (_studioProbe is "swing-reel" or "visions" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             {
-                bool watch = _studioProbe is "watch" or "watch-flights";
+                bool watch = _studioProbe.StartsWith("watch", StringComparison.Ordinal);
                 bool flights = _studioProbe is "flights" or "watch-flights";
-                int frames = flights ? 84 : 60;
+                bool showcase = _studioProbe is "showcase" or "watch-showcase";
+                bool specs = _studioProbe == "watch-specs";
+                var book = _studioProbe switch
+                {
+                    "tomes" or "watch-tomes" => StudioTomes,
+                    "basics" or "watch-basics" => StudioBasics,
+                    _ => null
+                };
+                int frames = showcase || book == StudioTomes ? 120 : book != null ? 96 : flights ? 84 : 60;
+                if (StudioTakeFrames > 0 && book == StudioTomes) frames = StudioTakeFrames;
                 bool visions = _studioProbe != "swing-reel";
-                int takes = flights ? SpellStudioLaw.Flights.Length :
-                    _studioProbe switch { "swing-reel" => 2, "visions" => 3, _ => StudioTakes.Length };
+                int takes = book?.Length ?? (showcase ? StudioShowcase.Length : specs ? SpellStudioLaw.Signatures.Length : flights ? SpellStudioLaw.Flights.Length :
+                    _studioProbe switch { "swing-reel" => 2, "visions" => 3, _ => StudioTakes.Length });
                 if (_studioStep >= takes * frames)
                 {
                     Console.WriteLine("[studio-probe] PASS");
                     _quitRequested = true;
                     return;
                 }
-                if (!watch) dt = 1f / 30;
+                if (!watch) dt = 1f / (_studioReel ? 24 : 30);
                 if (!watch && visions && _studioStep > 0 && _studioStep % frames == 0 && _studioSettle < 55)
                 {
                     if (_studioSettle++ == 0 && _creatorLoopOn) ToggleCreatorLoop();
@@ -107,16 +128,60 @@ public sealed partial class GameLoop
                 {
                     OpenSpellStudio();
                     _uiHidden = true;
+                    if (_studioReel && !watch && _audioMixer != null)
+                    {
+                        // Sounds play in real time while frames advance in fixed steps.
+                        // Record each cue against the frame it belongs to and mix it offline.
+                        _studioCues = new StreamWriter(Path.Combine(Environment.CurrentDirectory, "studio-cues.tsv")) { AutoFlush = true };
+                        string sounds = Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory, "studio-sounds")).FullName;
+                        _audioMixer.CaptureTap = (what, voice, r) =>
+                        {
+                            _studioCues.WriteLine(string.Join('\t', _studioStep, what, voice,
+                                r.Category, r.Gain.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                                r.Pan.ToString(System.Globalization.CultureInfo.InvariantCulture), r.Looping ? 1 : 0,
+                                r.PlaybackFrequency, r.Path));
+                            // Keep a copy of each archive sound beside the sheet for the offline mix.
+                            if (what != "play" || string.IsNullOrEmpty(r.Path)) return;
+                            string copy = Path.Combine(sounds, r.Path.Replace('\\', '_').Replace('/', '_'));
+                            if (!File.Exists(copy) && _mpq?.ReadFile(r.Path) is { Length: > 0 } bytes) File.WriteAllBytes(copy, bytes);
+                        };
+                    }
                 }
                 if (visions && _studioStep % frames == 0)
                 {
                     if (watch && _creatorLoopOn) ToggleCreatorLoop();
                     int take = _studioStep / frames;
-                    if (!flights) StudioPreviewActor(take);
-                    var s = flights ? SpellStudioLaw.Flights[take] : starters.First(s => s.Name == StudioTakes[take].Name);
+                    var sig = showcase ? SpellStudioLaw.Signatures.Single(x => x.Name == StudioShowcase[take])
+                        : specs ? SpellStudioLaw.Signatures[take] : null;
+                    if (!flights && book == null) StudioPreviewActor(sig == null ? take : sig.Name == "Moonstring" ? 1 :
+                        Array.FindIndex(StudioTakes, t => t.Class == sig.Class));
+                    var s = book != null ? starters.Single(x => x.Name == book[take]) : flights ? SpellStudioLaw.Flights[take] : starters.First(s => s.Name == (sig?.Name ?? StudioTakes[take].Name));
                     Console.WriteLine($"[studio-probe] {s.Name}");
                     if (!BuildStudio(s.Plan, s.Name)) throw new Exception(_studioMessage);
+                    if (_studioReel && s.Plan.AimRadius == 3 && Environment.GetEnvironmentVariable("MSUI_STUDIO_OFFSET") == s.Name
+                        && _controller != null && _entities.TryGet(CreatorMissileTargetGuid(), out var dummy))
+                    {
+                        // Repeat the same shot on an empty spot beyond the dummy's hit radius.
+                        float yaw = _controller.Yaw;
+                        var spot = dummy.Position + 5f * new System.Numerics.Vector3(-MathF.Sin(yaw), MathF.Cos(yaw), 0);
+                        if (_terrain?.SampleHeight(spot.X,spot.Y) is float height) spot.Z=height;
+                        _creatorGroundPoint=spot;
+                        Console.WriteLine($"[studio-probe] {s.Name} offset {System.Numerics.Vector3.Distance(dummy.Position,spot)} yd");
+                    }
+                    else if (_studioReel) _creatorGroundPoint=null;
                     FrameStudio();
+                    if (Environment.GetEnvironmentVariable("MSUI_STUDIO_SIDE") == "1")
+                        _window.Camera.OrbitYaw = 1.46f;
+                    // One "yaw,pitch,distance" for the reel, or one per take separated by '|'.
+                    if (Environment.GetEnvironmentVariable("MSUI_STUDIO_CAM")?.Split('|') is { Length: > 0 } views &&
+                        views[Math.Min(take, views.Length - 1)].Split(',') is { Length: 3 } view &&
+                        view.Select(v => float.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : float.NaN)
+                            .ToArray() is var cam && cam.All(float.IsFinite))
+                    {
+                        _window.Camera.OrbitYaw = cam[0];
+                        _window.Camera.Pitch = cam[1];
+                        _window.Camera.Distance = cam[2];
+                    }
                     if (watch)
                     {
                         _studioAt = NowSeconds() + 6;
@@ -124,7 +189,7 @@ public sealed partial class GameLoop
                         return;
                     }
                 }
-                else if (_studioStep is 0 or 60)
+                else if (!visions && _studioStep is 0 or 60)
                 {
                     var h = starters.First(s => s.Name == "Stormcarver");
                     var swing = _studioStep == 0 ? h.Plan : h.Plan with { Path = World.Units.SpellFlightPath.Sweep };
@@ -132,8 +197,10 @@ public sealed partial class GameLoop
                     FrameStudio();
                 }
                 string prefix = _studioProbe switch { "swing-reel" => "reel", "visions" => "vision",
-                    "signatures" => "sig", "flights" => "flight", _ => "proof" };
-                if (_studioProbe != "proof" || _studioStep % 60 is 12 or 20 or 26 or 33)
+                    "signatures" => "sig", "flights" => "flight", "showcase" => "show", "tomes" => "tome", "basics" => "basic", _ => "proof" };
+                if (_studioReel && !watch)
+                    ArmGameplayDumpNamed($"studio-reel-{_studioStep:D5}");
+                else if (_studioProbe != "proof" || _studioStep % 60 is 12 or 20 or 26 or 33)
                     ArmGameplayDumpNamed($"studio-{prefix}{_studioStep:D3}");
                 _studioStep++;
                 return;
@@ -145,6 +212,7 @@ public sealed partial class GameLoop
                     OpenSpellStudio();
                     if (_studioProbe == "hammer") _studioStep = 38;
                     if (_studioProbe == "side") _studioStep = 54;
+                    if (_studioProbe == "voice") _studioStep = 68;
                     wait = 1;
                     break;
                 case 1:
@@ -160,6 +228,22 @@ public sealed partial class GameLoop
                         if (_creatorSpell?.Studio != p || result.Contains("missing") ||
                             BuildCreatorSpellEntry(_creatorSpell!, name)?["design"]?["studio"] == null)
                             throw new Exception(name + " " + result);
+                        if (p.AimRadius != 0 && (_creatorSpell.Rules is not { Deferred:true } rules ||
+                            !rules.GroundTargeted || rules.Points(1)!=(p.AimDamage,p.AimDamage) ||
+                            SpellRuleTablesLoaded?.Radii[(uint)rules.GetInt("effectRadiusIndex1")].Yards!=p.AimRadius))
+                            throw new Exception(name + " lost ground targeting, damage or radius");
+                        if (p.Armour && InfusionLaw.Armour(CreatorComposedProcs(_creatorSpell.Composition[SpellStage.State])) != p.Palette)
+                            throw new Exception(name + " lost the body contour");
+                        if (p.Imbue || p.Strands != 0 || p.Ray.Active)
+                        {
+                            var stage = p.Imbue ? SpellStage.State : SpellStage.Cast;
+                            var lanes = CreatorProcLanesJson(_creatorSpell.Composition[stage]);
+                            if (lanes == null || lanes[0]?["type"]?.GetValue<int>() != (p.Imbue ? 8 : 12) ||
+                                lanes[0]?["params"]?[1]?.GetValue<float>() != (p.Imbue ? 20.125f : p.Ray.Active ? 1 : p.Strands) ||
+                                p.Ray.Active && lanes[0]?["params"]?[3]?.GetValue<float>() != p.Ray.Tag ||
+                                !JsonNode.DeepEquals(entry["composition"]?[CreatorStageName(stage)]?["charProcs"], lanes))
+                                throw new Exception(name + " changed its visual lanes");
+                        }
                         Console.WriteLine("[studio-probe] " + result);
                     }
                     var first = starters[0];
@@ -311,6 +395,81 @@ public sealed partial class GameLoop
                     break;
                 case 60:
                     ArmGameplayDumpNamed("studio-signatures");
+                    break;
+                case 61:
+                    _studioShelf = 4;
+                    _studioBook = 1;
+                    break;
+                case 62: ArmGameplayDumpNamed("studio-tomes"); break;
+                case 63:
+                    _studioShelf = 5;
+                    break;
+                case 64: ArmGameplayDumpNamed("studio-basics"); break;
+                case 65:
+                    _studioHoldCharge = true;
+                    var charge = starters.Single(s => s.Name == "Infuse");
+                    if (!BuildStudio(charge.Plan, charge.Name)) throw new Exception(_studioMessage);
+                    _studioPage = 1;
+                    wait = .8;
+                    break;
+                case 66:
+                    if (_character?.InfusionPalette != 0 || _studioPracticeTarget == 0 ||
+                        _studioChargedUntil - SpellClockNow is < 17 or > 20) throw new Exception("Charge not armed");
+                    ArmGameplayDumpNamed("studio-charge");
+                    _studioStrikeAt = SpellClockNow;
+                    wait = .84;
+                    break;
+                case 67:
+                    if (_character?.InfusionPalette != null || _studioChargedUntil != 0)
+                        throw new Exception("Charge not spent");
+                    PlayStudio(_creatorSpell!);
+                    wait = .75;
+                    break;
+                case 68:
+                    if (_studioChargedUntil <= 0) throw new Exception("Charge not rearmed");
+                    UpdateStudioInfusion(_studioChargedUntil);
+                    if (_studioPracticeTarget != 0 || _character?.InfusionPalette != null || _creatorLoopOn)
+                        throw new Exception("Charge did not expire");
+                    break;
+                case 69 when _studioProbe == "voice":
+                    ToggleStudioVoice();
+                    _voiceDraft.Replace(_voiceDraft.Id,"A giant sword that grows as my character swings it toward the enemy");
+                    break;
+                case 70 when _studioProbe == "voice":
+                    if (_creatorSpell != null || _voiceProposal?.Starter != "Dawnbreaker")
+                        throw new Exception("Unexpected result while transcribing");
+                    ArmGameplayDumpNamed("studio-voice-draft");
+                    break;
+                case 71 when _studioProbe == "voice":
+                    if (!SendStudioVoice() || _creatorSpell?.Studio is not { Blade:true, Size:1.9f })
+                        throw new Exception("Initial voice build " + _studioMessage + _voiceFeedback);
+                    _voiceDraft.Replace(_voiceDraft.Id,"Make it icy, swing horizontally and shatter on impact");
+                    wait = .55;
+                    break;
+                case 72 when _studioProbe == "voice":
+                    ArmGameplayDumpNamed("studio-voice-edit");
+                    break;
+                case 73 when _studioProbe == "voice":
+                    if (!SendStudioVoice() || _creatorSpell?.Studio is not { Blade:true, Size:1.9f, Palette:4,
+                        Burst:6, Path:SpellFlightPath.Sweep } || _designUndo.Count != 1)
+                        throw new Exception("Voice patch did not apply in one step " + _studioMessage);
+                    wait = .56;
+                    break;
+                case 74 when _studioProbe == "voice":
+                    ArmGameplayDumpNamed("studio-voice-cast");
+                    break;
+                case 75 when _studioProbe == "voice":
+                    var before = _creatorSpell!.Studio;
+                    _voiceDraft.Replace(_voiceDraft.Id,"{\"name\":\"preview_spell\",\"arguments\":{\"strands\":\"4\"}}");
+                    if (SendStudioVoice() || _creatorSpell.Studio != before || _voiceDraft.Text == "" || _designUndo.Count != 1)
+                        throw new Exception("Incompatible patch changed the draft");
+                    _voiceDraft.Replace(_voiceDraft.Id,"Undo that");
+                    if (!SendStudioVoice() || _creatorSpell?.Studio !=
+                        starters.Single(s => s.Name == "Dawnbreaker").Plan with { Size = 1.9f })
+                        throw new Exception("Voice undo");
+                    _voiceDraft.Replace(_voiceDraft.Id,"Redo");
+                    if (!SendStudioVoice() || _creatorSpell?.Studio != before) throw new Exception("Voice redo");
+                    ToggleStudioVoice();
                     break;
                 default:
                     Console.WriteLine("[studio-probe] PASS");

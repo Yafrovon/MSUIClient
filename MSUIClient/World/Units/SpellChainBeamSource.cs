@@ -12,7 +12,10 @@ public readonly record struct SpellChainBeamInstance(
     uint StrandCount,
     bool Persistent,
     double Started,
-    double Expires);
+    double Expires,
+    bool Discharge = false, SpellRay Ray = default,
+    // Studio palette + 1 whose main colour winds around a held beam. Zero draws the beam alone.
+    int Coil = 0);
 
 /// <summary>
 /// Reference-owned state for spell chain beams. The target list lives on the caster, has both
@@ -39,7 +42,7 @@ public sealed class SpellChainBeamSource
     }
 
     public bool Play(ulong caster, uint spellId, uint visualId, in SpellVisualKitInfo kit,
-        uint liveChannelSpell, ulong? liveChannelObject, double now)
+        uint liveChannelSpell, ulong? liveChannelObject, double now, int coil = 0)
     {
         if (!SpellVisualCatalog.TryGetChainProc(kit, out SpellChainProcInfo proc)) return false;
 
@@ -54,6 +57,11 @@ public sealed class SpellChainBeamSource
             !_visuals.TryGetChainEffect(proc.EffectId, out SpellChainEffectInfo effect))
             return false;
 
+        if (proc.Ray.Active)
+            effect = effect with { BoltLifeMs = 420 };
+        else if (proc.Discharge)
+            effect = effect with { BoltLifeMs = 345, AverageSegmentLength = .56f,
+                HalfWidth = .22f, NoiseScale = .067f, ScrollPeriodSeconds = .16f };
         if (proc.Persistent)
             _beams.RemoveAll(beam => beam.Persistent && beam.Caster == caster &&
                 beam.SpellId == spellId);
@@ -64,7 +72,7 @@ public sealed class SpellChainBeamSource
             now + targets.Count * effect.BoltLifeMs / 1000.0;
         _beams.Add(new SpellChainBeamInstance(++_nextId, caster, spellId,
             targets.ToArray(), effect, destination, proc.BeamCount, proc.Persistent,
-            now, expires));
+            now, expires, proc.Discharge, proc.Ray, proc.Persistent ? coil : 0));
         return true;
     }
 
@@ -99,6 +107,14 @@ public sealed class SpellChainBeamSource
 /// <summary>Pure beam geometry/timing laws shared by the renderer and clinical checks.</summary>
 public static class SpellChainBeamLaw
 {
+    // Sketch authors in raw Z-up M2 space. M2Reader converts the recoil's
+    // vertices to Y-up before applying the base attachment transform.
+    public static System.Numerics.Vector3 RayPoint(SpellRay ray, System.Numerics.Matrix4x4 root)
+    {
+        var p = ray.Origin;
+        return System.Numerics.Vector3.Transform(new(p.X,p.Z,-p.Y),root);
+    }
+
     public const float PerpendicularEpsilon = .001f;
     public const float AdvectionKeep = .75f;
     public const int MaxSubdivisions = 256;

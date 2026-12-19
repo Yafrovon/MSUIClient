@@ -827,3 +827,63 @@ restores the original loops and parents so live aiming applies once.
 Existing published bytes need a new export or a local model and texture
 override. See the Starforge comparison in SPELL_CREATOR_PLAN.
 
+## 14. Studio shapes and held gathers · December 15
+
+`StudioSketch.Forms.cs` composes ordinary Sketch pieces. A routed form uses
+the cast missile slot, with local +X along its path tangent. Old plans default
+to the orb. A timed wind-up can also carry a separate held precast at the
+feet. Its paths close over one cast period. The impact slot holds an optional
+one-shot layer. Rebound and Collapse time the trailing strokes by cumulative
+distance, matching SketchWriter's path keys. These visual branches have no
+targeting or damage. See the spellbook for the controls.
+
+The Upwell impact uses 125 of the writer's 128 available pieces. There
+are three pool waves, 14 small ripples and 54 individually timed drops.
+Each drop pairs a bead with a crossed streak underneath it. They share
+the same upward motion. Increase Reach to spread the rain or Afterglow
+to slow it. The other new impacts are Glacier (ice and ballistic shards),
+Tempest (six winding streams) and Fangs (two closing rows and a rake).
+
+## 15. Drawing energy into a point · December 18
+
+`StudioSketch.Charges.cs` defines a precast and a separate cast flash.
+Both use `SpellRay.Origin` in Sketch coordinates. Author each arrival as a
+fraction of the selected wind-up. Give the last pieces enough time to stay
+visible across release. Earlier pieces set `EndAtDuration` to fade away
+after feeding the focus. The writer honours that flag on individual precast
+pieces so the crown can hold while the last sparks disappear. Existing held
+pieces keep their original timing.
+
+Flame, Sundial and Helix are generated surface masks. Helix wraps the wall
+of an uncapped cylinder. Check the cast from the side as well as the front.
+The beam uses the caster's posed root and the target's current position.
+The runtime endpoint is independent of the editable precast geometry.
+
+## 16. Throwing a charge and splitting a shot · December 18
+
+`StudioSketch.Volleys.cs` adds eight timed gathers. Hurl and Vault
+reuse a copy of the actual flight pieces during the wind-up. The copy
+assembles in its rest pose at 3.28 yards, without the missile's trails or
+flight tracks. Regenerate from Studio when changing the projectile. The
+two compiled stages can be edited separately in Sketch.
+
+`StudioSketch.Forms.cs` adds twelve silhouettes and six landings. The
+Peony impact combines moving tips with expanding spokes because ribbons
+alone can disappear edge-on. `SpellMissileLaw.Branches` determines the
+number of mesh, particle and ribbon identities reserved for a shot. They
+share a single simulation instance and deadline. The internal model name
+keeps the route through export. Stock playback can only approximate it.
+
+**Depth pass (2026-12-18).** Slipstream, Silk and Flute shade the folds
+of currents, veils and narrow glass shafts. Bronze turns a cylinder into
+a flared bell with an open mouth. Accretion leaves an empty center on a
+disc. Umbra uses it on two differently inclined planes with separate spin
+rates. Held shapes inherit spin so that the motion starts during the cast.
+Use Custom facing for feathers that need to turn. A spherical billboard
+replaces the rotation at draw time. Use an alpha mask such as Veil for a
+dark pool on terrain, since Plasma fills an entire texture rectangle.
+
+The client faces additive, single-cell authored route ribbons toward the
+camera and shades the cross section from fringe to core. The exported
+model still carries the ordinary ribbon for other players.
+

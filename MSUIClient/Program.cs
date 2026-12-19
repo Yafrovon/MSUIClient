@@ -2712,6 +2712,7 @@ public sealed partial class GameLoop : IDisposable
         ApplyBodyVisual = aura is not null,
         BodyAlpha = aura?.Alpha ?? 1f,
         BodyTint = aura?.Tint ?? Vector3.One,
+        ArmourPalette = aura?.ArmourPalette,
 
         Forward = inFlight ? 1 : _moveForward,
         Strafe = _moveStrafe,

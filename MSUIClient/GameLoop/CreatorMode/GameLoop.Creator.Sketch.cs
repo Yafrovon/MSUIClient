@@ -92,7 +92,7 @@ public sealed partial class GameLoop
         { "lightning", "fire", "frost", "arcane", "shadow", "holy", "nature", "swirl", "glow", "smoke", "ball" };
     private static readonly string[] SketchFacingNames =
         { "Vertical, forward", "Vertical, side", "Flat", "Face camera", "Custom" };
-    private static readonly string[] SketchBlendNames = { "Additive", "Alpha", "Modulate" };
+    private static readonly string[] SketchBlendNames = { "Additive", "Alpha", "Modulate", "Solid" };
     private static readonly string[] SketchTravelNames = { "Fixed distance", "To the target" };
     private static readonly string[] SketchDirectionNames = { "Forward", "Left", "Up", "Custom" };
     private static readonly string[] SketchEaseNames = { "Linear", "Ease out" };

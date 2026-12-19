@@ -29,7 +29,11 @@ public sealed partial class GameLoop
     {
         /// <summary>A factor on the body's size (CharProc 2).</summary>
         public float? Scale { get; init; }
-        public bool Any => Tint is not null || Alpha is not null || Rate is not null || Trail is not null || Scale is not null;
+        public int Strands { get; init; }
+        public SpellRay Ray { get; init; }
+        public int? Shell { get; init; }
+        public int? Armour { get; init; }
+        public bool Any => Tint is not null || Alpha is not null || Rate is not null || Trail is not null || Scale is not null || Strands != 0 || Ray.Active || Shell != null || Armour != null;
     }
 
     private static readonly int[] CreatorBodyProcTypes =
@@ -39,6 +43,8 @@ public sealed partial class GameLoop
     private static CreatorBody CreatorBodyOf(IReadOnlyList<SpellVisualCharProc> procs)
     {
         uint? tint = null; float? alpha = null, rate = null, scale = null; CreatorTrail? trail = null;
+        int? shell = InfusionLaw.Palette(procs);
+        int? armour = InfusionLaw.Armour(procs);
         foreach (SpellVisualCharProc proc in procs)
         {
             float P(int i) => i < proc.Parameters.Length && float.IsFinite(proc.Parameters[i]) ? proc.Parameters[i] : 0f;
@@ -48,12 +54,13 @@ public sealed partial class GameLoop
                 case AuraVisualLaw.AlphaProc when alpha is null: alpha = P(0); break;
                 case AuraVisualLaw.AnimationRateProc when rate is null: rate = P(0); break;
                 case AuraVisualLaw.ScaleProc when scale is null: scale = P(0); break;
-                case WeaponTrailProc when trail is null:
+                case WeaponTrailProc when trail is null && !(shell.HasValue && P(1) == 20.125f) &&
+                    !(armour.HasValue && P(1) == 20.25f):
                     trail = new CreatorTrail((uint)Math.Clamp(MathF.Round(P(0)), 0f, 0xFFFFFF), P(2), P(3));
                     break;
             }
         }
-        return new CreatorBody(tint, alpha, rate, trail) { Scale = scale };
+        return new CreatorBody(tint, alpha, rate, trail) { Scale = scale, Shell = shell, Armour = armour };
     }
 
     /// <summary>The lanes the phase's kit carries: the source's non-body lanes, then the dials.
@@ -61,6 +68,20 @@ public sealed partial class GameLoop
     private static SpellVisualCharProc[] CreatorComposedProcs(IReadOnlyList<SpellVisualCharProc> authored, CreatorBody body, out int dropped)
     {
         var lanes = authored.Where(p => Array.IndexOf(CreatorBodyProcTypes, p.Type) < 0).ToList();
+        if (body.Ray.Active)
+        {
+            lanes.RemoveAll(p => p.Type is 0 or 12);
+            lanes.Insert(0, new SpellVisualCharProc(12, [1, 1, 0, body.Ray.Tag]));
+        }
+        else if (body.Strands is >= 2 and <= 4)
+        {
+            lanes.RemoveAll(p => p.Type is 0 or 12);
+            lanes.Insert(0, new SpellVisualCharProc(12, [1, body.Strands, 0, SpellVisualCatalog.DischargeTag]));
+        }
+        if (body.Shell is >= 0 and <= 6)
+            lanes.Insert(0, InfusionLaw.Marker(body.Shell.Value));
+        if (body.Armour is >= 0 and <= 7)
+            lanes.Insert(0, InfusionLaw.ArmourMarker(body.Armour.Value));
         if (body.Tint is uint tint) lanes.Add(new SpellVisualCharProc(AuraVisualLaw.TintProc, new[] { (float)tint, 0f, 0f, 0f }));
         if (body.Alpha is float alpha) lanes.Add(new SpellVisualCharProc(AuraVisualLaw.AlphaProc, new[] { alpha, 0f, 0f, 0f }));
         if (body.Rate is float rate) lanes.Add(new SpellVisualCharProc(AuraVisualLaw.AnimationRateProc, new[] { rate, 0f, 0f, 0f }));
@@ -93,6 +114,10 @@ public sealed partial class GameLoop
         ["alpha"] = body.Alpha is { } alpha ? alpha : null,
         ["rate"] = body.Rate is { } rate ? rate : null,
         ["scale"] = body.Scale is { } scale ? scale : null,
+        ["strands"] = body.Strands,
+        ["ray"] = body.Ray.Tag,
+        ["shell"] = body.Shell,
+        ["armour"] = body.Armour,
         ["trail"] = body.Trail is { } trail
             ? new JsonObject { ["rgb"] = trail.Rgb, ["ms"] = trail.DurationMs, ["alpha"] = trail.AlphaPercent }
             : null,
@@ -104,7 +129,9 @@ public sealed partial class GameLoop
         o["rate"]?.GetValue<float>(),
         o["trail"] is JsonObject t
             ? new CreatorTrail(t["rgb"]?.GetValue<uint>() ?? 0xFFFFFF, t["ms"]?.GetValue<float>() ?? 600f, t["alpha"]?.GetValue<float>() ?? 100f)
-            : null) { Scale = o["scale"]?.GetValue<float>() };
+            : null) { Scale = o["scale"]?.GetValue<float>(), Strands = o["strands"]?.GetValue<int>() ?? 0,
+                Ray = SpellRay.Decode(o["ray"]?.GetValue<int>() ?? 0), Shell = o["shell"]?.GetValue<int>(),
+                Armour = o["armour"]?.GetValue<int>() };
 
     // ── the preview: the State phase's body dials on the local character ─────
 
@@ -116,6 +143,7 @@ public sealed partial class GameLoop
     private void UpdateCreatorBodyPreview(double now)
     {
         var body = new List<AuraBodySpell>(1);
+        _creatorBodyAura.ArmourPalette = null;
         // The State hold re-presents every loop tick while cast/impact interleave: hold the body
         // look for the whole hold, not only while State was the last kit presented.
         bool stateShown = (_creatorLoopOn && _creatorLoopStateHold) ||
@@ -123,7 +151,9 @@ public sealed partial class GameLoop
         if (_creatorWorldRequested && _creatorSpell is { } doc && stateShown &&
             doc.Composition.TryGetValue(SpellStage.State, out CreatorStageComposition? state))
         {
-            AuraBodyNode[] nodes = AuraVisualLaw.Nodes(CreatorComposedProcs(state));
+            var procs = CreatorComposedProcs(state);
+            _creatorBodyAura.ArmourPalette = InfusionLaw.Armour(procs);
+            AuraBodyNode[] nodes = AuraVisualLaw.Nodes(procs);
             if (nodes.Length != 0) body.Add(new AuraBodySpell(doc.Info.Id, nodes));
         }
         _creatorBodyAuraLive = _creatorWorldRequested;
@@ -142,6 +172,14 @@ public sealed partial class GameLoop
         if (stage == SpellStage.State)
         {
             ImGui.TextDisabled("Body (aura)");
+            int armour = body.Armour is >= 0 and <= 7 ? body.Armour.Value+1 : 0;
+            ImGui.SetNextItemWidth(145f * cs);
+            if (ImGui.Combo("Body shell", ref armour, ["Off","Steel","Storm","Ember","Venom","Glacier","Sun","Dusk","Rose"], 9))
+            {
+                body = body with { Armour = armour == 0 ? null : armour-1 };
+                changed = true;
+            }
+            ImGui.TextDisabled("Surface");
             ImGui.SameLine(130f * cs);
             bool tintOn = body.Tint is not null;
             if (LessonMarked("body.tint", ImGui.Checkbox("tint##body", ref tintOn))) { body = body with { Tint = tintOn ? 0x4080FFu : null }; changed = true; }

@@ -61,11 +61,34 @@ public readonly record struct SpellVisualKitEffect(
 
 public readonly record struct SpellVisualCharProc(int Type, float[] Parameters);
 
+// A one-shot cast beam. The ordinary type 12 fallback is a single lightning
+// strand. Only our exact fourth parameter selects a different origin and art.
+public enum RayFocus { None, Furnace, Lattice, Rift }
+public readonly record struct SpellRay(RayFocus Focus, int Palette)
+{
+    public bool Active => Focus is RayFocus.Furnace or RayFocus.Lattice or RayFocus.Rift && Palette is >= 0 and < 8;
+    public Vector3 Origin => Focus switch
+    {
+        RayFocus.Furnace => new(0,0,3.42f),
+        RayFocus.Lattice => new(1.12f,0,1.64f),
+        RayFocus.Rift => new(0,0,2.87f),
+        _ => default
+    };
+    public int Tag => Active ? 121800 + (int)Focus * 10 + Palette : 0;
+    public static SpellRay Decode(float value)
+    {
+        if (!(value is >= 121810 and <= 121837) || value != (int)value) return default;
+        int code = (int)value - 121800;
+        var ray = new SpellRay((RayFocus)(code / 10), code % 10);
+        return ray.Active ? ray : default;
+    }
+}
+
 public readonly record struct SpellChainProcInfo(
     uint EffectId,
     uint BeamCount,
     bool Persistent,
-    int Type);
+    int Type, bool Discharge = false, SpellRay Ray = default);
 
 public readonly record struct SpellChainEffectInfo(
     uint Id,
@@ -278,6 +301,11 @@ public sealed class SpellVisualCatalog
     public bool TryGetStages(uint id, out SpellVisualStages stages)
         => _visuals.TryGetValue(id, out stages);
 
+    // Combat events only need the state lanes, without resolving model paths.
+    public IReadOnlyList<SpellVisualCharProc> StateProcs(uint visualId) =>
+        TryGetStages(visualId, out var stages) && Fk(stages.State) is uint id &&
+        _kits.TryGetValue(id, out var state) ? state.CharProcs : [];
+
     // The GO one-shot uses field 6 == 0, independently of DynamicObject field 11.
     public bool TryGetDestinationBurst(uint visualId, out string path)
     {
@@ -335,15 +363,20 @@ public sealed class SpellVisualCatalog
             if (proc.Type is not (0 or 12) || proc.Parameters.Length < 3) continue;
             uint effect = CharProcSmallInt(proc.Parameters[0]);
             if (effect == 0) continue; // shipped padding slot; the reference no-ops it
+            bool discharge = proc.Type == 12 && effect == 1 && proc.Parameters is [_, >= 2 and <= 4, 0, DischargeTag];
             chain = new SpellChainProcInfo(effect,
-                Math.Min(3u, CharProcSmallInt(proc.Parameters[1])),
-                CharProcSmallInt(proc.Parameters[2]) != 0, proc.Type);
+                Math.Min(discharge ? 4u : 3u, CharProcSmallInt(proc.Parameters[1])),
+                CharProcSmallInt(proc.Parameters[2]) != 0, proc.Type, discharge,
+                proc.Type == 12 && proc.Parameters is [1, 1, 0, var tag] ? SpellRay.Decode(tag) : default);
             return true;
         }
         chain = default;
         return false;
     }
 
+    // Unused fourth parameter of the stock lightning lane. Untagged kits keep
+    // the original timing and strand cap. No new client opcode or DBC column.
+    public const float DischargeTag = 1215f;
     public bool TryGetChainEffect(uint id, out SpellChainEffectInfo effect)
         => _chainEffects.TryGetValue(id, out effect);
 

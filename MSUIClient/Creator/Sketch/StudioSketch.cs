@@ -259,6 +259,8 @@ public static partial class StudioSketch
 
     public static SketchDoc Landing(StudioPlan plan)
     {
+        if (plan.Burst >= 31) return SetPieceLanding(plan);
+        if (plan.Burst >= 4) return ShapedLanding(plan);
         var doc = new SketchDoc { Stage = "impact" };
         var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
         bool smash = plan.Burst == 1, rise = plan.Burst == 3;

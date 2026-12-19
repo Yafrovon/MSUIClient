@@ -51,7 +51,13 @@ public static class SketchSolids
                 Sphere(vertices, indices, radius, height * 0.5f, segments);
                 break;
             case SketchShapeKind.Cylinder:
+                if (piece.Look.Surface == SketchSurface.Bronze)
+                {
+                    SoundBow(vertices, indices, radius, height, segments);
+                    break;
+                }
                 Lathe(vertices, indices, radius, radius, height, segments);
+                if (piece.Look.Surface is SketchSurface.Helix or SketchSurface.Slipstream or SketchSurface.Flute) break;
                 Cap(vertices, indices, radius, +height * 0.5f, segments, up: true);
                 Cap(vertices, indices, radius, -height * 0.5f, segments, up: false);
                 break;
@@ -148,6 +154,30 @@ public static class SketchSolids
             }
         }
         Grid(idx, start, segments, rings);
+    }
+
+    // Turn the engraved bronze sleeve from its rounded shoulder to the
+    // flare, rolling back under the lip to leave the mouth open.
+    private static void SoundBow(List<Vertex> v, List<int> idx, float r, float h, int segments)
+    {
+        (float radius, float depth)[] profile = [
+            (0,0),(.36f,.04f),(.55f,.13f),(.61f,.22f),(.63f,.48f),
+            (.68f,.66f),(.79f,.8f),(.97f,.91f),(1,.98f),(.92f,1),(.76f,.89f),(.56f,.63f)];
+        for (int j=0;j<profile.Length;j++)
+        {
+            var before=profile[Math.Max(j-1,0)];
+            var after=profile[Math.Min(j+1,profile.Length-1)];
+            var (width,depth)=profile[j];
+            for (int i=0;i<=segments;i++)
+            {
+                float a=MathF.Tau*i/segments;
+                var dir=new Vector3(MathF.Cos(a),MathF.Sin(a),0);
+                var normal=Vector3.Normalize(dir*(h*(after.depth-before.depth))+
+                    Vector3.UnitZ*(r*(after.radius-before.radius)));
+                v.Add(new(dir*(r*width)+Vector3.UnitZ*(h*(.5f-depth)),normal,(float)i/segments,depth));
+            }
+        }
+        Grid(idx,0,segments,profile.Length-1);
     }
 
     // A ring at the bottom (radius rBottom) and one at the top (rTop): cylinder or cone side.

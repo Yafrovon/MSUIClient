@@ -399,16 +399,16 @@ public sealed partial class GameLoop
 
     /// <summary>Place a creature in front of the player, on the ground, fanned out
     /// a little so consecutive spawns stand side by side instead of stacking.</summary>
-    private void SpawnCreatorCreature(string name, uint displayId, float dbScale)
+    private void SpawnCreatorCreature(string name, uint displayId, float dbScale, float? practiceDistance = null)
     {
         if (_controller is null) return;
         float yaw = _controller.Yaw;
         // Fan alternating left/right of straight ahead: 0, +25, -25, +50, ...
         int n = _creatorSpawns.Count;
         float fan = (n + 1) / 2 * 0.44f * ((n & 1) == 0 ? 1f : -1f);
-        float angle = yaw + fan;
+        float angle = yaw + (practiceDistance.HasValue ? 0 : fan);
         var forward = new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0f);
-        Vector3 spot = _controller.Position + forward * 8f;
+        Vector3 spot = _controller.Position + forward * (practiceDistance ?? 8f);
         if (_terrain?.SampleHeight(spot.X, spot.Y) is float ground) spot.Z = ground;
 
         float scale = (dbScale <= 0f ? 1f : dbScale) * _creatorSpawnScale;

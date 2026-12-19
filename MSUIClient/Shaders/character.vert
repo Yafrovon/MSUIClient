@@ -69,6 +69,7 @@ vec3 skinVector(vec3 v, int b)
                 dot(uBones[b * 3 + 2].xyz, v));
 }
 
+uniform float uShellWidth;
 void main()
 {
     vec3 position = aPosition;
@@ -103,6 +104,7 @@ void main()
         }
     }
 
+    if (uShellWidth > 0.0) position += normal * uShellWidth;
     vec4 world = uModel * vec4(position, 1.0);
 
     vWorldPos = world.xyz;

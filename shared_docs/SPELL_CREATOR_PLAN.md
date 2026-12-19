@@ -794,3 +794,94 @@ impact and field appear on arrival; bots in the radius take nature damage per ti
     In the isolated test copy, patch-5 is back to `test-aim-Starforge.MPQ`
     over the required patch-4. StudioCheck is disabled. The published
     patch-3 still contains the original crash-prone export.
+  - **Spell Studio, full cast variety** (2026-12-15). 69 starters, 27 primary
+    talent tree signatures plus the alternate Marksmanship bow. Added five
+    caster layers, seven routed forms beyond the orb and eight landing effects
+    including returning arcs. The picker, tagged vocabulary and offline proof
+    are described in SPELL_CREATOR_IDE §6 and SPELL_WORKSHOP_HANDOFF. No
+    publication or live compatibility claim.
+  - **Tomes, Basics and Infuse** (2026-12-15). Added 20 school themes and
+    five basics in `StudioBooks`. Original class signatures remain selectable.
+    Type 12 cast lanes [1, strands, 0, 1215] request the fast MSUI discharge.
+    Ordinary chain kits retain stock timing and strand cap. Type 8 state
+    lanes [RGB, 20.125, 0, 0] mark the equipped mesh shell. Zero RGB means
+    automatic display-based colour. The generated self buff uses template
+    324, aura 43, outgoing flags 0x14, one charge, 20 seconds and a flat
+    bonus. Its impact waits for the spell damage event. The Creator loop
+    simulates a swing against its own temporary target. Verify the published
+    rules, motion, trigger, resist, expiry and client compatibility separately.
+
+### 2026-12-15 · Dictated spell design
+
+[Voice Creator](VOICE_CREATOR.md) records the shared capture plan and the
+offline Spell Studio implementation. The first slice takes typed text or
+a structured tool call, searches guided recipes, validates the proposed
+changes and uses the existing Studio preview and history. Speech and
+model integration remain separate work.
+
+### 2026-12-18 · Charged rays
+
+Added three Featured starters using a timed Strike (585). Furnace, Lattice
+and Rift feed a shared focus through editable Sketch precasts. The cast
+plays recoil and one short aimed beam. Lightning strands take priority.
+Gameplay still resolves one strike at release. The visual reaches the
+target in about 66 ms and fades by 420 ms. There is no new server timer.
+
+For MSUI the cast kit carries a type 12 proc with parameters
+`[1, 1, 0, 121800 + 10 * focus + palette]`. Only focus values 1–3 and
+palette values 0–7 decode. The draft retains the tag in its body settings.
+`SpellChainBeamLaw.RayPoint` maps Sketch (x,y,z) to (x,z,-y) before the
+posed root transform. Skipping this conversion sent the first test beam
+along the ground. Check the source against the flash on release.
+
+The isolated Studio probe exported and reopened all 97 starters, checked
+the ray proc parameters and passed. Captured 360 frames, inspected
+selected stills and verified the reel decodes. Debug and Release built successfully.
+Publication, server round trip and build 5875 playback remain unverified.
+
+### 2026-12-18 · Volleys and aimed throws
+
+84 recipes in `StudioVolleys` use 48 targeted bolts and 36 deferred
+ground missiles. Ten new flight paths include a six-way fan, staggered
+salvo and two overhead throws. Each split reserves independent draw IDs
+with one arrival. Hurl and Vault launch immediately from the height used
+by the held shape and retain the caster-to-destination time budget.
+
+The ground template is Fiery Burst (13900). Sequence → Blast radius uses
+existing constant SpellRadius rows. Prototype 3/5/8 yard shots set base
+damage to 72/48/32 and remove per-level scaling for that effect. Zero
+means keep the template values. Selection of units at arrival relies on
+the existing deferred-destination Core support. No new opcode or Core
+change. The local preview illustrates placement and timing, without combat
+resolution. Live balance, movement through the edge and vanilla playback
+remain unverified.
+
+The offline lab checks each split at a unit and an independent ground
+point. The Studio probe reopened all 181 starters and checked each aimed
+shot's deferred flag, ground target, radius and base damage. A second
+Sun bearer capture put its 3-yard blast five yards from the dummy.
+
+### 2026-12-18 · Body shell and motion
+
+Three class starters bring the catalog to 184. Rime spindle and Hollow
+breath separate the gather from the stock missile and follow-up channel.
+Iron resolve uses the existing 324 ward. Its State type 8 marker stores
+packed colour and 20.25, distinct from the weapon marker at 20.125.
+The client draws two normal offsets on the posed character and visible
+opaque or cutout helmet and shoulder meshes. This adds no max-health
+rule and requires no Core change. Check live aura start, expiry and
+equipment swaps separately. The offline probe checks marker round-trip.
+
+Nineteen volley recipes change gather, form or impact. The new layers
+are selectable independently. The trail shading and the animated outline
+are client rendering features. Stock playback remains unverified.
+
+### 2026-12-19 · Offline authoring and visual review
+
+The [building guide](agent-spell-building-guide.md) covers the sculpted
+signatures, updated Tomes and Arsenal. The lab's `--studio-reference`
+lookup reads the live recipe index without game archives. The archive lab
+also compiles release Sketches, including melee swings. The offline Studio
+probe reopened all 240 starters. The reel tools capture named takes and
+record frame counts for the vision review loop. See the handoff for
+preview-only weapon behaviour and unverified live mechanics.
