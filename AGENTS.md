@@ -2,7 +2,7 @@
 
 ## Raid mission state
 
-Read [COMMANDER_RAID_STATE.md](shared_docs/COMMANDER_RAID_STATE.md) first for current authorization status, acceptance gates, evidence and next steps. Its current user pause supersedes historical continuation banners.
+Read [COMMANDER_RAID_STATE.md](shared_docs/COMMANDER_RAID_STATE.md) first for current authorization, evidence and next steps. For Classic R8 use [the lead handoff](shared_docs/R8_CLASSIC_LEAD.md). The latest owner instruction and the current state take precedence over older continuation banners.
 
 This file is the standing brief for whoever works this repo. It exists because
 rules that only live in chat get re-broken (owner, 2026-09-03: "I don't need to
@@ -34,7 +34,8 @@ touching the code:
   gameobjects are lit inside a WMO (the floor's MOCV under the feet, one law with
   the props); the `MSUI_INTERIORLIGHT_PROBE` offline proof.
 - `shared_docs/COMMANDER_RAID_STATE.md` — the one page that is overwritten every session: current status, streaks, hashes, acceptance rule and the next step. Read this first for raid work.
-- `shared_docs/AUTOPILOT_HANDOFF.md` — the Raid Autopilot (bot leader runs MC/dungeons with no human; generic tactics, telemetry, pull planner, respawn execution): how to run the deploy/watch loop, code map, current MC state and next steps. Read this first for autopilot work (added 2026-09-24); **section 0.38 (2026-12-09) is the current handoff.**
+- `shared_docs/R8_CLASSIC_LEAD.md` — Nico's successor prompt and operational handoff for Classic R8, with the W7 N1 continuation and the owner pause.
+- `shared_docs/AUTOPILOT_HANDOFF.md` — Raid Autopilot history, code map, telemetry, pull planner and respawn execution. Section 0.38 is the December 9 background for R8.
 - `shared_docs/COMMANDER_RAID_ARCHITECTURE.md` — stable design of the Commander raid system: what is code, what is data, the definition schema, the compiler and its global policy, the checkpoint/QA tools, the regression runner and the acceptance rule.
 - `shared_docs/COMMANDER_RAID_PLAN.md` — original design record and research basis for the raid planner and executor (historical detail; ARCHITECTURE is the current summary).
 - `shared_docs/COMMANDER_MOLTEN_CORE.md` — generated Core/DB review of the ten Molten Core bosses with the executor primitives each still needs.
@@ -93,10 +94,11 @@ touching the code:
 - `shared_docs/RAID_TACTIC_LEDGER.md` — binding anti-ping-pong ledger (owner 2026-11-18): per raid area, every tactic
   tried, kept or reverted with its evidence and result over N pulls. Read the area's entry before changing behaviour
   for it; re-trying a reverted change needs new evidence cited against the old entry.
+- `shared_docs/MSUI_TBC_RAID_PROMPT.md` — Nico's copyable launch prompt for a separate MSUI-TBC raid lead. It grants no authority in this checkout.
 - `shared_docs/RAID_CONCEPTS.md` — the raid METHOD (working draft 2026-12-08/09; the owner told the lead to work by it, not yet a
   binding law): what a raid has to manage as twelve pillars with what the bots have and lack, the ten-question diagnostic order
   to walk before fixing any raid problem, the night CLOCK line and credited time, and what rerun 7 taught. Read it with
-  `AUTOPILOT_HANDOFF.md` section 0.38 (current run, ranked open work) before any raid or autopilot work.
+  `AUTOPILOT_HANDOFF.md` section 0.38 (background) and the current R8 handoff before any raid or autopilot work.
 - `shared_docs/BWL_LAB_HANDOFF.md` — the BWL Lab (owner 2026-12-02): a second, isolated world on the box (realm 2 "BWL Lab",
   port 8087, `*_bwl` DBs, its own web app on :5001 with bot bridge :3445) holding a copy of the 40-man roster so Blackwing
   Lair can be learned without touching the live raid: ports, DBs, dirs, binaries, start/stop, GM access, what is known

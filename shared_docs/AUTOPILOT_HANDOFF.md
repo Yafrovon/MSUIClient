@@ -1,10 +1,9 @@
 # Raid Autopilot — handoff for the next agent (written 2026-09-24 ~23:40 EDT; §5–§7 rewritten 2026-09-25 ~20:50 EDT by Claude)
 
-You have no memory of this work. This page tells you what the mission is, what exists, how
-to run it, what state the world is in right now, and what to do next. Read it top to bottom
-before touching anything. It supersedes the autopilot parts of `COMMANDER_RAID_STATE.md`
-(which has a short pointer here) — the Commander *executor* history in that file is older,
-different work.
+**Classic R8, December 19.** Read [the current state](COMMANDER_RAID_STATE.md) first, then
+[Nico's lead handoff](R8_CLASSIC_LEAD.md). This file preserves the engineering history.
+Use §0.38 for background. The old launch instructions, calendars and acceptance gates
+below do not govern R8.
 
 ---
 

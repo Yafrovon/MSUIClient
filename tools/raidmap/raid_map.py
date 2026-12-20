@@ -12,6 +12,10 @@ Two modes, one file (python stdlib only):
 
 tools/raidmap/regen.sh does both. The outputs are generated: change this script, never the outputs.
 
+  For preliminary AQ and Naxxramas surveys, use --survey instead of --bundle. Redirect stdout to a
+  scratch JSON file. The survey is separate from --unpack and does not replace the published maps.
+  Rank-3 objects include friendlies and linked bosses. Scripted summons may lack spawn rows.
+
 What it derives (rules are also printed into RAID_MAP.md):
   * packs  = connected components of creature_groups + creature_linking (+ creature_linking_template) edges, then
              single-linkage <= PROX_LINK yd (3D) that attaches UNGROUPED non-patrolling spawns to a neighbour; proximity
@@ -51,6 +55,17 @@ RAIDS = [
      "scripts": os.path.join(SRC, "scripts", "kalimdor", "dustwallow_marsh", "onyxias_lair")},
     {"map": 469, "key": "bwl", "name": "Blackwing Lair",
      "scripts": os.path.join(SRC, "scripts", "eastern_kingdoms", "burning_steppes", "blackwing_lair")},
+]
+
+SURVEY_RAIDS = [
+    {"map": 509, "key": "aq20", "name": "Ruins of Ahn'Qiraj",
+     "scripts": os.path.join(SRC, "scripts", "kalimdor", "silithus", "ruins_of_ahnqiraj")},
+    {"map": 531, "key": "aq40", "name": "Temple of Ahn'Qiraj",
+     "scripts": os.path.join(SRC, "scripts", "kalimdor", "silithus", "temple_of_ahnqiraj")},
+    {"map": 533, "key": "naxx", "name": "Naxxramas",
+     # instance_naxxramas uses the same summon array at the ice block and on reentry.
+     "summons": {"NPC_SAPPHIRON": "aSapphPositions"},
+     "scripts": os.path.join(SRC, "scripts", "eastern_kingdoms", "eastern_plaguelands", "naxxramas")},
 ]
 
 PROX_LINK = 12.0          # single-linkage distance that attaches ungrouped spawns to a pack
@@ -191,9 +206,15 @@ def route_dist(segments, p):
 
 
 def short_boss_name(name):
+    # The AQ princesses and emperors share titles. Both object and anchor IDs need distinct names.
+    if name in ("The Prophet Skeram", "Grand Widow Faerlina"):
+        return name.split()[-1]
+    if name == "The Master's Eye":
+        return "MastersEye"
     n = name.split(" the ")[0]
     w = n.split()
-    if len(w) > 1 and w[0] in ("Baron", "Lord", "High", "General", "Prince", "King", "Lady"):
+    if len(w) > 1 and w[0] in ("Baron", "Lord", "High", "General", "Prince", "King", "Lady",
+                              "Princess", "Emperor", "Battleguard", "Instructor", "Highlord", "Thane", "Sir"):
         return w[1]
     return w[0]
 
@@ -688,6 +709,8 @@ def build_raid(raid, tmpl_all, scope, playbook, learned, fights):
                 gm.append(gr)
         flags = sorted({gr["flags"] for gr in gm})
         resp = sorted({tuple(m["respawn"]) for m in members})
+        if oid in objects:
+            raise ValueError("Map %d duplicate object %s at spawn %d" % (mapid, oid, gl[0]))
         objects[oid] = {
             "id": oid, "kind": kind, "name": bosses[0]["name"] if bosses else composition(members),
             "composition": composition(members), "centre": [r1(v) for v in centre], "radius": r1(radius),
@@ -792,7 +815,8 @@ def build_raid(raid, tmpl_all, scope, playbook, learned, fights):
             if m["rank"] == 3:
                 entry_to_boss[m["entry"]] = (o, m)
     pb_bosses = playbook.get("bosses") or {}
-    ordered = list(order_entries) + sorted(e for e in entry_to_boss if e not in order_entries)
+    summons = {scripts["enum"][npc]: label for npc, label in raid.get("summons", {}).items()}
+    ordered = list(order_entries) + sorted((set(entry_to_boss) | set(summons)) - set(order_entries))
     npc_by_entry = {v: k for k, v in scripts["enum"].items() if k.startswith("NPC_")}
     script_bosses = {}
     for e in ordered:
@@ -804,7 +828,10 @@ def build_raid(raid, tmpl_all, scope, playbook, learned, fights):
         # a boss without a spawn row: playbook summonAt, else the first script position naming it
         pos, src = None, None
         b = pb_bosses.get(str(e)) or {}
-        if isinstance(b.get("summonAt"), list) and len(b["summonAt"]) == 3:
+        if e in summons:
+            p, = (p for p in scripts["positions"] if p["label"] == summons[e])
+            pos, src = [p["x"], p["y"], p["z"]], "%s:%d" % (p["file"], p["line"])
+        elif isinstance(b.get("summonAt"), list) and len(b["summonAt"]) == 3:
             pos, src = [float(v) for v in b["summonAt"]], "playbook summonAt"
         else:
             npc = npc_by_entry.get(e)
@@ -1877,17 +1904,27 @@ def render_raid_md(R):
 # ---------------------------------------------------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------------------------------------------------
-def bundle():
+def bundle(survey=False):
     scope = parse_scope(SCOPE_H)
     playbook, pb_path = load_playbook()
     learned = load_learned()
     fights, bad, fpath = load_fights()
     tmpl = {}
     raids = []
-    for raid in RAIDS:
+    for raid in (SURVEY_RAIDS if survey else RAIDS):
         raids.append(build_raid(raid, tmpl, scope, playbook, learned, fights))
     meta = {"host": "the VMaNGOS box", "playbook": pb_path, "scope": SCOPE_H, "fightsFile": fpath,
             "fightLinesUnparsed": bad, "learnedFiles": {k: v is not None for k, v in learned.items()}}
+    if survey:
+        result = {}
+        for R in raids:
+            guids = [m["guid"] for o in R["objects"].values() for m in o["members"]]
+            if len(guids) != R["counts"]["spawns"] or len(set(guids)) != len(guids):
+                raise ValueError("Incomplete spawn coverage for " + R["key"])
+            if len({a["id"] for a in R["anchors"]}) != len(R["anchors"]):
+                raise ValueError("Duplicate anchor for " + R["key"])
+            result[R["key"]] = {"data": R, "svg": render_svg(R)}
+        return {"sources": meta, "survey": result}
     files = {"shared_docs/RAID_MAP.md": render_md(raids, meta)}
     for R in raids:
         files["shared_docs/raid-map/%s.svg" % R["key"]] = render_svg(R)
@@ -1913,14 +1950,16 @@ def unpack(path, root):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bundle", action="store_true", help="on the box: print the JSON bundle")
-    ap.add_argument("--unpack", help="locally: bundle file to write into --root")
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument("--bundle", action="store_true", help="on the box: print the JSON bundle")
+    modes.add_argument("--survey", action="store_true", help="on the box: print preliminary AQ and Naxxramas maps")
+    modes.add_argument("--unpack", help="locally: bundle file to write into --root")
     ap.add_argument("--root", default=".")
     a = ap.parse_args()
     if a.unpack:
         unpack(a.unpack, a.root)
-    elif a.bundle:
-        json.dump(bundle(), sys.stdout)
+    elif a.bundle or a.survey:
+        json.dump(bundle(survey=a.survey), sys.stdout)
     else:
         ap.print_help()
 

@@ -102,7 +102,8 @@ run "grep -q 'SuiStopFollowForHold' $G/SuperUiContent/SuiBots/AiBotAIMain.cpp" |
 run "grep -q 'driving) near-teleports: possession kept' $G/SuperUiContent/SuiWorld/CRPG/SuiPossess.cpp" || fail "4.3 the main's chain catch-up teleport breaks the possession"
 run "grep -q 'packet.guid == _player->GetObjectGuid() && _player->IsBeingTeleportedNear()' $G/Handlers/MovementHandler.cpp" || fail "4.3 the main's own near-teleport ack is refused while the mover is the bot"
 run "grep -q '(bossChanged || bossPorted) && dist > AIBOT_PARTY_CATCHUP_TELEPORT' $G/SuperUiContent/SuiBots/AiBotAIMain.cpp" || fail "4.3 a distant anchor port must set world hold"
-run "awk '/if \\(pBoss->GetMap\\(\\) != me->GetMap\\(\\)\\)/{f=1} f&&/TeleportTo/{exit 1} f&&/SuiStopFollowForHold\\(\\)/{print \"yes\"; exit}' $G/SuperUiContent/SuiBots/AiBotAIMain.cpp | grep -q yes" || fail "4.3 crossing a map/instance must end follow, not summon the chain"
+# IsInMap compares the live Map pointers, including instance identity. Require the hold before returning.
+run "awk '/if \\((pBoss->GetMap\\(\\) != me->GetMap\\(\\)|!pBoss->IsInMap\\(me\\))\\)/{f=1} f&&/TeleportTo/{exit 1} f&&/SuiStopFollowForHold\\(\\)/{held=1} f&&/return;/{if(held)print \"yes\"; exit} f&&/^    }/{exit 1}' $G/SuperUiContent/SuiBots/AiBotAIMain.cpp | grep -q yes" || fail "4.3 crossing a map/instance must end follow, not summon the chain"
 run "grep -q 'm_suiBossFlewAway' $G/SuperUiContent/SuiBots/AiBotAIMain.cpp" || fail "4.3 a boss that flew away is not turned into a hold"
 
 # 4.4 party flight wire
@@ -293,4 +294,19 @@ run "grep -q 'A second real person.*read-only' $TF" || fail "5.8 other human cha
 run "grep -q 'Queues are private command state' $TF" || fail "5.8 queue details are not owner-only"
 run "grep -q 'Every real SUI session in the same map' $TF" || fail "5.9 freeze observer snapshots are not map-wide"
 
+# Early BWL callbacks run before the ordinary AI possession return. A driven
+# body must still reach its pending input, and cannot be an automatic orb pick.
+BOTDIR="$G/SuperUiContent/SuiBots"
+if run "test -f $BOTDIR/SuiRazorgore.cpp"; then
+  run "awk '/^    if \(!m_possessed && !m_suiManual\)/{free=1} /^    }/{free=0} /Sui(Razorgore|Bwl[A-Za-z]+)::Tick\(this, diff\)/{if(!free)bad=1; n++} END{exit bad || n<1}' $BOTDIR/AiBotAIMain.cpp" || fail "BWL behavior can override a driven body"
+  run "grep -Fq 'if (!ai || ai->IsPossessed() || ai->m_suiManual || ai->GetCombatActiveRole() != ROLE_TANK)' $BOTDIR/SuiRazorgore.cpp && grep -Fq 'DrivenByHuman(map->GetPlayer(st.primary))' $BOTDIR/SuiRazorgore.cpp && grep -Fq 'DrivenByHuman(map->GetPlayer(st.backup))' $BOTDIR/SuiRazorgore.cpp" || fail "Razorgore can reserve a human-operated orb controller"
+fi
+# R8 mixed raids. Setup is restricted to bots whose AI owns the body.
+PILOT="$G/SuperUiContent/SuiWorld/CRPG/SuiAutopilot.cpp"
+if run "grep -Fq 'AutonomousRaidBot(' $PILOT"; then
+  run "grep -Fq 'return bot && !bot->IsRealCharacter() && !bot->IsPossessed() && !bot->m_suiManual;' $PILOT" || fail "raid setup accepts a player-controlled body"
+  run "grep -Fq 'if (!AutonomousRaidBot(m) || m == leader' $PILOT && grep -Fq 'm->IsBeingTeleported() || !AutonomousRaidBot(m)' $PILOT && grep -Fq 'm->IsInWorld() && m->IsAlive() && AutonomousRaidBot(m)' $PILOT" || fail "regroup or recovery can move or refill a player"
+  run "grep -Fq 'if (m->IsInWorld() && AutonomousRaidBot(m))' $PILOT && grep -Fq 'if (!AutonomousRaidBot(me) || !me->IsInWorld()' $PILOT" || fail "loot council can act on player inventory"
+  run "awk '/AutonomousRaidBot\(leader\)/{n++} /AutonomousRaidBot\(m\) && m->IsAlive\(\) && m->IsInMap\(me\)/{v++} END{exit n<2 || v<2}' $PILOT" || fail "leader or rune setup can override a driven body"
+fi
 echo "possess-law-check: PASS"

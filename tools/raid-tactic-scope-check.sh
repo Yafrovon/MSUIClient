@@ -28,10 +28,12 @@ if not os.path.exists(hdr_path):
     print('RAID_TACTIC_SCOPE FAIL: no registry at ' + hdr_path); sys.exit(1)
 hdr = open(hdr_path).read()
 
-m = re.search(r'enum Id : uint8\s*\{(.*?)\bCount\b', hdr, re.S)
-ids = re.findall(r'^\s*(\w+)\s*,', m.group(1), re.M) if m else []
+m = re.search(r'enum Id : uint(8|16)\s*\{(.*?)\bCount\b', hdr, re.S)
+ids = re.findall(r'^\s*(\w+)\s*,', m.group(2), re.M) if m else []
 if not ids:
     errors.append('registry: no enum Id found')
+elif len(ids) >= (1 << int(m.group(1))):
+    errors.append('registry: Count=%d exceeds uint%s' % (len(ids), m.group(1)))
 rows = re.findall(r'\{\s*(\w+)\s*,\s*"([^"]+)"\s*,\s*\{([^}]*)\}\s*,\s*\{([^}]*)\}\s*,', hdr)
 seen, keys = {}, set()
 for rid, key, maps, entries in rows:
