@@ -9,6 +9,35 @@ rules that only live in chat get re-broken (owner, 2026-09-03: "I don't need to
 repeat myself over and over"). Tracked at the repo root (2026-09-03) so it travels with the code; the content is
 agent-agnostic on purpose. Tool-specific loaders may import it.
 
+## Spell Studio · standing live editing workflow
+
+Read [SPELL_112_VALIDITY.md](shared_docs/SPELL_112_VALIDITY.md) before authoring,
+exporting or rating a spell. Preserve the accepted Studio look. Compare the
+packed result in MSUIClient and build 5875. Label client differences and
+unverified behavior explicitly. The study covers all 242 December starters.
+
+When Nico gives a visual brief or feedback on a spell, keep it looping in
+one visible, offline Studio client while you talk. Read the
+[live editing method](shared_docs/agent-spell-building-guide.md#live-edits-during-a-conversation)
+and [visual review standard](shared_docs/SPELL_VISUAL_LANGUAGE.md#high-fidelity-is-the-default).
+Use these steps by default without asking Nico to repeat the workflow.
+
+1. Look for an active session in `scratch/reel/*/live/state.json`. Check the
+   PID, recent stdout and current draft. Reuse the window Nico is watching.
+   If none is running, launch the existing `tools/spell-studio-reel/run.ps1`
+   with `-mode edit -tag <fresh-tag> -takes '<starter>'`.
+2. Use `python tools/spell-studio-reel/live.py <tag> status`, then `edit`
+   with a small JSON change. Keep the camera and other accepted edits intact.
+   Confirm the acknowledged revision and check the visible result with
+   `picture`. Use `restore` to revisit an earlier revision. Avoid a new client,
+   build, full test run or reel for each adjustment. Explain any missing
+   engine capability before switching builds. No model service is required.
+3. Keep the accepted draft, record the transferable lesson, and carry the
+   chosen settings into the reusable starter. Run the required builds and
+   checks when changing source. Verify the local `export` separately from
+   publication and original-client playback. Report which steps were proven.
+   This workflow grants no server, deployment or Git permissions.
+
 ## Read first: `shared_docs/`
 
 `shared_docs/` is the TRACKED home of the team's design documents and laws (2026-09-04).
@@ -50,6 +79,7 @@ touching the code:
   in `tools/spell-studio-reel`. Read it before adding a starter.
 - `shared_docs/SPELL_STUDIO_SPELLBOOK.md` — Spell Studio's starter spells, quick recipes, class themes and ideas for future mechanics.
 - `shared_docs/VOICE_CREATOR.md` — shared dictation design, explicit send, Spell Studio typed rehearsal, local tool contracts, preview and offline checks.
+- `shared_docs/SPELL_VISUAL_LANGUAGE.md` — read before designing or reviewing spells. Signature quality is the default for every stage in scope, including stages left to the artist. Captured Sun and Windcut Kunai connect player language to controls and visual tests.
 - `shared_docs/SPELL_SKETCH.md` — SPEC (unbuilt): free-form effect authoring in the
   Spell Workshop — draw or pick a shape, place it, give it travel/path/spin/fade,
   hang trails and sparks off it — compiled into real vanilla M2s + BLPs so every

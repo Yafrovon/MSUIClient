@@ -692,7 +692,7 @@ public sealed partial class GameLoop : IDisposable
         _variantBatchOptions = variantBatch;
         _movementSuiteOptions = movementSuite;
         _liveRunOptions = liveRun;
-        if (liveRun is not null || WbScriptPath is not null || _studioProbe == "art")
+        if (liveRun is not null || WbScriptPath is not null || _studioProbe is "art" or "model")
             window.GuiInputFactory = input => LiveGuiInputProxy.Wrap(input,
                 () => _liveGuiPointer ?? new Vector2(-1000, -1000), () => _liveGuiDown,
                 () => _liveGuiRightDown);
@@ -1622,6 +1622,8 @@ public sealed partial class GameLoop : IDisposable
         UpdateSpellPipeProbe();
         UpdateSpellShowcase();
         UpdateStudioProbe(ref dt);
+        if (_modelOpen && (!_studioOpen || !_creatorWorldRequested || _creatorPanel != CreatorPanel.Spells))
+            FinishStudioModel(false);
         UpdateLessons();
         UpdateWorldBuilderScript();
         UpdateModelTagStation();
@@ -3068,10 +3070,10 @@ public sealed partial class GameLoop : IDisposable
             RenderEncounterLab3D();
         if (WarmStage(5) && _spellEffects is not null && _spellRibbons is not null)
             _spellRibbons.Render(_window.Camera, _spellEffects.RibbonInstances(
-                spellNow, SpellEffectUnitPose), _spellFxBillboardJointPoseB);
+                spellNow, SpellEffectUnitPose), _spellFxBillboardJointPoseB, spellNow);
         if (WarmStage(5) && _spellChainBeams is not null && _spellChainBeamRenderer is not null)
             _spellChainBeamRenderer.Render(_window.Camera, spellNow,
-                _spellChainBeams.Snapshot(spellNow, SpellEffectUnitPose), SpellEffectUnitPose);
+                _spellChainBeams.Snapshot(spellNow, SpellEffectUnitPose), SpellEffectUnitPose, _spellEffects);
         _spellEffectRenderMilliseconds = Stopwatch.GetElapsedTime(spellEffectStarted).TotalMilliseconds;
 
         // Transparent particles are simulated after the unit draws have
@@ -3566,6 +3568,11 @@ public sealed partial class GameLoop : IDisposable
         {
             DrawLogoutModal();
             return;
+        }
+        if (_escapePressed && _modelOpen && _modelStop != null)
+        {
+            _escapePressed = false;
+            StopStudioModel("Stopped.");
         }
         if (SettingsModalOpen || _escapePressed)
         {
@@ -4517,6 +4524,7 @@ public sealed partial class GameLoop : IDisposable
 
     public void Dispose()
     {
+        StopStudioModel("");
         if (_disposed) return;
         _disposed = true;
 

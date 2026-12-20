@@ -617,6 +617,10 @@ public sealed partial class CharacterRenderer : IDisposable
     public byte SheathState { get; set; }
     public int? InfusionPalette { get; set; }
     public bool InfusionTrail { get; set; }
+    // A held Studio prop needs the grip. Leave the actual equipment and
+    // sheath state alone so stopping the preview restores both immediately.
+    public HandGrip StudioGrip { get; set; }
+    private bool StudioStowWeapons => StudioGrip != HandGrip.None;
     private float _bindPoseHeight = 1.8f;
 
     /// <summary>Standing model height at scale 1, derived once from bind-pose geometry.</summary>
@@ -3899,9 +3903,10 @@ public sealed partial class CharacterRenderer : IDisposable
 
         if (!state.FreezePose || state.Guid != _closedHandsOwner)
         {
-            _gripSheath = InfusionPalette.HasValue ? (byte)1 : FishingLineLaw.PresentationSheath(SheathState,
+            _gripSheath = StudioStowWeapons ? (byte)0 : InfusionPalette.HasValue ? (byte)1 : FishingLineLaw.PresentationSheath(SheathState,
                 _combatAction?.AnimationId ?? -1, _spellHold?.AnimationId ?? -1);
             _gripMounts = _attached?.SnapshotMountSet();
+            if (StudioStowWeapons) _gripMounts = _gripMounts?.StowStudioProps();
             _closedHands = _attached?.Enabled == true
                 ? AttachedItemRenderer.ResolveHandGrip(_m2, _gripMounts, _gripSheath)
                 : HandGrip.None;
@@ -3910,6 +3915,7 @@ public sealed partial class CharacterRenderer : IDisposable
             _closedHands = HandGripLaw.ForPresentedAnimation(_closedHands,
                 InspectionPose?.AnimationId ?? _torsoOverlayForRender?.AnimationId ?? _clip?.AnimationId ?? -1,
                 AnimationDataCatalog.WeaponFlagsFor(_config.ClientDataPath), _gripSheath);
+            _closedHands |= StudioGrip;
             _closedHandsOwner = state.Guid;
         }
         int bones = _animator?.BoneCount ?? 0;

@@ -32,8 +32,8 @@ public static class StudioBooks
         ["Anima"] =
         [
             ("Kindle", "A spark catches a small fire of crossed logs", new(403,0,133,133,2136,Palette:2,Speed:14,Size:.7f,Burst:47)),
-            ("Thunderclap", "Three parallel bolts leave a crackling charge", new(585,0,421,0,8042,Palette:1,Strands:3,Burst:12,Shake:true)),
-            ("Kiln heart", "A molten core climbs and erupts", new(403,133,133,0,8050,CastMs:1000,Palette:2,Core:2,Fins:0,Lightning:false,Path:SpellFlightPath.Lob,Pace:SpellFlightPace.Accelerate,Burst:1)),
+            ("Thunderclap", "Three parallel bolts leave a crackling charge", new(585,0,421,0,8042,Palette:1,Strands:3,Burst:110,Shake:true)),
+            ("Kiln heart", "A molten core climbs and erupts", new(403,133,133,0,8050,CastMs:1000,Palette:2,Core:2,Fins:0,Lightning:false,Path:SpellFlightPath.Lob,Pace:SpellFlightPace.Accelerate,Burst:99,Gather:StudioGather.Forge)),
             ("Gale feather", "A white plume curves in and raises a funnel", new(403,0,5176,0,120,Palette:3,Form:StudioForm.Plume,Path:SpellFlightPath.HookLeft,Lightning:false,Burst:20,Reach:.8f)),
             ("Stormfront", "Four strands discharge, then a thunderhead strikes down", new(585,421,421,0,403,CastMs:1500,Palette:1,Gather:StudioGather.Shafts,Strands:4,Burst:51,Shake:true)),
             ("Fimbulvetr", "A crown of ice fractures into a blizzard", new(13900,116,116,0,116,10,CastMs:1000,Palette:4,Gather:StudioGather.Infall,Form:StudioForm.Prism,Path:SpellFlightPath.Skyfall,Lightning:false,Size:1.4f,Burst:19,Reach:1.28f,Shake:true)),
@@ -51,10 +51,10 @@ public static class StudioBooks
         ],
         ["Basics"] =
         [
-            ("Live wire", "Two fast arcs and a brief aftershock", new(585,0,421,0,403,Palette:1,Strands:2,Burst:12,Intensity:.84f,Afterglow:.76f)),
-            ("Ice needle", "A small straight shard chips on contact", new(403,0,116,0,116,Speed:24,Palette:4,Form:StudioForm.Prism,Lightning:false,Size:.7f,Burst:6,Reach:.54f,Afterglow:.56f,Scatter:.3f)),
-            ("Hot coal", "A small ember with a short warm tail", new(403,0,133,0,2136,Speed:14,Palette:2,Core:2,Fins:0,Size:.7f,Lightning:false,Halo:.43f,Wake:.48f,Scatter:.25f)),
-            ("Mending rain", "Cyan raindrops rise from ripples at your ally's feet", new(2050,0,774,0,774,Palette:4,Burst:18,Reach:1.24f,Intensity:.9f,Scatter:.4f)),
+            ("Live wire", "Two fast arcs and a brief aftershock", new(585,0,421,0,403,Palette:1,Strands:2,Burst:110,Reach:1.16f) { SoloLanding = true }),
+            ("Ice needle", "A small straight shard chips on contact", new(403,0,116,0,116,Speed:24,Palette:4,Form:StudioForm.Prism,Lightning:false,Size:.7f,Burst:104,Reach:.8f,Afterglow:.72f,Scatter:.3f) { SoloLanding = true }),
+            ("Hot coal", "A small ember with a short warm tail", new(403,0,133,0,2136,Speed:14,Palette:2,Core:2,Fins:0,Size:.7f,Lightning:false,Halo:.43f,Wake:.48f,Scatter:.25f,Burst:118,Reach:1.06f,HitSize:1.4f) { SoloLanding = true }),
+            ("Mending rain", "Cyan raindrops rise from ripples at your ally's feet", new(2050,0,774,0,774,Palette:4,Burst:18,Reach:1.24f,Intensity:.9f,Scatter:.4f) { SoloLanding = true }),
             ("Infuse", "Draw your equipped item and charge one hit", new(324,0,20271,0,78,Infusion:40,Burst:9,Reach:.89f))
         ]
     };

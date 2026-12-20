@@ -898,3 +898,114 @@ Run `tools/spell-studio-reel/run.ps1 -mode art -tag art-hover -wait`
 with a fresh tag for each run. The offline probe checks actual hover on
 Gather, Release and Hit for First light, Flight for Moonstorm and Aura
 for Winter veil. It uses the client's background mouse.
+
+### 2026-12-19 · Local visual iteration
+
+The [offline design runner](VOICE_CREATOR.md#local-visual-design-runner)
+uses a single validated preview request per isolated reel. It saves a draft,
+asks local Qwen to inspect the rendered frames and compares revisions. A
+two-take Moonstorm test produced 113 frames per take. The model enlarged the
+Firebird and changed Rime to Fairyring. Its blind review identified the
+mushroom shapes in that impact. The original ice brief still needs review.
+
+### 2026-12-19 · In-client model designer
+
+The [Model panel](VOICE_CREATOR.md#model-panel) builds each validated
+proposal through Studio. A custom formation stores the focus position and
+one to six independent arcs in the Sketch flight tuning and M2 name.
+Flight offsets converge at the normal arrival deadline. The server still
+resolves one hit. Other clients need this renderer to see the split.
+
+A local Qwen workshop run produced Trinity Convergence and revised it to
+Trident Arcanum. The prompt described a common foe without naming a
+targeting mode. Qwen selected Unit, three Prism branches, a Cathedral
+gather and a Sunburst landing. The isolated session reopened with eight
+models and 87 Sketch pieces. Offline preview only. Live combat untested.
+
+### 2026-12-19 · Shape authoring and visual review
+
+The original preview mixed a large charge with a Cathedral and unrelated
+impact colours. For an independent design trial, enable **Build projectiles
+from shapes** in Model settings. The model sees generic drawing controls
+instead of the starter list. The client animates a set of moving shapes,
+an optional hand connection, a combined object, separate outgoing paths
+and a landing. It keeps borrowed impact animation and audio but clears
+borrowed visual slots when the recipe supplies its own landing. Older
+recipes retain their donor art. Use Art to switch back to standard art.
+
+Keep the player's words separate from the tool description. The model
+first reads twelve frames without the brief and then compares them to the
+requested action, proposed name and geometry. Check its verdict against
+the replay. In the blue trial it counted two streaks where three were
+visible. In a ten-second fire trial it missed a low merge and three
+outgoing fireballs. A successful save and reopen verifies the document
+round trip only. The probe never publishes the draft.
+
+The follow-up fire design merged three sources into one outgoing sphere.
+The first take left more headroom than the revision. The other test briefs
+asked for an eclipse, a thorny flower and two paper lanterns. Two renderer
+issues complicated review. Preview missiles could survive into a new take,
+and decorative textures replaced the silhouette on flat cutouts. Studio
+now retires the previous cast on replay and uses the shape mask on authored
+crescents, stars and discs. Replaying the same eclipse recipe exposed
+the silver crescents as intended. The lantern trial still read as two
+fireballs. Treat the results as offline model experiments, not starters.
+
+### 2026-12-19 · Player direction and individual phases
+
+The [Model panel](VOICE_CREATOR.md#refining-a-single-part) accepts follow-up
+requests for the selected take. A shared action map enforces phase and field
+permissions. For example, interior motion, rotation and moving the whole
+charge are different actions. Test the distinction by asking for growth at
+a fixed launch point. The QA probe compares the two untouched Sketches for
+every focused request. Comparing an edited flight must keep a previously
+chosen impact material intact.
+
+In the rose experiment the player preferred the unexpected pink veined
+sphere over the originally requested flower. The original reviewer wanted
+to discard it. Preserve this distinction in future evaluation. A creator's
+latest preference supersedes the first analogy. New impact guidance includes
+the approaching material and palette, checks accent colours separately,
+and supports continuing the arriving volume at contact. A collapse pulls
+the volume inward without the ordinary expanding ground effect.
+
+### 2026-12-19 · Windcut Kunai
+
+The [second visual study](SPELL_VISUAL_LANGUAGE.md#windcut-kunai) adds the
+Kunai missile, Hone gather and Shear landing. A pair of shaped air surfaces
+moves with the steel while a separate world-space ribbon records the flight.
+Studio previews the throw from the hand at 20 yards. The archive lab and
+241-starter workflow passed. The player found revision 4 much closer.
+
+Revision 7 carries the same ring, blade and pressure surfaces through the
+throw. A preview-only equipment pose clears the hand. The impact folds the
+air inward and sends curved sheets past the target. See the [continuity
+study](SPELL_VISUAL_LANGUAGE.md#continuity-across-stages) for the comparison
+and limitations of the straight throw. Nico liked revision 7, including
+the precast and impact he left open. The [design standard](SPELL_VISUAL_LANGUAGE.md#high-fidelity-is-the-default)
+applies that expectation to every stage in scope from the first pass.
+
+### December 19 · Rapid Fire Cannon and live edits
+
+The offline Studio probe now accepts [live draft changes](agent-spell-building-guide.md#live-edits-during-a-conversation).
+Each revision passes through BuildStudio and the existing Sketch compiler.
+BuildCreatorSpellEntry can write that revision locally for inspection.
+Rapid Fire Cannon shares one recipe for the mechanism and shot timing.
+The model carries the rotating barrels, kick, muzzle flashes, cases and
+smoke. Studio places each missile and its matching impact at a repeatable
+point in the target plane. A stock client needs separate support for the
+volley, just as Starforge required a baked launch.
+
+The subsequent [WSL publication](SPELL_WORKSHOP_HANDOFF.md#december-19--original-client-test-on-local-wsl)
+created Windcut Kunai 40024 and Rapid Fire Cannon 40025 in Barrens Local.
+Both resolve in Core. The isolated build 5875 patch passed the file and DBC
+checks. A successful lookup alone cannot establish the held poses, missile
+count or timing in the original client.
+
+The [December 19 compatibility study](SPELL_112_VALIDITY.md) adds original
+client visual replays, an offline MSUIClient archive mode and recipe warnings.
+The WSL Cannon now has a triggered round (40026). Its model supplies a short
+timed tracer. Keep native trigger results and visible trajectory checks separate.
+The flat Kunai experiment is a local alternative for testing. The original
+Studio recipes remain the artistic references. See the [per-spell observations](../tools/spell-studio-reel/5875-study.csv)
+before relying on an apparent match.

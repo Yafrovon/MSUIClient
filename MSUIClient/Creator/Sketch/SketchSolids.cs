@@ -42,15 +42,55 @@ public static class SketchSolids
         switch (shape.Kind)
         {
             case SketchShapeKind.FacetedBlade:
-                FacetedBlade(vertices, indices, radius, height);
+                if (piece.Look.Surface == SketchSurface.HonedSteel)
+                    KiteBlade(vertices, indices, radius, height);
+                else FacetedBlade(vertices, indices, radius, height);
                 break;
             case SketchShapeKind.BevelBlock:
                 BevelBlock(vertices, indices, radius, height * .5f);
                 break;
             case SketchShapeKind.Sphere:
                 Sphere(vertices, indices, radius, height * 0.5f, segments);
+                if (StudioSurfaces.IsSpot(piece.Look.Surface))
+                {
+                    for(int i=0;i<vertices.Count;i++)
+                    {
+                        var vertex=vertices[i];
+                        Vector3 direction=Vector3.Normalize(vertex.Position/new Vector3(radius,radius,height*.5f));
+                        vertices[i]=vertex with { Position=vertex.Position*(1-StudioSurfaces.SpotDepth(direction)) };
+                    }
+                }
+                if (piece.Look.Surface is SketchSurface.Photosphere or SketchSurface.Granulation)
+                {
+                    // Offset the plasma itself. Each turning layer carries a different
+                    // silhouette. Use the normal so duplicated seam vertices agree.
+                    float strength = piece.Look.Surface == SketchSurface.Granulation ? .105f : .07f;
+                    for (int i=0; i<vertices.Count; i++)
+                    {
+                        var vertex = vertices[i];
+                        Vector3 n = vertex.Normal;
+                        float roll = MathF.Sin(5*n.X+4*n.Z)*MathF.Cos(7*n.Y-3*n.X);
+                        float fold = MathF.Cos(11*n.Z-7*n.Y+3*roll)*MathF.Sin(9*n.X+6*n.Y);
+                        vertices[i] = vertex with { Position = vertex.Position*(1+strength*(roll+.57f*fold)) };
+                    }
+                }
                 break;
             case SketchShapeKind.Cylinder:
+                if (piece.Look.Surface == SketchSurface.AirCurl)
+                {
+                    AirCurl(vertices,indices,radius,height,segments);
+                    break;
+                }
+                if (piece.Look.Surface == SketchSurface.AirSheath)
+                {
+                    AirSheath(vertices,indices,radius,height,segments);
+                    break;
+                }
+                if (piece.Look.Surface is SketchSurface.PlasmaCrawl or SketchSurface.PlasmaStream)
+                {
+                    Filaments(vertices,indices,radius,height,segments,piece.Look.Surface==SketchSurface.PlasmaStream);
+                    break;
+                }
                 if (piece.Look.Surface == SketchSurface.Bronze)
                 {
                     SoundBow(vertices, indices, radius, height, segments);
@@ -79,6 +119,79 @@ public static class SketchSolids
         for (int i = 0; i < placed.Length; i++)
             placed[i] = vertices[i] with { Position = vertices[i].Position + pivot };
         return (placed, indices.ToArray());
+    }
+
+    // A folded sheet of vapour. The main flow runs along Z, the crest bends
+    // toward X and the lip rolls through depth at the far end of the sheet.
+    private static void AirCurl(List<Vertex> v, List<int> idx, float r, float length, int segments)
+    {
+        int start = v.Count;
+        const int folds = 8;
+        for (int j=0; j<=segments; j++)
+        {
+            float t = (float)j/segments;
+            float arch = MathF.Sin(MathF.PI*t);
+            float angle = 1.86f*t-.87f;
+            var centre = new Vector3(r*arch*(.66f+.18f*t),
+                .24f*r*arch*MathF.Cos(MathF.PI*t),length*(t-.5f));
+            var radial = new Vector3(MathF.Cos(angle), MathF.Sin(angle),0);
+            var normal = new Vector3(-radial.Y,radial.X,0);
+            for (int i=0; i<=folds; i++)
+            {
+                float u = (float)i/folds, a = 2*u-1;
+                var p = centre + r*arch*(.68f*a*radial+.15f*a*a*normal);
+                v.Add(new(p,normal,u,t));
+            }
+        }
+        Grid(idx,start,folds,segments);
+    }
+
+    // Closed cross sections in the blade frame. The broad axis clears the
+    // shoulders, the shallow axis clears the ridge. Both pinch in behind the grip.
+    private static void AirSheath(List<Vertex> v, List<int> idx, float r, float length, int segments)
+    {
+        ReadOnlySpan<(float T,float Span,float Depth)> profile = [
+            (0,.01f,.01f), (.018f,.14f,.13f), (.06f,.25f,.2f), (.19f,.56f,.33f),
+            (.33f,.92f,.48f), (.39f,1,.52f), (.44f,.98f,.54f), (.51f,.83f,.51f),
+            (.61f,.66f,.43f), (.71f,.60f,.39f), (.78f,.56f,.36f), (.85f,.44f,.29f),
+            (.93f,.21f,.17f), (1,.018f,.018f)];
+        int start = v.Count;
+        foreach (var (t,span,depth) in profile)
+        {
+            for (int i=0; i<=segments; i++)
+            {
+                float u = (float)i/segments, a = MathF.Tau*u;
+                float x = MathF.Cos(a), y = MathF.Sin(a);
+                // Round the diamond section toward the pommel.
+                float bevel = 1-.16f*(1-t)*MathF.Abs(2*x*y);
+                var p = new Vector3(r*span*x*bevel,r*depth*y*bevel,length*(.5f-t));
+                var normal = Vector3.Normalize(new Vector3(x/span,y/depth,0));
+                v.Add(new(p,normal,u,t));
+            }
+        }
+        Grid(idx,start,segments,profile.Length-1);
+    }
+
+    // Two opposed pyramids with a shared ridge. Each side unwraps as one kite.
+    private static void KiteBlade(List<Vertex> v, List<int> idx, float r, float h)
+    {
+        Vector3 point = new(0,0,h*.5f), heel = -point;
+        Vector3[] rim = [new(r,0,0), new(0,.27f*r,0), new(-r,0,0), new(0,-.27f*r,0)];
+        for (int i=0; i<4; i++)
+        {
+            Vector3 a = rim[i], b = rim[(i+1)%4];
+            a.Z = b.Z = -.28f*h;
+            foreach (var pole in new[] { point, heel })
+            {
+                int start = v.Count;
+                bool top = pole.Z > 0;
+                var normal = Vector3.Normalize(Vector3.Cross(b-a,pole-a)) * (top ? 1 : -1);
+                v.Add(new(a,normal,.5f+.5f*a.X/r,.78f));
+                v.Add(new(b,normal,.5f+.5f*b.X/r,.78f));
+                v.Add(new(pole,normal,.5f,top ? 0 : 1));
+                idx.Add(start); idx.Add(start+(top ? 1 : 2)); idx.Add(start+(top ? 2 : 1));
+            }
+        }
     }
 
     // A diamond section with long planar facets. Keep the ridge sharp and
@@ -233,6 +346,55 @@ public static class SketchSolids
             }
         }
         Grid(idx, start, segments, minorSegments);
+    }
+
+    // Two twisting strips per strand give a continuous luminous path when
+    // viewed edge-on. The whole batch shares a pivot, so growth and travel
+    // need only one bone. Only the texture moves from root to tip.
+    internal const int StrandCount = 8;
+    private static void Filaments(List<Vertex> v,List<int> idx,float radius,float height,int segments,bool reach)
+    {
+        for(int i=0;i<StrandCount;i++)
+        {
+            float az = 2.4f*i+.37f*MathF.Sin(i*7.1f);
+            float z = -.86f+1.72f*i/(StrandCount-1);
+            float h = MathF.Sqrt(1-z*z);
+            Vector3 outward = new(h*MathF.Cos(az),h*MathF.Sin(az),z);
+            Vector3 tangent = new(-MathF.Sin(az),MathF.Cos(az),0);
+            Vector3 across = Vector3.Cross(outward,tangent);
+            float seed = MathF.Tau*(i*.38197f%1f);
+            float turn = i%2==0 ? 1 : -1;
+            int start = v.Count;
+            for(int j=0;j<=segments;j++)
+            {
+                float t = (float)j/segments;
+                float bend = turn*t*(reach ? .51f : 1.24f+.27f*MathF.Cos(seed));
+                var radial = outward*MathF.Cos(bend)+tangent*MathF.Sin(bend);
+                var path = tangent*MathF.Cos(bend)-outward*MathF.Sin(bend);
+                float distance = reach ? .86f+t*(.99f+.33f*MathF.Cos(seed)) :
+                    .89f+(.30f+.09f*MathF.Sin(seed))*MathF.Sin(t*MathF.PI);
+                distance += .057f*MathF.Sin(13*t+seed);
+                var centre = radial*distance + across*(.115f*MathF.Sin(9*t+seed)+.048f*MathF.Cos(17*t-seed));
+                var cross = reach ? path : radial;
+                float roll = seed+3.1f*t;
+                float width = .17f*MathF.Min(1,12*t)*MathF.Pow(1-t,reach ? .61f : .32f);
+                for(int strip=0;strip<2;strip++)
+                {
+                    var side = across*MathF.Cos(roll)+cross*MathF.Sin(roll);
+                    var normal = cross*MathF.Cos(roll)-across*MathF.Sin(roll);
+                    for(int k=0;k<2;k++)
+                    {
+                        var p = centre+(2*k-1)*width*side;
+                        v.Add(new(new(p.X*radius,p.Y*radius,p.Z*height*.5f),normal,k,
+                            seed/MathF.Tau+t*(.37f+.14f*MathF.Sin(seed))));
+                    }
+                    roll += MathF.PI*.5f;
+                    if(j==0) continue;
+                    int a = start+4*(j-1)+2*strip;
+                    idx.AddRange([a,a+4,a+1,a+1,a+4,a+5]);
+                }
+            }
+        }
     }
 
     private static void Beam(List<Vertex> v, List<int> idx, float length, float thickness)

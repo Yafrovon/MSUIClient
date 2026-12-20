@@ -17,8 +17,16 @@ public enum SpellFlightPace { Auto, Steady, Accelerate, Brake, Bell, Pounce }
 // Whole percentages survive both the session and the internal M2 name without rounding drift.
 public readonly record struct FlightTuning(SpellFlightPace Pace, int Bend, int Strength)
 {
+    // Two digits per control point, in half yards. First (forward + 4, height)
+    // is the shared source, then (left + 4, lift) per independent visual.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Fan { get; init; }
+    public static bool ValidFan(string code) => code.Length is >= 4 and <= 14 && code.Length % 2 == 0 &&
+        code[1] >= '1' && code.All(c => c is >= '0' and <= '8');
+    public static Vector3 Origin(string code) => new((code[0]-'4')*.5f, 0, (code[1]-'0')*.5f);
     public static readonly FlightTuning Default = new(SpellFlightPace.Auto, 100, 100);
-    public bool Valid => Enum.IsDefined(Pace) && Bend is >= 40 and <= 160 && Strength is >= 0 and <= 100;
+    public bool Valid => Enum.IsDefined(Pace) && Bend is >= 40 and <= 160 && Strength is >= 0 and <= 100 &&
+        (Fan == null || ValidFan(Fan));
 }
 
 /// <summary>
@@ -52,9 +60,10 @@ public static class SpellMissileLaw
         var fields = modelName[(tag + 4)..].Split('_');
         if ((path != SpellFlightPath.Straight || modelName[..tag] == "sketch_cast_Straight") &&
             !IsSwing(path) && !IsProjection(path) && path != SpellFlightPath.Knives &&
-            fields.Length == 3 && Enum.TryParse<SpellFlightPace>(fields[0], out var pace) &&
+            (fields.Length == 3 || fields.Length == 4 && path == SpellFlightPath.Straight) &&
+            Enum.TryParse<SpellFlightPace>(fields[0], out var pace) &&
             int.TryParse(fields[1], out int bend) && int.TryParse(fields[2], out int strength) &&
-            new FlightTuning(pace, bend, strength) is { Valid: true } parsed)
+            new FlightTuning(pace, bend, strength) { Fan = fields.Length == 4 ? fields[3] : null } is { Valid: true } parsed)
             tuning = parsed;
         return path;
     }
@@ -99,7 +108,8 @@ public static class SpellMissileLaw
         _ => SpellFlightPath.Straight
     };
 
-    public static int Branches(SpellFlightPath path) => path switch
+    public static int Branches(SpellFlightPath path, FlightTuning tuning = default) =>
+        tuning.Fan is { } fan ? fan.Length / 2 - 1 : path switch
     {
         SpellFlightPath.Choir => 6,
         SpellFlightPath.Cascade => 5,
@@ -109,7 +119,7 @@ public static class SpellMissileLaw
         _ => 1
     };
 
-    public static float BranchScale(SpellFlightPath path) => Branches(path) switch
+    public static float BranchScale(SpellFlightPath path, FlightTuning tuning = default) => Branches(path, tuning) switch
     {
         1 => 1, 2 => .8f, 3 => .63f, _ => .52f
     };
@@ -289,7 +299,7 @@ public static class SpellMissileLaw
     {
         float distance = launchLine.Length();
         var tuning = style ?? FlightTuning.Default;
-        if (distance < .01f || path == SpellFlightPath.Straight && tuning.Pace is SpellFlightPace.Auto or SpellFlightPace.Steady)
+        if (distance < .01f || tuning.Fan == null && path == SpellFlightPath.Straight && tuning.Pace is SpellFlightPace.Auto or SpellFlightPace.Steady)
             return FlightTransform(position, direction);
         if (path == SpellFlightPath.Knives)
         {
@@ -306,12 +316,22 @@ public static class SpellMissileLaw
         float t = Math.Clamp(progress, 0, 1);
         Vector3 Offset(float time)
         {
-            if (time <= 0 || time >= 1) return Vector3.Zero;
+            if (time >= 1) return Vector3.Zero;
             float u = FlightProgress(path, tuning, time);
             float arch = 4 * u * (1 - u);
             float angle = MathF.Tau * u;
             var up = Vector3.UnitZ;
             var shift = launchLine * (u - time);
+            if (tuning.Fan is { } lanes)
+            {
+                var source = FlightTuning.Origin(lanes);
+                var offset = source.X * Vector3.Cross(lateral, up) + (source.Z - 1.5f) * up;
+                int i = 2 + branch * 2;
+                // Open early, bank around the caster, then converge on the live endpoint.
+                float spread = MathF.Sin(MathF.PI * MathF.Pow(u, .7f)) * tuning.Bend / 200f;
+                return shift + (1-u)*offset + spread*((lanes[i]-'4')*lateral + (lanes[i+1]-'0')*up);
+            }
+            if (time <= 0) return Vector3.Zero;
             switch (path)
             {
                 case SpellFlightPath.Choir:

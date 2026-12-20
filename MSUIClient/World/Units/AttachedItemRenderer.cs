@@ -146,6 +146,30 @@ public sealed class AttachedItemRenderer : IDisposable
         public int Count => Items.Count;
         internal readonly List<string> Errors = [];
         public IReadOnlyList<string> ResolutionErrors => Errors;
+
+        private MountSet? _stowed;
+        // Offline actors can carry fixed hand props with no inventory slot
+        // or sheath metadata. Keep this presentation local to the preview.
+        internal MountSet StowStudioProps()
+        {
+            if (_stowed != null) return _stowed;
+            var preview = new MountSet();
+            foreach (var item in Items)
+            {
+                var mount = item.Snapshot();
+                if (mount.HeldSlot < 0)
+                    mount.AttachmentId = mount.AttachmentId switch
+                    {
+                        AttachHandRight => AttachHipMain,
+                        AttachHandLeft => AttachHipOff,
+                        AttachLeftWrist => AttachShieldBack,
+                        _ => mount.AttachmentId
+                    };
+                preview.Items.Add(mount);
+            }
+            preview.Errors.AddRange(Errors);
+            return _stowed = preview;
+        }
     }
 
     private sealed class SharedResources

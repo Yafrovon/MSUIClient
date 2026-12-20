@@ -45,6 +45,7 @@ public static partial class SketchWriter
     private const int ParticleEnabledTrack = 0x1DC;
     private const int ParticleColourKeys = 336;
     private const int ParticleScaleKeys = 348;
+    private const string RadialTexture = @"Spells\Custom\Surfaces\studio_Spark.blp";
 
     /// <summary>Where a preset's record comes from - SPELL_SKETCH.md §4.5's tables, chosen from
     /// the lab's census (`dumps/spell-emitter-census.csv`). The lab compiles every one.</summary>
@@ -107,6 +108,8 @@ public static partial class SketchWriter
         for (int i = 0; i < doc.Pieces.Count; i++)
         {
             SketchPiece piece = doc.Pieces[i];
+            if (piece.Extras.Sparks.Preset == SketchSparkPreset.Radial)
+                extras.Add(new Extra(i,false,[],0,RadialTexture,0,0,0,0,0));
             foreach ((DonorRef? donorRef, bool ribbon) in new[] { (SparkDonor(piece.Extras.Sparks), false), (TrailDonor(piece.Extras.Trail), true) })
             {
                 if (donorRef is not { } donor) continue;
@@ -296,6 +299,62 @@ public static partial class SketchWriter
         return (argb & 0xFF000000u) | (C(tint.X) << 16) | (C(tint.Y) << 8) | C(tint.Z);
     }
 
+    // A native point emitter. Zero inner and outer birth radii put every spark
+    // at the pivot. The spherical kernel still samples independent directions.
+    private static byte[] WriteRadialLight(Blob b,SketchPiece piece,int bone,int texture,uint lengthMs)
+    {
+        var card = piece.Extras.Sparks;
+        var record = new byte[ParticleStride];
+        Put(record,0,uint.MaxValue);
+        Put(record,4,0x30u); // model space, scaled with the instance
+        Vector3 pos = piece.Place.Origin+piece.Place.Offset;
+        Put(record,8,pos.X); Put(record,12,pos.Y); Put(record,16,pos.Z);
+        BitConverter.GetBytes((ushort)bone).CopyTo(record,20);
+        BitConverter.GetBytes((ushort)texture).CopyTo(record,22);
+        record[40] = 4; // source alpha + one
+        record[42] = 2; // sphere
+        record[48] = record[50] = 1;
+        void Scalar(int index,uint[] times,float[] values)
+        {
+            var (ranges,stamps) = WriteRangesAndTimes(b,times,values.Length);
+            int keys = b.Mark();
+            foreach (float v in values) b.F32(v);
+            Put(record,ParticleTrackBase+index*TrackStride,
+                new TrackRef(InterpLinear,ranges,1,stamps,times.Length,keys,values.Length));
+        }
+        float[] fields = [card.Speed ?? .56f,.44f,MathF.PI/2,MathF.PI,0,.91f,card.Rate ?? 20,0,0,0];
+        for (int i=0;i<fields.Length;i++)
+            if (i!=6) Scalar(i,[0],[fields[i]]);
+
+        // Brief, unequal surges along a quieter stream. Gate to the piece's
+        // own active interval so earlier seeds do not keep emitting after merge.
+        uint start = StartMs(piece,lengthMs);
+        uint end = piece.Motion.EndAtDuration ? Math.Min(lengthMs,start+(uint)(1000*piece.Motion.Duration)) : lengthMs;
+        var times = new List<uint> {0};
+        var rates = new List<float> {0};
+        if (start>0) { times.Add(start); rates.Add(0); }
+        float[] pattern = [.28f,.92f,.36f,.25f,.31f,.68f,.27f,.32f,1,.48f,.23f];
+        for (uint at=start+45;at<end;at+=93)
+        {
+            times.Add(at);
+            rates.Add(fields[6]*pattern[((at-start-45)/93)%pattern.Length]);
+        }
+        if (end>start) { times.Add(end); rates.Add(0); }
+        Scalar(6,times.ToArray(),rates.ToArray());
+        Put(record,ParticleEnabledTrack,TrackRef.Absent);
+        Put(record,332,.52f);
+        uint[] colours = [0xDFFFFFFF,0xFFFFFFFF,0x00FFFFFF];
+        float[] sizes = [.061f,.147f,.027f];
+        for(int i=0;i<3;i++)
+        {
+            Put(record,ParticleColourKeys+4*i,Recolour(colours[i],card.Colour ?? Vector3.One));
+            Put(record,ParticleScaleKeys+4*i,card.Size*sizes[i]);
+        }
+        Put(record,0x180,4f); Put(record,0x184,1f);
+        Put(record,0x188,.62f); Put(record,0x18C,1.35f);
+        return record;
+    }
+
     private static byte[] WriteParticleRecord(Blob b, Extra extra, SketchPiece piece, int bone, int texture,
         List<uint> globalSequences, Dictionary<(byte[], int), short> globalMap)
     {
@@ -376,6 +435,12 @@ public static partial class SketchWriter
         Put(record, 0x5C, CopyTrack(b, extra, r + 0x5C, 4, globalSequences, globalMap));
         Put(record, 0x78, CopyTrack(b, extra, r + 0x78, 4, globalSequences, globalMap));
         if (card.Length > 0.01f) Put(record, 0x98, card.Length);          // edge lifetime = the card's Length
+        if (card.AirWake)
+        {
+            Put(record, 0, Formats.M2RibbonEmitter.AirWakeId);
+            Put(record, 0x94, 90f);
+            Put(record, 0x9C, 0f); // Each section stays where the nose passed.
+        }
         Put(record, 0xA4, CopyTrack(b, extra, r + 0xA4, 2, globalSequences, globalMap, (v, o) => { v[o] = 0; v[o + 1] = 0; }));
         Put(record, 0xC0, CopyTrack(b, extra, r + 0xC0, 1, globalSequences, globalMap));
         return record;
@@ -384,7 +449,7 @@ public static partial class SketchWriter
     /// <summary>Write every extra's record (their data first, then the contiguous arrays) and
     /// point the header at them. Texture and material indices were assigned by the caller.</summary>
     private static void WriteExtras(Blob b, SketchDoc doc, List<Extra> extras, int firstTexture, int firstMaterial,
-        List<uint> globalSequences)
+        List<uint> globalSequences, uint lengthMs)
     {
         var globalMap = new Dictionary<(byte[], int), short>(new DonorGlobalComparer());
         var particles = new List<byte[]>();
@@ -397,6 +462,8 @@ public static partial class SketchWriter
             int bone = extra.Piece + 1;
             if (extra.Ribbon)
                 ribbons.Add(WriteRibbonRecord(b, extra, piece, bone, firstTexture + i, ribbonMaterial++, globalSequences, globalMap));
+            else if (piece.Extras.Sparks.Preset==SketchSparkPreset.Radial)
+                particles.Add(WriteRadialLight(b,piece,bone,firstTexture+i,lengthMs));
             else
                 particles.Add(WriteParticleRecord(b, extra, piece, bone, firstTexture + i, globalSequences, globalMap));
         }

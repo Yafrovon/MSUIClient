@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MSUIClient.Creator.Voice;
 using MSUIClient.Engine.UI;
 using MSUIClient.Formats;
 using MSUIClient.World.Units;
@@ -22,6 +23,9 @@ public sealed partial class GameLoop
     private static readonly string[] StudioTomes =
         Environment.GetEnvironmentVariable("MSUI_STUDIO_TAKES")?.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             is { Length: > 0 } picks ? picks : ["Ivaldi", "Excalibur", "Fimbulvetr", "Totality", "Gleipnir", "Naglfar"];
+    // One complete, data-only request per isolated offline render. The caller
+    // supplies neither executable code nor a destination in the player's session.
+    private readonly bool _studioRecipe = Environment.GetEnvironmentVariable("MSUI_STUDIO_RECIPE") == "1";
     private static readonly string[] StudioBasics = ["Infuse", "Live wire", "Thunderclap", "Stormfront", "Storm stitch", "Ice needle", "Hot coal", "Mending rain"];
     private static readonly string[] StudioShowcase = ["First light", "Cloud serpent", "Mirror script", "Ashwing", "Tide pool", "Ink tide"];
 
@@ -107,7 +111,7 @@ public sealed partial class GameLoop
     // Isolated offline proof. Round trip through the actual session payload in memory.
     private void UpdateStudioProbe(ref float dt)
     {
-        if (_studioProbe is not ("1" or "art" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
+        if (_studioProbe is not ("archive" or "edit" or "1" or "art" or "model" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             || _gl == null || NowSeconds() < _studioAt) return;
         if (_studioStep < 0)
         {
@@ -120,13 +124,42 @@ public sealed partial class GameLoop
         if (_worldLoading || !_creatorWorldRequested || _spellEffects == null || _spellCatalog == null) return;
         try
         {
+            if (_studioProbe == "edit") { UpdateStudioLiveEdit(); return; }
             if (_studioProbe == "art") { UpdateStudioArtProbe(); return; }
+            if (_studioProbe == "model") { UpdateStudioModelProbe(ref dt); return; }
             var starters = SpellStudioLaw.Starters;
             // The stock-client test needs one normal workshop payload without a
             // second MSUI process consuming its test-live request. Export only.
             if (_studioProbe == "export")
             {
                 var name = Environment.GetEnvironmentVariable("MSUI_STUDIO_STARTER");
+                if (Environment.GetEnvironmentVariable("MSUI_STUDIO_EXPORT_ALL") == "1")
+                {
+                    if (_studioStep == 0) OpenSpellStudio();
+                    var directory = Directory.CreateDirectory(Path.Combine(CreatorSessionDir, "studio-library"));
+                    var item = starters[_studioStep];
+                    var path = Path.Combine(directory.FullName, $"{_studioStep + 1:D3}.json");
+                    if (File.Exists(path)) throw new IOException("Use a fresh library directory");
+                    try
+                    {
+                        if (!BuildStudio(item.Plan, item.Name)) throw new Exception(_studioMessage);
+                        var payload = BuildCreatorSpellEntry(_creatorSpell!, item.Name)
+                            ?? throw new Exception(_creatorExportStatus);
+                        File.WriteAllText(path, payload.ToJsonString());
+                    }
+                    catch (Exception ex)
+                    {
+                        File.WriteAllText(Path.ChangeExtension(path, ".error"), item.Name + Environment.NewLine + ex);
+                    }
+                    Console.WriteLine($"[studio-probe] {_studioStep + 1}/{starters.Length} {item.Name}");
+                    if (++_studioStep == starters.Length)
+                    {
+                        int errors = directory.GetFiles("*.error").Length;
+                        Console.WriteLine($"[studio-probe] {(errors == 0 ? "PASS" : "FAIL")} library export, {errors} errors");
+                        _quitRequested = true;
+                    }
+                    return;
+                }
                 var starter = starters.Single(s => s.Name == name);
                 OpenSpellStudio();
                 if (!BuildStudio(starter.Plan, starter.Name)) throw new Exception(_studioMessage);
@@ -140,7 +173,7 @@ public sealed partial class GameLoop
             }
             // Watch uses the normal frame clock and loops each cast for six seconds.
             // Only the capture modes need fixed simulation steps and framebuffer reads.
-            if (_studioProbe is "swing-reel" or "visions" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
+            if (_studioProbe is "archive" or "swing-reel" or "visions" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             {
                 bool watch = _studioProbe.StartsWith("watch", StringComparison.Ordinal);
                 bool flights = _studioProbe is "flights" or "watch-flights";
@@ -148,7 +181,7 @@ public sealed partial class GameLoop
                 bool specs = _studioProbe == "watch-specs";
                 var book = _studioProbe switch
                 {
-                    "tomes" or "watch-tomes" => StudioTomes,
+                    "archive" or "tomes" or "watch-tomes" => StudioTomes,
                     "basics" or "watch-basics" => StudioBasics,
                     _ => null
                 };
@@ -201,33 +234,64 @@ public sealed partial class GameLoop
                         : specs ? SpellStudioLaw.Signatures[take] : null;
                     if (!flights && book == null) StudioPreviewActor(sig == null ? take : sig.Name == "Moonstring" ? 1 :
                         Array.FindIndex(StudioTakes, t => t.Class == sig.Class));
-                    var s = book != null ? starters.Single(x => x.Name == book[take]) : flights ? SpellStudioLaw.Flights[take] : starters.First(s => s.Name == (sig?.Name ?? StudioTakes[take].Name));
-                    Console.WriteLine($"[studio-probe] {s.Name}");
-                    if (!BuildStudio(s.Plan, s.Name)) throw new Exception(_studioMessage);
-                    if (_studioReel && s.Plan.AimRadius == 3 && Environment.GetEnvironmentVariable("MSUI_STUDIO_OFFSET") == s.Name
-                        && _controller != null && _entities.TryGet(CreatorMissileTargetGuid(), out var dummy))
+                    if (_studioProbe == "archive")
                     {
-                        // Repeat the same shot on an empty spot beyond the dummy's hit radius.
-                        float yaw = _controller.Yaw;
-                        var spot = dummy.Position + 5f * new System.Numerics.Vector3(-MathF.Sin(yaw), MathF.Cos(yaw), 0);
-                        if (_terrain?.SampleHeight(spot.X,spot.Y) is float height) spot.Z=height;
-                        _creatorGroundPoint=spot;
-                        Console.WriteLine($"[studio-probe] {s.Name} offset {System.Numerics.Vector3.Distance(dummy.Position,spot)} yd");
+                        // Deliberately omit the plan, AimPreviewSketch, Studio volleys
+                        // and loose overrides. Read what actually shipped in the MPQ.
+                        uint id = uint.Parse(StudioTomes[take], System.Globalization.CultureInfo.InvariantCulture);
+                        var info = _spellCatalog.Spells.Single(x => x.Id == id);
+                        SelectCreatorSpell(info);
+                        var doc = _creatorSpell!;
+                        if (doc.Studio != null || doc.Models.Count == 0)
+                            throw new Exception($"No archived visual for {id}");
+                        if (CreatorMissileTargetGuid() == 0) SpawnCreatorCreature("Practice target", 10912, 0, 11.6f);
+                        SetCreatorClockPaused(false);
+                        _creatorLoopPrecast = doc.Stages.Precast != 0;
+                        _creatorLoopCast = doc.Stages.Cast != 0;
+                        _creatorLoopImpactPhase = doc.Stages.Impact != 0;
+                        _creatorLoopMissilePhase = !string.IsNullOrEmpty(doc.MissilePath);
+                        _creatorLoopChannelHold = doc.Stages.Channel != 0;
+                        _creatorLoopStateHold = doc.Stages.State != 0;
+                        _creatorLoopAreaHold = false;
+                        if (!_creatorLoopOn) ToggleCreatorLoop();
+                        Console.WriteLine($"[studio-probe] {id} visual={info.VisualId} models={doc.Models.Count}");
                     }
-                    else if (_studioReel) _creatorGroundPoint=null;
-                    FrameStudio();
-                    if (Environment.GetEnvironmentVariable("MSUI_STUDIO_SIDE") == "1")
-                        _window.Camera.OrbitYaw = 1.46f;
-                    // One "yaw,pitch,distance" for the reel, or one per take separated by '|'.
-                    if (Environment.GetEnvironmentVariable("MSUI_STUDIO_CAM")?.Split('|') is { Length: > 0 } views &&
-                        views[Math.Min(take, views.Length - 1)].Split(',') is { Length: 3 } view &&
-                        view.Select(v => float.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : float.NaN)
-                            .ToArray() is var cam && cam.All(float.IsFinite))
+                    else
                     {
-                        _window.Camera.OrbitYaw = cam[0];
-                        _window.Camera.Pitch = cam[1];
-                        _window.Camera.Distance = cam[2];
+                        var s = book != null ? starters.Single(x => x.Name == book[take]) : flights ? SpellStudioLaw.Flights[take] : starters.First(s => s.Name == (sig?.Name ?? StudioTakes[take].Name));
+                        Console.WriteLine($"[studio-probe] {s.Name}");
+                        if (_studioRecipe)
+                        {
+                            if (_studioProbe != "tomes" || !_studioReel || takes != 1 || File.Exists(CreatorSessionPath))
+                                throw new Exception("Recipe previews require one isolated reel take.");
+                            var request = File.ReadAllText(Path.Combine(CreatorSessionDir, "studio-request.json"));
+                            var result = SpellVoiceTools.Invoke(request, null);
+                            if (result.Proposal == null || result.Starter != s.Name)
+                                throw new Exception("Invalid preview request: " + result.Message);
+                            s.Plan = result.Proposal;
+                        }
+                        if (!BuildStudio(s.Plan, s.Name)) throw new Exception(_studioMessage);
+                        if (_studioRecipe)
+                        {
+                            var entry = BuildCreatorSpellEntry(_creatorSpell!, s.Name) ?? throw new Exception(_creatorExportStatus);
+                            var session = LoadCreatorSession();
+                            session["spells"]!.AsArray().Add(entry);
+                            using var output = new StreamWriter(new FileStream(CreatorSessionPath, FileMode.CreateNew, FileAccess.Write));
+                            output.Write(session.ToJsonString());
+                        }
+                        if (_studioReel && s.Plan.AimRadius == 3 && Environment.GetEnvironmentVariable("MSUI_STUDIO_OFFSET") == s.Name
+                            && _controller != null && _entities.TryGet(CreatorMissileTargetGuid(), out var dummy))
+                        {
+                            // Repeat the same shot on an empty spot beyond the dummy's hit radius.
+                            float yaw = _controller.Yaw;
+                            var spot = dummy.Position + 5f * new System.Numerics.Vector3(-MathF.Sin(yaw), MathF.Cos(yaw), 0);
+                            if (_terrain?.SampleHeight(spot.X,spot.Y) is float height) spot.Z=height;
+                            _creatorGroundPoint=spot;
+                            Console.WriteLine($"[studio-probe] {s.Name} offset {System.Numerics.Vector3.Distance(dummy.Position,spot)} yd");
+                        }
+                        else if (_studioReel) _creatorGroundPoint=null;
                     }
+                    FrameStudioReel(take);
                     if (watch)
                     {
                         _studioAt = NowSeconds() + 6;
