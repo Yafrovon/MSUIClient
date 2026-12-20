@@ -187,6 +187,15 @@ public static partial class SketchWriter
         // sequence ends after the sketch's length with every piece faded to nothing - measured
         // live 2026-10-26: a 6 s flight showed no ball at all. (SPELL_CREATOR_PLAN.md P2.)
         var notes = new List<string>();
+        if (doc.Pieces.Any(p=>p.Extras.Sparks.Preset==SketchSparkPreset.Radial) &&
+            !surfaces.ContainsKey(SketchSurface.Spark))
+        {
+            var point = new SketchPiece();
+            point.Look.Surface = SketchSurface.Spark;
+            var pixels = cache == null ? SketchTextures.BuildBlp(point,blp) : cache.Get(point,blp);
+            if (pixels == null) return null;
+            textures.Add(new SketchTextureFile(RadialTexture,pixels));
+        }
         List<Extra> extras = ResolveExtras(doc, archive, notes);
         // So does every HELD phase (precast, channel, state): the game keeps its kit up until it
         // releases it, so a one-shot would fade out under a cast bar still filling.
@@ -282,8 +291,11 @@ public static partial class SketchWriter
             ? "_" + doc.FlightPath : "";
         if (doc.IsMissile && doc.FlightTuning is { Valid: true } motion && motion != World.Units.FlightTuning.Default)
             route = FormattableString.Invariant($"_{doc.FlightPath}_v1_{motion.Pace}_{motion.Bend}_{motion.Strength}");
+        if (doc.IsMissile && doc.FlightTuning is { Valid: true, Fan: { } fan }) route += "_" + fan;
         var modelName = doc.RifleTiming && doc.Stage == "cast" && doc.FlightPath == World.Units.SpellFlightPath.ForgeAbove
             ? World.Units.SpellMissileLaw.RifleCast : $"sketch_{SketchDoc.Sanitize(doc.Stage)}{route}";
+        if (doc.Stage == "precast" && doc.FeedCount is > 0 and <= 6 && doc.FeedCount <= doc.Pieces.Count)
+            modelName += FormattableString.Invariant($"_feed_{doc.FeedCount}_{doc.FeedRgb & 0xFFFFFF:X6}");
         byte[] name = Encoding.ASCII.GetBytes(modelName + "\0");
         int nameOffset = b.Append(name);
         b.PatchArray(HdrName, name.Length, nameOffset);
@@ -334,6 +346,7 @@ public static partial class SketchWriter
         int nextBone = doc.Pieces.Count + 1;
         for (int i = 0; i < doc.Pieces.Count; i++)
             modifierBone[i] = HasModifiers(doc.Pieces[i]) ? nextBone++ : -1;
+        var skins = FlowSkins(doc,ref nextBone);
         int boneCount = nextBone;
         if (boneCount > 255)
         {
@@ -369,6 +382,7 @@ public static partial class SketchWriter
                 Translation: WriteTranslationTrack(b, piece, lengthMs),
                 Rotation: WriteRotationTrack(b, piece, lengthMs),
                 Scale: WriteScaleTrack(b, piece, lengthMs));
+            WriteFlow(b,piece,skins[i],(short)(i+1),boneRecords,lengthMs);
         }
 
         int boneArrayOffset = b.Mark();
@@ -396,8 +410,9 @@ public static partial class SketchWriter
             foreach (Vertex v in quad.Vertices)
             {
                 b.Vec3(v.Position);
-                b.U8(255); b.U8(0); b.U8(0); b.U8(0);          // weights: fully on its own bone
-                b.U8((byte)quad.Bone); b.U8(0); b.U8(0); b.U8(0);
+                var skin=skins[quad.Bone-1];
+                b.U32(skin.Weights(quad.Piece,v));
+                b.U32(skin.Global);
                 b.Vec3(v.Normal);
                 b.F32(v.U); b.F32(v.V);
                 b.F32(0f); b.F32(0f);                          // uv2, unused
@@ -431,10 +446,13 @@ public static partial class SketchWriter
             vertexBase += quads[q].Vertices.Length;
         }
 
-        // Skin indices are local to the submesh's bone palette. Every vertex
-        // uses its submesh's sole bone, so all four byte indices are zero.
+        // Skin indices are local to the submesh's contiguous bone palette.
         int propertiesOffset = b.Mark();
-        b.Zero(vertexCount * 4);
+        foreach (Draw quad in quads)
+        {
+            uint local=skins[quad.Bone-1].Local;
+            foreach (Vertex _ in quad.Vertices) b.U32(local);
+        }
         int submeshOffset = b.Mark();
         for (int q = 0; q < quads.Count; q++)
         {
@@ -443,9 +461,10 @@ public static partial class SketchWriter
             b.U16(0);                                          // level
             b.U16((ushort)vertexStarts[q]); b.U16((ushort)quad.Vertices.Length);   // vertexStart, vertexCount
             b.U16((ushort)indexStarts[q]); b.U16((ushort)quad.Indices.Length);     // indexStart, indexCount
-            b.U16(1);                                          // boneCount
-            b.U16((ushort)quad.Bone);                          // boneComboIndex into boneLookup
-            b.U16(1);                                          // boneInfluences
+            var skin=skins[quad.Bone-1];
+            b.U16((ushort)skin.Count);                         // boneCount
+            b.U16((ushort)skin.First);                         // boneComboIndex into boneLookup
+            b.U16((ushort)skin.Count);                         // boneInfluences
             b.U16((ushort)quad.Bone);                          // centerBoneIndex
             b.Vec3(quad.Piece.Place.Origin);                   // centerPosition
         }
@@ -490,7 +509,7 @@ public static partial class SketchWriter
         b.U32((uint)vertexCount); b.U32((uint)propertiesOffset);
         b.U32((uint)quads.Count); b.U32((uint)submeshOffset);
         b.U32((uint)quads.Count); b.U32((uint)batchOffset);
-        b.U32(1);                                              // bones per vertex / lod
+        b.U32((uint)skins.Max(s=>s.Count));                    // bones per vertex / lod
         ExpectStride(b, viewOffset, 1, ViewHeaderStride, "view header");
         b.PatchU32(HdrNViews, 1);
         b.PatchU32(HdrOfsViews, (uint)viewOffset);             // NOT an M2Array: view[0] directly
@@ -558,7 +577,9 @@ public static partial class SketchWriter
         int renderFlagOffset = b.Mark();
         foreach (Draw quad in quads)
         {
-            ushort flags = 0x04;                               // two-sided: a plane is never backfaced away
+            // Far-side patches must disappear behind the globe as it turns.
+            ushort flags = quad.Piece.Look.Surface == SketchSurface.Crust || StudioSurfaces.IsSpot(quad.Piece.Look.Surface)
+                ? (ushort)0 : (ushort)0x04;
             if (quad.Piece.Look.Unlit) flags |= 0x01;
             ushort blend = quad.Glow ? (ushort)4 : BlendMode(quad.Piece.Look.Blend);
             if (blend > 1) flags |= 0x10;                      // no Z-write for anything blended
@@ -618,7 +639,7 @@ public static partial class SketchWriter
 
         // ── extras: sparks and trails copied from Blizzard's models (P3.3 / P3.4) ──
         // Before the global sequence table: a donor track on a global sequence adds one.
-        WriteExtras(b, doc, extras, texturePaths.Count, quads.Count, globalSequences);
+        WriteExtras(b, doc, extras, texturePaths.Count, quads.Count, globalSequences, lengthMs);
 
         // ── header scalars ──────────────────────────────────────────────────
         b.PatchAscii(0, "MD20");
@@ -979,6 +1000,30 @@ public static partial class SketchWriter
         {
             uint swingMs = Math.Min((uint)MathF.Max(MathF.Round(piece.Motion.Duration * 1000f), 1f),
                                     lengthMs > startMs ? lengthMs - startMs : 1u);
+            // Mechanical indexing. Dwell during ignition, advance the rotor
+            // and seat it before the next flash. Preserve the final detent.
+            int count = piece.Motion.SwingSteps;
+            if (count is > 1 and <= 60 && swingMs >= 8*count)
+            {
+                var detents = new List<uint>();
+                var turns = new List<Quaternion>();
+                void Key(uint ms, float turn)
+                {
+                    detents.Add(ms);
+                    turns.Add(Quaternion.Normalize(facing * Quaternion.CreateFromAxisAngle(axis,
+                        (swing*turn/count + spin*ms/1000f)*MathF.PI/180)));
+                }
+                if (startMs>0) Key(0,0);
+                for (int i=0; i<count; i++)
+                {
+                    uint Tick(float t) => startMs + (uint)MathF.Round(swingMs*(i+t)/count);
+                    Key(Tick(.12f),i);
+                    Key(Tick(.49f),i+.59f);
+                    Key(Tick(.85f),i+1);
+                }
+                Key(lengthMs,count);
+                return WriteQuaternionTrack(b,detents.ToArray(),turns.ToArray());
+            }
             int steps = Math.Clamp((int)MathF.Ceiling(MathF.Abs(swing) / SpinDegreesPerKey) + 1, 2, 256);
             var swingTimes = new uint[steps + 1];
             var swingKeys = new Quaternion[steps + 1];
@@ -1062,7 +1107,9 @@ public static partial class SketchWriter
             return WriteVectorTrack(b, new uint[] { 0 },
                                     new[] { new Vector3(baseScale * motion.GrowFrom) });
 
-        uint growMs = (uint)MathF.Max(MathF.Round(motion.Duration * 1000f), 1f);
+        float growth = motion.GrowSeconds > 0 && motion.GrowSeconds < motion.Duration
+            ? motion.GrowSeconds : motion.Duration;
+        uint growMs = (uint)MathF.Max(MathF.Round(growth * 1000f), 1f);
         growMs = Math.Min(growMs, lengthMs);
         (uint[] gt, Vector3[] gk) = DelayTrack(new uint[] { 0, growMs }, new[]
         {
@@ -1070,6 +1117,26 @@ public static partial class SketchWriter
             new Vector3(baseScale * motion.GrowTo),
         }, StartMs(piece, lengthMs));
         return WriteVectorTrack(b, MakeMonotonic(gt, lengthMs), gk);
+    }
+
+    // Phase drift stretches some beats and shortens others. Use whole harmonics
+    // on a looping missile so neither the beat nor the drift jumps at the seam.
+    private static float PulseEnvelope(SketchMotion motion,float t,float cycles,bool loop)
+    {
+        float variation = Math.Clamp(motion.PulseVariation,0,1);
+        float Phase(float rate) => MathF.Tau*t*(loop ? MathF.Round(cycles*rate) : cycles*rate);
+        float offset = motion.PulseOffset;
+        float drift = .95f*MathF.Sin(Phase(.31f)+offset)+.44f*MathF.Sin(Phase(.57f)-offset);
+        float wave = .5f-.5f*MathF.Cos(Phase(1)+offset+variation*drift);
+        if (motion.PulseDepth>0)
+        {
+            // Retain a shadow at the trough. A second slower oscillation changes
+            // how far each patch recedes, independently of the white core.
+            float depth = Math.Clamp(motion.PulseDepth+.15f*MathF.Cos(Phase(.43f)+offset),0,1);
+            return 1-variation*depth*(1-wave);
+        }
+        float peak = 1-variation*(.21f-.21f*MathF.Cos(Phase(.43f)+.6f));
+        return .16f+.84f*peak*wave*wave;
     }
 
     /// <summary>The fade, as fixed16 alpha keys on the piece's colour record.
@@ -1101,6 +1168,28 @@ public static partial class SketchWriter
             fadeOut = Math.Clamp(fadeOut, .002f, Math.Max(.002f, span - fadeIn));
         }
 
+        // A broad breathing pulse, multiplied by the piece's normal fade.
+        // Fit whole cycles to a looping flight so its seam is invisible.
+        if (piece.Motion.PulseSeconds is >= .3f and <= 5 && lengthMs>startMs)
+        {
+            uint span = lengthMs-startMs;
+            float cycles = span/(1000f*piece.Motion.PulseSeconds);
+            if (missile) cycles = Math.Max(1f,MathF.Round(cycles));
+            int steps = Math.Clamp((int)MathF.Ceiling(cycles*30),1,Math.Min(1024,(int)span));
+            if (startMs>0) { times.Add(0); keys.Add(0); }
+            for(int i=0;i<=steps;i++)
+            {
+                uint elapsed = (uint)((long)span*i/steps);
+                float t = elapsed/(float)span;
+                float envelope = PulseEnvelope(piece.Motion,t,cycles,missile);
+                float fade = fadeIn>0 ? Math.Min(1,elapsed/(1000f*fadeIn)) : 1;
+                if (fadeOut>0) fade *= Math.Min(1,(span-elapsed)/(1000f*fadeOut));
+                times.Add(startMs+elapsed);
+                keys.Add((short)MathF.Round(peak*fade*envelope));
+            }
+            return WriteFixed16Track(b,times.ToArray(),keys.ToArray());
+        }
+
         // FLASH: hard strikes every FlashEvery from the start, each FlashOn long, nothing
         // between; the fade-out scales the strikes that fall inside it down to nothing. A
         // missile's sequence loops for the whole flight, so its strikes simply repeat (and it
@@ -1111,15 +1200,20 @@ public static partial class SketchWriter
             uint onMs = Math.Clamp((uint)MathF.Round(MathF.Max(piece.Motion.FlashOn, 0.001f) * 1000f), 1u, everyMs - 2);
             uint fadeFrom = fadeOut > 0.001f ? lengthMs - Math.Min((uint)MathF.Round(fadeOut * 1000f), lengthMs) : lengthMs;
             times.Add(0); keys.Add(0);
-            for (uint at = Math.Max(startMs, 1u); at + 1 < lengthMs; at += everyMs)
+            uint first = Math.Max(startMs,1u);
+            // Index from the first beat so fractional intervals never drift
+            // relative to the rotor, the projectiles or the audio.
+            for (uint at=first, index=1; at+1<lengthMs; index++)
             {
                 float dim = at <= fadeFrom || lengthMs <= fadeFrom ? 1f
                     : 1f - (at - fadeFrom) / (float)(lengthMs - fadeFrom);
                 short strike = (short)Math.Clamp((int)MathF.Round(peak * dim), 0, AlphaOpaque);
                 uint off = Math.Min(at + onMs, lengthMs - 1);
+                if (piece.Motion.FlashHard && at > times[^1]+1) { times.Add(at-1); keys.Add(0); }
                 times.Add(at); keys.Add(strike);
                 times.Add(off); keys.Add(strike);
                 times.Add(off + 1); keys.Add(0);
+                at = piece.Motion.FlashHard ? first+(uint)MathF.Round(index*piece.Motion.FlashEvery*1000f) : at+everyMs;
             }
             if (times[^1] < lengthMs) { times.Add(lengthMs); keys.Add(0); }
             return WriteFixed16Track(b, MakeMonotonic(times.ToArray(), lengthMs), keys.ToArray());
@@ -1263,9 +1357,16 @@ public static partial class SketchWriter
                 $"Sketch track has {times.Length} timestamps and {keyCount} keys; M2Reader wipes any " +
                 "track where the two differ.");
 
+        // Build 5875 can sample the neighbouring range during a kit transition.
+        // Windcut's previous quaternion was read as key indices (#132 at 00714E72).
+        // Keep a constant first-key range on either side of the declared Stand
+        // range. Neither guard is a second sequence or part of the track count.
+        b.Mark();
+        b.Zero(8);
         int rangeOffset = b.Mark();
         b.U32(0);
         b.U32((uint)Math.Max(keyCount - 1, 0));                // INCLUSIVE end index
+        b.Zero(8);
 
         int timeOffset = b.Mark();
         foreach (uint time in times) b.U32(time);

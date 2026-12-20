@@ -68,7 +68,7 @@ public sealed class SpellChainBeamRenderer : IDisposable
 
     public unsafe void Render(Camera camera, double now,
         IReadOnlyList<SpellChainBeamInstance> beams,
-        Func<ulong, SpellUnitPose> unitPose)
+        Func<ulong, SpellUnitPose> unitPose, SpellEffectSource? effects = null)
     {
         BeamsDrawnLastFrame = 0;
         StrandsDrawnLastFrame = 0;
@@ -178,6 +178,25 @@ public sealed class SpellChainBeamRenderer : IDisposable
             if (drewBeam) BeamsDrawnLastFrame++;
         }
 
+        if (effects != null)
+        {
+            _shader.Set("uFocus",6);
+            foreach (var (hand,end,colour,age) in effects.ChargeStreams(now,unitPose))
+            {
+                var line = end-hand;
+                var across = Vector3.Cross(line,camera.Position-hand);
+                if (across.LengthSquared() < 1e-8f || line.LengthSquared() < .01f) continue;
+                across = Vector3.Normalize(across)*.105f;
+                WriteVertex(_rayVertices,0,across,0,0);
+                WriteVertex(_rayVertices,9,-across,0,1);
+                WriteVertex(_rayVertices,18,line+across,1,0);
+                WriteVertex(_rayVertices,27,line-across,1,1);
+                _shader.Set("uRay",new Vector4(colour,age));
+                Submit(camera,null,hand,_rayVertices,RayIndices);
+                StrandsDrawnLastFrame++;
+            }
+            _shader.Set("uFocus",0);
+        }
         _gl.Enable(EnableCap.CullFace);
         _gl.DepthMask(true);
         _gl.Disable(EnableCap.Blend);
@@ -349,9 +368,9 @@ public sealed class SpellChainBeamRenderer : IDisposable
         _shader.Set("uFocus", 0);
     }
 
-    private unsafe void Submit(Camera camera, Texture texture, Vector3 anchor, float[] vertices, uint[] indices)
+    private unsafe void Submit(Camera camera, Texture? texture, Vector3 anchor, float[] vertices, uint[] indices)
     {
-        texture.Bind(0);
+        texture?.Bind(0);
         _shader!.Set("uAnchor", anchor - camera.Position);
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
         fixed (float* p = vertices)
@@ -489,6 +508,15 @@ out vec4 FragColor;
 float glow(float d) { return exp(-d*d); }
 void main(){
     if(uFarClip>0.0 && vEyeDepth>uFarClip) discard;
+    if(uFocus==6){
+        float u=vUV.x, y=vUV.y*2.-1., t=uRay.w;
+        float pulse=pow(.5+.5*cos(16.*u-12.*t),8.);
+        float d=y-.14*sin(23.*u-9.*t)*sin(3.14159*u);
+        float power=smoothstep(0.,.6,t)*(.5+.5*pulse);
+        vec3 colour=uRay.rgb*glow(d*2.)+mix(uRay.rgb,vec3(1.),.52)*glow(d*9.);
+        FragColor=vec4(colour,power*.71);
+        return;
+    }
     if(uFocus==4){
         // vColor.r is how far this point sits beside the beam, vColor.g how much nearer
         // the eye than the beam it is. On the far side the strand gives way to the beam.

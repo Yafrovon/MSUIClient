@@ -1,0 +1,45 @@
+{
+  "name": "Windcut Kunai",
+  "status": "study",
+  "revision": 7,
+  "review": "The player singled out revision 7 as a reference for whole-spell coherence. Every part works together, including the preparation and impact the artist invented. The complete cast is a pleasure to watch.",
+  "starter": "Arsenal / Ranged / Windcut Kunai",
+  "source": "Engine/UI/StudioArsenal.cs",
+  "description": "A thrown kunai compresses the air ahead of its point. Air sweeps over the blade, meets again behind the grip and leaves a fading trace on the flight path.",
+  "parts": {
+    "Hone": "Air folds toward the right hand. Steel forms around the grip and glints meet at the point. The posed hand carries the knife into release.",
+    "Kunai": "A ridged kite blade, wrapped grip and open ring. The cutting plane stays banked in flight.",
+    "AirSheath": "On a cylinder the material builds a tapered volume. Local +Z points forward. The broad axis follows the cutting edges. Each layer has its own UV speed.",
+    "AirWake": "A ribbon records the positions of the pressure front in world space. Older samples show a narrow, dispersing seam. Length controls persistence.",
+    "AirCurl": "A folded, tapered sheet on a cylinder. Local +Z follows its length and +X bends toward the crest. UV motion travels along the fold. Use placement, growth and paths to bring sheets together or carry them apart.",
+    "Shear": "A compressed copy of the pressure surface contracts into the cutting plane. Two lips open and eight staggered folds travel past the cut and fade."
+  },
+  "values": {
+    "speed": 14, "size": 1, "castMs": 1000, "previewYards": 20,
+    "pointX": 1.26, "pressureFrontX": 1.45,
+    "skinDiameter": 1.14, "skinLength": 3.37, "veilDiameter": 1.28, "veilLength": 3.45,
+    "traceStartBehindFront": 2.8, "traceFullBehindFront": 3.48,
+    "historyYardsAtDefaultSpeed": 8.3,
+    "throwLeadSeconds": 0.25, "gripToCentre": 0.46,
+    "compressionSeconds": 0.145, "cutStartSeconds": 0.028, "impactWindowSeconds": 0.8
+  },
+  "observations": [
+    { "revision": 1, "source": "player", "interpretation": "Show a longer throw from the person. A fork carried by the ring looked fixed to the knife." },
+    { "revision": 2, "source": "player", "interpretation": "Use a hypersonic jet as the reference. Air starts ahead, flows over and collapses back together. Leave some air dissipating along the path." },
+    { "revision": 3, "source": "player", "interpretation": "Closer. Wrap the shield in three dimensions and follow the knife more closely." },
+    { "revision": 4, "source": "player", "interpretation": "Much closer. Give the precast and impact the same level of attention as the missile." },
+    { "revision": 5, "source": "designer", "interpretation": "The hand carried the knife through the swing. The sword obscured the forming blade and straight lines dominated contact." },
+    { "revision": 6, "source": "designer", "interpretation": "The cut opened in two bowed folds and the air moved past the target. Standard sheathing left the offline actor's fixed sword in the hand." },
+    { "revision": 7, "source": "designer", "interpretation": "A preview-only pose moves the sword to the hip and the shield to the back. The ring can be followed through release. The last curls outlive the bright cut." },
+    { "revision": 7, "source": "player", "interpretation": "I was pleased with the result even though I had no specific precast or impact in mind. Aim for high-tier fidelity however open the brief is." },
+    { "revision": 7, "source": "player", "interpretation": "Windcut Kunai is a great example because every part works together. Its coherence makes it a pleasure to watch even with relatively little visual noise." }
+  ],
+  "comparison": {
+    "localMedia": ["scratch/reel/video/Windcut-Kunai-04.mp4", "scratch/reel/video/Windcut-Kunai-07.mp4"],
+    "fps": 24,
+    "framesWithinProfileTake": {"release": [27, 33], "contact": [60, 66], "residue": [69, 78]},
+    "check": "Follow the ring through release, the banked edge into the cut and the displaced air after contact. Check normal speed and half speed from two angles.",
+    "limits": "Multiple variables changed together. Studio supplies the hand carry, preview-only equipment pose and horizontal impact heading for straight throws."
+  },
+  "hypothesis": "Keep the pressure front tied to the blade profile and the residual movement tied to places the blade crossed. Check the intervening gap over the cutting edges and flat faces separately, then watch a fixed point on the path through impact."
+}

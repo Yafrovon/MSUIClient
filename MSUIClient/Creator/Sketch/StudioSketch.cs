@@ -259,6 +259,7 @@ public static partial class StudioSketch
 
     public static SketchDoc Landing(StudioPlan plan)
     {
+        if (plan.Sculpture is { } sculpt) return SculptImpact(plan, sculpt);
         if (plan.Burst >= 31) return SetPieceLanding(plan);
         if (plan.Burst >= 4) return ShapedLanding(plan);
         var doc = new SketchDoc { Stage = "impact" };

@@ -12,7 +12,10 @@ public static partial class StudioSketch
     // cast time so the last pose joins the first without a pop.
     public static SketchDoc Gather(StudioPlan plan)
     {
-        var doc = GatherBase(plan);
+        if (plan.Sculpture is { } sculpt && plan.Motion.Fan != null) return SculptCharge(plan, sculpt);
+        var doc = plan.Gather == StudioGather.None && plan.Motion.Fan != null
+            ? new SketchDoc { Stage = "precast" } : GatherBase(plan);
+        if (plan.Motion.Fan != null) AddFocus(doc, plan, plan.Formation!);
         if (plan.Routed && World.Units.SpellMissileLaw.Raised(plan.Path))
             RaiseMissile(doc, plan);
         return doc;
@@ -23,6 +26,7 @@ public static partial class StudioSketch
         if (plan.Gather == StudioGather.None || plan.CastMs <= 0) throw new ArgumentException("Choose a wind-up and a gather.");
         if (plan.Gather == StudioGather.Totem) return TotemGather(plan);
         if (plan.Gather == StudioGather.Grimoire) return GrimoireGather(plan);
+        if (plan.Gather == StudioGather.Cannon) return CannonGather(plan);
         if (plan.Gather >= StudioGather.Palms) return VolleyGather(plan);
         if (plan.Focus.Active) return Charge(plan);
         var doc = new SketchDoc { Stage = "precast" };
@@ -141,10 +145,12 @@ public static partial class StudioSketch
             for (int i = 0; i < 54; i++)
             {
                 float a = 2.399963f*i, radius = .27f + 1.14f*Sqrt((i*23%54)/54f);
-                float start = .025f*i, duration = .57f + .043f*(i*7%8);
+                // Feed in three banks. The next front breaks through the last
+                // remaining high droplets just as the next pool ring opens.
+                float start = .44f*(i/18)+.017f*(i%18), duration = .57f + .043f*(i*7%8);
                 float height = 1.9f + .29f*(i*3%7), length = .38f + .075f*(i%5);
                 var at = new Vector3(radius*Cos(a), radius*Sin(a), .09f);
-                var streak = Part($"Rain {i}", Beam, at, length, .096f, main, Wake, start, duration);
+                var streak = Part($"Rain {i}", Beam, at, length, .15f, main, Wake, start, duration);
                 streak.Place.CustomEuler = new(0,-90,0);
                 streak.Place.Offset = new(-length*.46f,0,0);
                 streak.Motion.Direction = SketchDirection.Up;
@@ -152,7 +158,7 @@ public static partial class StudioSketch
                 streak.Motion.GrowFrom = 1;
                 streak.Motion.FadeIn = .064f*plan.Afterglow;
                 streak.Motion.FadeOut = .19f*plan.Afterglow;
-                var drop = Part($"Drop {i}", Sphere, at, .054f, .128f, i%3 == 0 ? main : light, Plain, start, duration);
+                var drop = Part($"Drop {i}", Sphere, at, i%4==0?.13f:.084f, .175f, i%3 == 0 ? main : light, Plain, start, duration);
                 drop.Shape.Segments = 6;
                 drop.Motion = streak.Motion.Clone();
                 if (i%4 != 0) continue;
@@ -844,6 +850,7 @@ public static partial class StudioSketch
                 PlumeFlight(new Sculpt(doc, plan.Speed), plan, main, light);
                 break;
             case >= StudioForm.Arrow and <= StudioForm.Net:
+            case StudioForm.Kunai:
                 ShotFlight(new Sculpt(doc, plan.Speed), plan, main, light);
                 break;
             case StudioForm.Moon:
@@ -915,12 +922,16 @@ public static partial class StudioSketch
                 }
                 break;
             case StudioForm.Lotus:
-                Part("Pollen",Sphere,new(0,0,.16f),.56f,.56f,light,Plasma,1);
+                Part("Pollen",Sphere,new(0,0,.16f),.49f,.49f,light,Plasma,.74f);
                 for (int i=0;i<14;i++)
                 {
                     float a=Tau*i/7+(i<7?0:.44f), r=i<7?.54f:.29f;
                     var petal=Part($"Sepal {i}",FacetedBlade,new(r*Cos(a),r*Sin(a),i<7?.05f:.3f),.5f,1.23f,
-                        i<7?main:light,Runestone,.89f,new(0,i<7?64:27,a*180/PI));
+                        i<7?main:Vector3.Lerp(main,light,.54f),Runestone,.94f,new(0,i<7?64:27,a*180/PI));
+                    petal.Look.Blend=SketchBlend.Alpha;
+                    var rim=Part($"Sunlit rim {i}",FacetedBlade,petal.Place.Origin,.53f,1.29f,
+                        i<7?main:light,Flute,.43f,petal.Place.CustomEuler);
+                    rim.Look.UvScroll=new(.13f,-.41f);
                     if (i%4==0) Trail(petal,.27f,main);
                 }
                 break;
@@ -1128,15 +1139,19 @@ public static partial class StudioSketch
             default: throw new ArgumentOutOfRangeException(nameof(plan.Form));
         }
         // On the bull the glint sits between the horns, clear of the opaque body.
+        bool kunai = plan.Form == StudioForm.Kunai;
         var glint = Part("Catchlight",Disc,plan.Form switch
             {
+                StudioForm.Kunai => new(1.25f,0,0),
                 StudioForm.Aurochs => new(2.05f,0,.95f),
                 StudioForm.Panther or StudioForm.Eagle => new(1.5f,0,.4f),
                 _ => new(.16f,0,0)
             },
             1.57f,1.57f,light,Starburst,.55f*plan.Halo);
         glint.Place.Facing = SketchFacing.FaceCamera;
-        glint.Extras.Sparks.Preset = plan.Form == StudioForm.Firebird ? SketchSparkPreset.Embers : SketchSparkPreset.Motes;
+        if (kunai) glint.Shape.Width = glint.Shape.Height = .54f;
+        glint.Extras.Sparks.Preset = kunai ? SketchSparkPreset.None :
+            plan.Form == StudioForm.Firebird ? SketchSparkPreset.Embers : SketchSparkPreset.Motes;
         glint.Extras.Sparks.Colour = main;
         glint.Extras.Sparks.Rate = 14;
         glint.Extras.Sparks.Speed = .72f;

@@ -251,6 +251,8 @@ public static partial class StudioSketch
         >= 52 and <= 63 => MeleeLanding(plan),
         >= 64 and <= 73 => ShotLanding(plan),
         >= 74 and <= 91 => WonderLanding(plan),
+        92 => ShearLanding(plan),
+        >= 93 and <= 120 => Reaction(plan),
         _ => throw new ArgumentOutOfRangeException(nameof(plan.Burst))
     }, plan);
 

@@ -9,7 +9,38 @@ Read [SPELL_WORKSHOP_HANDOFF.md](SPELL_WORKSHOP_HANDOFF.md) for current
 state and [SPELL_STUDIO_SPELLBOOK.md](SPELL_STUDIO_SPELLBOOK.md) for what
 already exists, so you don't build a second thunderhead.
 
+## Build for both clients
+
+Read [the 1.12 validity study](SPELL_112_VALIDITY.md) before choosing a delivery
+mechanism. Write down what the player must see at charge, release, travel,
+contact and cleanup. For each beat, identify the part that survives in the
+M2, the kit slot and event that play it, and any behavior supplied by Studio
+or Core. Treat Studio's 1.12 label as the first check. Several checks may apply.
+
+Keep the approved recipe and camera as a reference. Test changes with the
+normal MSUIClient playback of the packed assets as well as a fresh Studio
+replay and a real 5875 capture. A tilted knife cannot pass on the strength
+of a working damage event. When a compromise costs either client a defining
+feature, retain the original, version the alternative and record the precise
+difference. Do not silently flatten paths or remove branches across the library.
+
+If a projectile seems absent, resolve the inherited launch kit first. Try release
+animation 53 as a control with the same model, speed and target. For a ray, check
+the connection separately from its endpoints. Record a clean scene, then repeat
+at combat cadence to see what the previous cast obscures.
+
 ## Short route for a coding model with vision
+
+**Aim for signature quality in every requested spell.** An open brief gives
+you responsibility for the artistic choices. Read the [first-pass and review
+standard](SPELL_VISUAL_LANGUAGE.md#high-fidelity-is-the-default) before
+choosing a reference. A player can leave an entire stage to your imagination
+and still expect it to be as carefully designed as the stage they described.
+
+Use [Windcut Kunai revision 7](SPELL_VISUAL_LANGUAGE.md#windcut-kunai)
+as the player's reference for coherence. Watch the whole cast at playing
+speed. Before adding another effect, name what it helps the eye follow or
+what it makes the viewer feel. A complete spell can be visually quiet.
 
 Work on one spell at a time. Keep this section, the matching recipe and
 one builder in context. Read section 1 first. Use section 7 for the
@@ -40,14 +71,16 @@ near frame 42, the last pair closing near 60 and a clear floor by 110.
 Allow a few frames for the donor. If the ribs only blink into place,
 check the hinge pivots and start times before adding any more light.
 
-**Make the next spell.** Write a sentence describing the subject, what
-moves and what happens on contact. Choose the closest delivery. Keep its
-donors and change one stage first. Compare the silhouette, timing and
+**Make the next spell.** Plan one visible action per stage in scope and
+choose a feature the eye can follow between them. Decide what would make
+each action specific to this spell. Choose the closest delivery. Keep its
+donors and build one stage at a time. Compare the silhouette, timing and
 direction of travel with the example. Changing only the tint leaves all
 three unchanged. Use an opaque body, a restrained highlight and moving
 accents at different depths. Reserve simultaneous motion for deliberate
 beats such as a volley converging. A simple projectile can follow a
-complex gather.
+complex gather. Review the simplest stage on its own before showing the
+whole spell. For a limited edit, leave the other stages intact.
 
 **Inspect two views.** After the Release build and FFmpeg setup in
 section 12, replace the name below. Each run uses a fresh tag. This
@@ -101,6 +134,7 @@ probe verifies playback. Only claim visual review after opening the images.
 | `…/StudioSketch.Arms.cs` | Shared helpers (`Flash`, `Ripple`, `Stain`, `Scatter`, `Puffs`, `Rays`, `Cut`, `Thrust`, `Polar`), melee swings and melee landings |
 | `…/StudioSketch.Shots.cs` | Missile forms (arrow, quarrel, slug, hatchet, bola, bomb, net) and their landings |
 | `…/StudioSketch.Wonders.cs` | Weather (`CloudBank`, `Fall`) and the other casts |
+| `…/StudioSketch.Reactions.cs` | Landings 93–120, the three sculpted wards, and `Upright` for vertical pivots |
 | `…/StudioSurfaces.cs` | Materials. `Opaque()` lists the ones that draw solid |
 | `…/SketchModel.cs`, `SketchWriter.cs` | The piece model and the compiler to M2. Read, rarely change |
 | `MSUIClient/GameLoop/CreatorMode/GameLoop.Creator.Studio.cs` | `BuildStudio`: turns a plan into stages |
@@ -127,10 +161,27 @@ your code builds from pieces.
 | Cast | The release | `Release` | The **flight** when there is a custom missile. Otherwise the **release** (`StudioSketch.Release`): melee swings, the totem sinking |
 | Missile | Travel to the target | `Flight` (0 = yours) | The flight Sketch is the missile |
 | Impact | On the target or the spot | `Hit` | The **landing** (`plan.Burst`) |
+| State | Around the wearer | `Hit` | Set `WardArt` to Rime, Cloister or Rosette on a ward for a held Sketch. None keeps the original aura or armour path. |
 
 Only **one Sketch per stage**. A custom flight, projection, ray recoil
 and release Sketch all use the cast slot. Choose one. A ward uses State
 in place of Impact. Its Hit donor needs State art.
+
+**Review at playing distance.** Use a small target as well as an empty
+landing spot. The legs can hide the first flash. A rushing caster can
+hide the next half second too. Give the player something to follow outside
+the silhouette, such as a separating seam or a turning arc. Check the
+opposite failure with a ward by watching the wearer's hands and face
+through a full turn. Check the contact and the residue in separate frames.
+For a volley, verify that each mark is at its own contact point.
+
+For a held ward, use one whole number of turns over the loop length.
+Check the rest pose as well as the seam. Use `Upright` for a moving frame
+that turns around +Z. It cancels the mount with an opposite roll before
+attaching the artwork. A full revolution alone can still leave the
+artwork lying across the floor. Keep the donor sound and animation
+when the Sketch supplies all visible parts. On an impact, `SoloLanding`
+clears borrowed models that could conceal it.
 
 ### 3.1 The first five numbers
 
@@ -689,6 +740,66 @@ var steel = Vector3.Lerp(light, Vector3.One, .6f);   // bright edge
 - Typical lengths: a fast hit 1 s, a normal landing 1.3-1.7 s, a
   signature or weather 2.3-2.9 s.
 
+## Live edits during a conversation
+
+When Nico wants to watch a spell evolve, keep the same offline Studio window
+open. Look for an existing tag under `scratch/reel/*/live/state.json` first.
+The most recent Marksman study uses `marksman`. Check the PID and recent
+stdout before assuming an old draft still has a window. From PowerShell 7
+at the repo root, start a fresh session only if one is needed.
+
+```powershell
+./tools/spell-studio-reel/run.ps1 -mode edit -tag marksman -takes 'Rapid Fire Cannon' -w 1440 -h 810
+```
+
+Use a fresh tag for each launch. Wait for the first state file. The world
+runs at playing speed. Alt+Z toggles the panels. The artist can orbit the
+camera and leave it there as the design changes. Read the current draft and
+send a small change from the conversation. These are independent examples.
+
+```powershell
+$live = 'tools/spell-studio-reel/live.py'
+python $live marksman status
+python $live marksman edit '{"cannon":{"spread":0.62,"variation":0.085,"kick":0.09,"rounds":10,"rate":6}}'
+python $live marksman edit '{"edits":[{"stage":"precast","name":"Barrel *","alpha":0.3},{"stage":"impact","name":"Contact","scale":0.94}]}'
+python $live marksman picture --count 4 --interval 0.1
+python $live marksman export
+python $live marksman restore 1
+```
+
+- `status` shows the last accepted recipe. `live/sketches.json` lists the actual
+  named pieces in precast, cast (including missiles) and impact. Each edit
+  starts from the last accepted draft. The client regenerates the base once
+  and reapplies the ordered changes, so offsets don't accumulate on replay.
+- `plan` accepts existing scalar Studio controls such as palette, reach,
+  afterglow, intensity, size and speed. Studio's allowed values still apply.
+  Specifying `starter` starts a fresh draft for that named spell. `reset`
+  restores the current starter. `restore N` makes draft N the new revision.
+- Named edits use an exact name or a trailing star. Use `copy` to duplicate a
+  single piece under a unique name. Use `move` with [forward, left, up] in
+  yards to shift origin and path. Other fields include scale, width, height,
+  colour (RGB 0–1), alpha, glow, surface, blend, start, duration, fadeIn,
+  fadeOut, spin, growFrom, growTo, trail and sparks. See StudioLiveDraft.cs.
+- The cannon also accepts scale, forward, side, height and gripSpacing.
+  Spread is the radius of the shot group in yards. Variation scales and rolls
+  the flash around its contact point. Kick is the upward receiver movement.
+  The 128-piece limit allows 1–12 shots at 2–10 shots per second here.
+- `view '[1.09,0.12,13.8]'` changes the orbit yaw, pitch and distance.
+  `picture` samples the existing loop without resetting it. The optional
+  delay is measured from the request. Use the full reel for final review.
+- The client acknowledges a revision only after building the Studio design.
+  Keep the live folder with the session. A revision can be replayed in a
+  fresh window on the same build by piping the complete `draft-N.json` to
+  `edit -`. Once changes become starter defaults, start from that starter
+  to avoid applying relative moves twice. Editing
+  the underlying design manually can diverge from the live draft. Restore
+  the previous design before resuming so those edits aren't overwritten.
+- `export` writes an isolated `live/entry-N.json` using BuildCreatorSpellEntry.
+  The entry contains the editable design and compiled assets. It does not
+  install a patch or publish a spell. Verify any runtime choreography
+  separately on the intended client. New engine capabilities still require
+  a build. Ordinary visual adjustments use the running editor.
+
 ## 12. Check your work
 
 Use Windows, PowerShell 7.4 or newer (`pwsh`), the .NET 8 SDK and a
@@ -731,9 +842,12 @@ With `-wait`, the runner writes names and frame counts to `reel.json`.
 The sheet tool reads it automatically. Pass `-per 168` for an older
 168-frame run without metadata. Both take and frame numbering start at
 zero. `-from` skips the opening frames (36 frames for 1500 ms).
-`-crop w:h:x:y` frames the target. Tune, rebuild, capture again. Expect
-two or three rounds. Judge each spell honestly: can you tell what it is
-from one frame?
+`-crop w:h:x:y` frames the target. Review the full cast at normal speed,
+then isolate each stage. Find the weakest one. Could its opening or
+consequence belong to almost any spell? In Windcut Kunai the answer was
+yes even after the flight looked good. Rework that stage and recheck
+both transitions. Use matching frames to compare the change. A polished
+close-up of the main effect cannot establish the quality of the whole cast.
 
 **4. Checks.** All must pass.
 
@@ -784,7 +898,9 @@ what you built, checked and left unverified in the handoff.
 
 ## 13. Finish checklist
 
-- [ ] One sentence says what the spell is, and a single frame shows it.
+- [ ] Each stage in scope has a specific visual action, including those left to the artist.
+- [ ] Reviewed the least developed stage on its own and refined any generic placeholder.
+- [ ] Watched the complete action at playing speed, including transitions and clearance.
 - [ ] Name is new. Enum and table entries are appended.
 - [ ] At most 128 pieces per Sketch including hubs, hinges and the Hold clock.
 - [ ] Reads from the side and from behind the caster.

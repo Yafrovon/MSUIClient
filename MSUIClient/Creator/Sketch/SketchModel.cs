@@ -103,7 +103,7 @@ public enum SketchTrailPreset { None, ThinWhite, SoftWide, Glow, Charge, Custom 
 
 /// <summary>Crackle = LightningStreak's sparks; Custom = any emitter of any model
 /// (SketchSparks.Model / Emitter).</summary>
-public enum SketchSparkPreset { None, Embers, Motes, Sparkle, Smoke, Flare, Crackle, Custom }
+public enum SketchSparkPreset { None, Embers, Motes, Sparkle, Smoke, Flare, Crackle, Custom, Radial }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -283,6 +283,8 @@ public sealed class SketchMotion
     /// pose - the turn never inherits a sideways facing (owner, 2026-11-03: the crescents must
     /// circle the ball edge-first, like fins).</summary>
     public bool SpinAboutForward;
+    // Divide a finite swing into indexed turns with a dwell between them.
+    public int SwingSteps;
 
     /// <summary>Turn by this many degrees ONCE, over <see cref="Duration"/>, then hold.
     ///
@@ -293,6 +295,8 @@ public sealed class SketchMotion
 
     public float GrowFrom = 1f;
     public float GrowTo = 1f;
+    // Zero uses the entire piece duration, as in older sketches.
+    public float GrowSeconds;
 
     public float FadeIn;
     public float FadeOut = 0.2f;
@@ -321,6 +325,16 @@ public sealed class SketchMotion
     /// The fade-out still dims the strikes toward the end. 0 = shown steadily.</summary>
     public float FlashEvery;
     public float FlashOn = 0.06f;
+    public bool FlashHard;
+    /// <summary>Seconds per smooth pulse of additive light. Zero keeps the normal fade.</summary>
+    public float PulseSeconds;
+    public float PulseVariation;
+    // Radians and mean fade depth for drifting opacity. Zero depth uses the white core's beat.
+    public float PulseOffset;
+    public float PulseDepth;
+    // Local deformation is independent of the piece's spin, fade and travel.
+    public float FlowStrength;
+    public float FlowPhase;
     public int JitterSeed;
 
     /// <summary>Longest time this motion occupies, used for the Sketch's sequence length.</summary>
@@ -355,6 +369,9 @@ public sealed class SketchTrail
     public SketchTrailPreset Preset = SketchTrailPreset.None;
     /// <summary>Edge lifetime in seconds: how long the streak is.</summary>
     public float Length = 0.3f;
+    // Pressure front followed by a turbulent seam on the deposited flight path.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AirWake;
     /// <summary>Null = follow the piece's LOOK colour.</summary>
     public Vector3? Colour;
     /// <summary>Custom: the archive model and ribbon index to copy.</summary>
@@ -492,6 +509,9 @@ public sealed class SketchDoc
     public World.Units.FlightTuning FlightTuning = World.Units.FlightTuning.Default;
     // Older ForgeAbove designs use the original half-second flash.
     public bool RifleTiming;
+    // Number of moving charge centres, starting at piece zero. Zero disables hand streams.
+    public int FeedCount;
+    public int FeedRgb;
 
     public List<SketchPiece> Pieces = new();
 
@@ -532,7 +552,8 @@ public sealed class SketchDoc
 
     public SketchDoc Clone()
     {
-        var copy = new SketchDoc { Stage = Stage, FlightPath = FlightPath, FlightTuning = FlightTuning, RifleTiming = RifleTiming };
+        var copy = new SketchDoc { Stage = Stage, FlightPath = FlightPath, FlightTuning = FlightTuning, RifleTiming = RifleTiming,
+            FeedCount = FeedCount, FeedRgb = FeedRgb };
         foreach (SketchPiece piece in Pieces) copy.Pieces.Add(piece.Clone());
         return copy;
     }

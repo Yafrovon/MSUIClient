@@ -334,6 +334,8 @@ public sealed class M2EventMarker
 
 public sealed class M2RibbonEmitter
 {
+    public const uint AirWakeId = 0x444E4957; // WIND
+    public uint Id { get; set; }
     public ushort Bone { get; set; }
     public Vector3 Position { get; set; }
     public ushort Texture { get; set; } = ushort.MaxValue;
@@ -2492,6 +2494,7 @@ public class M2Reader
             int o = (int)(offset + i * stride);
             var ribbon = new M2RibbonEmitter
             {
+                Id = BitConverter.ToUInt32(data, o),
                 Bone = ReadUInt16(data, o + 4),
                 Position = new Vector3(ReadFloat(data, o + 8), ReadFloat(data, o + 16),
                     -ReadFloat(data, o + 12)),

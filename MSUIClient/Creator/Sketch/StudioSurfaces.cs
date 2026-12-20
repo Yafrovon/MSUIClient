@@ -1,4 +1,5 @@
 using SkiaSharp;
+using System.Numerics;
 using static System.MathF;
 
 namespace MSUIClient.Creator.Sketch;
@@ -10,11 +11,15 @@ public enum SketchSurface
     Plain, Plasma, Corona, Veil, Edge, Wake, Starburst, Fracture, Wave, Smoke, Spark, Runestone, ThunderSigil,
     Feather, Leaf, Cleaver, Iris, Flame, Sundial, Helix, Slipstream, Silk, Flute, Accretion, Bronze,
     // Set-piece materials (appended): opaque shading for the sculpted signatures.
-    Stud, Ivory, Mint, Masonry, Bark, Carving, Plank, Folio, Pawprint, Web
+    Stud, Ivory, Mint, Masonry, Bark, Carving, Plank, Folio, Pawprint, Web,
+    Pressure, Photosphere, Granulation, Prominence, PlasmaCrawl, PlasmaStream,
+    Crust, Sunspots, SunspotsA, SunspotsB, SunspotsC, HonedSteel, AirSheath, AirCurl, Machined
 }
 
 public static class StudioSurfaces
 {
+    internal static bool IsSpot(SketchSurface surface) =>
+        surface is SketchSurface.Sunspots or SketchSurface.SunspotsA or SketchSurface.SunspotsB or SketchSurface.SunspotsC;
     private static float Saturate(float v) => Math.Clamp(v, 0, 1);
     private static float Bell(float v) => Exp(-v * v);
     private static float Smooth(float x) => x * x * (3 - 2 * x);
@@ -38,9 +43,102 @@ public static class StudioSurfaces
         .5f * Noise(x, y) + .27f * Noise(2*x - y, 2*y + x) +
         .15f * Noise(4*x + 2*y, 4*y - 2*x) + .08f * Noise(11*x, 11*y);
 
+    // Both studies use the same irregularly spaced groups. Evaluate in each
+    // group's tangent plane to avoid stretched marks at the poles or UV seam.
+    private readonly record struct Patch(Vector3 Axis,Vector3 Right,Vector3 Up,float Radius,int Id);
+    private static readonly Patch[] Patches = Enumerable.Range(0,19).Select(i =>
+    {
+        float z = (i+.5f)*2/19-1, h = Sqrt(1-z*z), a = 2.4f*i+.48f*Hash(i,4);
+        var axis = new Vector3(h*Cos(a),h*Sin(a),z);
+        var east = new Vector3(-Sin(a),Cos(a),0);
+        float angle = Tau*Hash(i,17);
+        Vector3 right = east*Cos(angle)+Vector3.Cross(axis,east)*Sin(angle);
+        return new Patch(axis,right,Vector3.Cross(axis,right),.12f+.17f*Hash(i,7),i);
+    }).ToArray();
+
+    // At a grazing angle the near lip hides part of each cooler depression.
+    // This is a displacement of the actual sphere, independent of the camera.
+    internal static float SpotDepth(Vector3 direction)
+    {
+        float depth=0;
+        foreach (var patch in Patches)
+        {
+            float d=2*(1-Vector3.Dot(direction,patch.Axis))/(patch.Radius*patch.Radius);
+            if (d>=1.9f) continue;
+            depth=Max(depth,.42f*patch.Radius*Smooth(Saturate(1-d/1.9f)));
+        }
+        return depth;
+    }
+
+    private static SKColor SolarMarks(float u,float v,SketchSurface surface)
+    {
+        bool rock = surface==SketchSurface.Crust;
+        int group = (int)surface-(int)SketchSurface.SunspotsA;
+        float a = Tau*u, b = PI*v;
+        Vector3 dir = new(Sin(b)*Cos(a),Sin(b)*Sin(a),Cos(b));
+        float best=0, value=0;
+        foreach (var patch in Patches)
+        {
+            // Same locations on every pass. Only the group's opacity clock changes.
+            if (group>=0 && patch.Id%3!=group) continue;
+            if (Vector3.Dot(dir,patch.Axis)<.77f) continue;
+            float x=Vector3.Dot(dir,patch.Right)/patch.Radius;
+            float y=Vector3.Dot(dir,patch.Up)/patch.Radius;
+            if (Abs(x)>2.05f || Abs(y)>1.5f) continue;
+            float grain=Cloud(6*x+patch.Id,6*y)-.5f;
+            float opacity,tint;
+            if (rock)
+            {
+                // Cool islands form along a turbulent front. Gaps follow the
+                // boundaries of differently sized cells inside each island.
+                int id = patch.Id*53;
+                float turbulence = Cloud(1.6f*x+id,2.1f*y)-.5f;
+                float warp = grain*.22f+turbulence*.54f;
+                float px = 1.65f*x+id+warp, py = 2.45f*y-warp;
+                float first=10,second=10,facet=0;
+                int ix=(int)Floor(px),iy=(int)Floor(py);
+                for(int cx=ix-1;cx<=ix+1;cx++)
+                for(int cy=iy-1;cy<=iy+1;cy++)
+                {
+                    float dx=px-cx-Hash(cx,cy),dy=py-cy-Hash(cx,cy+47);
+                    float dist=dx*dx+dy*dy;
+                    if(dist<first) { second=first; first=dist; facet=Hash(cx+71,cy); }
+                    else second=Min(dist,second);
+                }
+                float gap=Sqrt(second)-Sqrt(first);
+                float coast=1-Sqrt(.53f*x*x+1.36f*y*y)+1.4f*turbulence+.61f*grain;
+                float cooled=Smooth(Saturate((coast+.32f*(facet-.5f))*3.4f));
+                float edge=Smooth(Saturate((gap-.015f)*9));
+                opacity=cooled*(.31f+.69f*edge)*(.56f+.37f*facet);
+                tint=.76f-.48f*facet+.35f*grain+.4f*(1-edge)+.24f*(1-cooled);
+            }
+            else
+            {
+                // Turbulent penumbra with a shaded wall on one side and
+                // bright, radial tongues of surrounding plasma on the other.
+                float phase=Tau*Hash(patch.Id,53);
+                float px=x+.22f*Sin(3*y+phase)+.28f*grain;
+                float py=y*(1.15f+.26f*Sin(phase))+.13f*Cos(5*x-phase);
+                float depth=Sqrt(px*px+py*py);
+                float angle=Atan2(py,px)+.58f*depth;
+                float tongues=Pow(.5f+.5f*Cos(17*angle+1.6f*Sin(5*angle+phase)+3*grain),4);
+                float d=depth+.14f*Sin(3*angle+phase)*depth+.33f*grain+.23f*tongues;
+                float wall=Saturate(.5f-.42f*px+.38f*py);
+                float shade=Smooth(Saturate((1.34f-d)*.84f));
+                opacity=shade*(.72f+.28f*wall+.19f*grain)*(.82f+.18f*Hash(patch.Id,28));
+                tint=.23f+.58f*(1-shade)+.38f*(1-wall)+.3f*grain;
+            }
+            if (opacity>best) { best=opacity; value=tint; }
+        }
+        byte intensity=(byte)Round(255*Saturate(value));
+        return new SKColor(intensity,intensity,intensity,(byte)Round(255*Saturate(best)));
+    }
+
     public static SKBitmap Render(SketchSurface surface)
     {
-        int n = surface is SketchSurface.Fracture or SketchSurface.Wave or SketchSurface.Accretion ? 512 :
+        int n = surface is SketchSurface.Fracture or SketchSurface.Wave or SketchSurface.Accretion or SketchSurface.Pressure
+                or SketchSurface.Photosphere or SketchSurface.Granulation or SketchSurface.PlasmaCrawl or SketchSurface.PlasmaStream
+                or SketchSurface.Crust || IsSpot(surface) ? 512 :
                 surface == SketchSurface.Spark ? 128 : 256;
         var bitmap = new SKBitmap(new SKImageInfo(n, n, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         var pixels = new SKColor[n * n];
@@ -48,6 +146,11 @@ public static class StudioSurfaces
             for (int i = 0; i < n; i++)
             {
                 float u = (i + .5f) / n, v = (j + .5f) / n;
+                if (surface == SketchSurface.Crust || IsSpot(surface))
+                {
+                    pixels[j*n+i] = SolarMarks(u,v,surface);
+                    continue;
+                }
                 float x = 2*u - 1, y = 1 - 2*v;
                 float r = Sqrt(x*x + y*y);
                 float opacity = Mask(surface, u, v, x, y, r);
@@ -66,10 +169,103 @@ public static class StudioSurfaces
 
     // These carry their shading in RGB on an opaque texture. The rest are alpha masks.
     public static bool Opaque(SketchSurface surface) => surface is SketchSurface.Plasma or SketchSurface.Runestone
-        or SketchSurface.Bronze or (>= SketchSurface.Ivory and <= SketchSurface.Folio);
+        or SketchSurface.Bronze or SketchSurface.HonedSteel or SketchSurface.Machined or (>= SketchSurface.Ivory and <= SketchSurface.Folio);
 
     private static float Mask(SketchSurface surface, float u, float v, float x, float y, float r)
     {
+        if (surface == SketchSurface.Machined)
+        {
+            float shine=.5f+.5f*Cos(Tau*3*u+.08f*Sin(7*v));
+            float lip=Min(v,1-v);
+            float cut=Bell((lip-.09f)*120);
+            return (.14f+.45f*shine+.39f*Pow(shine,14)+.13f*Noise(u*9,v*118))*(1-.83f*cut)
+                + .47f*Bell((lip-.066f)*93)+.32f*Bell(lip*44);
+        }
+        if (surface == SketchSurface.AirCurl)
+        {
+            // A fine rolling lip, a softer second fold and broken vapour between them.
+            // V wraps along the current. The mesh itself tapers the ends.
+            float phase = Tau*v;
+            float fold = x-.16f*Sin(phase)-.06f*Sin(3*phase+2*x);
+            float wisp = .5f+.25f*Cos(15*x+phase)+.25f*Sin(31*x-2*phase);
+            return (1-x*x)*(.76f*Bell(15*(fold-.21f))+.27f*Bell(21*(fold+.22f))
+                + (.09f+.29f*wisp*wisp)*Bell(1.7f*fold));
+        }
+        if (surface == SketchSurface.AirSheath)
+        {
+            // Periodic along the flow. Narrow slip lines roll over the near
+            // face and disappear behind the steel on their way to the tail.
+            float a = Tau*u, b = Tau*v;
+            float ripple = Sin(2*b+3*a)+.46f*Sin(5*b-4*a);
+            float rim = Sin(a+.047f*ripple);
+            float stream = Sin(5*a+.42f*Sin(b+2*a)+.27f*Cos(3*b-a));
+            float haze = .5f+.25f*Sin(7*a+2*b)+.25f*Cos(11*a-3*b);
+            return .038f + .17f*Bell(3*rim) + (.59f+.19f*Cos(3*b))*Bell(10*rim)
+                + .23f*haze*Bell(6*stream) + .11f*haze*haze + .13f*Bell(6*Cos(a+.11f*ripple));
+        }
+        if (surface == SketchSurface.HonedSteel)
+        {
+            // The UV diamond follows the actual shoulders. Reserve silver for the bevel
+            // and keep one plane in shade on either side of the knife.
+            float span = Min(v / .78f, (1-v) / .22f);
+            float bevel = span - Abs(x);
+            float glint = Bell((v-.43f+.18f*x)*10);
+            return (x < 0 ? .18f : .43f) + .11f*Cloud(56*x, 7*v) + .18f*glint
+                + .19f*Bell(65*x) + .55f*Smooth(Saturate((.105f-bevel)*21));
+        }
+        if (surface is SketchSurface.PlasmaCrawl or SketchSurface.PlasmaStream)
+        {
+            // V advances down the strand. A repeating waveform moves the hot
+            // spine across its width, with soft shoulders and a fainter fork.
+            float t = Tau*v;
+            float wave = .38f*Sin(3*t+.57f*Sin(5*t))+.17f*Sin(7*t+Cos(2*t))+.066f*Sin(17*t);
+            float branch = wave+.23f*Sin(4*t)+.12f*Sin(11*t);
+            float pulse = Smooth(Saturate(.38f+.48f*Sin(t)+.34f*Cos(3*t+.7f)+.21f*Sin(7*t)));
+            float delta = x-wave;
+            float filament = Bell(delta*(17-7*pulse))+.42f*Bell(delta*4.8f)+.13f*Bell(delta*2.7f);
+            return Saturate((1-Abs(x))*6)*(.035f+.965f*pulse)*
+                (filament+.48f*Bell((x-branch)*19)*(.5f+.5f*Cos(5*t)));
+        }
+        if (surface == SketchSurface.Prominence)
+        {
+            // Strands run along a bent tube. Avoid seams at either end of the UV wrap.
+            float t = Tau*u, cross = Tau*v;
+            float strands = .5f+.5f*Cos(5*cross+2*Sin(4*t)+Sin(7*cross+3*t));
+            float surge = .5f+.5f*Sin(2*t+1.4f*Sin(3*t+cross));
+            return (.05f+.95f*Pow(strands,4))*(.16f+.84f*surge);
+        }
+        if (surface is SketchSurface.Photosphere or SketchSurface.Granulation)
+        {
+            // Project onto the unit sphere before sampling, including at the seam.
+            float a = Tau*u, b = PI*v;
+            float sx = Sin(b)*Cos(a), sy = Sin(b)*Sin(a), sz = Cos(b);
+            float p = sx+.61f*sz, q = sy-.41f*sz;
+            float belt = Cloud(3*p,4*q);
+            float boil = Cloud(9*p+3*belt,10*q-4*belt);
+            float grains = Cloud(31*sx+17*sz+4*boil,34*sy-20*sz+5*boil);
+            // Transparent troughs connect adjacent layers. A positive opacity floor
+            // on even a single globe draws a hard circle at its silhouette.
+            float density = .58f*belt+.32f*boil+.1f*grains;
+            if (surface == SketchSurface.Photosphere)
+                return Smooth(Saturate((density-.34f)*3.4f));
+            float seam = boil+.13f*(grains-.5f)-.53f;
+            return (.66f*Bell(28*seam)+.53f*Bell(9*seam))*Smooth(Saturate((belt-.32f)*3.3f));
+        }
+        if (surface == SketchSurface.Pressure)
+        {
+            // Sample on the unit sphere so longitude wraps and both poles converge.
+            // The low bright lip marks the ground crossing. Broken currents on
+            // the dome let the eye follow the near and far sides independently.
+            float latitude = PI*v, longitude = Tau*u;
+            float dx = Sin(latitude)*Cos(longitude), dy = Sin(latitude)*Sin(longitude), dz = Cos(latitude);
+            float clouds = Cloud(3*dx+2*dz,3*dy-dz);
+            float lip = dz-.12f*(clouds-.5f);
+            float sweep = dz+.19f*dx-.2f*dy+.25f*(clouds-.5f);
+            float arcs = Pow(.5f+.5f*Cos(19*sweep),18);
+            float wisps = Cloud(9*dy+5*dz,8*dx-4*dz);
+            return .045f+.18f*clouds + .64f*Bell(32*lip) + .25f*Bell(8*lip)
+                + (.33f*Bell(6*sweep)+arcs)*Saturate(2.6f*(wisps-.38f));
+        }
         if (surface == SketchSurface.Plank)
         {
             // A feather cut from a board: grain along its length, a raised quill,

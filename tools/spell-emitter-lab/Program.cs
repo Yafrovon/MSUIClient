@@ -440,6 +440,96 @@ void Check(bool condition, string message)
         SpellStudioLaw.Forms.All(f => f.Cues.Length > 0 && SpellStudioLaw.Starters.Any(s => s.Plan.Routed && s.Plan.Form == f.Form)),
         "Shape vocabulary matches picker and recipes");
     Check(SpellStudioLaw.Flights.DistinctBy(s => s.Plan.Form).Count() == 6, "Distinct flight silhouettes");
+    var kunai = SpellStudioLaw.Starters.Single(s => s.Name == "Windcut Kunai").Plan;
+    var knife = StudioSketch.Flight(kunai);
+    var cannon = signatures.Single(s=>s.Name=="Rapid Fire Cannon");
+    Check(SpellStudioLaw.VanillaReview(kunai).Tag == "Grip differs" &&
+        SpellStudioLaw.VanillaReview(cannon.Plan).Tag == "Volley differs" &&
+        SpellStudioLaw.VanillaReview(SpellStudioLaw.Starters.First(s=>s.Plan.Ray.Active).Plan).Tag == "Beam differs" &&
+        SpellStudioLaw.VanillaReview(kunai with { Path=SpellFlightPath.Lob }).Tag == "Flight differs" &&
+        SpellStudioLaw.Starters.All(s=>SpellStudioLaw.VanillaReview(s.Plan).Check.Length>0),
+        "1.12 guidance follows the current plan, including edited variants");
+    var round = SpellStudioLaw.Starters.Single(s=>s.Name=="Tracer round").Plan;
+    Check(cannon.Class=="Hunter" && cannon.Spec=="Marksmanship" && cannon.Plan.RapidFire &&
+        cannon.Plan.Charge==kunai.Charge && cannon.Plan.Form==round.Form && cannon.Plan.Burst==round.Burst &&
+        cannon.Plan.Gun.Rounds==10 && !round.RapidFire, "Cannon borrows the held pose and standalone Tracer round");
+    var demo = new StudioLiveDraft(JsonNode.Parse("""
+        {"starter":"Rapid Fire Cannon","cannon":{"rounds":8,"rate":4,"forward":-0.7},
+         "plan":{"palette":4},"edits":[{"stage":"precast","name":"Barrel *","alpha":0.25}]}
+        """)!.AsObject());
+    var liveGun = StudioSketch.Gather(demo.Plan);
+    demo.Apply(liveGun);
+    demo.CheckStages();
+    Check(liveGun.Pieces.Count(p=>p.Name.StartsWith("Barrel ") && p.Look.Alpha==.25f)==6 &&
+        liveGun.Pieces.Count(p=>p.Name.StartsWith("Hot bore "))==8 &&
+        Near(StudioSketch.CannonShot(demo.Plan,7),3.25f) && cannon.Plan.Gun.Forward==-.82f,
+        "A live edit changes named parts and volley timing without altering the starter");
+    Check(StudioSketch.Gather(cannon.Plan with {Cannon=new(Rounds:12)}).Pieces.Count<=SketchWriter.MaxPieces &&
+        !SpellStudioLaw.Supported(cannon.Plan with {Cannon=new(Rounds:13)}),
+        "The live cannon cannot exceed its piece budget");
+    var gun = cannon.Plan.Gun;
+    var aim = Vector3.Normalize(new Vector3(3,4,0));
+    var feet = new Vector3(7,8,2);
+    var points = Enumerable.Range(0,gun.Rounds).Select(i=>StudioSketch.CannonContact(gun,i,feet,aim)).ToArray();
+    var centre = StudioSketch.Landing(cannon.Plan).Pieces.Single(p=>p.Name=="Contact").Place.Origin;
+    var pivot = new Vector3(centre.X,centre.Z,-centre.Y);
+    Check(points.Distinct().Count()==10 && points[2].Z>points[1].Z && points[1].Z>points[0].Z &&
+        points[5].Z<points[0].Z && Vector3.Distance(points[9],points[0])<gun.Spread*.25f,
+        "Recoil climbs, corrects and settles back on the target");
+    var tracer = StudioSketch.Flight(cannon.Plan).Pieces.Single(p=>p.Name=="Tracer");
+    Check(Near(gun.Spread,.62f) && Near(gun.Kick,.09f) && Near(gun.Variation,.085f) &&
+        Near(tracer.Shape.Width,4.5f) && Near(tracer.Place.Origin.X,-2) &&
+        tracer.Shape.Width*cannon.Plan.Size < cannon.Plan.Speed/gun.Rate,
+        "The tuned volley keeps separate tracer strokes long enough to show their angles");
+    for (int i=0;i<points.Length;i++)
+    {
+        var frame = StudioSketch.CannonImpactFrame(gun,i,points[i],aim,centre,1.4f);
+        Check(Vector3.Distance(points[i],points[0])<=gun.Spread &&
+            NearV(points[i],StudioSketch.CannonContact(gun,i,feet,aim)) &&
+            NearV(points[0],StudioSketch.CannonContact(gun with {Spread=0},i,feet,aim)) &&
+            NearV(Vector3.Transform(pivot,frame),points[i]) &&
+            Math.Abs(Vector3.TransformNormal(Vector3.UnitY,frame).Length()/1.4f-1)<=gun.Variation+.0001f,
+            $"Round {i+1} has a repeatable point, bounded scale and a flash centred on the tracer endpoint");
+    }
+    var air = knife.Pieces.Single(p => p.Extras.Trail.AirWake);
+    var point = knife.Pieces.Single(p => p.Look.Surface==SketchSurface.HonedSteel);
+    var shortWake = StudioSketch.Flight(kunai with { Wake=.5f }).Pieces.Single(p => p.Extras.Trail.AirWake);
+    Check(kunai.HandThrownKunai && SpellMissileLaw.Branches(kunai.Path)==1 &&
+        air.Place.Origin.X>point.Place.Origin.X+point.Shape.Height/2 &&
+        shortWake.Place.Origin==air.Place.Origin && shortWake.Extras.Trail.Length<air.Extras.Trail.Length,
+        "Kunai launches once and changing wake life keeps the pressure front ahead of the blade");
+    var skins = knife.Pieces.Where(p=>p.Look.Surface==SketchSurface.AirSheath).ToArray();
+    Check(skins.Length==2 && skins.All(p=>p.Shape.Kind==SketchShapeKind.Cylinder &&
+        p.Place.CustomEuler==point.Place.CustomEuler && p.Shape.Width>point.Shape.Width &&
+        Near(p.Place.Origin.X+p.Shape.Height/2,air.Place.Origin.X) && p.Place.Origin.X-p.Shape.Height/2 < -1.2f) &&
+        skins[0].Look.UvScroll!=skins[1].Look.UvScroll,"Air wraps the blade in two moving layers and closes past the ring");
+    Check(StudioSketch.Flight(kunai with { Trail=false }).Pieces.Select(p=>p.Name)
+        .SequenceEqual(knife.Pieces.Except(skins).Where(p=>p!=air).Select(p=>p.Name)), "Trail toggle preserves the knife");
+    foreach (var windup in new[] { kunai, kunai with { CastMs=2500, Size=1.4f } })
+    {
+        var held = SketchJson.Deserialize(SketchJson.Serialize(StudioSketch.Gather(windup)))!;
+        var grip = held.Pieces.Single(p=>p.Name=="Throwing grip");
+        float launch = windup.CastMs/1000f+StudioPlan.ThrowLeadSeconds;
+        Check(held.Length>launch && grip.Motion.StartAt+grip.Motion.GrowSeconds<=launch &&
+            Near(grip.Place.Scale,windup.Size) && held.Pieces.All(p=>!p.Extras.Trail.AirWake),
+            "Hone reaches flight scale on the hand before release without leaving a wake");
+        foreach (var part in skins.Append(point))
+        {
+            var match = held.Pieces.Single(p=>p.Name==part.Name);
+            Check(match.Place.Parent==grip.Name && match.Motion.Span-match.Motion.FadeOut>launch &&
+                NearV(match.Place.Origin,part.Place.Origin+StudioPlan.KunaiGripOffset*Vector3.UnitX) &&
+                NearV(match.Place.CustomEuler,part.Place.CustomEuler) && Near(match.Shape.Width,part.Shape.Width),
+                "The grip, steel and both air layers meet the flight pose");
+        }
+    }
+    var shear = StudioSketch.Landing(kunai);
+    var crush = shear.Pieces.Single(p=>p.Look.Surface==SketchSurface.AirSheath);
+    var folds = shear.Pieces.Where(p=>p.Name.StartsWith("Break ",StringComparison.Ordinal)).ToArray();
+    Check(crush.Motion.StartAt==0 && crush.Motion.GrowTo<.2f &&
+        NearV(crush.Place.CustomEuler,point.Place.CustomEuler) && folds.Length==8 &&
+        folds.All(p=>p.Look.Surface==SketchSurface.AirCurl && p.Motion.StartAt<crush.Motion.Duration &&
+            p.Motion.Path[^1].X>2 && p.Motion.FadeOut>0 && p.Motion.Span<.8f),
+        "Shear contracts on the blade axes and vents past the target before the air clears");
     var tomes = StudioBooks.Shelves.Where(x => x.Key != "Basics").SelectMany(x => x.Value).ToArray();
     Check(tomes.Length == 20 && StudioBooks.Inspirations.Count == 20 &&
         tomes.Select(t => StudioBooks.Inspirations[t.Name]).Distinct().Count() == 20, "One inspiration per tome");
@@ -713,6 +803,74 @@ void Check(bool condition, string message)
             Check(build != null && M2Reader.Parse(build.Model) != null && build.Notes is not { Count: > 0 },
                 $"{name} {copy.Stage} missing art: " + string.Join(", ", build?.Notes ?? []));
             Check(copy.IsMissile == (copy.Stage == "cast" && plan.CustomFlight), name + " delivery");
+            if (plan.RapidFire && copy.Stage=="precast")
+            {
+                var model = M2Reader.Parse(build!.Model)!;
+                int rotor = copy.Pieces.FindIndex(p=>p.Name=="Cylinder index");
+                var barrels = copy.Pieces.Where(p=>p.Name.StartsWith("Barrel ",StringComparison.Ordinal)).ToArray();
+                var grips = copy.Pieces.Where(p=>p.Name.StartsWith("Grip ",StringComparison.Ordinal)).ToArray();
+                var breech = copy.Pieces.Single(p=>p.Name=="Breech");
+                var bearing=copy.Pieces.Single(p=>p.Name=="Bearing").Place.Origin;
+                var feed=copy.Pieces.Single(p=>p.Name=="Magazine").Place.Origin;
+                Check(grips.Length==2 && grips.Min(g=>g.Place.Origin.X)<bearing.X &&
+                    grips.Max(g=>g.Place.Origin.X)>bearing.X && bearing.Y<-.5f && bearing.Z<-.5f &&
+                    grips.All(g=>feed.X<g.Place.Origin.X && g.Place.Origin.X<barrels[0].Place.Origin.X &&
+                        g.Place.Origin.Y>0 && g.Place.Origin.Y<g.Shape.Height) &&
+                    barrels.Append(breech).All(p=>p.Look.Blend==SketchBlend.Alpha && p.Look.Alpha is >0 and <.6f),
+                    "Cross-grips straddle the bearing, with feed aft and the translucent rotor clear of the hands");
+                var nose = copy.Pieces.Single(p=>p.Name=="Muzzle 0");
+                Check(NearV(plan.Gun.Scale*(nose.Place.Origin+Vector3.UnitX*nose.Shape.Height*.5f),
+                    StudioSketch.CannonMuzzle(plan.Gun)),"Top bore ends at the Studio launch point");
+                Check(NearV(Vector3.Transform(StudioSketch.CannonLaunchOffset(plan.Gun),
+                    SpellMissileLaw.FlightTransform(Vector3.Zero,Vector3.UnitX)),StudioSketch.CannonMuzzle(plan.Gun)),
+                    "Parsed muzzle launches from the outboard barrel at its authored height");
+                Check(barrels.Length==6 && barrels.All(p=>p.Place.Parent=="Cylinder index" &&
+                    p.Motion.Path.Count>=2 && p.Motion.Span<=plan.CastMs*.001f) &&
+                    copy.Pieces[rotor].Motion.SwingSteps==10, "Six barrels assemble before indexing");
+                var rotation=model.Bones[rotor+1].Rotation.Keys;
+                Check(rotation.Count==32 && Enumerable.Range(0,10).All(i=>
+                    MathF.Abs(MathF.Abs(Vector4.Dot(rotation[1+3*i],rotation[3+3*i]))-MathF.Cos(MathF.PI/6))<.001f),
+                    "Every shot indexes the rotor by one barrel in the compiled model");
+                var muzzle=copy.Pieces.FindIndex(p=>p.Name=="Muzzle star");
+                var flashes=model.Colors[muzzle].Alpha.Keys;
+                Check(flashes.Zip(flashes.Skip(1)).Count(k=>k.First==0 && k.Second>0)==10,
+                    "Compiled muzzle flash has exactly 10 distinct rising edges");
+                for (int i=0;i<10;i++)
+                {
+                    float shot=StudioSketch.CannonShot(plan,i);
+                    var rim=copy.Pieces.Single(p=>p.Name=="Hot bore "+i);
+                    var axis=copy.Pieces[rotor].Place.Origin;
+                    var fired=axis+Vector3.Transform(rim.Place.Origin-axis,
+                        Quaternion.CreateFromAxisAngle(Vector3.UnitX,i*MathF.PI/3));
+                    Check(rim.Place.Parent=="Cylinder index" &&
+                        Vector3.Distance(fired*plan.Gun.Scale,StudioSketch.CannonMuzzle(plan.Gun))<.01f &&
+                        Near(shot,1.5f+i/6f),"Firing tube returns to the fixed upper muzzle at six rounds per second");
+                    Check(new[]{"Exhaust ","Spent case "}.All(prefix=>
+                        copy.Pieces.Single(p=>p.Name==prefix+i).Motion is var m &&
+                        m.StartAt>shot && m.StartAt<shot+1/plan.Gun.Rate && m.Path.Count>=3),
+                        $"Shot {i+1} emits smoke and ejects a case");
+                }
+            }
+            if (plan.RapidFire && copy.Stage=="impact" && plan.Burst==67)
+            {
+                var contact=copy.Pieces.Single(p=>p.Name=="Contact");
+                Check(contact.Place.Origin.X<-.4f && contact.Motion.Duration<1/plan.Gun.Rate &&
+                    copy.Pieces.Any(p=>p.Name.StartsWith("Chip ") && p.Motion.Duration>1/plan.Gun.Rate),
+                    "Each incoming flash clears before the next, with chips still in flight");
+            }
+            if (plan.HandThrownKunai && copy.IsMissile)
+            {
+                var wind = M2Reader.Parse(build!.Model)!.RibbonEmitters.Single();
+                Check(wind.Id==M2RibbonEmitter.AirWakeId && Near(wind.EdgeLifetime,air.Extras.Trail.Length) &&
+                    wind.Gravity==0 && wind.EdgesPerSecond>=60, name+" round-trips pressure wake");
+                var history = new SpellRibbonHistoryLaw.State();
+                SpellRibbonHistoryLaw.Commit(history,Vector3.UnitZ,-Vector3.UnitZ);
+                SpellRibbonHistoryLaw.AdvanceLive(history,.08f,wind.EdgesPerSecond,wind.EdgeLifetime,wind.Gravity);
+                SpellRibbonHistoryLaw.AdvanceDrain(history,.12f,wind.EdgeLifetime,wind.Gravity);
+                Check(history.Edges.Single().Top==Vector3.UnitZ, name+" leaves vapour on the path through impact");
+                SpellRibbonHistoryLaw.AdvanceDrain(history,wind.EdgeLifetime,wind.EdgeLifetime,wind.Gravity);
+                Check(history.Edges.Count==0,name+" wake clears");
+            }
             if (copy.Stage == "cast")
                 Check(SpellMissileLaw.AuthoredPath(M2Reader.Parse(build!.Model)!.Name) == sketch.FlightPath, name + " route");
 #if WEB_M2READER
@@ -728,6 +886,17 @@ void Check(bool condition, string message)
                 BitConverter.ToUInt16(bytes, At(0x20) + 20) == 32767, name + " Stand lookup and weight");
             Check(At(0x2c) == 203 && At(0x30) >= 0x144 &&
                 bytes.AsSpan(At(0x30), 203 * 4).IndexOfAnyExcept((byte)0) < 0, name + " playable fallback");
+            for (int bone = 0; bone < At(0x34); bone++)
+            for (int track = 0; track < 3; track++)
+            {
+                int block = At(0x38) + bone * 108 + 12 + track * 28;
+                if (At(block + 4) == 0) continue;
+                int range = At(block + 8);
+                Check(At(block + 4) == 1 && range >= 8 && range + 16 <= bytes.Length &&
+                    BitConverter.ToInt64(bytes, range - 8) == 0 && BitConverter.ToInt64(bytes, range + 8) == 0 &&
+                    At(range) == 0 && At(range + 4) == At(block + 12) - 1,
+                    name + " guarded 5875 animation range");
+            }
             Check(At(view + 16) == build.VertexCount && At(view + 20) >= 0x144 &&
                 bytes.AsSpan(At(view + 20), build.VertexCount * 4).IndexOfAnyExcept((byte)0) < 0,
                 name + " local bone indices");
@@ -840,7 +1009,25 @@ void Check(bool condition, string message)
                 for (int shape = 0; shape < 3; shape++)
                     Compile(StudioSketch.Orb(plan with { Core = core, Satellite = shape, Fins = 6 }));
         }
-        if (plan.Burst != 0) Compile(StudioSketch.Landing(plan));
+        if (plan.WardArt != StudioWard.None)
+        {
+            var ward = StudioSketch.Ward(plan);
+            Check(ward.Stage == "state" && ward.IsHeld && ward.Pieces.All(p =>
+                Math.Abs(MathF.IEEERemainder(p.Motion.SpinDegreesPerSecond*ward.Length,360)) < .01f),
+                name+" ward returns to the same pose");
+            Compile(ward);
+        }
+        if (plan.Burst != 0)
+        {
+            var landing = StudioSketch.Landing(plan);
+            if (plan.Burst is >= 93 and <= 120)
+                Check(landing.Pieces.Select(p => p.Name).Distinct().Count()==landing.Pieces.Count &&
+                    landing.Pieces.Any(p=>p.Motion.StartAt > 0) && !landing.IsHeld, name+" timed, independently editable contact");
+            if (name == "Live wire")
+                Check(landing.Pieces.Count(p => p.Name.StartsWith("Ground ") && p.Motion.StartAt >= .35f) == 4,
+                    "Live wire aftershock has four contacts after the incoming arcs");
+            Compile(landing);
+        }
     }
     var hits = SpellStudioLaw.Browse(spells, visuals, SpellStage.Impact, "Fireball").ToArray();
     Check(hits.Any(h => h.Id == 133), "Find Fireball's impact");
@@ -2265,6 +2452,17 @@ if (patchFixture is { } inlineFx)
             SketchPiece p = doc.AddPiece(SketchShapeKind.Disc);
             p.Place.Offset = new Vector3(0.5f, 0f, 0f);
             p.Extras.Sparks.Preset = preset;
+            if (preset == SketchSparkPreset.Radial)
+            {
+                // Generated locally. It has no archive record to copy or transplant.
+                var radial = SketchWriter.Build(doc,4242,"Radial",blpWriter)!;
+                var model = M2Reader.Parse(radial.Model)!;
+                var emitter = model.ParticleEmitters.Single();
+                Check(emitter.Shape==ParticleShape.Sphere && emitter.Bone==1 && Near(emitter.PosX,.5f) &&
+                    radial.Textures.Any(t=>t.Path==model.Textures[emitter.Texture].Filename),
+                    "Radial spark compiles with its own texture and follows the piece without a donor");
+                continue;
+            }
             SketchWriter.DonorRef donor = SketchWriter.SparkDonor(p.Extras.Sparks)!.Value;
             M2Model? source = mpq.ReadFile(donor.Model) is { } donorBytes ? M2Reader.Parse(donorBytes) : null;
             Check(source is not null && source.ParticleEmitters.Count > donor.Index, $"spark preset {preset}: donor {donor.Model} e{donor.Index} exists");
@@ -2359,7 +2557,8 @@ if (patchFixture is { } inlineFx)
         byte[] target = mpq.ReadFile(targetPath)!;
         M2Model before = M2Reader.Parse(target)!;
         int grafts = 0;
-        foreach (SketchSparkPreset preset in Enum.GetValues<SketchSparkPreset>().Where(p => p is not (SketchSparkPreset.None or SketchSparkPreset.Custom)))
+        foreach (SketchSparkPreset preset in Enum.GetValues<SketchSparkPreset>().Where(p =>
+            p is not (SketchSparkPreset.None or SketchSparkPreset.Custom or SketchSparkPreset.Radial)))
         {
             SketchWriter.DonorRef donor = SketchWriter.SparkDonor(new SketchSparks { Preset = preset })!.Value;
             byte[] donorBytes = mpq.ReadFile(donor.Model)!;

@@ -1,0 +1,243 @@
+index,starter,source,visual_carrier,studio_flight,review,checks,native_samples,expected,studio_frames,packed_frames,release_control,observed,overlap,export_sha256
+1,Moonstorm,403,18002,Straight,Check cast,inherited release,6,6,120,96,inherited cast,Blue core and pointed wake in the inherited release.,,e25566e96b75b398d8801863578c81281cffc262444dff09ff82e49ca222f235
+2,Fault line,1906,18003,,Check follow-up,follow-up | movement | spaced retake,6,6,120,96,inherited cast + missile,Spaced late shows broken ground and a gold-white burst. No dash in the visual command.,,d0499eb83850a096fe490f2b06589cef175556763fb87ba1bd402179b9c59548
+3,Soul thread,403,18004,Straight,Check follow-up,follow-up,4,4,120,96,,Green bead train between caster and target. Drain requires a channel.,,6584cf068d4aa239f20a1d0a87b317011a66a51dcd09e9a1dfd3747eed4d68a5
+4,Comet fall,13900,18006,Straight,Check ground,ground | area,5,5,120,96,,White and blue bloom on the line. No destination area event.,,00c081193a8bd23303e0887718327894a685a2de0fc63ff5d83347f7f38a710b
+5,Sunwell,2050,18008,,Check cast,,4,4,120,96,inherited cast,Warm white traces around the target. Spiral motion needs a sequence.,,fc3cfdd1eb035e15d5473841b53f1b45d16b4a4b216152298f4ae9cca2bc90d7
+6,Night bloom,585,18009,,Check follow-up,follow-up,2,2,120,96,,Violet column at the target. The second pulse needs a trigger.,,ba24c0340fa18b2840a720af9e3bbacbf24d9e89fa8cc79bc295d8dc02587e3e
+7,Winter veil,324,18010,,Check aura,aura,4,4,120,96,inherited impact,Blue halo around caster in the state proxy.,,2708e742d713a5e5c11d2ceafb369e5c3ffd538edcf10cfe03d612949a3b13da
+8,Wildfire,403,18013,Straight,Check cast,,6,6,120,96,unchanged control,Orange head with a broad flame tail in both oblique views.,,123166ace5a070f934278dc74a0930aecae6d1637451fec95d3595f527459a6b
+9,Rapid Fire Cannon,403,18015,Straight,Volley differs,attachment | volley | release timing | spellbook cast | spaced retake,8,8,120,96,animation 49 to 53,Raw gun crosses the foreground. One projectile near target with 53. Real channel shows muzzle tracers.,,8fdaeef6353bff68ae5c717e35b86107b2a31959fd4171a821ed4340b42afd0e
+10,Falcon's return,403,18016,HookLeft,Flight differs,flight | follow-up,5,5,120,96,unchanged control,Pale blue ring and bolt on the direct line in both controls.,,af46b0722a36fffee5d7f8b1dba883aa48d59c36b7d8c2dee960602270b79f4a
+11,Viper's crossing,403,18017,Weave,Flight differs,flight | follow-up,4,4,120,96,,Green burst on the line. No visible weave in this view.,,505b0972f61a20bd38884d4f3ddb3ab1898565cfb624d4979c482bebe3bbe96f
+12,Sky snare,13900,18018,,Check ground,ground | follow-up,2,2,120,96,,Green light at caster and target. No Hurricane event.,,b35f4f713586475df1c4b705d5a3e26914f68c14f26baef0ee28bba738727612
+13,Starforge,403,18019,ForgeAbove,Flight differs,flight | release timing | spaced retake,7,7,120,96,animation 49 to 53,Molten barrel visible. Separate red shot clearer with 53. Bright impact.,,cfb4bd3e451c3c95df0bea08c6f359f04527bf7a35815dc11501fefaca623bd2
+14,Moonstring,403,18020,BowAbove,Flight differs,flight | release timing | spaced retake,7,7,120,96,animation 46 to 53,Bow and cold blue light visible. A pale streak separates with 53.,,7ae428ab41e7c8b0609231164c4291f810e73634662bc58d6bac31a7da45999e
+15,Stormcarver,403,18021,Overhead,Flight differs,flight,4,4,120,96,,Blue block hammer near caster height. No overhead descent established.,,faa9cbc075120170cef97b1988a20c8d9acfb2e3bb3b12a7b79cd86fe8c7f9cf
+16,Thunderhead,13900,18023,Lob,Flight differs,flight | ground | follow-up,5,5,120,96,,Round blue head with a luminous tail.,,b3fc4242bb442a0189fa844f0724f0d8f1c558c37dc5751fb58d92269189fc6b
+17,Lava coil,403,18024,Corkscrew,Flight differs,flight | follow-up,4,4,120,96,,Orange sphere and bright wake. No spiral established.,,af22182d4e9c55c44c1a3ad199fb623bf4c288706bfdd960be2ce40edb642f12
+18,Spring tide,2050,18026,,Check cast,,3,3,120,96,,Aqua light and small white arc at target.,,51a8e5e3993458a48743b7cab73b860728d89315881c3df22baacdef2a83f1a3
+19,Iron resolve,324,18027,,Check aura,aura,4,4,120,96,inherited impact,Red glow in the state proxy. Blue column in the inherited impact.,,1088f7cc30ecfa63298b265aecec40dba057d712f816fe98a728658b1a69cd35
+20,Worldsplitter,403,18029,Overhead,Flight differs,flight,4,4,120,96,,Red axe silhouette on the direct line.,,f3c5e23ddd641587076973ecda60b4ae5d80aa05783b4fada5e29da0ded4d11f
+21,Thunder rush,1906,18030,,Check follow-up,follow-up | movement | spaced retake,6,6,120,96,inherited cast + missile,Blue-white flash at the target after clearance. Red effects from the preceding sample clear.,,d4969487f7a94cc8f5f7acbc6fe20052f35dd3dd96a6ba2cc49027aaea6e7671
+22,Iron cyclone,1906,18031,,Check movement,movement | spaced retake,6,6,120,96,inherited missile,Red spiral around caster in the spaced late view. Movement untested.,,9d0cde138fa7a0b78010e813849327eb3632bac770a84a45de3e60625574bb65
+23,Rift stomp,13900,18032,,Check ground,ground,2,2,120,96,,White ground streaks and a fork of fire between actors.,,14d7cf9a9a300b5652b358891063ad2904267bb5f90bfa68e1bcc842efa14d6f
+24,Vow of dawn,403,18034,Straight,Check follow-up,follow-up,5,5,120,96,,Small bright hammer with thin gold trails.,,c069ab92c153ef0a76024d56c60d2a6870761b725fe24607f90cf5b747462af5
+25,Sunbreak,1906,18035,,Check movement,movement | spaced retake,6,6,120,96,inherited missile,Gold hands and a faint ground mark. Landing needs a moving caster.,,069be49d2fec110956e532330b51e1e2acb6b04e6073ca5d1fa9f26246ea6572
+26,Sanctuary,324,18036,,Check aura,aura,4,4,120,96,inherited impact,Warm gold at caster. Inspect the shield during an actual aura.,,d3b57ac4e6d8c1f81ab5e4e1948d9feff9e8f09f8b926e8ae5590f4cd8dcb54a
+27,Dawnbreaker,403,18038,Overhead,Flight differs,flight,4,4,120,96,,Upright gold sword low between actors.,,e600e6d221bbb6f382d84d9ec434542d2256ed608639db8126f05dbdbb37b02d
+28,Rime spindle,403,18040,Straight,Check cast,,5,5,120,96,,Long blue tail and a bright ice head.,,22cad47d504e6e5534b2f6e4d986f4d10344d4fd6123ece1a688a4f792104805
+29,Winter orrery,403,18041,Orrery,Flight differs,flight,4,4,120,96,,Large spoke wheel by caster and a separate blue shot.,,df51ca7b8940229fc2dfc80f3b484c1742e0cec4984ec152aaeae0900b03b73b
+30,Frozen caldera,13900,18042,,Check ground,ground | follow-up,2,2,120,96,,Cold ground ring beneath target. No sustained Blizzard event.,,11e9081ddce1ac0388dfba753e5b1989aef558d6296d2fff139ef830a7d22a34
+31,Star slalom,403,18044,Weave,Flight differs,flight | follow-up,5,5,120,96,,One purple star cluster in flight. Six distinct paths unresolved.,,efde4290481aa0520ed75c850e4535f1b5433312cbe8516fa2acda54bcce8716
+32,Polar orbit,403,18046,HookRight,Flight differs,flight | follow-up,5,5,120,96,,Single pale blue missile with a broad tail.,,2fdeeef796783b063ad0bf468accbc2795af1dd31e2b37b9432ee1521c3d435e
+33,Hollow breath,585,18048,,Check follow-up,follow-up,3,3,120,96,,Dark purple spikes around caster in charge proxy.,,7c89b89ef337ffa72f4fc35708e892a654757d88094c976b6f54d32930d773c0
+34,Eye of ruin,403,18049,Watcher,Flight differs,flight,4,4,120,96,,Large eye and horns by caster. Pink bolt in flight.,,a385d6e6335f0253433ae0b8a22de8b6376cf447bd5ad82b56bd67d3e78b27d7
+35,Infernal breach,13900,18050,,Check ground,ground | follow-up,2,2,120,96,,Flame column at the target. No subsequent rain event.,,456661a202156fd3fe78fc0ba2c8fa3f76ce034649ce4d7304a623be9b88faaa
+36,Soul auger,403,18052,Corkscrew,Flight differs,flight | follow-up,4,4,120,96,,Violet ring with a long thin shaft.,,20cd647c14b80339a29a12f49e4b5e3ac0e14c6538d52c8fea4f1adc65af362d
+37,Falling cinder,13900,18053,Lob,Flight differs,flight | ground | area | inherited release,6,6,120,96,inherited cast,Fireball clearly visible on restored release. No ground field event.,,ae0fbd9d255908b9f46e4f4b05f6510779bcae8325e714f019ee51c35b709d4d
+38,Wildheart,403,18054,Antlers,Flight differs,flight,4,4,120,96,,Large gold and green curls at caster. Small green shot in flight.,,7ba43e5e075f9b99e3a3dfae5150cf466fc4236ac73b3267292b95ee4ae3e9ad
+39,Briar moon,403,18055,HookRight,Flight differs,flight | follow-up,4,4,120,96,,Green crescent assembly with a short tail.,,8beac0aaf079a72675667d1b5ebe91efe47c8dc3b670f9b6dc3318f7f46ec6d6
+40,Pollen burst,2050,18056,,Check cast,,2,2,120,96,,Green cast plume and small patch at target.,,6a1bfaa80efc36ea0a9ce282b8b21fc4ea2169a96cf5d60460b60ac8fd6fc721
+41,Moonwell,13900,18057,,Check ground,ground | area,2,2,120,96,,Violet column over a pale circle. Area persistence untested.,,8c8a3219e80762540195fe6b836cad16ab47544a15e63f72f0fb2742a082d37d
+42,Ascension,403,18058,Wings,Flight differs,flight,4,4,120,96,,Gold wings at the caster with a smaller gold shot.,,761315b0aed08efd1e2d299d631d4830d504b3d02f4ba7707cce1301d01f72fc
+43,Mind eclipse,585,18060,,Check follow-up,follow-up,2,2,120,96,,Violet light at target and a separate purple hand glow.,,3a8a1666aad7f400c94d8c2821313fc67ef2c9ce3933a49a24360d360b46450c
+44,Halo,2050,18061,,Check cast,,4,4,120,96,inherited cast,White disk above target. Large spiral unclear.,,ee8fbd1135e2c8e96e0af0f9a3776ea885db3451c8ba0685df182570caa267d7
+45,Rose glass,324,18062,,Check aura,aura,4,4,120,96,inherited impact,Pink corona around caster in the state proxy.,,bfe4bd9ee7e552757f109432e677ac3b168c7b2145b7b72840da1264ce9d0c1e
+46,Midnight fan,403,18064,Knives,Flight differs,flight,4,4,120,96,,Several violet knives remain visible in a single assembly.,,b901484349fb82287f991009c9af81f5d4f8184561c4be7293520739a11e40f2
+47,Shadowstep,1906,18066,,Check movement,movement | spaced retake,6,6,120,96,inherited missile,Dark hand effect. No actor travel in the visual command.,,ef3f41d7242c3fc89c500c90625ed440dfc11fed084353cdd3bc5628e3114d7d
+48,Serpent fang,403,18068,HookLeft,Flight differs,flight,4,4,120,96,,Lime shard on the line.,,a87406c219fc703cbcedecbf6ea51f0ff7fbc68f19d496da34f96cd4a8ea5819
+49,Cold snap,585,18069,,Check follow-up,follow-up,2,2,120,96,,Low blue patch around target. Follow-up untested.,,3055bcde74b80072022c598b172dc8fe6dd59fddf980d9a7f101f67cbedc01a8
+50,Storm stitch,403,18070,Zigzag,Flight differs,flight | inherited release,5,5,120,96,inherited cast,Blue orb visible after restoring the release. No four turns established.,,fd0b4d98c8c9ece6c187d6db5be5429d6e8e7899af79a9e72e4a3453b475bfc6
+51,Skyfall,403,18071,Skyfall,Flight differs,flight,4,4,120,96,,Narrow red bird with twin tail streaks.,,53e5e3f51222109b068165b6eedcd2cf17daa6a01102b97b4afef0c6122903b8
+52,Sun sling,403,18072,Slingshot,Flight differs,flight,4,4,120,96,,Gold spoked disc in flight.,,9b02c4595017fa03c621c78adef3981ceb2f21cc6d3f65168532457c93f1bba0
+53,Night stalker,403,18073,Predator,Flight differs,flight,4,4,120,96,,Pink winged shape near target.,,4fea0987108b2ad0e9bff4dec774e1e5811d8a733684b6f935d2fa4afb908a07
+54,Triune frost,403,18075,Convergence,Flight differs,flight,4,4,120,96,,Blue prism on the line. Three independent paths unresolved.,,dd661d2148764b6030105917048a00d23f6ea9337ccdd4da1a3981e54d3cfa79
+55,Skipping spark,403,18077,Ricochet,Flight differs,flight,4,4,120,96,,Green thorn in the air. Bounce unverified.,,6bb31bf570b7591c8bdcd90320232c6cf90ce2f29e55eaa5e32418c438e5459c
+56,Great eagle,403,18078,Skyfall,Flight differs,flight,4,4,120,96,,Small dark bird against stone. Large pale feather fan in late frame.,,426de28e78f7fd43313187ec0d46af45eca22d53f754b4c4fff6accb89706202
+57,Wind caller,403,18081,HookRight,Flight differs,flight,4,4,120,96,,Gold bird profile with long tail.,,c5eca41b333b91758a3c913298f3eae8b57ae80cb0736422700de19e9b034d39
+58,Jawtrap,13900,18082,,Check ground,ground,2,2,120,96,,Pale teeth form a ring at the target.,,f3f973b5ea18733f64f28154efacceb343693e59a107e2ae199feb3f659db2f7
+59,Briar trap,13900,18083,Ricochet,Flight differs,flight | ground,4,4,120,96,,Bright green barb in the air.,,1e9c4fa7ebe7037790eabe9f68416473c58b2e97b99ba005a84089ae442b9121
+60,Stormhenge,585,18085,,Check cast,,3,3,120,96,,"Large stone circle around target, still visible late.",,b8ca20b23fe5f00b265fb159cacf132337c69a9467712ea23f1631cc15fa3c69
+61,Cloud serpent,403,18088,Weave,Flight differs,flight | possible overlap | spaced retake,7,7,120,96,,Blue projectile and white arc burst. The stone circle disappears after clearance.,review,18ad422d846bc8257377c2d5901a5319d886420dc30bf595dda58ff9437e90a8
+62,Wellspring,2050,18090,,Check cast,,3,3,120,96,,Carved wooden totem at caster and tall pale geyser.,,d352c1cf7a46be933b75255b19526bba289b02abba6505988928a4be0dfe7fff
+63,Tide pool,2050,18092,,Check cast,possible overlap | spaced retake,5,5,120,96,,Aqua petals lift at the target with the prior totem gone.,review,77a1644afdd4b75860557f5198286c9f02b930fe69ff6d1dd4df8fd3d27b6161
+64,Bloodhorn,403,18094,Gallop,Flight differs,flight | release timing | spaced retake,7,7,120,96,animation 55 to 53,Horns at contact. Full bull clearly visible in flight with 53.,,ddce77e11b52464256fe5185a8efab545fa2e7bb99f861692e32b4a516e76c53
+65,Red wake,1906,18095,,Check movement,movement | spaced retake,6,6,120,96,inherited missile,Red spiral around caster. No actual charge in the command.,,269323c443ab34f030ca4a2d9e0514620a1b5792b02db6d76a63125c0adacbf2
+66,Bastion,1906,18096,,Check movement,movement | possible overlap | spaced retake,6,6,120,96,inherited cast + missile,Castle surrounds the target in the spaced late sample. Initially obscured by the next cast.,review,25d6ab76317a8fe8c05788d7e6e4f3cfa2608637dd941d6eb940c16dc5510559
+67,Iron keep,1906,18100,,Check movement,movement | possible overlap | spaced retake,6,6,120,96,inherited cast + missile,Silver marks rise around target. The castle in the rapid sequence belonged to Bastion.,review,23f7a2d2799c4e74f81d2199fdc24fa5c22db12a68c80a3f41b19d96e9d0d38a
+68,First light,2050,18104,,Check cast,,4,4,120,96,inherited cast,"Gold rings by target, large gold circles in charge.",,13e601f1b9732dd6c9e7a6902f8e02a03fa2ad6f8bd83f740c9af65e091c29b8
+69,Signet,13900,18105,,Check ground,ground,2,2,120,96,,White seal at ground level with a broad ring.,,25c31ff3df13adaca89d55aa73c9643e30c7de7115b2648f5e1d197af5c07aab
+70,Oathwheel,13900,18106,Lob,Flight differs,flight | ground,4,4,120,96,,Gold disc with a bright centre.,,7624b0777b60c6ed181c864f78613eedc0499a45ebe59244679023cab88aec34
+71,Grimoire,403,18108,Convergence,Flight differs,flight,5,5,120,96,,Round purple glyph in flight. Independent sigils unresolved.,,2e982bf8e7d65d350fa0a43b8a00f3749a6be0d4870ca9d51f33d8323ae527a5
+72,Mirror script,403,18112,Convergence,Flight differs,flight,5,5,120,96,,Single violet prism with long fine tails.,,417ff18e11bb42d656dbc7b3759cf2fe50d390ef7103d7a721f2c7724e3c7eb3
+73,Ashwing,403,18114,Slingshot,Flight differs,flight,5,5,120,96,,Small red bird on the direct line.,,06f111fa586bfe87c479e9c9e8f3070ef3d57b960927b4076a9329d5b5ca4c44
+74,Widow,585,18116,,Check follow-up,follow-up,2,2,120,96,,Dark violet body above target and floor flare.,,789a6b2d96cf4fb8f0c89b26bae770cd6c0d1f81b7841c50c78c980256d66a52
+75,Silk hunger,403,18119,Weave,Flight differs,flight | follow-up,4,4,120,96,,One green winged shape in flight.,,cf756a27984355f55f0f6470f9c64f1aca993d1759f4ac2e0a9b18cfca1e8242
+76,Hellgrasp,13900,18121,,Check ground,ground,4,4,120,96,inherited cast,Large black fingers around a bright red palm at target.,,15bc0a11afb8627815bd0f3047b037f474a88e01e06e14f6c167a69636cb2613
+77,Hell fissure,13900,18123,Skyfall,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Orange fork visible in the restored sample.,,b4c7afcc2bf3e4afd106eeded338a0c8956a253e06c597dd148494b369a2d02a
+78,Pounce,403,18124,Lob,Flight differs,flight,4,4,120,96,,Dark green-black cat silhouette on a direct line.,,ca209d9352f2392f7aa0c8c24fb4128b5a81378df26ca1e11647fb2662eabc9d
+79,Briar claw,403,18125,Predator,Flight differs,flight,4,4,120,96,,One bright green thorn in flight.,,68f41855cbdbf8550f28b8b17bae4ac84fb5fcb27af4674ab7b7e6b5888f95af
+80,Heartwood,2050,18127,,Check cast,,3,3,120,96,,Green leaves in charge. Small bright growth at target late.,,d9db2d3c25cd050688b6443629af2b8c5d87e3b8a92e07075ac9a6d987df7f83
+81,Second spring,2050,18128,,Check cast,possible overlap | spaced retake,4,4,120,96,,Pale green-white growth at target after clearance.,review,e69a0c476991491909dfc439147547deb49d85b1936ec1d792a11f217cd719dc
+82,Evensong,2050,18130,,Check cast,possible overlap | spaced retake,6,6,120,96,inherited cast,Hanging censer and white-gold plume. The earlier red flame disappears.,review,810af02f11262f4050520690b4bb34276b34d2bfd2442646e2ddf8c75bab7e24
+83,Quiet vow,2050,18132,,Check cast,possible overlap | spaced retake,6,6,120,96,inherited cast,Small gold curves around target. The preceding censer disappears.,review,3ccd999b9c797ca44164f02c5bdeece089665faa218a658b8580c37c838a7e73
+84,Kraken,585,18133,,Check follow-up,follow-up,2,2,120,96,,Black and violet tentacles rise around the target.,,d643d5da2376d3ae479e6700bad7b6fb071c7a18f3691e391ea3f179655f3b35
+85,Ink tide,403,18134,HookLeft,Flight differs,flight | follow-up,4,4,120,96,,Purple segmented body with a bright tip.,,70abc53e2fabb0689066cb16f141f3027e97795866cfa4daaeb7527eadeadf17
+86,Hooded asp,585,18135,,Check cast,,2,2,120,96,,Green hood and coil clearer in the late frame.,,e7b50a6a2bcc891f3060b724f8e3bc086a60830eddbcfc5f9f0b87c65d12adaf
+87,Glass venom,403,18136,Straight,Check cast,,4,4,120,96,,Thin green shard approaching target.,,483653af2e04b6cfd2db121b68eca73b830383dbfd12d47d8757060675ee73a1
+88,Snake eyes,403,18138,Ricochet,Flight differs,flight,4,4,120,96,,Two pale dice visible together in the air.,,aac686f23e781f6fe1c94b4850df2ce28cbca2519466aebbdc5f99e9fdd316cf
+89,Crosscut,585,18139,,Check cast,possible overlap | spaced retake,4,4,120,96,,White crossing strokes with the earlier dice gone.,review,ff0c80d49650afc7f4935bcbac3f3fde5ec2a39123b587f70a759ba2ab0433ab
+90,Daybreak,585,18140,,Check cast,,3,3,120,96,inherited cast,Gold slashes at target. Sword silhouette in the restored sample.,,63affd942f68b9948cfcf95fdc5bdd8dbcefd69ce470d6ba52205e9dca89fc51
+91,Gleam,403,18141,Straight,Check cast,,4,4,120,96,,Bright ring with spokes.,,35414d117639e020482db386d2ec369c37c04479c90b67551d1ead5f2950bdf1
+92,Benediction,585,18144,,Check cast,,3,3,120,96,,White pillars and a descending star. Check count over time.,,506bd7a5624fd09582d348e83495651a066893a3c6d2dc20e46b8ff4f22ef3d4
+93,High noon,13900,18148,,Check ground,ground | possible overlap | spaced retake,5,5,120,96,,Strong gold radial flash and settling flame without the preceding candles.,review,779e56fa95f8749d1eee5d4a8cdb536006295dfdf36ff2b76ea9e02ab8656387
+94,Vesper choir,403,18150,Convergence,Flight differs,flight,5,5,120,96,,One gold disc on the direct line.,,23b27b7b7e7379928b49a21e49f62636bf6079430724be26e5cc94ed12f7cb3e
+95,Ivaldi,585,18152,,Check cast,,3,3,120,96,,Tall gold arches around target.,,63c0a7fc7f36938240a0256e040e78e73184721c75cd010a024da8853b9c2317
+96,Kindle,403,18154,Straight,Check cast,,4,4,120,96,,Long orange spark in flight.,,55693363ea12f811c4cdcf67659e3dd0da2b961042960a7c331802b2aa2f334d
+97,Thunderclap,585,18155,,Check beam,beam | archive retest,2,2,120,96,,Blue connection in late view. Strand count unresolved.,,f21d86519aa6950195d5dd8fa0af42a3de6127a3c73bf6ecfa2f55e0583550ad
+98,Kiln heart,403,18157,Lob,Flight differs,flight,5,5,120,96,,Orange molten sphere in flight.,,a25303dfe085e772f868262fe51539615025cf36b4159ed17154d8ec1211e2f3
+99,Gale feather,403,18158,HookLeft,Flight differs,flight,4,4,120,96,,Pale feather with fine trailing lines.,,cfadb36b5e7c0122042ac1055a3e4a96e0af366e5c844ca81300598bbbb3137f
+100,Stormfront,585,18160,,Check beam,beam | archive retest,3,3,120,96,,Blue lightning link and bright target column.,,b1f3308dea656849a2c490485a688eec649643c90065d16a05120c73aa91c8e4
+101,Fimbulvetr,13900,18162,Skyfall,Flight differs,flight | ground | follow-up,5,5,120,96,,Blue shard with spread wings on the direct line.,,cae78022b608827e23ab38bc264678c04996fdbb026e2a551f453c3093dea0bb
+102,Excalibur,403,18164,Convergence,Flight differs,flight,5,5,120,96,,Green darts with bright tips. Independent paths unresolved.,,1461390bf2d86859bb78c4a4b991b88abcaa01936c5709239f27410d625a6c0b
+103,Undertow,585,18165,,Check cast,,2,2,120,96,,Dark bubbles and low water ring around target.,,b12d1a874b021f160929b807764abc7d16700c7b854b752480dd162caa604190
+104,Black crescent,403,18167,HookLeft,Flight differs,flight,5,5,120,96,,Dark crescent and violet centre.,,329b21b8d33f6d8fa87bdc3c640830379451b3d490a0f25fb92c656caa72614f
+105,Blood tithe,585,18170,,Check follow-up,follow-up,3,3,120,96,,Small red glow at target. No drain event.,,0ca4f61c84aa1402dcd7499b7d66a3742c83a3215420c13fc7a1c28e6f1e9819
+106,Totality,13900,18172,,Check ground,ground,3,3,120,96,,Large dark centre in a bright violet ring.,,471ea298c816907a0c0688d6ecae12f5a5fc2e53bb168ccf26963ade055f098e
+107,Fenrir,403,18174,Convergence,Flight differs,flight,5,5,120,96,,Pink fang cluster. Three independent paths unresolved.,,c942235d626c373687d2e8cd21fe41cc7d7bc849aa359efa1cea69f1dde70e10
+108,Gleipnir,585,18176,,Check cast,,3,3,120,96,,Several pale chains radiate around the target.,,4beefb131917e3974b4dfd749639fcee69c07c2bc20606d958ec20387bad122d
+109,Naglfar,13900,18178,,Check ground,ground,3,3,120,96,,Tall dark spikes through a luminous red circle.,,80f08d27efb1311a1c22c0ac4110e04f256ab2f3deb91f1c2f715ce0c53daf07
+110,Live wire,585,18179,,Check beam,beam | possible overlap | spaced retake | archive retest,4,4,120,96,,Blue connection with spikes gone. Two distinct arcs unresolved.,review,a39ffcecd4d6a80e5ecd09054aeed46707870103ccb7b66054a80e4359c6f982
+111,Ice needle,403,18180,Straight,Check cast,,4,4,120,96,,Narrow blue shard with fine tail.,,b3ed71e4f873edfce4320ef8567813cf9a5630f89972d929c5f12df39bf6128a
+112,Hot coal,403,18181,Straight,Check cast,,4,4,120,96,,Ember with orange wake.,,4b6bc6cc0d474ad825ca8020c9d3926276d0593e05bbc1a2a54e52151d48b768
+113,Mending rain,2050,18182,,Check cast,spaced retake,4,4,120,96,,Small bright droplets and green glow at the target.,,8fa1b97f79d09cad28c577ee5fd5847aa048959673caa6613612efb9f30aef46
+114,Infuse,324,18183,,Check aura,aura,3,3,120,96,,Gold caster glow and circular target mark. Weapon proc untested.,,b11e26e87a2452b940569b549b46bdac49375235b7444edb06d287db4bdd6a54
+115,Cinder zenith,585,18188,,Beam differs,beam | spaced retake | archive retest,5,5,120,96,,Orange disk survives. The spaced release shows blue lightning in place of the hot ray.,,823c4b2e31e07a3f61983c5f252b671dd65e4526e495609495503c86b4d7630d
+116,Winterglass,585,18190,,Beam differs,beam | spaced retake | archive retest,5,5,120,96,,Cyan focus survives. Blue lightning arcs from the hands in the spaced release.,,d3374bb5a0f609667743fbadfa600798e131b4bc66a0ed8351306ad4c7152dd3
+117,Night seam,585,18192,,Beam differs,beam | spaced retake | archive retest,5,5,120,96,,Purple ring survives. The spaced release shows blue lightning instead of pink strands.,,95325b7d6dd7d696f89ef8043d2fc39aa86e6120811a30ad9d89f84a4f2a79bc
+118,Sixfold dawn,403,18195,Choir,Flight differs,flight,5,5,120,96,,One bright gold streak in flight. Starburst at target late.,,f155210a4ececae1e860fa1f335346e9a33deb2f2e1f48a08367d7e0a06b2573
+119,Sun bearer,13900,18197,Hurl,Flight differs,flight | ground,5,5,120,96,,Gold sphere with a glowing rim and a long tail.,,3bf61e7545b0fc769e23784ce04eb81e46962a72497b839e4656247740e92d30
+120,Choir invisible,403,18200,Cascade,Flight differs,flight,5,5,120,96,,Dark bronze bell close to the target.,,5c1927a6c41a0f5945349fa9d1e9d26cc1e12b19d146d8713c476566d46343ba
+121,Winged writ,403,18203,Scissors,Flight differs,flight,5,5,120,96,,One bright gold streak. Pale feathers at target late.,,4950aaa93668cfe1de606230cfd264e566b4cb65a103dc9a3e8a85319ff62742
+122,Crown of noon,13900,18205,Vault,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Open gold bud on the restored release.,,35c551bfb7a797b5599230fdf7e196df600995c65c5d7b5ed5a83f6767b20202
+123,Pilgrim stars,13900,18208,Salvo,Flight differs,flight | ground,5,5,120,96,,One gold core with parallel trails. Bright wings at target late.,,7b09b0b923ac6435bfcc8e92d25137bd23f97e4d98acafce7d9bac821c28d36c
+124,Heliograph,403,18210,Wheel,Flight differs,flight,5,5,120,96,,Gold wheel around a dark centre.,,c9370a2a9ead19c8907d6c0d6fff01c1ef3925f78ab4b9de8ea5b142949de687
+125,Crucible,13900,18213,Vault,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Black and orange mass visible in restored release.,,0cbdf2de609dd80b38bdf7f2bc175042544c740d241395a834f957159e35c1a3
+126,Coal dragon,403,18217,Surf,Flight differs,flight,5,5,120,96,,Orange-green segmented shape with a glowing tip.,,f4e914756d8316e65fbc8ae1420cdc4f177b061829292d2472b590902e2562ca
+127,Iron rainfall,13900,18219,Cascade,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,One orange dart in restored sample. Pale ground ring late.,,191f53eff8b087ca117c78c88b8109f8ed5b431749bd38ddf87f74d40a236623
+128,Firewheel,403,18223,Wheel,Flight differs,flight,5,5,120,96,,Flat burning wheel in flight.,,780985b8b5bbfad1324919f99a976f2cf93fb193a9601fc1e958dd701954376c
+129,Blasting cap,13900,18230,Slingshot,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Red and gold cage in restored sample. Starburst at target late.,,555947eb0728d9939f5d4594b55bfc4c1db317ec249a31688e01327636441963
+130,Twin pyres,403,18232,Pincer,Flight differs,flight,5,5,120,96,,One narrow red shape. Twin approach unresolved.,,a11f9765931f4968127dbaddfb9d547f7408e5c7358ce9aeb4a8edd092cee158
+131,Ash orchard,403,18234,Braid,Flight differs,flight,5,5,120,96,,Orange petal cluster and a row of bright growths late.,,78cb2f24f431cffd460f810f5a969886c7736b4be9a8dd5da6f5bd4f7de971e1
+132,Shelf break,403,18236,Hurl,Flight differs,flight,5,5,120,96,,Blue wave in flight. Tall ice shards at target late.,,15848e2e89b737c098276913005af1f90e247140c94ad02f4a5cf8f5e9a3e402
+133,Whiteout,13900,18238,Choir,Flight differs,flight | ground,5,5,120,96,,Narrow white streak. Blue flash late.,,ef9787d1fc833cebf60d5a5b5577f0012d03f4107cabb86a55d9c02de4142050
+134,Diamond dust,403,18240,Slingshot,Flight differs,flight,5,5,120,96,,Blue diamond with a faint wake.,,8be81f2f86837eb8ae288d5e3281d71cd4d92c665344bc460ec82460d8a08aa0
+135,Glacial erratic,13900,18242,Ricochet,Flight differs,flight | ground,5,5,120,96,,Chunky blue rock. No skip established.,,95b5720beb775f70aff3647c1f6ddba305d472525b4ddec54e4c3d6e4b7a77f1
+136,Mirror skates,403,18244,Scissors,Flight differs,flight,5,5,120,96,,Curved blue sickle with a thin tail. Crossing paths unresolved.,,366e6d8ff039046194c555c10c623fa302ecc84c3689ecc79edd0d2d034e679d
+137,Snow geese,13900,18246,Cascade,Flight differs,flight | ground,5,5,120,96,,One blue feather with parallel wakes.,,db8a58e1a9a6a5ab923bc1920359241b13fe0debfed44e117ae03c98841dcf17
+138,Last thaw,403,18249,Predator,Flight differs,flight,5,5,120,96,,Pale blue comet and long tail.,,5d77ac266038fc0fe57567c56079442a06750b40c6c02a7680122d174c8d49e0
+139,Forked canopy,403,18251,Choir,Flight differs,flight | inherited release,6,6,120,96,inherited cast,Blue fork visible in the restored sample. Fan unresolved.,,25391a57278ba6119923e490a40004add360eba9727f8d734ba87a4a309fe498
+140,Cloud hammer,13900,18253,Skyfall,Flight differs,flight | ground,5,5,120,96,,Blue boulder between the actors.,,77f61be5eef7d4ca9acaeb0bafa0a44d9fe92baac3573f15114018e3e247d4e3
+141,Storm sirens,403,18255,Pincer,Flight differs,flight | inherited release,6,6,120,96,inherited cast,One blue bell in the restored view.,,27c382f21bc26bdd80227f346ffe0132f557f7b25bf5f1ff4b5f78a0e400a7d9
+142,Arc welder,13900,18257,Hurl,Flight differs,flight | ground,5,5,120,96,,Blue cage with pointed ends around a bright centre.,,c5c2163730420f8a509714604a20b1479f124dac6e67290a62168b64faae0982
+143,Copper coil,403,18259,Braid,Flight differs,flight | inherited release,6,6,120,96,inherited cast,One curled blue form in the restored view.,,3b63c602c6352808446e36cec47a750865bbaf958fbfa4816d793ce714d0a9dc
+144,Downburst,13900,18261,Salvo,Flight differs,flight | ground,5,5,120,96,,One curved wave front between the actors.,,19dfb8ebb824f5cb33b6968f09ccbb86eed20cfd74b26f13dc8a051d05038da7
+145,Storm kite,403,18263,Wheel,Flight differs,flight | inherited release | possible overlap | spaced retake,8,8,120,96,inherited cast,Single feather in flight. White feathers around the target after clearance.,review,a77a11463e7d43c5afea35a897c9255beeab978d3be2c7ba89a01b7b04851706
+146,Briar vault,13900,18265,Vault,Flight differs,flight | ground,5,5,120,96,,Pale green petal cluster in flight.,,35e0356a504d9520b0ddd5b9f623a09cdd720c47a4d47987baf4e7d944e09dc9
+147,Leafcutter,403,18267,Surf,Flight differs,flight,5,5,120,96,,Green disc with a bright edge.,,d8719dc977b446e3977b7f6ba4486d21d39b2211b73f49985c01331e034f49d5
+148,Wild pollinators,403,18269,Choir,Flight differs,flight,5,5,120,96,,Single green winged shape in the sampled flight.,,197775038abb6a84afcfec3937c9b4816999a2a48f2967eac64f58f0ac095875
+149,Needle hedge,13900,18271,Pincer,Flight differs,flight | ground,5,5,120,96,,One broad green thorn.,,c4a8ddb17434c5b73bbcb8b6f51b2da885104867a32a5049e079e55a8fc563ce
+150,Sap lantern,403,18273,Slingshot,Flight differs,flight,5,5,120,96,,Green lamp with bright horizontal bands.,,f80134e546134507e40b4aaf1632e3a52db74beba1a498941d23c208db36d796
+151,Root torrent,13900,18275,Cascade,Flight differs,flight | ground,5,5,120,96,,Green barb in flight. Separate falling paths unresolved.,,acb41901e680f25b299a83eb5690f312517483f7d3f95ea2ae34540064fa0ee5
+152,Adder nest,403,18277,Salvo,Flight differs,flight,5,5,120,96,,Bright head and green body in flight.,,659392c5646b4238012611784f86cf2f468cb00cc9b99a22890045a40ffd99e9
+153,Waning crescent,403,18279,Hurl,Flight differs,flight,5,5,120,96,,Pale blue crescent with a long thin tail.,,3f55f6ba98cb12027e0d4bcff98297a58650315b0e9b253ce98139d95cd64db3
+154,Night migration,13900,18281,Braid,Flight differs,flight | ground,5,5,120,96,,Violet winged shape. Separate paths unresolved.,,6b4d75c5ec75e71b2e0ab4f091ff0d9801cbf10fdffacfdd7781c97e94f6e011
+155,Foxfire lamps,403,18287,Scissors,Flight differs,flight,5,5,120,96,,Blue lantern on a direct line.,,ffdfb3b6eefe9ff4d6d8e7033fc1a7f664033e81846cffae4ae0c8c55868d9f4
+156,Blue hour,13900,18289,Vault,Flight differs,flight | ground,5,5,120,96,,Large blue sphere and dark curved rim.,,a18cf1ba7c93b2408979c83b83bbda993492d43ad42d231bacf5730584cd3173
+157,Silver script,403,18308,HookLeft,Flight differs,flight,5,5,120,96,,White quill with fine bright trails.,,8b8485ccd2b63a450c8c8d6b0d3b816912db4aff01824653b7832c110b619517
+158,Occultation,13900,18310,Skyfall,Flight differs,flight | ground,5,5,120,96,,Dark purple seal edged in light.,,5db75fb5d9e66fffda8e838a116ecd72f811d793c3a56dcc1f9b56fa2c485903
+159,Lunar tide,403,18312,Wheel,Flight differs,flight,5,5,120,96,,One arched purple wave front.,,e8cf013a52b3cba18f087bfba3491f4d4b73e1d80e50410fed6a389591baef64
+160,Escapement,403,18328,Ricochet,Flight differs,flight,5,5,120,96,,Spinning disc silhouette in gold.,,87d1a35b956131b55dd614a3991475f459b425141d101dbeee765475329ae318
+161,Strike twelve,13900,18362,Hurl,Flight differs,flight | ground,5,5,120,96,,Dark bell with a bright yellow centre.,,6e36e89f269e85ec1acd42c37674cda4309c5ed8c30141090734bfdff05eca7d
+162,Minute hands,403,18364,Scissors,Flight differs,flight,5,5,120,96,,One gold needle and long wake.,,ae339e359e1d0da943aaf1d30b2fcc23fff82e25b950967bf831202ce91e62b0
+163,The escapist,13900,18368,Vault,Flight differs,flight | ground,5,5,120,96,,Golden cage enclosing bright light.,,6c81b4ba026eaf8f853f9905eef4daaaa90fe844b27065633b55d291944bbb99
+164,Counterweight,403,18371,Pincer,Flight differs,flight,5,5,120,96,,Faceted dark rock with gold edges.,,b1ca5e17c921fda3d4ed15cdfcc3382b0edfa26a84e8c6af212a8d08879f5fff
+165,Sundial,13900,18373,Choir,Flight differs,flight | ground,5,5,120,96,,One spoked disc. Clock fan unresolved.,,dd796403a6e3f4b878bfbfbf7b31af0b02e4b3c1f4e8505b4a73d6d70c45a850
+166,Timekeeper,403,18375,Predator,Flight differs,flight,5,5,120,96,,Gold lantern with horizontal bands.,,0f061274f493513e95e666a0a7714c04505a4cf5a7b922a7f3e70b9a8b370fca
+167,Festival night,13900,18378,Choir,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Red lantern visible with restored cast. Six paths unresolved.,,750248d94faf3a51e5ffa04c81a61dde402e86a296cbfed89825b249abe4ec87
+168,Silk dancer,403,18381,Slingshot,Flight differs,flight,5,5,120,96,,Single red winged shape.,,79f68f57d3556a9fd8be62e3c4528a28d27dd36eeb359dcfa8e80bef98e4b3dd
+169,Rose window,403,18384,Vault,Flight differs,flight,5,5,120,96,,Pink flower with pale edges.,,4784680c0a55872f9bd5fa61e8a50c560921ca56933955e2cc3738e25743503c
+170,Drum roll,13900,18386,Salvo,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,One red bell visible with restored cast.,,83e189ebb194534faffe1cb66ddb35fdcbc6726d2a990757cd31c55dc2a13924
+171,Scarlet flock,403,18388,Braid,Flight differs,flight,5,5,120,96,,Small red bird with twin tail streaks.,,813be339737664c7f5938a252e85b13a99dbc5daa01652923f2967e8adb963fb
+172,Pinwheel,13900,18390,Hurl,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Flat red disc in the comparison.,,4cb57cee6fb7d830f06890a67b52b4db065e010677d99cd4c18a90164006624f
+173,Ribbon dance,403,18394,Scissors,Flight differs,flight,5,5,120,96,,One pink comet with parallel trails.,,306a65029f5f87a6b604264d55cb6f001eaf32f4ec6fa0b5baf72bd573ab7f80
+174,Event horizon,13900,18398,Vault,Flight differs,flight | ground,5,5,120,96,,Dark sphere with luminous purple rim and wake.,,8574651cfb988981aed5da0b6f28733c9af030003a8aba49d74133f239529dbb
+175,Mirror trap,403,18402,Pincer,Flight differs,flight,5,5,120,96,,One violet prism with long trailing lines.,,f144afafe10ba25169a7338c2a77ecc4c310f7b5b57c37cfaff014f241e6aa02
+176,Deep current,13900,18404,Surf,Flight differs,flight | ground,5,5,120,96,,Arched purple wave in flight.,,fe388af5b52785cfc86c40318d8ae892d5ede76dab909ea1d0e4e786cd743ddb
+177,Grave lights,403,18406,Salvo,Flight differs,flight,5,5,120,96,,One pink lantern with horizontal bands.,,a4bae29817324fcb3e320be08641fca6f5eae68d2dc01fc379fecf1f44808394
+178,Shattered oath,13900,18408,Cascade,Flight differs,flight | ground,5,5,120,96,,One dark seal outlined in purple.,,dce8d9ef9d30905c5c3a23b71bd820b6379083841f244f8dec10deec210c1aec
+179,Hollow fang,403,18410,HookRight,Flight differs,flight,5,5,120,96,,Violet sickle and a long curved tail.,,6ea07ada48fbd3a99393872a69630204bd68fc0e24c5cdb5a7efa504e88e29bb
+180,Ink feather,403,18412,Corkscrew,Flight differs,flight,5,5,120,96,,Pink feather with twin lines.,,ef9d2ffd6830867d1f174e0a0a5ffe094b2e4917d3febc7e44f21811d9f67f87
+181,Kingfisher,403,18414,Skyfall,Flight differs,flight | inherited release,6,6,120,96,inherited cast,Dark blue bird and streaks in restored release.,,62b4feeed72ad1b27d7431587e28322a56a16e0f0a524cb3d7006b198f01491a
+182,White rapids,13900,18416,Pincer,Flight differs,flight | ground,5,5,120,96,,One pale blue wave front.,,5edbc378c2a237441b723bc0458af95258f153a1c5f381c7b8bcda13370d8427
+183,Drifting shrine,403,18418,Vault,Flight differs,flight,5,5,120,96,,Pale blue lamp with a white core.,,53514f44c22073a8a83bc52cf70b10070e2895d31010ba7112396fa39cd341f0
+184,Pearl diver,13900,18420,Ricochet,Flight differs,flight | ground,5,5,120,96,,Small blue glint in a narrow diamond.,,3f2f7488741163bb697913663da0623a18ef1b64c66941d913de0da6985906f7
+185,Spindrift,403,18422,Choir,Flight differs,flight,5,5,120,96,,One pale feather with several fine trails.,,d1fdababe8787f6cb08c3ef3ee43df6c218d459ddc93a08cff834ccbb0a779f8
+186,Water lilies,13900,18424,Salvo,Flight differs,flight | ground,5,5,120,96,,One cyan flower with white edges.,,8c59f64dbebe5bb29ee8ad386a5cc52386d3630bc30afb3a9b9290e73348f6de
+187,Rain snake,403,18427,HookLeft,Flight differs,flight | inherited release,6,6,120,96,inherited cast,Blue curved body with bright head in restored release.,,78867e87b94c921886fa9fcbc0677237010aa002eb11d99c84bffff15a22fe22
+188,Falcon stoop,13900,18429,Hurl,Flight differs,flight | ground,5,5,120,96,,Long gold wing silhouette on the direct line.,,ece04a5f54f65305072e8e19870f68cb9dfd9bed4ac360b2406b89365d95ab19
+189,Hornet cloud,403,18436,Salvo,Flight differs,flight,5,5,120,96,,Single broad yellow thorn in the sampled flight.,,17f196b68e4aed4cfdad50a334bdcac4471f13ea9a34125f0ebaa7ff52c10336
+190,Kestrel,403,18438,Predator,Flight differs,flight,5,5,120,96,,Pink feather with a thin wake.,,82103e4265337bc0200cba17400e31499bf3d775dfdd725b09469247888469b9
+191,Glass talons,13900,18440,Choir,Flight differs,flight | ground,5,5,120,96,,Aqua sickle with a long fine tail.,,2ec5e1698a268f04f31a3c49540a6f2202e460e7341c319f84c17bb106ceab36
+192,Star net,403,18442,Braid,Flight differs,flight | inherited release,6,6,120,96,inherited cast,Blue cage in restored sample.,,0dfdeeeabb3d7ad8df413ce00644fa701014090b4b85cbd511305d19438e4abc
+193,Falling pennants,13900,18444,Cascade,Flight differs,flight | ground | inherited release | possible overlap | spaced retake,8,8,120,96,inherited cast,One fiery streak. Late sample shows a curtain of falling red trails.,review,de536b95302ef31949b3e91cda7861af1966f239885c673cd16e13a9c6d1f145
+194,Crossbow wind,403,18446,Scissors,Flight differs,flight,5,5,120,96,,One green barb with a bright central shaft.,,30f4883b1268e608c676fbd5cf430c0075878fd1ace52a37abae6d9b28e61135
+195,Red giant,13900,18448,Vault,Flight differs,flight | ground | inherited release | possible overlap | spaced retake,8,8,120,96,inherited cast,Pink sphere over the target with the preceding red streaks gone.,review,d9ad7cebd007c2f34e5ae7621d60090494a505b03142f75833a08023944dc302
+196,Cindersong,403,18450,Wheel,Flight differs,flight,5,5,120,96,,Small red bell near target.,,982112646888243b61de23a913819091c39dbe2c1df6ca8dee0d739dcd6978dc
+197,Ghost orchard,13900,18452,Cascade,Flight differs,flight | ground,5,5,120,96,,Purple flower with a bright edge.,,54fadca9a2fa406e918c059b9e7baade86ec9e3cd4367e95d0202938b7b61de6
+198,Hunting stars,403,18454,Pincer,Flight differs,flight | inherited release,6,6,120,96,inherited cast,One white star with trailing lines in restored sample.,,54043359f7681819563ae813ac44fe1cbc76921c6793f06a36e1da591f8732af
+199,Fault crystal,13900,18456,Hurl,Flight differs,flight | ground | inherited release,6,6,120,96,inherited cast,Red crystal with a long luminous tail.,,a0cd7c73308a693be72c0ad1e3f13db005c242bacb2a2a6dc211a5012d9a48eb
+200,Sunset fleet,403,18458,Salvo,Flight differs,flight,5,5,120,96,,One flat golden disc in flight.,,0a5f11df7152d376e71dd5185010970c9d9513da4ff4915a522f2a054a7be54c
+201,Celestial return,403,18460,Choir,Flight differs,flight,5,5,120,96,,Single gold core with several bright trails.,,44118a576d6e54385fb0abfafe29da30c548d112570d733eabc22a2a5af931e2
+202,Reaver's arc,585,18462,,Check movement,melee,2,2,120,96,,Silver arc by caster and white slashes at target.,,d5de25378bd73824356597616b11fc98dd889356867ca42245928e16347194b4
+203,Skyward cut,585,18463,,Check movement,melee,2,2,120,96,,Vertical blade stroke and white target flash.,,bbe1fe891e5dc411b5a8590d7cc8f90f972e9d5ac3cf5bbdb11e480783ef7690
+204,Thousand cuts,585,18464,,Check movement,melee,2,2,120,96,,Fine thrust marks and orange target spark. Count unverified.,,a625a8a54b26611fd845b7ace488ffccd575461d649be76a7728b420c8e10bc4
+205,Saltire,585,18465,,Check movement,melee,2,2,120,96,,Crossed white strokes at target.,,6e65da9ac455e6111b50eff098bda6dce3d0487356e6d7fa3b9f3da430fa54c2
+206,Earthshaker,585,18466,,Check movement,melee,2,2,120,96,,Blocky slabs and red vertical impact.,,8c70397bc0e1edce380f7e83373bd7c006df1540ee995ca9f3c04d9098a1d700
+207,Bulwark blow,585,18467,,Check movement,melee,2,2,120,96,,Gold shield by caster and gold arc at target.,,74184b807f794255953f8f1993902bcc57eb505db4a211b9e0efeef74add3fff
+208,Steel tempest,585,18468,,Check movement,melee,2,2,120,96,,Wide silver sweep and thin light strokes.,,25caf8b00186678f22103614d0876bac29e4b9f4eb0d6d9852aa63e0013c861a
+209,Frostbrand,585,18470,,Check movement,melee,2,2,120,96,,Blue impact and white ice growth.,,4b5ab27388dd8cccaf5111a3f312d754a336c14b1f01d3e1639b355c6769c9bf
+210,Emberbrand,585,18471,,Check movement,melee,2,2,120,96,,Red-orange blade and embers at target.,,74e8a18a8253b339e076f4dfe4be7f41284e5686657c5b88167c963304957d2d
+211,Stormbrand,585,18472,,Check movement,melee,2,2,120,96,,Blue bolt connects the actors.,,c6dd4b1a8a52072b7e72f635f6b5a84d06b4ececb2e0cc6899843a0665ab2015
+212,Viper strike,585,18473,,Check movement,melee,2,2,120,96,,Green starburst and fine weapon streak.,,e9e1bca29f0c08f739b08240519caaa03165f3f40a9f53ee077a224a1f496bd1
+213,Sunder,585,18474,,Check movement,melee,2,2,120,96,,Broad orange diagonal stroke at the target.,,1debd1cdee447535151543e269e1fc88e52a9c270ee3d738d0e0c6a8f2b1ac09
+214,Pinning shot,403,18475,Straight,Check cast,release timing,5,5,120,96,animation 46 to 53,Pale arrow in flight. Separate red target flash in comparison.,,77b19105e32e7f1e0629ea1b5ee3695bd8b26c5c5d235f37bc59be6a8a9047a7
+215,Arrowstorm,403,18476,Skyfall,Flight differs,flight | release timing,5,5,120,96,animation 46 to 53,Gold shot with small glints. Ring of planted arrows late.,,eefa0167d5e397ad9fbba5a49a2dc11e21036bb950f109f236799415230e55fa
+216,Ironbolt,403,18477,Straight,Check cast,release timing | possible overlap | spaced retake,7,7,120,96,animation 49 to 53,Blue bolt separates with 53. Planted arrows disappear after clearance.,review,5f78b17df14af6c887e88f042522f6bd6204661d1d1320a1232168bb275ab660
+217,Tracer round,403,18478,Straight,Check cast,release timing | spaced retake,7,7,120,96,animation 49 to 53,With 53 a bright orange tracer separates in flight and smoke remains late.,,1f34c68500bd62fb3ed67f541bdd5dadcd8c7f7264fdeba2591c829ec5028a4a
+218,Scattershot,403,18479,Straight,Check cast,release timing | possible overlap | spaced retake,7,7,120,96,animation 49 to 53,Shot cluster clearer with 53. Ground ring at contact.,review,97282af3c56203286ff08b2a08627b064c1815e4df43ce57d8db26b668950301
+219,Tomahawk,403,18480,Lob,Flight differs,flight,4,4,120,96,,Small upright hatchet and orange wake.,,5d7516ddf3e7817e0088a83c200d91183eb7b6ac0ffaa1bf85e501d24db796b9
+220,Skewer,403,18481,Vault,Flight differs,flight,4,4,120,96,,Red spear with a long tail.,,e816c3bfc27e234a360c4679f44d24e7461a502882e123abf3654b104a7d7010
+221,Bola,403,18482,HookRight,Flight differs,flight,4,4,120,96,,Gold weights and thin trailing lines.,,ba315cdf2e9eae98ff08cc76910559fd2592daa880cc740626ea97b7658a7c48
+222,Grenadier,403,18487,Lob,Flight differs,flight,4,4,120,96,,Dark bomb and bright fuse in flight. Smoke near target late.,,e20410ed6fcb476e931e49ac1f43b2f07bba57bc1cf2f9e2213b6496dad0e37f
+223,Retiarius,403,18488,Lob,Flight differs,flight,4,4,120,96,,Open circular net between actors.,,5b4b00ea8837a247da267963dc601804ef01e180dc5e4a0c94f5bdafb17e9797
+224,Windcut Kunai,403,18490,Straight,Grip differs,attachment | spellbook cast,6,6,120,96,unchanged control,"Ring, point and pale wake in both controls. Actual wrist charge tilts. Base candidate levels the blade.",,a62e743056c5ee0a66b87909d0240f6b8fb4bfc4dc28cc15409205b288a2e687
+225,Snowbound,585,18492,,Check cast,spaced retake,5,5,120,96,,Bright overhead cloud and blue impact at target. Icicle growth unresolved.,,1258d0dbb14447c917b056afa0d93f351eea3e96a0fa5de1e8e23bfad16f7e66
+226,Rainmaker,2050,18494,,Check cast,spaced retake,5,5,120,96,,Bright rain and white flash. No clear rainbow in the spaced samples.,,7bf82c7ba6f6cb09f43e4351aa3f719a06a8e8bf13e02453fe6ada801ebd3340
+227,Sirocco,585,18495,,Check cast,possible overlap | spaced retake,4,4,120,96,,Sand and orange streaks resolve into a tall pale vortex after clearance.,review,5fefee46a2dc29cf24e94b06bf7d0cc44e4d340e128ad118668567acb84ab831
+228,Starfall,13900,18496,,Check ground,ground | possible overlap | spaced retake,4,4,120,96,,Vertical violet streak and small falling marks. No remaining vortex in the spaced sample.,review,141ebac79f98ea6763a487798f6a88400428228692a78d641122f912b8a128a6
+229,Twister,585,18498,,Check cast,possible overlap | spaced retake,5,5,120,96,,Pale spiral rises at target. Airborne debris hard to count.,review,2d45b55ef65164a5756e8103c057d42c75c0a2c6beadc03b3c3c889e5543614b
+230,Eruption,13900,18502,,Check ground,ground,4,4,120,96,inherited cast,Bright orange eruption and tapering rocks.,,a1d4c3ad51da71eae66b0879340681862e7e8fc0ce6917b1b4a65d220e865e2b
+231,Borealis,2050,18507,,Check cast,,4,4,120,96,inherited cast,Pale vertical bands over the target.,,0af2ba95eff4941d5d1a7d4cf2b8651a3c029ad984fd6c49d28d511329d786b8
+232,Breaker,585,18509,,Check cast,possible overlap | spaced retake,5,5,120,96,,Turquoise crest entering from the left with prior light curtain gone.,review,a8d31a95f0eda53ec67e707b4486e1b3b13c8796384c0d3f22d64d271fc79688
+233,Locust years,585,18510,,Check cast,possible overlap | spaced retake,4,4,120,96,,Dark shapes and large pale motes cloud the target in the spaced sample.,review,f7c89ae1a494ee34ce487ecfc289d02b3ad5b16749bf1ea4745641e16f054141
+234,Last grain,585,18512,,Check cast,possible overlap | spaced retake,5,5,120,96,,Tall upright hourglass visible after the initial flash.,review,d791ae2d6016f810cf0c8b90b0cd02c4043f5a3a9100245b237e5a750433eb1c
+235,Constellation,585,18513,,Check cast,possible overlap | spaced retake,4,4,120,96,,Bright white connected stars over the target.,review,c49bd4f81f7bbbfc3ae6f17c876b51f07b749f284bcaca0e229e7ad642de1d27
+236,Ossuary,13900,18515,,Check ground,ground | possible overlap | spaced retake,5,5,120,96,,Curved white ribs close around the target after clearance.,review,e77d320feb06f2cc9aad0b2925f952c9483719c5c6108a34ea6e18d40091c483
+237,Three fates,585,18516,,Check cast,possible overlap | spaced retake,4,4,120,96,,Purple card backs and a bright round design on the face.,review,d6d2e47d72d9a31d8cefbc7ee8bf6ab22eb91415c0d97f15b9076cb463620441
+238,Crescendo,585,18517,,Check cast,possible overlap | spaced retake,4,4,120,96,,Staves and notes extend to the left of the target without the earlier cards.,review,a313d3e6237fc9a86ae3a41fb84481df0f17716217656b3c916b9a3b468b22cd
+239,Grindworks,13900,18518,,Check ground,ground | possible overlap | spaced retake,4,4,120,96,,Bronze wheels remain visible with music marks gone.,review,16f1e934e2738270d768048a8769509d3018e448732c45d4987f7c01e85bb79e
+240,Fairy ring,2050,18520,,Check cast,possible overlap | spaced retake,5,5,120,96,,Pale mushrooms fill out around target with bronze gears gone.,review,564ff2741fca7864f8a16cda8eaf9378a44cd75264f5d56410ac0c54e60ec1c8
+241,Dead weight,585,18521,,Check cast,possible overlap | spaced retake,4,4,120,96,,Heavy anchor descends and hits. Mushrooms disappear after clearance.,review,1a05fd375977ace91403df4d70105ead1a9545b2b0542e6c7aa348a8eed498c4
+242,Murder of crows,585,18522,,Check cast,possible overlap | spaced retake,4,4,120,96,,Purple wing silhouettes above target with earlier chain and mushrooms gone.,review,30391b84deff33a3d0bb34e435eabe80105efa9b56b2d9710c75926d3462b387

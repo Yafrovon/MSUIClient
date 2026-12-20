@@ -9,11 +9,31 @@ namespace MSUIClient.Engine.UI;
 public enum StudioForm { Orb, Fork, Firebird, Seal, Moth, Prism, Thorn, Wyrm,
     Sun, Needle, Chakram, Lotus, Meteor, Lantern, Bell, Scythe, Quill, Cage, Tide, Comet, Umbra,
     Dice, Aurochs, Panther, Eagle, Glyph, Plume, Moon,
-    Arrow, Quarrel, Slug, Pellets, Tomahawk, Javelin, Bola, Bomb, Net }
+    Arrow, Quarrel, Slug, Pellets, Tomahawk, Javelin, Bola, Bomb, Net, Kunai }
 public enum StudioGather { None, Halos, Shafts, Cathedral, Infall, Petals, Furnace, Lattice, Rift,
-    Palms, Wings, Undertow, Blossom, Forge, Clock, Swarm, Mantle, Vortex, Shroud, Pinions, Totem, Grimoire }
+    Palms, Wings, Undertow, Blossom, Forge, Clock, Swarm, Mantle, Vortex, Shroud, Pinions, Totem, Grimoire, Hone, Cannon }
 // A weapon attack. The first three stand in reach and swing. The others loose a shaped shot.
 public enum StudioAttack { None, Slash, Heavy, Special, Bow, Gun, Throw }
+public enum StudioWard { None, Rime, Cloister, Rosette }
+
+// Keep the generated mechanism and the preview's launch clock on the same recipe.
+// The frame uses 90 pieces and each shot contributes a rim, a case and a puff.
+public sealed record StudioCannon(int Rounds = 10, float Rate = 6, float Scale = .82f,
+    float Forward = -.82f, float Side = -.57f, float Height = -.69f, float GripSpacing = .374f,
+    float Spread = .62f, float Variation = .085f, float Kick = .09f)
+{
+    public static readonly StudioCannon Default = new();
+    public bool Valid => Rounds is >= 1 and <= 12 && Rate is >= 2 and <= 10 && Scale is >= .45f and <= 1.4f &&
+        Forward is >= -1.6f and <= 1.6f && Side is >= -1.6f and <= 1.6f && Height is >= -1.6f and <= .5f &&
+        GripSpacing is >= .1f and <= 1.5f && Spread is >= 0 and <= .75f &&
+        Variation is >= 0 and <= .25f && Kick is >= 0 and <= .18f;
+}
+
+public sealed record StudioFormation(string Fan, string Shape, float Diameter, int Rings, int Sparks)
+{
+    public bool Valid => Fan != null && FlightTuning.ValidFan(Fan) && Shape is "Sphere" or "Crystal" or "Halo" &&
+        Diameter is >= .4f and <= 2.4f && Rings is >= 0 and <= 5 && Sparks is >= 0 and <= 36;
+}
 
 // A short recipe for the guided editor. The normal workshop design is always the export authority.
 public sealed record StudioPlan(
@@ -28,6 +48,11 @@ public sealed record StudioPlan(
     int Strands = 0, int Infusion = 0, int AimRadius = 0, bool Armour = false, bool Coil = false,
     StudioAttack Attack = StudioAttack.None)
 {
+    public const float ThrowLeadSeconds = .25f, KunaiGripOffset = .46f;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StudioCannon? Cannon { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public StudioCannon Gun => Cannon ?? StudioCannon.Default;
     public bool Melee => Source == 585 && Attack is StudioAttack.Slash or StudioAttack.Heavy or StudioAttack.Special;
     public ushort AttackAnimation => Attack switch
     {
@@ -35,7 +60,15 @@ public sealed record StudioPlan(
         StudioAttack.Bow => 46, StudioAttack.Gun => 49, _ => 107
     };
     public int AimDamage => AimRadius switch { 3 => 72, 5 => 48, 8 => 32, _ => 0 };
-    public FlightTuning Motion => new(Pace, Bend, Strength);
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StudioFormation? Formation { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SoloLanding { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public StudioWard WardArt { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StudioSculpture? Sculpture { get; init; }
+    public FlightTuning Motion => new(Pace, Bend, Strength) { Fan = Routed && Path == 0 ? Formation?.Fan : null };
     public SpellRay Focus => new(Gather switch
     {
         StudioGather.Furnace => RayFocus.Furnace,
@@ -49,6 +82,14 @@ public sealed record StudioPlan(
     public bool Swing => CustomFlight && SpellMissileLaw.IsSwing(Path);
     public bool Knives => CustomFlight && Path == SpellFlightPath.Knives;
     public bool Routed => CustomFlight && !Swing && !Knives;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HandThrownKunai => Routed && Form == StudioForm.Kunai && Attack == StudioAttack.Throw &&
+        Path == SpellFlightPath.Straight && Formation == null && !Ground;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HeldKunai => HandThrownKunai && Gather == StudioGather.Hone && CastMs > 0;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool RapidFire => Gather == StudioGather.Cannon && CastMs > 0 && Routed && !Ground &&
+        Form == StudioForm.Slug && Path == SpellFlightPath.Straight && Formation == null && After == 0;
     public bool Orb => Routed && Form == StudioForm.Orb;
     public bool Projected => Projectile && Flight != 0 && SpellMissileLaw.IsProjection(Path);
     public bool Bow => Projected && SpellMissileLaw.IsBow(Path);
@@ -67,6 +108,32 @@ public sealed record StudioPlan(
 
 public static class SpellStudioLaw
 {
+    // Advice for the current recipe, never a cached quality grade. A renamed or
+    // edited starter must not inherit evidence collected for an older export.
+    public static (string Tag, string Check) VanillaReview(StudioPlan plan)
+    {
+        if (plan.RapidFire)
+            return ("Volley differs", "Studio schedules the rounds and aims each hit. Test a channel, its child spell and the visible tracers separately in 1.12.");
+        if (plan.HeldKunai)
+            return ("Grip differs", "The hand slot rotates with the wrist. Studio keeps the blade level. Check the packed grip and the moment of release in both clients.");
+        if (plan.Projectile && (plan.Path != SpellFlightPath.Straight || plan.Formation != null ||
+            plan.Pace != SpellFlightPace.Auto || plan.Bend != 100 || plan.Strength != 100))
+            return ("Flight differs", "The original client ignores Studio motion tags. Check the direct flight, branch count and arrival against the intended path.");
+        if (plan.Ground || plan.Linger)
+            return ("Check ground", "Cast at an empty destination and on a unit. Check the centre, any lingering area and its cleanup.");
+        if (plan.After != 0 || plan.Channel)
+            return ("Check follow-up", "Test the actual trigger, its target and its timing on Core.");
+        if (plan.Imbue || plan.Ward)
+            return ("Check aura", "Test application, duration, removal and any weapon proc with a real cast.");
+        if (plan.Melee || plan.Dash)
+            return ("Check movement", "Test reach, facing and the contact frame on a live target.");
+        if (plan.Ray.Active)
+            return ("Beam differs", "MSUIClient reads the custom ray from the kit. The original client showed blue lightning. Compare the colour, origin and shape.");
+        if (plan.Strands != 0)
+            return ("Check beam", "Compare the endpoints and lifetime while both actors move.");
+        return ("Check cast", "Compare the packed spell in both clients. Preview and visual replay alone cannot verify a cast.");
+    }
+
     // Cue words are about appearance. Bind them to a recipe field, never to spell rules.
     public static readonly (StudioForm Form, string Hint, string Cues)[] Forms =
     [
@@ -106,7 +173,8 @@ public static class SpellStudioLaw
         (StudioForm.Javelin, "A long javelin with a pennant.", "javelin spear pilum lance thrown"),
         (StudioForm.Bola, "Two weights whirling on a cord.", "bola cord weights sling whirl"),
         (StudioForm.Bomb, "An iron bomb with a burning fuse.", "bomb grenade fuse mortar powder"),
-        (StudioForm.Net, "A weighted net spinning open.", "net web mesh snare gladiator")
+        (StudioForm.Net, "A weighted net spinning open.", "net web mesh snare gladiator"),
+        (StudioForm.Kunai, "Air splits ahead of the point and closes behind the ring.", "kunai knife dagger split wake air")
     ];
     public static readonly string[] FormNames = Forms.Select(f => f.Form.ToString()).ToArray();
     public static readonly string[] GatherNames = Enum.GetNames<StudioGather>();
@@ -130,7 +198,9 @@ public static class SpellStudioLaw
         "A ragged veil draws shadow out of the ground and folds inward.",
         "Feathers lift off your back one by one and sweep forward.",
         "A carved totem pole rises beside you, opens its wings and answers the cast.",
-        "A book opens in the air beside you, turns its pages and gives up its script."
+        "A book opens in the air beside you, turns its pages and gives up its script.",
+        "Air folds inward and runs along the edges to the point.",
+        "Assemble six barrels in the hands. A straight tracer fires 10 times in Studio."
     ];
     public static readonly string[] LandingNames = ["None", "Smash", "Sparks", "Spiral", "Bloom", "Ward", "Shatter", "Rake",
         "Rebound", "Halos", "Sunburst", "Collapse", "Crackle", "Sanctum", "Cyclone", "Bindings", "Eclipse", "Rift",
@@ -140,7 +210,12 @@ public static class SpellStudioLaw
         "Lance", "Star", "Bonfire", "Mire", "Tithe", "Votive", "Thunderhead",
         "Hew", "Updraft", "Punctures", "Saltire", "Upheaval", "Daze", "Gyre", "Rime", "Sear", "Galvanize", "Envenom", "Sunder",
         "Quiver", "Arrowfall", "Impale", "Flak", "Pepper", "Hatchet", "Planted", "Entangle", "Detonate", "Enmesh",
-        "Whiteout", "Rainbow", "Sirocco", "Starfall", "Twister", "Eruption", "Borealis", "Breaker", "Locusts", "Hourglass", "Constellation", "Ossuary", "Fates", "Crescendo", "Grindworks", "Fairyring", "Anchor", "Crows"];
+        "Whiteout", "Rainbow", "Sirocco", "Starfall", "Twister", "Eruption", "Borealis", "Breaker", "Locusts", "Hourglass", "Constellation", "Ossuary", "Fates", "Crescendo", "Grindworks", "Fairyring", "Anchor", "Crows", "Shear",
+        "Moonwake", "Fault", "Extraction", "Ice clasp", "Wellsun", "Nightflower", "Slag",
+        "Wind trap", "Surge", "Corona seal", "Razorwind", "Spall", "Star map",
+        "Pollen", "Moon basin", "Ambush", "Bite", "Conductor", "Rain beads",
+        "Three strokes", "Mirrors", "Moult", "Clock strike", "Resonance", "Ice shelf",
+        "Cinder", "Thicket", "Daybreak"];
     public static readonly string[] LandingHints =
     [
         "Use the borrowed hit on its own.", "Crack the ground and throw up rock.", "Forks of lightning flash out.",
@@ -219,7 +294,36 @@ public static class SpellStudioLaw
         "Three bronze gears mesh and grind sparks.",
         "Mushrooms spring up in a ring and shed spores.",
         "An anchor falls on its chain and throws water.",
-        "Crows wheel down, strike and scatter feathers."
+        "Crows wheel down, strike and scatter feathers.",
+        "Pressure collapses into a cut and curls past both faces.",
+        "Curved blades rake inward and scatter splinters of moonlight.",
+        "Stone shoulders heave apart along a branching seam.",
+        "Dark threads pluck lights from the ground and feed a hollow core.",
+        "Hooks of ice close around the ankles in staggered pairs.",
+        "A spiral of gold beads turns into a rising sun.",
+        "A dark bud opens twice and casts off luminous pollen.",
+        "A molten vent spits hot clots that cool on the ground.",
+        "Taut wind bands spiral up from three barbed stakes.",
+        "A widening pool throws a curling crest and falling foam.",
+        "A gold seal stamps out rays which stand up around the rim.",
+        "Three steel arcs turn through the mark and throw sparks.",
+        "A splintering core sheds chips in a low spray.",
+        "Stars sketch a tilted constellation, then wink out in sequence.",
+        "A whorl of leaves blooms and sheds drifting seed lights.",
+        "Stars strike a pool and leave intersecting ripples.",
+        "A shadow folds shut around opposing blade marks.",
+        "Paired fangs sink in, leaving drops of venom.",
+        "Short arcs jump between charged points and earth themselves.",
+        "Droplets drawn from individual ripples meet over the target.",
+        "Each cut crosses the last and throws filings from the crossing.",
+        "Paired glass leaves close on the mark and break apart.",
+        "A pair of talons rake down and loose a stream of feathers.",
+        "A dial strikes the hour and sheds its minute marks.",
+        "Successive sound waves lift and shake loose beads of light.",
+        "A fault in the frost lifts a shelf of ice and throws splinters.",
+        "A coal cracks into an ember bed and releases a thin wisp of smoke.",
+        "Thorn shoots curl up through a ring of new leaves.",
+        "A wide halo opens on two wings of golden light."
     ];
 
     // The picker order is independent of the persisted enum (which also includes conjurations).
@@ -252,94 +356,98 @@ public static class SpellStudioLaw
 
     public static readonly (string Name, string Description, StudioPlan Plan)[] Flights =
     [
-        ("Storm stitch", "A will-o'-wisp darts through four turns", new(403, 0, 403, 0, 8042, Speed: 5, Palette: 1, Burst: 8, Path: SpellFlightPath.Zigzag, Fins: 0, Size: .7f, Lightning: false, Halo: .65f, Scatter: .45f)),
+        ("Storm stitch", "A will-o'-wisp darts through four turns", new(403, 0, 403, 0, 8042, Speed: 5, Palette: 1, Reach:1.25f, Burst:110, Path: SpellFlightPath.Zigzag, Fins: 0, Size: .7f, Lightning: false, Halo: .65f, Scatter: .45f)),
         ("Skyfall", "A firebird dives and scatters rays", new(403, 0, 133, 0, 8050, Speed: 5, Palette: 2, Lightning: false, Burst: 10, Shake: true, Path: SpellFlightPath.Skyfall, Form: StudioForm.Firebird)),
         ("Sun sling", "A sun wheel circles you and leaves rising rings", new(403, 0, 2812, 0, 2812, Speed: 5, Palette: 5, Lightning: false, Burst: 9, Path: SpellFlightPath.Slingshot, Form: StudioForm.Seal)),
-        ("Night stalker", "A moth hangs back, then rakes the target", new(403, 0, 686, 0, 8092, Speed: 5, Palette: 7, Lightning: false, Burst: 7, Path: SpellFlightPath.Predator, Form: StudioForm.Moth)),
-        ("Triune frost", "Three prisms meet and splinter", new(403, 0, 116, 0, 116, Speed: 5, Palette: 4, Lightning: false, Burst: 6, Path: SpellFlightPath.Convergence, Form: StudioForm.Prism)),
-        ("Skipping spark", "A thorn skips twice before blooming", new(403, 0, 421, 0, 8042, Speed: 5, Palette: 3, Lightning: false, Burst: 4, Path: SpellFlightPath.Ricochet, Form: StudioForm.Thorn))
+        ("Night stalker", "A moth hangs back, then rakes the target", new(403, 0, 686, 0, 8092, Speed: 5, Palette: 7, Lightning: false, Reach:1.32f, Burst:108, Path: SpellFlightPath.Predator, Form: StudioForm.Moth)),
+        ("Triune frost", "Three prisms meet and splinter", new(403, 0, 116, 0, 116, Speed: 5, Palette: 4, Lightning: false, Reach:1.37f, Burst:113, Path: SpellFlightPath.Convergence, Form: StudioForm.Prism)),
+        ("Skipping spark", "A thorn skips twice before blooming", new(403, 0, 421, 0, 8042, Speed: 5, Palette: 3, Lightning: false, Burst:106, Path: SpellFlightPath.Ricochet, Form: StudioForm.Thorn))
     ];
 
     public static readonly (string Name, string Description, StudioPlan Plan)[] Highlights =
     [
-        ("Moonstorm", "Spinning crescents and a lightning core", new(403, 11426, 403, 0, 403, CastMs: 1500, Palette: 1, Burst: 2)),
-        ("Fault line", "Dash, slam and cast Fire Blast", new(1906, 0, 1906, 0, 8042, 2136, Palette: 2, Burst: 1, Shake: true)),
-        ("Soul thread", "Fire instantly, then channel Drain Life", new(403, 0, 8092, 9081, 8092, 689, Palette: 3, Burst: 2)),
-        ("Comet fall", "Leave a storm at the landing spot", new(13900, 116, 116, 0, 116, CastMs: 1500, Palette: 4, Fins: 2, Burst: 1, Linger: true, Core: 1, Satellite: 1)),
-        ("Sunwell", "Heal an ally in a rising spiral of light", new(2050, 2812, 635, 0, 2060, CastMs: 1500, Palette: 5, Burst: 3)),
-        ("Night bloom", "An instant strike with a second pulse", new(585, 0, 8921, 0, 8921, 2136, Palette: 6, Burst: 3)),
-        ("Winter veil", "Wrap yourself in an ice barrier", new(324, 0, 116, 0, 11426, Palette: 4)),
-        ("Wildfire", "Throw a blazing comet that bursts on hit", new(403, 133, 133, 6353, 14914, CastMs: 1000, Speed: 14, Burst: 1)),
+        ("Moonstorm", "Spinning crescents and a lightning core", new(403, 11426, 403, 0, 403, CastMs: 1500, Palette: 1, HitSize:1.4f, Burst:93, Gather:StudioGather.Vortex)),
+        ("Fault line", "Dash, slam and cast Fire Blast", new(1906, 0, 1906, 0, 8042, 2136, Palette: 2, Reach:1.55f, Burst:94, Shake: true)),
+        ("Soul thread", "Fire instantly, then channel Drain Life", new(403, 0, 8092, 0, 8092, 689, Palette: 3, Reach:1.28f, Burst:95, Form:StudioForm.Needle, Lightning:false, Size:.7f) { SoloLanding = true }),
+        ("Comet fall", "Leave a storm at the landing spot", new(13900, 116, 116, 0, 116, CastMs: 1500, Palette: 4, Fins: 2, Burst:117, Linger: true, Core: 1, Satellite: 1, Gather:StudioGather.Infall, Form:StudioForm.Comet, Lightning:false)),
+        ("Sunwell", "Heal an ally in a rising spiral of light", new(2050, 2812, 635, 0, 2060, CastMs: 1500, Palette: 5, Reach:1.48f, Burst:97, Gather:StudioGather.Shafts) { SoloLanding = true }),
+        ("Night bloom", "An instant strike with a second pulse", new(585, 0, 8921, 0, 8921, 2136, Palette: 6, Reach:1.48f, Burst:98) { SoloLanding = true }),
+        ("Winter veil", "Ice plates drift past one another around the body", new(324, 0, 116, 0, 11426, Palette: 4) { WardArt = StudioWard.Rime }),
+        ("Wildfire", "Throw a blazing comet that bursts on hit", new(403, 133, 133, 6353, 14914, CastMs: 1000, Speed: 14, Palette:2, Reach:1.35f, Burst:99, Gather:StudioGather.Forge) { SoloLanding = true }),
     ];
 
     public static readonly Dictionary<string, (string Name, string Description, StudioPlan Plan)[]> ByClass = new()
     {
         ["Hunter"] =
         [
-            ("Falcon's return", "A hooked flight into a frost snare", new(403, 0, 8056, 0, 5116, 8056, Palette: 4, Fins: 2, Lightning: false, Burst: 2, Core: 1, Path: SpellFlightPath.HookLeft)),
-            ("Viper's crossing", "Venom weaves in, then drains life", new(403, 0, 2818, 0, 1978, 689, Palette: 3, Fins: 2, Satellite: 2, Core: 3, Lightning: false, Path: SpellFlightPath.Weave)),
-            ("Sky snare", "Mark the ground, burst into Hurricane", new(13900, 0, 3600, 0, 2643, 16914, Palette: 3, Place: true, Burst: 3)),
+            ("Rapid Fire Cannon", "Forge a six-barrel cannon in both hands and fire 10 tracer rounds",
+                new(403,116,8676,0,2098,CastMs:1500,Speed:24,Palette:2,Form:StudioForm.Slug,
+                    Gather:StudioGather.Cannon,Burst:67,Attack:StudioAttack.Gun,Lightning:false,
+                    Size:.7f,HitSize:1f) { SoloLanding = true }),
+            ("Falcon's return", "A hooked flight into a frost snare", new(403, 0, 8056, 0, 5116, 8056, Palette: 4, Fins: 2, Lightning: false, Reach:1.32f, Burst:96, Core: 1, Path: SpellFlightPath.HookLeft, Form:StudioForm.Plume)),
+            ("Viper's crossing", "Venom weaves in, then drains life", new(403, 0, 2818, 0, 1978, 689, Palette: 3, Fins: 2, Satellite: 2, Core: 3, Lightning: false, Path: SpellFlightPath.Weave, Reach:1.18f, Burst:109, Form:StudioForm.Wyrm) { SoloLanding = true }),
+            ("Sky snare", "Mark the ground, burst into Hurricane", new(13900, 0, 3600, 0, 2643, 16914, Palette: 3, Place: true, Reach:1.25f, Burst:100)),
             ("Starforge", "Fire a molten shot from above your shoulders", new(403, 0, 133, 133, 14914, Palette: 2, Burst: 1, Shake: true, Path: SpellFlightPath.ForgeAbove, Size: 1.9f)),
             ("Moonstring", "A giant bow draws back behind you", new(403, 0, 5176, 3044, 8921, Palette: 4, Burst: 3, Path: SpellFlightPath.BowAbove, Size: 1.9f)),
         ],
         ["Shaman"] =
         [
             ("Stormcarver", "Conjure a growing hammer and slam down", new(403, 0, 421, 0, 8042, Palette: 1, Burst: 1, Shake: true, Path: SpellFlightPath.Overhead)),
-            ("Thunderhead", "Lob a storm, channel Hurricane", new(13900, 421, 421, 0, 8042, 16914, CastMs: 1000, Palette: 1, Fins: 6, Satellite: 2, Burst: 1, Path: SpellFlightPath.Lob)),
-            ("Lava coil", "Spiral in, then unleash Fire Blast", new(403, 0, 8050, 0, 8050, 2136, Palette: 2, Core: 2, Fins: 2, Burst: 1, Path: SpellFlightPath.Corkscrew)),
-            ("Spring tide", "A quick heal with a rising tide", new(2050, 1064, 331, 0, 1064, CastMs: 1000, Palette: 4, Burst: 3)),
+            ("Thunderhead", "Lob a storm, channel Hurricane", new(13900, 421, 421, 0, 8042, 16914, CastMs: 1000, Palette: 1, Fins: 6, Satellite: 2, Burst:100, Path: SpellFlightPath.Lob, Gather:StudioGather.Vortex, Form:StudioForm.Cage, Lightning:false)),
+            ("Lava coil", "Spiral in, then unleash Fire Blast", new(403, 0, 8050, 0, 8050, 2136, Palette: 2, Core: 2, Fins: 2, Reach:1.23f, Burst:99, Path: SpellFlightPath.Corkscrew, Form:StudioForm.Meteor, Lightning:false)),
+            ("Spring tide", "A quick heal with a rising tide", new(2050, 1064, 331, 0, 1064, CastMs: 1000, Palette: 4, Reach:1.52f, Burst:101, Gather:StudioGather.Undertow) { SoloLanding = true }),
         ],
         ["Warrior"] =
         [
             ("Iron resolve", "A Last Stand-style shell follows your armour", new(324,0,1680,0,17,Palette:2,Armour:true)),
             ("Worldsplitter", "Split the ground with a molten double axe", new(403, 0, 1680, 0, 6343, Palette: 2, Burst: 1, Shake: true, Path: SpellFlightPath.Overhead, Axe: true)),
-            ("Thunder rush", "Charge into Thunder Clap and shock", new(1906, 0, 100, 0, 6343, 8042, Palette: 1, Burst: 1, Shake: true)),
-            ("Iron cyclone", "Whirl through a charge, keep the slow", new(1906, 0, 1680, 0, 1680, Palette: 0, Burst: 3, HitSize: 1.4f)),
-            ("Rift stomp", "Pick a spot to crack the ground", new(13900, 0, 6343, 0, 78, Palette: 2, Place: true, Burst: 1, HitSize: 1.4f, Shake: true)),
+            ("Thunder rush", "Charge into Thunder Clap and shock", new(1906, 0, 100, 0, 6343, 8042, Palette: 1, Reach:1.39f, Burst:110, Shake: true)),
+            ("Iron cyclone", "Whirl through a charge, keep the slow", new(1906, 0, 1680, 0, 1680, Palette: 0, Burst:103, HitSize: 1.4f)),
+            ("Rift stomp", "Pick a spot to crack the ground", new(13900, 0, 6343, 0, 78, Palette: 2, Place: true, Burst:94, Shake: true)),
         ],
         ["Paladin"] =
         [
-            ("Vow of dawn", "A golden hammer followed by shock", new(403, 24275, 24275, 24275, 853, 8042, CastMs: 1000, Palette: 5, Burst: 2)),
-            ("Sunbreak", "Charge into a radiant floor smash", new(1906, 0, 20271, 0, 26573, Palette: 5, Burst: 1, Shake: true)),
-            ("Sanctuary", "Wrap yourself in a golden ward", new(324, 0, 1022, 0, 1022, Palette: 5, HitSize: 1.4f)),
+            ("Vow of dawn", "A golden hammer followed by shock", new(403, 24275, 24275, 24275, 853, 8042, CastMs: 1000, Palette: 5, Reach:1.42f, Burst:102, Gather:StudioGather.Mantle) { SoloLanding = true }),
+            ("Sunbreak", "Charge into a radiant floor smash", new(1906, 0, 20271, 0, 26573, Palette: 5, Reach:1.68f, Burst:102, Shake: true)),
+            ("Sanctuary", "Stand inside turning arches of gold", new(324, 0, 1022, 0, 1022, Palette: 5) { WardArt = StudioWard.Cloister }),
             ("Dawnbreaker", "Bring down a two-handed blade of light", new(403, 0, 20271, 0, 26573, Palette: 5, Burst: 1, Shake: true, Path: SpellFlightPath.Overhead, Blade: true)),
         ],
         ["Mage"] =
         [
-            ("Rime spindle", "Wind gathers around you, then a single Frostbolt", new(403,116,116,116,116,CastMs:2500,Speed:14,Palette:4,Gather:StudioGather.Vortex)),
+            ("Rime spindle", "Wind gathers around you, then a single Frostbolt", new(403,116,116,116,116,CastMs:2500,Speed:14,Palette:4,Gather:StudioGather.Vortex,Reach:1.26f, Burst:104)),
             ("Winter orrery", "Orbit a frozen star and release a frostbolt", new(403, 0, 116, 116, 120, Palette: 4, Burst: 2, Size: 1.9f, Path: SpellFlightPath.Orrery)),
-            ("Frozen caldera", "Place a blast, then channel Blizzard", new(13900, 0, 122, 0, 10, 10, Palette: 4, Place: true, Burst: 1)),
-            ("Star slalom", "Six stars weave into a Fire Blast", new(403, 585, 1449, 0, 1449, 2136, CastMs: 1000, Palette: 6, Fins: 6, Satellite: 1, Burst: 2, Path: SpellFlightPath.Weave)),
-            ("Polar orbit", "Ice shards hook in from the right", new(403, 116, 116, 0, 120, 8056, CastMs: 1500, Palette: 4, Core: 1, Satellite: 2, Spin: -1, Path: SpellFlightPath.HookRight)),
+            ("Frozen caldera", "Place a blast, then channel Blizzard", new(13900, 0, 122, 0, 10, 10, Palette: 4, Place: true, Burst:117)),
+            ("Star slalom", "Six stars weave into a Fire Blast", new(403, 585, 1449, 0, 1449, 2136, CastMs: 1000, Palette: 6, Fins: 6, Satellite: 1, Reach:1.59f, Burst:105, Path: SpellFlightPath.Weave, Gather:StudioGather.Infall)),
+            ("Polar orbit", "Ice shards hook in from the right", new(403, 116, 116, 0, 120, 8056, CastMs: 1500, Palette: 4, Core: 1, Satellite: 2, Spin: -1, Path: SpellFlightPath.HookRight, Reach:1.26f, Burst:96, Gather:StudioGather.Pinions, Form:StudioForm.Prism, Lightning:false)),
         ],
         ["Warlock"] =
         [
-            ("Hollow breath", "Pull shadows out of the ground, then channel Drain Life", new(585,686,686,0,8092,689,CastMs:1500,Palette:6,Gather:StudioGather.Shroud)),
+            ("Hollow breath", "Pull shadows out of the ground, then channel Drain Life", new(585,686,686,0,8092,689,CastMs:1500,Palette:6,Gather:StudioGather.Shroud,Reach:1.45f, Burst:95) { SoloLanding = true }),
             ("Eye of ruin", "Open a horned eye and cast a shadow bolt", new(403, 0, 686, 686, 8092, Palette: 7, Burst: 1, Size: 1.9f, Shake: true, Path: SpellFlightPath.Watcher)),
             ("Infernal breach", "Blast a spot and channel Rain of Fire", new(13900, 0, 348, 0, 6353, 5740, Palette: 2, Place: true, Burst: 1, Shake: true)),
-            ("Soul auger", "A dark spiral feeds a draining beam", new(403, 0, 686, 0, 686, 689, Palette: 6, Core: 3, Burst: 3, Fins: 2, Path: SpellFlightPath.Corkscrew)),
-            ("Falling cinder", "A high arc leaves a burning field", new(13900, 6353, 6353, 0, 348, CastMs: 1500, Palette: 2, Core: 2, Satellite: 2, Linger: true, Burst: 1, Path: SpellFlightPath.Lob)),
+            ("Soul auger", "A dark spiral feeds a draining beam", new(403, 0, 686, 0, 686, 689, Palette: 6, Core: 3, Reach:1.27f, Burst:95, Fins: 2, Path: SpellFlightPath.Corkscrew, Form:StudioForm.Scythe, Lightning:false)),
+            ("Falling cinder", "A high arc leaves a burning field", new(13900, 6353, 6353, 0, 348, CastMs: 1500, Palette: 2, Core: 2, Satellite: 2, Linger: true, Reach:1.25f, Burst:99, Path: SpellFlightPath.Lob, Gather:StudioGather.Shafts, Form:StudioForm.Meteor, Lightning:false)),
         ],
         ["Druid"] =
         [
             ("Wildheart", "Bloom a sun between branching antlers", new(403, 0, 5176, 5176, 8921, Palette: 3, Burst: 3, Size: 1.9f, Path: SpellFlightPath.Antlers)),
-            ("Briar moon", "Crescents curl into an earth shock", new(403, 5176, 5176, 0, 8921, 8042, Palette: 3, Fins: 2, Lightning: false, Burst: 3, Path: SpellFlightPath.HookRight)),
-            ("Pollen burst", "Instant healing in a swirl of sparks", new(2050, 0, 774, 0, 774, Palette: 3, Burst: 2)),
-            ("Moonwell", "Place a circle of falling stars", new(13900, 0, 8921, 0, 8921, Palette: 6, Place: true, Linger: true, Burst: 3)),
+            ("Briar moon", "Crescents curl into an earth shock", new(403, 5176, 5176, 0, 8921, 8042, Palette: 3, Fins: 2, Lightning: false, Burst:119, Path: SpellFlightPath.HookRight, Form:StudioForm.Moon) { SoloLanding = true }),
+            ("Pollen burst", "Instant healing in a swirl of sparks", new(2050, 0, 774, 0, 774, Palette: 3, Reach:1.41f, Burst:106) { SoloLanding = true }),
+            ("Moonwell", "Place a circle of falling stars", new(13900, 0, 8921, 0, 8921, Palette: 6, Place: true, Linger: true, Reach:1.44f, Burst:107) { SoloLanding = true }),
         ],
         ["Priest"] =
         [
             ("Ascension", "Unfurl wings of light around a golden halo", new(403, 0, 585, 2812, 2060, Palette: 5, Burst: 3, Size: 1.4f, Path: SpellFlightPath.Wings)),
-            ("Mind eclipse", "A shadow strike opens Mind Flay", new(585, 0, 8092, 0, 2944, 15407, Palette: 6, Burst: 2)),
-            ("Halo", "A slow heal with a broad spiral", new(2050, 2060, 2060, 0, 2060, CastMs: 2500, Palette: 5, Burst: 3, HitSize: 1.4f)),
-            ("Rose glass", "A rose-coloured personal shield", new(324, 0, 17, 0, 17, Palette: 7)),
+            ("Mind eclipse", "A shadow strike opens Mind Flay", new(585, 0, 8092, 0, 2944, 15407, Palette: 6, Reach:1.25f, Burst:95) { SoloLanding = true }),
+            ("Halo", "Wings of light unfold beneath a rising halo", new(2050, 2060, 2060, 0, 2060, CastMs: 2500, Palette: 5, Burst:120, Gather:StudioGather.Wings) { SoloLanding = true }),
+            ("Rose glass", "Petals of stained glass overlap in a rose shield", new(324, 0, 17, 0, 17, Palette: 7) { WardArt = StudioWard.Rosette }),
         ],
         ["Rogue"] =
         [
-            ("Midnight fan", "Spiral five shadow blades into a single hit", new(403, 0, 8676, 0, 2098, Palette: 6, Burst: 2, Path: SpellFlightPath.Knives)),
-            ("Shadowstep", "Rush in with a dark ambush and slow", new(1906, 0, 8676, 0, 8676, Palette: 6, Burst: 2)),
-            ("Serpent fang", "A green shard curves in from the left", new(403, 0, 2818, 0, 2818, Palette: 3, Core: 3, Satellite: 2, Fins: 2, Size: .7f, Lightning: false, Path: SpellFlightPath.HookLeft)),
-            ("Cold snap", "Strike instantly, then Frost Shock", new(585, 0, 2098, 0, 408, 8056, Palette: 4, Burst: 2))
+            ("Midnight fan", "Spiral five shadow blades into a single hit", new(403, 0, 8676, 0, 2098, Palette: 6, Reach:1.31f, Burst:108, Path: SpellFlightPath.Knives)),
+            ("Shadowstep", "Rush in with a dark ambush and slow", new(1906, 0, 8676, 0, 8676, Palette: 6, Reach:1.43f, Burst:108) { SoloLanding = true }),
+            ("Serpent fang", "A green shard curves in from the left", new(403, 0, 2818, 0, 2818, Palette: 3, Core: 3, Satellite: 2, Fins: 2, Size:1, Lightning: false, Path: SpellFlightPath.HookLeft, Reach:1.16f, Burst:109, Form:StudioForm.Thorn) { SoloLanding = true }),
+            ("Cold snap", "Strike instantly, then Frost Shock", new(585, 0, 2098, 0, 408, 8056, Palette: 4, Reach:1.41f, Burst:104) { SoloLanding = true })
         ],
     };
 
@@ -357,31 +465,32 @@ public static class SpellStudioLaw
         new("Hunter", "Beast Mastery", "Great eagle", "An eagle climbs, stoops and leaves a burst of feathers",
             new(403,0,5176,0,5116, Speed:5, Palette:5, Form:StudioForm.Eagle, Path:SpellFlightPath.Skyfall, Lightning:false, Burst:30, Size:1.4f, Reach:1.4f)),
         new("Hunter", "Beast Mastery", "Wind caller", "A hawk banks right and strikes with talons",
-            new(403,0,5176,0,5116, Palette:5, Form:StudioForm.Firebird, Path:SpellFlightPath.HookRight, Pace:SpellFlightPace.Bell, Lightning:false, Burst:7, Scatter:.46f), true),
+            new(403,0,5176,0,5116, Palette:5, Form:StudioForm.Firebird, Path:SpellFlightPath.HookRight, Pace:SpellFlightPace.Bell, Lightning:false, Reach:1.41f, Burst:114, Scatter:.46f), true),
         Reference("Hunter", "Marksmanship", "Starforge"),
         Reference("Hunter", "Marksmanship", "Moonstring", true),
+        Reference("Hunter", "Marksmanship", "Rapid Fire Cannon", true),
         new("Hunter", "Survival", "Jawtrap", "An iron trap springs from the ground and snaps shut",
             new(13900,0,3600,0,2643, Palette:2, Place:true, Burst:38, Shake:true)),
         new("Hunter", "Survival", "Briar trap", "A low skipping barb bursts into splinters",
-            new(13900,0,3600,0,2643, Palette:3, Form:StudioForm.Thorn, Path:SpellFlightPath.Ricochet, Bend:65, Lightning:false, Burst:6, Size:.7f), true),
+            new(13900,0,3600,0,2643, Palette:3, Form:StudioForm.Thorn, Path:SpellFlightPath.Ricochet, Bend:65, Lightning:false, Burst:119, Size:.7f), true),
         new("Shaman", "Elemental", "Stormhenge", "Standing stones rise and lightning draws a star between them",
             new(585,421,421,0,8042, CastMs:1000, Palette:1, Gather:StudioGather.Shafts, Burst:44, Shake:true)),
         new("Shaman", "Elemental", "Cloud serpent", "A coiling serpent breaks into static",
-            new(403,421,421,0,8042, CastMs:1000, Palette:1, Gather:StudioGather.Shafts, Form:StudioForm.Wyrm, Path:SpellFlightPath.Weave, Pace:SpellFlightPace.Accelerate, Burst:8, Wake:1.4f), true),
+            new(403,421,421,0,8042, CastMs:1000, Palette:1, Gather:StudioGather.Shafts, Form:StudioForm.Wyrm, Path:SpellFlightPath.Weave, Pace:SpellFlightPace.Accelerate, Reach:1.21f, Burst:110, Wake:1.4f), true),
         Reference("Shaman", "Enhancement", "Stormcarver"),
         new("Shaman", "Restoration", "Wellspring", "Raise a carved totem that sends a geyser to an ally",
             new(2050,1064,331,0,1064, CastMs:1500, Palette:4, Gather:StudioGather.Totem, Burst:35, HitSize:1.4f)),
         new("Shaman", "Restoration", "Tide pool", "Blue petals lift through a quiet heal",
-            new(2050,1064,331,0,1064, CastMs:1500, Palette:4, Gather:StudioGather.Halos, Burst:4, Intensity:.73f, Scatter:.4f, Reach:1.26f, Afterglow:1.3f), true),
+            new(2050,1064,331,0,1064, CastMs:1500, Palette:4, Gather:StudioGather.Halos, Burst:106, Intensity:.73f, Scatter:.4f, Reach:1.26f, Afterglow:1.3f), true),
         Reference("Warrior", "Arms", "Worldsplitter"),
         new("Warrior", "Fury", "Bloodhorn", "A burning bull charges the ground and gores upward",
             new(403,0,6673,0,78, Speed:5, Palette:2, Form:StudioForm.Aurochs, Path:SpellFlightPath.Gallop, Lightning:false, Burst:32, Shake:true)),
         new("Warrior", "Fury", "Red wake", "A rushing whirlwind ends in three red cuts",
-            new(1906,0,1680,0,78, Palette:7, Burst:7, Reach:1.42f, Afterglow:.83f), true),
+            new(1906,0,1680,0,78, Palette:7, Burst:112, Reach:1.42f, Afterglow:.83f), true),
         new("Warrior", "Protection", "Bastion", "Charge in as a keep rises and a portcullis drops",
             new(1906,0,100,0,6343, Palette:1, Burst:33, Shake:true)),
         new("Warrior", "Protection", "Iron keep", "Charge into a rising ring of steel marks",
-            new(1906,0,100,0,6343, Palette:0, Burst:5, Reach:1.18f, Scatter:.5f), true),
+            new(1906,0,100,0,6343, Palette:0, Burst:102, Reach:1.18f, Scatter:.5f), true),
         new("Paladin", "Holy", "First light", "A cathedral of light opens into gold rings",
             new(2050,2812,635,0,2060, CastMs:1000, Palette:5, Gather:StudioGather.Cathedral, Burst:9, Scatter:.6f, Afterglow:1.1f)),
         new("Paladin", "Protection", "Signet", "A seal press stamps the ground and leaves its mark in wax",
@@ -392,32 +501,32 @@ public static class SpellStudioLaw
         new("Mage", "Arcane", "Grimoire", "A book opens beside you and sends three written sigils",
             new(403,585,1449,0,1449, CastMs:1500, Palette:6, Gather:StudioGather.Grimoire, Form:StudioForm.Glyph, Path:SpellFlightPath.Convergence, Lightning:false, Burst:5)),
         new("Mage", "Arcane", "Mirror script", "Three violet prisms write a single glyph",
-            new(403,585,1449,0,1449, CastMs:1000, Palette:6, Gather:StudioGather.Infall, Form:StudioForm.Prism, Path:SpellFlightPath.Convergence, Size:.7f, Lightning:false, Burst:5, Halo:.56f), true),
+            new(403,585,1449,0,1449, CastMs:1000, Palette:6, Gather:StudioGather.Infall, Form:StudioForm.Prism, Path:SpellFlightPath.Convergence, Size:.7f, Lightning:false, Reach:1.31f, Burst:113, Halo:.56f), true),
         new("Mage", "Fire", "Ashwing", "A firebird circles back and scatters cinders",
-            new(403,133,133,0,8050, CastMs:1000, Speed:5, Palette:2, Gather:StudioGather.Petals, Form:StudioForm.Firebird, Path:SpellFlightPath.Slingshot, Lightning:false, Burst:6, Afterglow:1.24f)),
+            new(403,133,133,0,8050, CastMs:1000, Speed:5, Palette:2, Gather:StudioGather.Petals, Form:StudioForm.Firebird, Path:SpellFlightPath.Slingshot, Lightning:false, Reach:1.45f, Burst:118, Afterglow:1.24f)),
         Reference("Mage", "Frost", "Winter orrery"),
         new("Warlock", "Affliction", "Widow", "A spider drops on its thread, bites and feeds Drain Life",
             new(585,0,686,0,686,689, Palette:6, Burst:39, Coil:true)),
         new("Warlock", "Affliction", "Silk hunger", "A green moth settles into Drain Life",
-            new(403,0,686,0,686,689, Palette:3, Form:StudioForm.Moth, Path:SpellFlightPath.Weave, Pace:SpellFlightPace.Brake, Lightning:false, Trail:false, Intensity:.8f), true),
+            new(403,0,686,0,686,689, Palette:3, Form:StudioForm.Moth, Path:SpellFlightPath.Weave, Pace:SpellFlightPace.Brake, Lightning:false, Trail:false, Intensity:.8f, Reach:1.27f, Burst:95, Coil:true) { SoloLanding = true }, true),
         Reference("Warlock", "Demonology", "Eye of ruin"),
         new("Warlock", "Destruction", "Hellgrasp", "A hand of burning rock breaks the ground and closes",
             new(13900,6353,6353,0,348, CastMs:1000, Palette:2, Gather:StudioGather.Shafts, Place:true, Burst:42, Shake:true)),
         new("Warlock", "Destruction", "Hell fissure", "A fork of fire dives and cracks the floor",
-            new(13900,6353,6353,0,348, CastMs:1000, Speed:5, Palette:2, Gather:StudioGather.Shafts, Form:StudioForm.Fork, Path:SpellFlightPath.Skyfall, Burst:1, Shake:true), true),
+            new(13900,6353,6353,0,348, CastMs:1000, Speed:5, Palette:2, Gather:StudioGather.Shafts, Form:StudioForm.Fork, Path:SpellFlightPath.Skyfall, Reach:1.35f, Burst:94, Shake:true), true),
         Reference("Druid", "Balance", "Wildheart"),
         new("Druid", "Feral Combat", "Pounce", "A great cat leaps the distance and two paws rake the target",
             new(403,0,5176,0,78, Palette:3, Form:StudioForm.Panther, Path:SpellFlightPath.Lob, Bend:60, Lightning:false, Burst:37, Shake:true)),
         new("Druid", "Feral Combat", "Briar claw", "A hidden thorn darts in with three cuts",
-            new(403,0,5176,0,78, Palette:3, Form:StudioForm.Thorn, Path:SpellFlightPath.Predator, Burst:7, Lightning:false, Trail:false, Scatter:.35f), true),
+            new(403,0,5176,0,78, Palette:3, Form:StudioForm.Thorn, Path:SpellFlightPath.Predator, Reach:1.21f, Burst:112, Lightning:false, Trail:false, Scatter:.35f), true),
         new("Druid", "Restoration", "Heartwood", "Saplings twine around an ally and bloom overhead",
             new(2050,5185,774,0,774, CastMs:1500, Palette:3, Gather:StudioGather.Blossom, Burst:34)),
         new("Druid", "Restoration", "Second spring", "A slow green bloom after an instant heal",
-            new(2050,0,774,0,774, Palette:3, Burst:4, Reach:1.38f, Afterglow:1.5f, Intensity:.83f), true),
+            new(2050,0,774,0,774, Palette:3, Burst:106, Reach:1.38f, Afterglow:1.5f, Intensity:.83f) { SoloLanding = true }, true),
         new("Priest", "Discipline", "Evensong", "A censer swings once over an ally and light falls from its smoke",
             new(2050,2060,2060,0,2060, CastMs:1500, Palette:5, Gather:StudioGather.Mantle, Burst:43)),
         new("Priest", "Discipline", "Quiet vow", "A circle of inscriptions rises around an ally",
-            new(2050,2060,2060,0,2060, CastMs:1500, Palette:5, Gather:StudioGather.Halos, Burst:5, Intensity:.68f, Scatter:.25f, Afterglow:1.33f), true),
+            new(2050,2060,2060,0,2060, CastMs:1500, Palette:5, Gather:StudioGather.Halos, Burst:97, Intensity:.68f, Scatter:.25f, Afterglow:1.33f) { SoloLanding = true }, true),
         Reference("Priest", "Holy", "Ascension"),
         new("Priest", "Shadow", "Kraken", "Tentacles rise from black water, curl in and hold for Mind Flay",
             new(585,0,8092,0,2944,15407, Palette:6, Burst:40, Coil:true)),
@@ -426,11 +535,11 @@ public static class SpellStudioLaw
         new("Rogue", "Assassination", "Hooded asp", "A cobra rears out of its coil and strikes",
             new(585,0,2818,0,1978, Palette:3, Burst:36, HitSize:1.4f)),
         new("Rogue", "Assassination", "Glass venom", "A fine green sliver breaks on contact",
-            new(403,0,2818,0,1978, Speed:14, Palette:3, Form:StudioForm.Prism, Lightning:false, Size:.7f, Burst:6, Reach:.74f, Afterglow:.7f, Wake:.6f), true),
+            new(403,0,2818,0,1978, Speed:14, Palette:3, Form:StudioForm.Prism, Lightning:false, Size:.7f, Burst:104, Reach:.93f, Afterglow:.85f, Wake:.6f), true),
         new("Rogue", "Combat", "Snake eyes", "Two bone dice skip in, land on ones and pay out",
             new(403,0,8676,0,2098, Palette:5, Form:StudioForm.Dice, Path:SpellFlightPath.Ricochet, Lightning:false, Burst:31, Size:1.4f)),
         new("Rogue", "Combat", "Crosscut", "Three quick strokes at close range",
-            new(585,0,2098,0,408, Palette:0, Burst:7, Scatter:.28f, Afterglow:.85f), true),
+            new(585,0,2098,0,408, Palette:0, Burst:112, Scatter:.28f, Afterglow:.85f, Attack:StudioAttack.Special) { SoloLanding = true }, true),
         Reference("Rogue", "Subtlety", "Midnight fan")
     ];
     public static readonly (string Name, string Description, StudioPlan Plan)[] Charges =
@@ -464,7 +573,12 @@ public static class SpellStudioLaw
     // A session may come from a newer editor. Keep its full design editable even
     // when the guided controls cannot represent its choices.
     public static bool Supported(StudioPlan p) =>
+        (p.Cannon == null || p.Cannon.Valid) &&
+        (p.Formation == null || p.Formation.Valid) &&
+        (p.Sculpture == null || p.Sculpture.Valid() && p.Formation != null && p.Routed &&
+            p.Formation.Diameter * p.Sculpture.Merge * MathF.Max(1, MathF.Max(p.Sculpture.ChargeLook?.Scale ?? 1, p.Sculpture.FlightLook?.Scale ?? 1)) <= 5) &&
         (!p.Armour || p.Ward) &&
+        (p.WardArt == StudioWard.None || p.Ward && !p.Armour && Enum.IsDefined(p.WardArt)) &&
         (!p.Coil || p.CanFollow && p.Channel) &&
         (p.Attack == StudioAttack.None || (p.Attack <= StudioAttack.Special
             ? p.Source == 585 && p.CastMs == 0 && p.After == 0 && p.Strands == 0 : p.Routed)) &&
@@ -475,7 +589,7 @@ public static class SpellStudioLaw
         (uint)p.Palette < Colours.Length && p.Core is >= 0 and <= 3 &&
         p.Satellite is >= 0 and <= 2 && (uint)p.Burst < LandingNames.Length && Enum.IsDefined(p.Form) && Enum.IsDefined(p.Gather) &&
         p.Fins is 0 or 2 or 4 or 6 && p.Spin is >= -1 and <= 2 &&
-        p.CastMs is 0 or 1000 or 1500 or 2500 && (!(p.Dash || p.Ward) || p.CastMs == 0) &&
+        p.CastMs is 0 or 1000 or 1500 or 2500 or 10000 && (!(p.Dash || p.Ward) || p.CastMs == 0) &&
         p.Speed is 5 or 8 or 14 or 24 && Enum.IsDefined(p.Path) && p.Motion.Valid && (!p.Place || p.Ground) &&
         (!SpellMissileLaw.IsProjection(p.Path) || p.Flight != 0) &&
         !(p.Axe && p.Blade) &&
@@ -561,6 +675,7 @@ public static class SpellStudioLaw
             rules.Set("castingTimeIndex", cast);
         }
         if (p.Projectile) rules.Set("speed", p.Speed);
+        if (p.Sculpture is { } design) rules.Set("school", Array.IndexOf(StudioSculpture.Schools, design.School));
         if (p.CanFollow && p.After != 0)
         {
             if (!FollowUps.Contains(p.After)) throw new ArgumentException("Unknown follow-up.");

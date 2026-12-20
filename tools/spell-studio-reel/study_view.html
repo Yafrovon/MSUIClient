@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spell Studio · 1.12 field study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111719;color:#f3eee1;font:15px/1.45 "Segoe UI",sans-serif}
+main{width:min(1460px,96%);margin:24px auto}h1,h2{font:normal clamp(27px,3vw,42px)/1.1 Georgia,serif;margin:5px 0 10px}
+h2{font-size:29px}small,label{color:#b4ccc4;font-size:13px}strong{color:#f4c989;font-weight:600}
+header,.head,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}p{margin:6px 0 14px}button,input,select{font:inherit;color:#f3eee1;border:1px solid #445453;background:#1a2325;border-radius:4px;padding:8px 11px}
+button{cursor:pointer}button:hover,button[aria-current=true],button:focus{border-color:#edc586;background:#35322a}
+.bar{margin:8px 0}#list{height:65vh;overflow:auto}#list button{display:block;width:100%;margin-bottom:4px;text-align:left}
+#list small{display:block;margin-left:32px}.layout{display:grid;grid-template-columns:255px 1fr;gap:22px}
+aside input,aside select{width:100%;margin-bottom:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{min-width:0}img{width:100%;aspect-ratio:4/3;display:block;background:#080c0e;object-fit:contain}
+figure{margin:0;min-width:0}figcaption{margin-bottom:6px;color:#b4ccc4}
+#choices{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}#choices button{font-size:13px;padding:6px}
+input[type=range]{flex:1;min-width:80px;accent-color:#e4b265}#note{padding:10px 14px;border-left:3px solid #d5ab73;background:#1b2526}
+#views{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#views button{font-size:13px;padding:6px}
+#views[hidden]{display:none}
+main{max-width:1850px;width:96%}#observed{color:#f4c989}
+@media(min-width:1200px){main{width:min(1850px,96%)}.pair:has(#packed:not([hidden])){grid-template-columns:repeat(3,1fr)}}
+@media(max-width:850px){.layout,.pair{grid-template-columns:1fr}#list{height:130px}}
+</style>
+<main>
+<header><div><small>SPELL STUDIO &nbsp; / &nbsp; BARRENS LOCAL &nbsp; / &nbsp; BUILD 5875</small>
+<h1>Spell compatibility study</h1></div><strong id="summary"></strong></header>
+<div class="layout"><aside>
+<input id="search" aria-label="Find a spell" placeholder="Find a spell or path">
+<select id="filter" aria-label="Review filter"><option value="">All checks</option></select>
+<div id="list"></div></aside>
+<article>
+<div class="head"><h2 id="spell"></h2><strong id="tag"></strong></div>
+<p id="intent"></p>
+<div class="pair">
+<figure><figcaption id="original">Original client</figcaption><a id="open" target="_blank"><img id="og" alt="Original client capture"></a><div id="choices"></div></figure>
+<figure><figcaption>MSUIClient · Studio recipe</figcaption><img id="ms" alt="Offline Studio take">
+<div class="bar"><button id="play">Play</button><input id="scrub" aria-label="Frame" type="range" min="0" value="0"><small id="seconds"></small></div></figure>
+<figure id="packed" hidden><figcaption id="caption">MSUIClient · Packed study</figcaption><img id="pack" alt="MSUIClient archive take">
+<div class="bar"><button id="run">Play</button><input id="pos" aria-label="Archive frame" type="range" min="0" value="0"><small id="time"></small></div><div id="views"></div></figure>
+</div>
+<p id="observed"></p>
+<p id="note"></p>
+<small>Open a 1.12 sample at full size by clicking the image. Samples follow an acknowledged visual command unless marked as a spellbook cast.
+Charge and aura proxies use a release event. Contact and late frames can come from separate repetitions.
+The oblique view samples flight at 61% of nominal travel. The release test varies the release kit or repeats a control.
+Effects from a previous sample may linger. Spaced samples wait six seconds after the last capture and retain the release test changes.
+The two MSUIClient sequences run independently at 24 fps.
+Packed study uses the local visual carriers with the original release animations and no Studio overrides.
+Only published IDs have spellbook evidence. These samples do not certify gameplay, exact timing or visual equivalence.</small>
+</article></div>
+</main>
+<script>
+const data=/*DATA*/[], $=id=>document.getElementById(id)
+let current
+const tags=[...new Set(data.flatMap(s=>[s.tag,...s.issues]))].sort()
+for(const tag of tags) $('filter').add(new Option(tag,tag))
+function player(image,range,clock,button){
+ let frames=[],timer
+ function stop(){clearInterval(timer);timer=null;$(button).textContent='Play'}
+ function frame(i){
+   if(!frames.length){$(clock).textContent='No reel';$(image).removeAttribute('src');return}
+   $(image).src=frames[i];$(range).value=i;$(clock).textContent=(i/24).toFixed(2)+' s'
+ }
+ $(range).oninput=()=>{stop();frame(+$(range).value)}
+ $(button).onclick=()=>{if(timer||!frames.length){stop();return}
+   $(button).textContent='Pause';frame(0);timer=setInterval(()=>frame((+$(range).value+1)%frames.length),1000/24)}
+ return (clip,initial)=>{stop();frames=clip;$(range).max=Math.max(0,frames.length-1)
+   frame(Math.min(frames.length-1,initial))}
+}
+const studio=player('ms','scrub','seconds','play'),archive=player('pack','pos','time','run')
+function select(s){
+ current=s
+ $('spell').textContent=String(s.n).padStart(3,'0')+'   '+s.name;$('tag').textContent='1.12   /   '+s.tag
+ $('intent').textContent=s.intent+(s.route?'   ·   '+s.route+'   ·   '+s.speed+' yd/s':'')
+ $('note').textContent=s.check+(s.issues.length?'   Review '+s.issues.join(', ')+'.':'')
+ $('observed').textContent=s.observed?'Observed in 1.12 · '+s.observed:''
+ $('choices').replaceChildren()
+ for(const [label,url] of s.og){
+   const b=document.createElement('button');b.textContent=label
+   b.onclick=()=>{$('og').src=url;$('open').href=url;$('original').textContent='1.12 · '+label
+     for(const el of $('choices').children)el.setAttribute('aria-current',el===b)}
+   $('choices').append(b)
+ }
+ let choice=s.og.findIndex(p=>p[0].startsWith('Spellbook')||p[0]==='inherited cast'&&s.route)
+ if(choice<0&&!s.route)choice=s.og.findIndex(p=>p[0].startsWith('Spaced late'))
+ if(choice<0)choice=s.og.findIndex(p=>p[0]==='Oblique')
+ if(choice<0)choice=s.og.findIndex(p=>p[0]==='Early')
+ if(s.og.length)$('choices').children[choice<0?0:choice].click()
+ else{$('og').removeAttribute('src');$('open').removeAttribute('href')}
+ const initial=s.tag==='Grip differs'?22:s.tag==='Volley differs'?48:s.tag==='Beam differs'?Math.round(s.cast*.024)+4:
+   Math.round((s.cast/1000+(s.route ? .55 : .24))*24)
+ studio(s.films.Studio,initial)
+ $('views').replaceChildren()
+ for(const [label,clip] of Object.entries(s.films)){
+   if(label==='Studio')continue
+   const b=document.createElement('button');b.textContent=label
+   b.onclick=()=>{archive(clip,label.includes('40024')?20:label.includes('40025')?48:
+     label.includes('40026')?12:s.tag==='Check beam'&&s.cast===0?22:
+     s.cast===0&&s.issues.includes('melee')?30:initial)
+     $('caption').textContent='MSUIClient · '+label
+     for(const el of $('views').children)el.setAttribute('aria-current',el===b)}
+   $('views').append(b)
+ }
+ $('packed').hidden=!$('views').childElementCount
+ if($('packed').hidden)archive([],0)
+ else (s.issues.includes('spellbook cast')&&$('views').children[1]||$('views').firstChild).click()
+ $('views').hidden=$('views').childElementCount<2
+ for(const el of $('list').children)el.setAttribute('aria-current',+el.value===s.n)
+}
+function list(){
+ const q=$('search').value.toLowerCase(), f=$('filter').value
+ const matches=data.filter(s=>(!f||s.tag===f||s.issues.includes(f))&&[s.n,String(s.n).padStart(3,'0'),s.name,s.route,s.intent,s.observed,...s.issues].join(' ').toLowerCase().includes(q))
+ $('list').replaceChildren()
+ for(const s of matches){
+  const b=document.createElement('button');b.value=s.n
+  b.append(String(s.n).padStart(3,'0')+'   '+s.name)
+  const tag=document.createElement('small');tag.textContent=s.tag;b.append(tag);b.onclick=()=>select(s);$('list').append(b)
+ }
+ $('summary').textContent=matches.length+' of '+data.length+' spells'
+ document.querySelector('article').hidden=!matches.length
+ if(matches.length)select(matches.includes(current)?current:matches[0])
+ else {studio([],0);archive([],0)}
+}
+$('search').oninput=list;$('filter').onchange=list
+list()
+</script>
+</html>

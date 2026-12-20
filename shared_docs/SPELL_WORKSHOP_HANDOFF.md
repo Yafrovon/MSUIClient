@@ -1,8 +1,90 @@
 # Spell Workshop handoff · December 19, 2026
 
+## December 19 · Workshop art review
+
+The art pass revisits 100 of the 242 starters. Reopen the named starter
+to see its current recipe. The [spellbook](SPELL_STUDIO_SPELLBOOK.md)
+lists examples to compare, including the three ward styles and the new
+impact choices. Existing saved recipes can still use the earlier settings.
+Shared components such as Lotus also change wherever a recipe uses them.
+
+On Nico's laptop, open `scratch/art/index.html` for the paired Studio
+recordings. Keep the referenced `scratch/reel` folders alongside the review.
+The earlier `5875-study.csv` and packed casts describe the previous art.
+When the cross-client study resumes, regenerate the affected plans and
+compare fresh recordings before attributing a difference to either client.
+
+## December 19 · Original client test on local WSL
+
+The WSL realm on Nico's laptop is **Barrens Local**. It has a separate
+spell store from the VPN realm. Verify the configured WSL address on the
+machine before any new work. The December 19 run used 169.254.124.26.
+The local Completer published **Windcut Kunai 40024** (visual 10002) and
+**Rapid Fire Cannon 40025** (visual 10003). Both names resolved in the
+running WSL Core after the template reload. Reuse those entries on that
+realm when updating these designs. Never assume IDs match across realms.
+
+The isolated original build 5875 lives in `scratch/studio-og/WoW` on this
+machine. The ten-round channel uses **Rapid Fire Cannon Round 40026** and
+patch-3 SHA-1 `592deeffa4c129e68456d2d16ca94a1129f09737`. Retire the earlier
+`f7d3b35e` build. It could crash on Kunai charge. See the
+[1.12 validity study](SPELL_112_VALIDITY.md) for what each run proves and
+the test-only overlays. Both original release kits borrowed BackStab_Cast_Base with different
+tints at one stock path. The corrected entries in `scratch/studio-og`
+include the donor M2s with separate texture references to
+`Spells\Custom\WKRelease.blp` and `Spells\Custom\RCRelease.blp`.
+Keep this isolation on re-export. Check the actual rebuilt archive before
+launching. The unmodified client install and the VPN realm were left alone.
+
+## December 19 · Live conversation in Spell Studio
+
+For ongoing work, use the [live editing instructions](agent-spell-building-guide.md#live-edits-during-a-conversation).
+The latest Rapid Fire Cannon window uses tag `marksman`. Revision 4 is now
+the starter default. Its live draft includes relative moves already folded
+into the new tracer geometry. Use the same window
+for feedback, capture a few frames when needed and keep the final reel for
+review. The local export includes the Sketch artwork. The ten launches and
+individual impact placements are driven by Studio playback. Vanilla parity
+for the volley remains open.
+
+## December 19 · Windcut Kunai, visual study 002
+
+Open Arsenal → Ranged → Windcut Kunai. See [visual language](SPELL_VISUAL_LANGUAGE.md#windcut-kunai)
+for the seven takes and what the player meant by splitting the air. The player found
+revision 4 much closer and liked revision 7, including the precast and
+impact left to the artist. Use the [whole-spell review standard](SPELL_VISUAL_LANGUAGE.md#high-fidelity-is-the-default)
+on the first pass of future spells, even when the brief is open-ended.
+The [starter](../MSUIClient/Engine/UI/StudioArsenal.cs) uses a one-second Hone gather,
+the Kunai form and the Shear impact. Studio releases on the hand swing after 0.25 s
+and supplies a 20-yard practice target unless the artist has selected a creature.
+Both are preview choices. The rule remains the original unit bolt.
+
+The knife and its two moving air surfaces are ordinary Sketch meshes. The faint
+trace behind the ring uses a SoftWide ribbon with the Air wake option.
+Its special age shading is an MSUIClient effect. Keep trail lifetime separate
+from the shield dimensions. The emitter lab checks save/reopen, the leading
+position, layer speeds, trail toggle and expiry. The lab now checks the existing
+Radial spark as generated art because it has no donor record to transplant.
+
+Hone uses the right-hand slot for this throw. Studio keeps the knife aligned
+with the target through the cast gesture and stows the actor's equipped props
+on a preview copy. Shear contracts the pressure skin into the cut. AirCurl
+is a folded surface on a cylinder shared by the intake and the escaping air.
+Studio aligns Shear with the horizontal line from caster to target. Other
+landings retain the target's facing.
+
+Debug and Release built. The offline archive lab passed 78,962 checks with the
+same 18 unresolved archive models. Voice passed 38,670 checks. The workflow
+reopened 241 starters. Both wire checks passed. The local review film is
+`scratch/reel/video/Windcut-Kunai-07.mp4`. At 24 fps inspect frames 27–33 of the
+profile take for release, 60–66 for compression and 69–78 for the fading folds.
+Reviewed four camera setups. No server, publishing or stock-client test.
+
 ## Resume here · December 19 · Building from a visual brief
 
 Start with the [short route in the guide](agent-spell-building-guide.md#short-route-for-a-coding-model-with-vision).
+Design each stage in scope before polishing the most detailed part of the brief.
+Review the weakest stage before presenting the spell.
 Run `--studio-reference "Ossuary"` in the emitter lab to see a recipe,
 piece counts and the current next landing index. Use PowerShell 7.4+
 and a new tag for each capture. With `-wait`, the runner checks the probe

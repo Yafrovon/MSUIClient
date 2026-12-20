@@ -1491,7 +1491,7 @@ public sealed partial class GameLoop
     }
 
     private static readonly string[] SketchSparkNames =
-        { "None", "Embers", "Motes", "Sparkle", "Smoke", "Flare", "Crackle", "From a model..." };
+        { "None", "Embers", "Motes", "Sparkle", "Smoke", "Flare", "Crackle", "From a model...", "Radial light" };
     private static readonly string[] SketchTrailNames =
         { "None", "Thin white", "Soft wide", "Glow", "Charge", "From a model..." };
     private const int CreatorSparksPickerSlot = -3;
@@ -1522,7 +1522,9 @@ public sealed partial class GameLoop
                 OpenCreatorModelPicker(null, CreatorSparksPickerSlot);
             SketchChanged();
         }
-        CreatorHelp("Particles pouring off the piece, copied from one of the game's own effects - " +
+        CreatorHelp(sparks.Preset == SketchSparkPreset.Radial ?
+                    "White-hot points stream out in every direction from the centre. Rate sets the peak of each pulse." :
+                    "Particles pouring off the piece, copied from one of the game's own effects - " +
                     "they travel with the piece. Embers, Motes, Sparkle, Smoke and Flare are the " +
                     "most used emitters in the game; Crackle is Lightning Streak's sparks. 'From a " +
                     "model' takes any emitter of any spell model.");
@@ -1618,6 +1620,8 @@ public sealed partial class GameLoop
                     "or a blade. It wears the piece's colour. Copied from the game's own trails: " +
                     "Thin white is the standard missile trail.");
         if (trail.Preset == SketchTrailPreset.None) return;
+        if (ImGui.Checkbox("Air wake##trail", ref trail.AirWake)) SketchChanged();
+        CreatorHelp("Leave mist along the flight path. The Kunai's two pressure surfaces wrap the blade separately.");
 
         if (trail.Preset == SketchTrailPreset.Custom)
         {

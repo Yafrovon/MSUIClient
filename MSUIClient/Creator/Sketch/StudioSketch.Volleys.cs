@@ -83,6 +83,10 @@ public static partial class StudioSketch
             for (int k=0;k<=28;k++) p.Motion.Path.Add(sample(k/28f));
             p.Place.Origin=p.Motion.Path[0];
         }
+        if (plan.Gather == StudioGather.Hone)
+        {
+            return HoneGather(plan,seconds,plan.HandThrownKunai ? Vector3.Zero : focus);
+        }
         var spark=Add("Gathered light",Disc,focus,2.7f,2.7f,Starburst,light,.56f,1.18f);
         spark.Motion.GrowFrom=.02f;
         if (plan.Gather == StudioGather.Vortex)
@@ -204,10 +208,19 @@ public static partial class StudioSketch
                 }
                 case StudioGather.Blossom:
                 {
-                    var p=Add($"Bract {i}",Rect,default,.83f,1.74f,Leaf,tint,delay,.9f+.10f*n);
-                    p.Motion.SwingDegrees=side*67;
-                    Curve(p,t=>Vector3.Lerp(1.36f*radial+up*.31f,focus,t*t)+
-                        up*Sin(t*PI)*(1.04f+.71f*n));
+                    // Offset the two ranks. Even at full closure there is a dark
+                    // side and a sunlit lip, with air between the opening petals.
+                    bool inner=i%2==0;
+                    var p=Add($"Bract {i}",Rect,default,inner?.34f:.52f,inner?.79f:1.16f,
+                        Leaf,inner?light:main,delay,.88f+.12f*n);
+                    p.Place.Facing=SketchFacing.Custom;
+                    p.Place.CustomEuler=new(0,inner?24:48,a*180/PI+90);
+                    p.Look.Blend=inner?SketchBlend.Additive:SketchBlend.Alpha;
+                    p.Look.Alpha=inner?.47f:.94f;
+                    p.Motion.GrowTo=.48f;
+                    p.Motion.SwingDegrees=side*32;
+                    Curve(p,t=>Vector3.Lerp(radial*1.41f+up*.23f,focus+radial*.16f,t*t)+
+                        up*Sin(t*PI)*(inner?1.44f:.89f));
                     break;
                 }
                 case StudioGather.Forge:

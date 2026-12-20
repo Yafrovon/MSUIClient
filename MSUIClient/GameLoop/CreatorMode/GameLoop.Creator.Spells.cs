@@ -296,6 +296,7 @@ public sealed partial class GameLoop
         if (!_creatorLoopOn) return;
 
         UpdateCreatorSustainedAudio();
+        if (_studioCannon != null) UpdateStudioCannon(now);
         if (now >= _creatorMissileSoundEndsAt)
         {
             _creatorMissileSoundEndsAt = double.MaxValue;
@@ -307,16 +308,26 @@ public sealed partial class GameLoop
         {
             _creatorLoopCastAt = double.MaxValue;
             StopCreatorAudio(CreatorAudioCue.Precast);
+            if (_creatorLoopMissileAt > now && _creatorLoopMissileAt < double.MaxValue &&
+                _creatorSpell.Studio?.HeldKunai == true)
+                _spellEffects?.CarryPreviewToRelease(LocalPlayerGuid,spell,_creatorLoopMissileAt);
             if (_creatorLoopCast && !SketchSoloBlocks(SpellStage.Cast) && PresentSpellEffect(spell, "cast"))
             {
                 StartCreatorAudio(CreatorAudioCue.Cast, LocalPlayerGuid,
                     _controller?.Position ?? Vector3.Zero);
                 if (_spellChainBeams != null && _creatorSpell.Composition.TryGetValue(SpellStage.Cast, out var cast) &&
-                    (cast.Body.Strands > 0 || cast.Body.Ray.Active) && CreatorMissileTargetGuid() is > 0 and var receiver)
+                    CreatorMissileTargetGuid() is > 0 and var receiver)
                 {
+                    // A loaded archive keeps the tags in AuthoredProcs. The Studio
+                    // dials alone are empty on that path. Decode the effective kit
+                    // as gameplay does and leave ordinary untagged beams alone.
                     var kit = new SpellVisualKitInfo(null, null, [], CreatorComposedProcs(cast));
-                    _spellChainBeams.StoreHops(LocalPlayerGuid, [receiver]);
-                    _spellChainBeams.Play(LocalPlayerGuid, spell, _creatorSpell.Info.VisualId, kit, 0, null, now);
+                    if (SpellVisualCatalog.TryGetChainProc(kit, out var chain) &&
+                        (chain.Discharge || chain.Ray.Active))
+                    {
+                        _spellChainBeams.StoreHops(LocalPlayerGuid, [receiver]);
+                        _spellChainBeams.Play(LocalPlayerGuid, spell, _creatorSpell.Info.VisualId, kit, 0, null, now);
+                    }
                 }
             }
             else if (_presentedEffectStage == "PRECAST" && !SketchHoldsStage("precast"))
@@ -385,6 +396,9 @@ public sealed partial class GameLoop
                     PresentSpellEffect(spell, "impact", target != 0 ? target : null, spot))
                 {
                     var pose = SpellEffectUnitPose(anchor);
+                    if (_creatorSpell.Studio is { HandThrownKunai: true, Burst: 92 } && _controller != null)
+                        _spellEffects?.AimPreviewSketch(anchor,spell,"IMPACT",0x13,
+                            (pose.Position-_controller.Position) with { Z=0 });
                     StartCreatorAudio(CreatorAudioCue.Impact, anchor,
                         pose.Found ? pose.Position : _controller?.Position ?? Vector3.Zero);
                 }
@@ -416,7 +430,7 @@ public sealed partial class GameLoop
             }
         }
         if (now < _creatorLoopNextAt) return;
-        if (_studioPracticeTarget != 0 && _creatorSpell?.Studio?.Melee != true)
+        if (_studioPracticeTarget != 0 && _creatorSpell.Studio?.Melee != true && !_studioLongThrow)
         {
             EndStudioInfusion();
             if (_studioHoldCharge) { ToggleCreatorLoop(); return; }
@@ -437,6 +451,7 @@ public sealed partial class GameLoop
         if (!any)
         {
             _creatorLoopOn = false;   // nothing checked - stop rather than spin
+            SetStudioGrip();
             StopAllCreatorAudio();
             return;
         }
@@ -444,8 +459,24 @@ public sealed partial class GameLoop
         if (precast)
         {
             if (PresentSpellEffect(spell, "precast"))
+            {
+                if (_creatorSpell.Studio is { HeldKunai: true } or { RapidFire: true } && _controller != null)
+                {
+                    var heading = _entities.TryGet(CreatorMissileTargetGuid(),out var target)
+                        ? (target.Position-_controller.Position) with { Z=0 }
+                        : new Vector3(MathF.Cos(_controller.Yaw),MathF.Sin(_controller.Yaw),0);
+                    _spellEffects?.AimPreviewSketch(LocalPlayerGuid,spell,"PRECAST",0x16,heading,
+                        betweenHands:_creatorSpell.Studio.RapidFire);
+                    if (_creatorSpell.Studio.RapidFire && _creatorLoopMissilePhase &&
+                        !SketchSoloBlocks(SpellStage.Cast) && BeginStudioCannon(now,heading))
+                    {
+                        StartCreatorAudio(CreatorAudioCue.Precast,LocalPlayerGuid,_controller.Position);
+                        return;
+                    }
+                }
                 StartCreatorAudio(CreatorAudioCue.Precast, LocalPlayerGuid,
                     _controller?.Position ?? Vector3.Zero);
+            }
         }
         double release = now + (precast ? CreatorLoopPrecastSeconds(_creatorSpell) : 0.0);
         if (released || lands)
@@ -458,7 +489,9 @@ public sealed partial class GameLoop
             _creatorLoopChannelEndAt = release + CreatorLoopChannelSeconds(_creatorSpell);
             BumpCreatorLoopEnd(_creatorLoopChannelEndAt + 0.4);
         }
-        if (_creatorLoopMissilePhase) _creatorLoopMissileAt = release;
+        if (_creatorLoopMissilePhase)
+            _creatorLoopMissileAt = release + (_creatorLoopCast && _creatorSpell.Studio?.HandThrownKunai == true
+                ? Engine.UI.StudioPlan.ThrowLeadSeconds : 0);
         else if (_creatorLoopImpactPhase && !(_creatorLoopCast && _creatorSpell.Studio?.Imbue == true))
         {
             // No missile to carry it: impact lands a beat after the cast release.
@@ -501,7 +534,7 @@ public sealed partial class GameLoop
     {
         int ms = CreatorRules(doc) is { } rules && SpellRuleTablesLoaded is { } tables &&
                  tables.CastTimes.TryGetValue((uint)rules.GetInt("castingTimeIndex"), out var cast) ? cast.BaseMs : 0;
-        return ms > 0 ? Math.Clamp(ms / 1000.0, 0.3, 5.0) : 0.8;
+        return ms > 0 ? Math.Clamp(ms / 1000.0, 0.3, doc.Studio?.CastMs == 10000 ? 10.0 : 5.0) : 0.8;
     }
 
     /// <summary>How long the loop holds a channel: the rules' duration, kept to a watchable
@@ -735,6 +768,15 @@ public sealed partial class GameLoop
             float yaw = _controller.Yaw;
             to = from + new Vector3(MathF.Cos(yaw), MathF.Sin(yaw), 0f) * 20f;
         }
+        if (missileDoc.Studio?.HandThrownKunai == true)
+        {
+            var pose = SpellEffectUnitPose(LocalPlayerGuid);
+            if (pose.Model != null && World.Units.SpellAttachment.ResolveExact(pose.Model, 0x16) is { } hand)
+                from = World.Units.SpellAttachment.World(pose.Model, hand, pose.UnitTransform, pose.BoneMatrix).Translation;
+            to.Z -= .5f;
+            if (missileDoc.Studio.HeldKunai && Vector3.DistanceSquared(from,to)>1)
+                from += Vector3.Normalize(to-from)*(Engine.UI.StudioPlan.KunaiGripOffset*missileDoc.MissileScale);
+        }
         // The RULES' speed (what the server times arrival by), not a stand-in.
         float ruleSpeed = CreatorMissileSpeed(missileDoc);
         float speed = ruleSpeed > 0.4f ? ruleSpeed : 20f;
@@ -878,6 +920,12 @@ public sealed partial class GameLoop
 
     private void SelectCreatorSpell(in SpellInfo info)
     {
+        ClearCreatorSpellOverrides();
+        LoadCreatorSpell(info);
+    }
+
+    private void ClearCreatorSpellOverrides()
+    {
         _studioDashDuration = 0;
         EndStudioChannel();
         // Clear any overrides, tints and color hues the previous document installed.
@@ -912,7 +960,10 @@ public sealed partial class GameLoop
         _spellEffects?.ReapArea(CreatorAreaGuid);
         _spellSounds?.StopHold(CreatorAreaGuid);
         _creatorAreaActive = false;
+    }
 
+    private void LoadCreatorSpell(in SpellInfo info)
+    {
         var doc = new CreatorSpellDoc { Info = info };
         if (_spellVisualCatalog?.TryGetStages(info.VisualId, out doc.Stages) != true)
         {
@@ -1518,7 +1569,9 @@ public sealed partial class GameLoop
             _studioSwingDuration = 0;
         }
         _studioDashDuration = 0;
+        StopStudioCannon();
         _creatorLoopOn = !_creatorLoopOn;
+        SetStudioGrip();
         _creatorLoopNextAt = 0;
         _creatorLoopCastAt = _creatorLoopMissileAt = _creatorLoopImpactAt = _creatorLoopChannelEndAt = double.MaxValue;
         if (!_creatorLoopOn)
@@ -1565,6 +1618,7 @@ public sealed partial class GameLoop
         // Nothing to solo: leave playback exactly as the user left it.
         if (stages.Count == 0 && !missile) return;
 
+        StopStudioCannon();
         // Drop whatever kit is currently presented. The state/channel holds STICK to
         // the character until something reaps them, so soloing the missile (or any
         // phase that does not itself present) would otherwise leave the old effect
@@ -1590,6 +1644,7 @@ public sealed partial class GameLoop
         // ORDER MATTERS: the loop tick switches itself off (and stops all audio) when
         // no phase is checked, so _creatorLoopOn must be set only once the boxes are.
         _creatorLoopOn = true;
+        SetStudioGrip();
         _creatorLoopNextAt = 0;
         _creatorLoopCastAt = _creatorLoopMissileAt = _creatorLoopImpactAt = _creatorLoopChannelEndAt = double.MaxValue;
     }

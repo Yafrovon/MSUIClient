@@ -50,7 +50,9 @@ public sealed class SpellEffectSource
         public Vector3 SwingDestination;
         public bool SwingLanded;
         public Instance? Projection;
-        public Matrix4x4? ProjectionPose;
+        public Matrix4x4? FixedPose;
+        public Vector3? PreviewHeading;
+        public bool BetweenHands;
         public double ProjectionDelay;
         public SpellFlightPath Path;
         public FlightTuning Tuning = FlightTuning.Default;
@@ -360,16 +362,16 @@ public sealed class SpellEffectSource
         // so a previously published model keeps working if the offsets change.
         var bones = projection.Asset!.Model.Bones;
         var rest = bones.Count > 0 && bones[0].Translation.Keys is [var key] ? key : Vector3.Zero;
-        projection.ProjectionPose = Matrix4x4.CreateTranslation(-rest * projection.Scale) * pose;
+        projection.FixedPose = Matrix4x4.CreateTranslation(-rest * projection.Scale) * pose;
         return Vector3.Transform(Vector3.UnitX * (SpellMissileLaw.ProjectionTip(projection.Path) * projection.Scale), pose);
     }
 
     // A split is one missile with separate render identities. Each has an independent
     // trail history. Only the single simulation instance can fire sounds or hit.
-    private long MissileId(SpellFlightPath route)
+    private long MissileId(SpellFlightPath route, FlightTuning tuning)
     {
         long first = ++_nextId;
-        _nextId += SpellMissileLaw.Branches(route) - 1;
+        _nextId += SpellMissileLaw.Branches(route, tuning) - 1;
         return first;
     }
 
@@ -379,7 +381,7 @@ public sealed class SpellEffectSource
         {
             yield return (instance, 0);
             if (instance.Missile)
-                for (int i=1; i<SpellMissileLaw.Branches(instance.Path); i++) yield return (instance, i);
+                for (int i=1; i<SpellMissileLaw.Branches(instance.Path, instance.Tuning); i++) yield return (instance, i);
         }
     }
 
@@ -398,7 +400,7 @@ public sealed class SpellEffectSource
         }
         _instances.Add(new Instance
         {
-            Id = MissileId(route), Asset = asset, Unit = caster, Spell = spell,
+            Id = MissileId(route, tuning), Asset = asset, Unit = caster, Spell = spell,
             Life = StageLife.SelfTerminating, Started = now, Ends = now + Math.Max(.05, duration),
             Missile = true, Launched = projection == null, Projection = projection, Position = from, Direction = to - from,
             LaunchOrigin = from, SwingDestination = to, LaunchLine = to - from, Path = route, Tuning = tuning,
@@ -436,11 +438,11 @@ public sealed class SpellEffectSource
         }
         // The wind-up belongs to the swing. Waiting for a cast release marker
         // would hide the conjuration until the hand had already swung.
-        var release = SpellMissileLaw.IsSwing(route) || SpellMissileLaw.Raised(route)
+        var release = tuning.Fan != null || SpellMissileLaw.IsSwing(route) || SpellMissileLaw.Raised(route)
             ? default : SpellMissileLaw.ResolveRelease(source.Model, castAnimation);
         _instances.Add(new Instance
         {
-            Id = MissileId(route),
+            Id = MissileId(route, tuning),
             Asset = asset,
             Unit = caster,
             Spell = spell,
@@ -611,9 +613,52 @@ public sealed class SpellEffectSource
         => _instances.RemoveAll(i => i.Unit == unit && i.Spell == spell &&
             i.Life != StageLife.SelfTerminating && (life is null || i.Life == life));
 
+    // Keep an authored Sketch on its attachment, but aim its +X along the
+    // throw independently of the wrist rotation or the victim's facing.
+    public void AimPreviewSketch(ulong unit, uint spell, string stage, ushort attachment, Vector3 heading,
+        bool betweenHands=false)
+    {
+        var fx = _instances.FindLast(i => i.Unit == unit && i.Spell == spell && i.Stage == stage &&
+            i.Attachment == attachment && i.Asset?.Model.Name == "sketch_" + stage.ToLowerInvariant());
+        if (fx != null)
+        {
+            fx.PreviewHeading = heading;
+            fx.BetweenHands = betweenHands;
+        }
+    }
+
+    // Pin just this arrival. Several independent flashes can overlap on one
+    // target, even when multiple arrivals are processed on the same tick.
+    public void PlacePreviewImpact(ulong target, uint spell, double started, Matrix4x4 frame)
+    {
+        var fx = _instances.FindLast(i => i.Unit == target && i.Spell == spell && i.Stage == "IMPACT" &&
+            i.Started == started && i.Asset?.Model.Name == "sketch_impact");
+        if (fx == null) return;
+        fx.Scale = 1; // already included in the frame about the contact point
+        fx.FixedPose = frame;
+    }
+
+    // The usual release reaps the held precast. Let the posed hand carry
+    // this one through the throwing gesture until the flight takes over.
+    public void CarryPreviewToRelease(ulong unit, uint spell, double until)
+    {
+        foreach (var fx in _instances)
+            if (fx.Unit == unit && fx.Spell == spell && fx.Stage == "PRECAST" && fx.PreviewHeading.HasValue)
+            {
+                fx.Life = StageLife.SelfTerminating;
+                fx.Ends = until;
+            }
+    }
+
     public void StopPreviewConjuration(ulong unit) =>
-        _instances.RemoveAll(i => i.Unit == unit && (SpellMissileLaw.IsSwing(i.Path) ||
+        _instances.RemoveAll(i => i.Unit == unit && (i.PreviewHeading.HasValue || SpellMissileLaw.IsSwing(i.Path) ||
             SpellMissileLaw.IsProjection(i.Path) || i.Projection != null));
+
+    // Unlike ordinary gameplay interruptions, comparing two isolated Workshop drafts
+    // must also retire the first draft's in-flight missiles and finishing particles.
+    public void StopStudioPreview(ulong caster, ulong target, uint spell) =>
+        _instances.RemoveAll(i => !i.Area && i.Spell == spell &&
+            (i.Unit == caster || target != 0 && i.Unit == target));
 
     /// <summary>
     /// Starting any new cast releases the unit's previous precast/channel hold,
@@ -671,6 +716,8 @@ public sealed class SpellEffectSource
                     instance.Position = SwingHand(launchPose);
                 if (SpellMissileLaw.Raised(instance.Path))
                     instance.Position = launchPose.Position + Vector3.UnitZ * SpellMissileLaw.ThrowHeight;
+                if (instance.Tuning.Fan != null)
+                    instance.Position = launchPose.Position + Vector3.UnitZ * 1.5f;
                 instance.LaunchOrigin = instance.Position;
                 Vector3 launchDestination = instance.Target == 0
                     ? (instance.FixedDestination is { } fixedLaunch ? ViewOf(fixedLaunch) : instance.Position)
@@ -983,6 +1030,39 @@ public sealed class SpellEffectSource
         }
     }
 
+    // The first bones of an authored charge are the individual moving cores.
+    // Sample exactly the same clip and caster pose used to render the meshes.
+    public IEnumerable<(Vector3 Hand, Vector3 End, Vector3 Colour, float Age)> ChargeStreams(
+        double now, Func<ulong, SpellUnitPose> pose)
+    {
+        const string prefix = "sketch_precast_feed_";
+        foreach (var fx in _instances)
+        {
+            if (fx.Attachment != 0x13 || fx.Asset is not { Animator: { } animator } asset ||
+                asset.Model.Name is not { } name || !name.StartsWith(prefix,StringComparison.Ordinal) ||
+                name.Length != prefix.Length+8 || !TryTransform(fx,pose,out var transform)) continue;
+            int count = name[prefix.Length]-'0';
+            if (count is <1 or >6 || count >= asset.Model.Bones.Count ||
+                !int.TryParse(name.AsSpan(prefix.Length+2),System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture,out int rgb)) continue;
+            var unit = pose(fx.Unit);
+            if (unit.Model == null) continue;
+            float age = (float)InstanceAge(fx, now);
+            animator.Evaluate(animator.FindSequenceOrBake(fx.Playback.SequenceIndex),age,age,asset.Skin);
+            var colour = new Vector3(rgb>>16,(rgb>>8)&255,rgb&255)/255;
+            for (int i=1;i<=count;i++)
+            {
+                var endpoint = Vector3.Transform(asset.Model.Bones[i].Pivot,asset.Skin[i]*transform);
+                for (ushort tag=0x15;tag<=0x16;tag++)
+                {
+                    if (SpellAttachment.Resolve(unit.Model,tag) is not { } attachment) continue;
+                    var hand = SpellAttachment.World(unit.Model,attachment,unit.UnitTransform,unit.BoneMatrix).Translation;
+                    yield return (hand,endpoint,colour,age);
+                }
+            }
+        }
+    }
+
     public IEnumerable<(long Id, string Path, M2Model Model, Matrix4x4 Transform,
         float Age, int SequenceIndex)> RibbonInstances(double now, Func<ulong, SpellUnitPose> unitPose)
     {
@@ -1025,7 +1105,7 @@ public sealed class SpellEffectSource
         out Matrix4x4 transform, int branch = 0)
     {
         if (!TryTransformUnscaled(instance, unitPose, out transform, branch)) return false;
-        float scale = instance.Scale * SpellMissileLaw.BranchScale(instance.Path);
+        float scale = instance.Scale * SpellMissileLaw.BranchScale(instance.Path, instance.Tuning);
         if (scale != 1f && scale > 0f && !SpellMissileLaw.IsSwing(instance.Path))
             transform = Matrix4x4.CreateScale(scale) * transform;
         return true;
@@ -1034,9 +1114,9 @@ public sealed class SpellEffectSource
     private bool TryTransformUnscaled(Instance instance, Func<ulong, SpellUnitPose> unitPose,
         out Matrix4x4 transform, int branch)
     {
-        if (instance.ProjectionPose is { } projection)
+        if (instance.FixedPose is { } fixedPose)
         {
-            transform = projection;
+            transform = fixedPose;
             return true;
         }
         if (instance.Area)
@@ -1070,10 +1150,33 @@ public sealed class SpellEffectSource
 
         SpellUnitPose pose = unitPose(instance.Unit);
         if (!pose.Found) { transform = default; return false; }
+        if (instance.PreviewHeading is { } heading)
+        {
+            var origin = instance.BetweenHands ? GripCentre(pose)
+                : instance.Attachment == 0x16 ? SwingHand(pose) : pose.Position;
+            transform = SpellMissileLaw.FlightTransform(origin,heading);
+            return true;
+        }
         if (pose.Model is not null && SpellAttachment.Resolve(pose.Model, instance.Attachment) is { } point)
             transform = SpellAttachment.World(pose.Model, point, pose.UnitTransform, pose.BoneMatrix);
         else transform = pose.UnitTransform;
         return true;
+    }
+
+    internal static Vector3 GripCentre(in SpellUnitPose pose)
+    {
+        // Weapon sockets sit inside the fists. Spell sockets can be in front
+        // of the palms, so use those only on actors without the weapon pair.
+        if (pose.Model != null &&
+            SpellAttachment.ResolveExact(pose.Model,AttachedItemRenderer.AttachHandRight) is { } r &&
+            SpellAttachment.ResolveExact(pose.Model,AttachedItemRenderer.AttachHandLeft) is { } l)
+            return (SpellAttachment.World(pose.Model,r,pose.UnitTransform,pose.BoneMatrix).Translation +
+                SpellAttachment.World(pose.Model,l,pose.UnitTransform,pose.BoneMatrix).Translation)*.5f;
+        var right = SwingHand(pose);
+        if (pose.Model == null || SpellAttachment.ResolveExact(pose.Model,0x15) is not { } socket)
+            return right;
+        var left = SpellAttachment.World(pose.Model,socket,pose.UnitTransform,pose.BoneMatrix).Translation;
+        return (left+right)*.5f;
     }
 
     private static Vector3 SwingHand(in SpellUnitPose pose) =>

@@ -1,0 +1,618 @@
+{
+  "format": 1,
+  "clientReview": {
+    "study": "shared_docs/SPELL_112_VALIDITY.md",
+    "reference": "Keep the approved Studio sequence. Verify the packed result separately in MSUIClient and build 5875.",
+    "checks": [
+      "Separate the grip position from the weapon heading. Compare the last held frame with the first free frame.",
+      "Trace every shot from the muzzle to a visible response. Count server results separately.",
+      "Compare direction, timing, silhouette, branches and cleanup. A recognizable asset can still perform the wrong action.",
+      "Label unresolved differences by client and beat. Preserve the richer original when a fallback loses the defining action."
+    ]
+  },
+  "purpose": "Translate a player's description into a visible test, then select controls supported by the destination shape and stage. These are design notes, not a Workshop recipe.",
+  "artDirection": {
+    "scope": "Every stage in the requested work, even if the player says nothing about quality. Preserve locked stages and intentionally absent beats.",
+    "standard": "Signature quality throughout. Open-ended direction delegates creative choices to the artist. A quiet stage can have the same finish as the most spectacular one.",
+    "coherenceReference": {
+      "study": "windcut-kunai",
+      "revision": 7,
+      "principle": "Each part contributes to a single satisfying action. Complexity and visual density are independent of this quality.",
+      "review": "Watch the full cast at playing speed. What draws the eye first, what carries it through the transition and what feels resolved when the last trace clears?",
+      "transfer": "Preserve the causal relationship between stages. Choose the amount of spectacle to suit the new subject."
+    },
+    "beforeBuilding": [
+      "Identify the defining action and what the viewer should follow.",
+      "Invent a specific visible change and a transition for each open stage. Predict what could make it look generic or disconnected."
+    ],
+    "beforePresenting": [
+      "Watch the entire action at playing speed. Follow one feature through the transitions.",
+      "Inspect each stage separately. Check depth, timing, material behaviour and the focal point from two useful views.",
+      "Identify the weakest stage. If it could be swapped into an unrelated spell unchanged, refine the connection and check the whole action again.",
+      "Whenever the defining action changes, revisit the other stages for continuity. Keep edits within the requested scope."
+    ],
+    "evidence": "windcut-kunai.json, revisions 4 and 7. The player left preparation and contact open and was pleased when the artist developed them around the same air pressure as the flight."
+  },
+  "study": {
+    "id": "captured-sun",
+    "recipe": "captured-sun.json",
+    "revision": 12,
+    "scope": "Components can be used in Charge and Flight. The recordings cover a single stationary Charge in a 10 s demonstration. No flight, trail or impact was judged here.",
+    "state": "Paused, unresolved. The last recording used outerFlow 0.90. Revision 12 at 0.80 was saved without a new preview.",
+    "localMedia": "Sphere-001",
+    "valuesSource": "Read values from the matching revision of the recipe. Evidence records are historical snapshots.",
+    "stages": ["Charge", "Flight"],
+    "stageLimits": "The solar motion, patches, white pulse and plasma controls described here are skipped on the impact echo. The evidence covers Charge only."
+  },
+  "roles": {
+    "form": "The silhouette that makes the object identifiable",
+    "interior": "The material seen inside that outline",
+    "light": "Where the eye goes and how far the light spills",
+    "relief": "Features that reveal depth and relative motion",
+    "boundary": "Where the material meets the surrounding air",
+    "filament": "A thin connected current that crosses the boundary",
+    "motion": "What moves relative to what, and on which clock",
+    "path": "The trajectory of the whole object",
+    "wake": "The material left behind as the object travels",
+    "contact": "How an arrival carries the identity into the next stage"
+  },
+  "controls": {
+    "body": {
+      "role": "form",
+      "domain": "shape",
+      "does": "Selects the primary geometry. Sphere in this study.",
+      "requires": "sculpture"
+    },
+    "inside": {
+      "role": "interior",
+      "domain": "Plain | Heart | Veins | Sparks | Vortex | Solar",
+      "does": "Chooses the layer construction. Solar builds a specific stack for a sphere. Check the target geometry before reusing a mode.",
+      "requires": "sculpture"
+    },
+    "aspect": {
+      "role": "form",
+      "domain": [0.2, 4],
+      "does": "Height relative to width. At 1 the sphere is round. This does not set the missile path.",
+      "requires": "sculpture"
+    },
+    "shadow": {
+      "role": "interior",
+      "domain": "hex RGB",
+      "does": "Dark foundation and tint input for shadows.",
+      "requires": "sculpture"
+    },
+    "mid": {
+      "role": "interior",
+      "domain": "hex RGB",
+      "does": "Body colour, outer currents and some spill. Also tints later wake strands.",
+      "requires": "sculpture"
+    },
+    "light": {
+      "role": "interior",
+      "domain": "hex RGB",
+      "does": "Interior light and some arches. Also tints the first flight ribbon.",
+      "requires": "sculpture"
+    },
+    "edge": {
+      "role": "interior",
+      "domain": "hex RGB",
+      "does": "Hot seams and first wake beam. The solar white pulse has its own white tint.",
+      "requires": "sculpture"
+    },
+    "shell": {
+      "role": "interior",
+      "domain": [0.15, 1],
+      "does": "Alpha of the backing material. Lower values reveal more background through gaps. This does not dim every additive layer.",
+      "requires": "sculpture"
+    },
+    "radiance": {
+      "role": "light",
+      "domain": [0.1, 1.5],
+      "does": "Scales several internal lights, hot seams and spill together.",
+      "requires": "Solar"
+    },
+    "spin": {
+      "role": "motion",
+      "domain": [-720, 720],
+      "does": "Degrees per second. The solar layers derive different rates and signs. Flight also uses it for the turning wake.",
+      "requires": "sculpture"
+    },
+    "prominences": {
+      "role": "boundary",
+      "domain": [0, 8],
+      "does": "Integer count of local plasma arches. Higher counts add more overlapping contours.",
+      "requires": "Solar"
+    },
+    "copies": {
+      "role": "form",
+      "domain": [0, 16],
+      "does": "Integer orbiting accent count when satellites are built. Zero leaves the main silhouette alone.",
+      "requires": "sculpture"
+    },
+    "coreSparks": {
+      "role": "filament",
+      "domain": [0, 160],
+      "does": "Peak emission rate of separate bright points per second. Zero disables them.",
+      "requires": "sculpture"
+    },
+    "plasmaFlow": {
+      "role": "filament",
+      "domain": "None | Crawl | Stream",
+      "does": "Crawl follows the surface. Stream reaches farther before falling away.",
+      "requires": "Sphere"
+    },
+    "whitePulse": {
+      "role": "light",
+      "domain": "0 or 0.5–3 s",
+      "does": "Mean beat period. Larger values slow the beat. Zero removes both white layers.",
+      "requires": "Sphere"
+    },
+    "pulseStrength": {
+      "role": "light",
+      "domain": [0.05, 1],
+      "does": "Peak opacity coefficients are 0.86 × strength for the textured heart and strength squared for the glow, before the time envelope.",
+      "requires": "Sphere + whitePulse > 0"
+    },
+    "pulseVariation": {
+      "role": "light",
+      "domain": [0, 1],
+      "does": "Varies both beat spacing and peak height. Zero keeps a regular pulse.",
+      "requires": "Sphere + whitePulse > 0"
+    },
+    "marks": {
+      "role": "relief",
+      "domain": "None | Spots | Crust",
+      "does": "Selects cool patches. Spots recess the mesh. Crust shades curved plates.",
+      "requires": "Sphere"
+    },
+    "markOpacity": {
+      "role": "relief",
+      "domain": [0.05, 1],
+      "does": "Multiplies the patch mask before later light crosses it.",
+      "requires": "Sphere + marks enabled"
+    },
+    "spotVariation": {
+      "role": "relief",
+      "domain": [0, 1],
+      "does": "Zero holds the shadows steady. Above zero, three groups fade independently on roughly 1.67, 2.31 and 3.07 second cycles.",
+      "requires": "Sphere + Spots"
+    },
+    "outerVariation": {
+      "role": "boundary",
+      "domain": [0, 1],
+      "does": "Modulates opacity separately on two skins and each arch. Zero holds opacity steady.",
+      "requires": "Solar"
+    },
+    "outerFlow": {
+      "role": "boundary",
+      "domain": [0, 1],
+      "does": "Bends the arches and locally lifts and twists the skins. Zero leaves the mesh rigid. Additional bones depend on remaining budget.",
+      "requires": "Solar"
+    },
+    "outerRadius": {
+      "role": "boundary",
+      "domain": [0.65, 1.3],
+      "does": "Scales the two skin radii and arch offsets together. At 1 the skins sit at 1.13 and 1.28 body radii. It also scales the absolute excursion of the skins.",
+      "requires": "Solar"
+    }
+  },
+  "comparisons": {
+    "outline": {
+      "observations": [1, 2],
+      "clips": ["before", "revised"],
+      "change": "Rebuilt the layered surface and edge.",
+      "feedback": "The clean concentric lines felt flat. The broken surface was closer.",
+      "limit": "Several changes together. No single preferred radius or colour follows."
+    },
+    "points": {
+      "observations": [2, 3],
+      "clips": ["revised", "sparks"],
+      "change": "Added coreSparks at 96 per second.",
+      "feedback": "The detached points missed the intended effect.",
+      "limit": "A negative example for this connected-plasma request only."
+    },
+    "strands": {
+      "observations": [3, 4],
+      "clips": ["stream", "crawl"],
+      "change": "Changed plasmaFlow from Stream to Crawl.",
+      "feedback": "Crawl was preferred here. Stream had moments worth keeping.",
+      "limit": "Preference applies to material hugging this surface."
+    },
+    "heart": {
+      "observations": [4, 5],
+      "clips": ["crawl", "pulse"],
+      "change": "Added a white centre with a 1.2 s period.",
+      "feedback": "The all-yellow centre needed a white pulse. Depth remained an issue.",
+      "limit": "No comparison of different periods."
+    },
+    "surface": {
+      "observations": [6, 7],
+      "clips": ["oldspots", "spots"],
+      "change": "Reworked a dark spot treatment with recesses, less repetition and a different draw order.",
+      "feedback": "The first spots felt pasted on. The recessed version was close, but the light erased the shadows.",
+      "limit": "Several changes together. The old renderer is preserved on film only."
+    },
+    "plates": {
+      "observations": [6],
+      "clips": ["oldcrust", "crust"],
+      "change": "Reworked the repeating rock pattern into broken plates.",
+      "feedback": "The first rock treatment looked odd.",
+      "limit": "The cause was not established. The revised plates were not selected."
+    },
+    "rhythm": {
+      "observations": [7, 8],
+      "clips": ["spots", "drift"],
+      "change": "Changed pulseStrength 1 → 0.46, pulseVariation 0 → 0.85 and spotVariation 0 → 0.85 together.",
+      "feedback": "Closer. The outer orange material still needed to change.",
+      "limit": "This comparison cannot tell which of the three changes helped most."
+    },
+    "fade": {
+      "observations": [8, 9],
+      "clips": ["drift", "rim"],
+      "change": "Changed outerVariation 0 → 0.95.",
+      "feedback": "Even as the edge faded it still looked like a rotating object.",
+      "limit": "Opacity changes alone left the shape rigid."
+    },
+    "bend": {
+      "observations": [9, 10],
+      "clips": ["rim", "roll"],
+      "change": "Changed outerFlow 0 → 0.90 with the same fades.",
+      "feedback": "The direction was right. The orange material reached too far.",
+      "limit": "The player clarified that placement was the issue. Keep flow for the radius test."
+    },
+    "place": {
+      "observations": [10, 11],
+      "clips": ["roll", "inset"],
+      "change": "Changed outerRadius 1 → 0.86 while holding outerFlow at 0.90.",
+      "feedback": "The player wanted a small reduction and a pause.",
+      "limit": "The final 0.80 flow setting is an interpretation. Neither clip shows that setting."
+    }
+  },
+  "decisions": {
+    "deform": {
+      "phrases": ["static", "stiff", "alive", "fluid", "snaking", "movement", "not moving enough", "high fidelity"],
+      "label": "It moves, but still feels rigid",
+      "when": "A recognizable fold keeps the same shape as it travels around the object.",
+      "concept": "Local deformation changes the distance and angle between neighboring points. A moving texture can slide across an unchanged silhouette.",
+      "roles": ["boundary", "motion"],
+      "controls": ["outerFlow"],
+      "preserve": ["spin", "outerRadius", "outerVariation"],
+      "evidence": ["fade", "bend"],
+      "review": "Track the distance between two points on one crest over half a second. Can it lift and fold even when global rotation stops?",
+      "transfer": "trailBend"
+    },
+    "reach": {
+      "phrases": ["too pronounced", "too far out", "closer", "pull it in", "tighter"],
+      "label": "The motion is right, but it sticks out",
+      "when": "The material is too far from the body throughout most of its cycle.",
+      "concept": "Move the resting position inward. Compare the average gap as well as the largest excursion. If only peaks overshoot, revisit deformation.",
+      "roles": ["boundary", "form"],
+      "controls": ["outerRadius"],
+      "preserve": ["outerFlow", "outerVariation", "aspect", "spin"],
+      "evidence": ["place"],
+      "review": "Compare both takes at the same time. Does material cross into the body while keeping a legible contour?",
+      "transfer": "attachment"
+    },
+    "amplitude": {
+      "phrases": ["too pronounced", "turn it down", "too much movement", "wobbly"],
+      "label": "The folds move too far",
+      "when": "Only the peaks travel too far. Check this interpretation first. The player corrected it once when the placement was the real issue.",
+      "concept": "Reduce the strength of the local stretch and twist. This is a different decision from shifting the entire layer.",
+      "roles": ["boundary", "motion"],
+      "controls": ["outerFlow"],
+      "preserve": ["outerRadius", "spin", "outerVariation"],
+      "evidence": ["bend", "place"],
+      "review": "Track a crest relative to its resting surface. The 0.80 revision still needs review.",
+      "transfer": "trailBend"
+    },
+    "opacity": {
+      "phrases": ["static", "alive", "unstable", "blend in and out", "fade"],
+      "label": "Everything stays equally visible",
+      "when": "The shape is right but the same details are always equally bright.",
+      "concept": "Vary local opacity at different times, leaving a stable underlying form. A fade cannot bend a rigid feature.",
+      "roles": ["boundary", "motion"],
+      "controls": ["outerVariation"],
+      "preserve": ["outerFlow", "outerRadius", "whitePulse"],
+      "evidence": ["fade"],
+      "review": "Look for one orange region becoming visible while another recedes. Check that the entire outline does not blink.",
+      "transfer": "trailFade"
+    },
+    "period": {
+      "phrases": ["mechanical", "pulsating", "uneven", "too regular", "alive"],
+      "label": "The light beats like a metronome",
+      "when": "The light needs a rhythm, or the intervals have become too predictable.",
+      "concept": "Separate the mean period from the amount of variation. In this implementation variation also changes peak height.",
+      "roles": ["light", "motion"],
+      "controls": ["whitePulse", "pulseVariation"],
+      "preserve": ["spin", "pulseStrength"],
+      "evidence": ["heart", "rhythm"],
+      "review": "Compare several peaks and the spaces between them. Watch them at normal speed.",
+      "transfer": "rhythm"
+    },
+    "glare": {
+      "phrases": [
+        "too bright",
+        "washed out",
+        "flat",
+        "turn it down",
+        "disappears",
+        "bright",
+        "overloaded",
+        "high fidelity"
+      ],
+      "label": "The light erases darker detail",
+      "when": "A feature is readable between beats and vanishes at peak light.",
+      "concept": "Reduce white spill first. The glow falls faster than the white heart. Changing radiance affects several gold layers as well.",
+      "roles": ["light", "relief"],
+      "controls": ["pulseStrength"],
+      "preserve": ["radiance", "shell", "markOpacity"],
+      "evidence": ["surface", "rhythm"],
+      "review": "Watch the same dark feature through the peak. Can you still locate it?",
+      "transfer": "contrast"
+    },
+    "palette": {
+      "phrases": ["bright", "rich", "all yellow", "flat", "colour overloaded", "overloaded", "high fidelity"],
+      "label": "Everything reads as one colour",
+      "when": "The entire body has similar tones even between peaks.",
+      "concept": "Give shadow, body, internal energy and fine highlights distinct jobs. Keep bright accents spatially limited and leave quieter areas between them.",
+      "roles": ["interior", "light"],
+      "controls": ["shadow", "mid", "light", "edge", "shell", "radiance"],
+      "preserve": ["body", "aspect", "outerRadius"],
+      "evidence": ["outline", "heart", "rhythm"],
+      "review": "At normal play size, can you distinguish the body from its brightest material and the air around it?",
+      "transfer": "contrast"
+    },
+    "relief": {
+      "phrases": ["flat", "painted on", "pasted on", "depth", "out of place", "high fidelity"],
+      "label": "The detail looks stuck on",
+      "when": "A dark mark looks like an ornament sitting above every other layer.",
+      "concept": "Use a recessed, irregular feature and let some light pass across it. Darkness alone cannot create occlusion.",
+      "roles": ["relief", "interior"],
+      "controls": ["marks", "markOpacity"],
+      "preserve": ["body", "aspect", "spin"],
+      "evidence": ["surface", "plates"],
+      "review": "As the mark turns away, does it narrow and partially hide? Does a strand pass in front?",
+      "transfer": "depth"
+    },
+    "shadows": {
+      "phrases": ["uneven", "alive", "spots", "in and out"],
+      "label": "The dark features change together",
+      "when": "Shadows appear to be one repeating pattern.",
+      "concept": "Let small groups soften and deepen independently. Keep some reference detail visible while the light changes.",
+      "roles": ["relief", "motion"],
+      "controls": ["spotVariation"],
+      "preserve": ["whitePulse", "pulseVariation", "markOpacity"],
+      "evidence": ["rhythm"],
+      "review": "Track two features through a beat. Do they grow darker at different times?",
+      "transfer": "rhythm"
+    },
+    "filament": {
+      "phrases": ["snaking", "plasma", "flowing", "fluid", "particles"],
+      "label": "The energy should stay connected",
+      "when": "The eye should follow an uninterrupted strand instead of chasing scattered points.",
+      "concept": "Choose continuous material for a current and particles for detached ejecta. Reach and connectivity are different choices.",
+      "roles": ["filament", "boundary"],
+      "controls": ["plasmaFlow", "coreSparks"],
+      "preserve": ["body", "radiance"],
+      "evidence": ["points", "strands"],
+      "review": "Can you follow a single line of energy from its origin as it curves away?",
+      "transfer": "attachment"
+    },
+    "outline": {
+      "phrases": ["hard lines", "flat", "layers", "outline", "depth", "high fidelity"],
+      "label": "I can see the separate shells",
+      "when": "A clean border reveals the shape of each construction layer.",
+      "concept": "Use a readable primary volume with irregular coverage and a few features that cross the boundary. Keep gaps between them.",
+      "roles": ["form", "boundary", "interior"],
+      "controls": ["inside", "shell", "prominences", "copies"],
+      "preserve": ["body", "aspect"],
+      "evidence": ["outline"],
+      "review": "Pause at two angles. Can you identify the object without tracing concentric construction lines?",
+      "transfer": "depth"
+    },
+    "travel": {
+      "phrases": ["static", "moving", "spinning", "alive"],
+      "label": "Is it the object or the material that should move?",
+      "when": "The centre or orientation is the complaint. Check the stage first. The sphere trial isolates internal motion with a fixed centre.",
+      "concept": "The stage defines travel. For a stationary charge use one seed and moveAfter 1. For a spinning object change spin. Local motion is a separate choice.",
+      "roles": ["form", "motion", "path"],
+      "controls": ["spin"],
+      "preserve": ["body", "aspect", "outerFlow", "pulseVariation"],
+      "evidence": ["fade", "bend"],
+      "review": "Track centre, orientation and one surface feature independently. Only the requested kind of motion should change.",
+      "transfer": "path"
+    }
+  },
+  "transfer": {
+    "status": "Proposals for a first experiment. No missile was generated, rendered or judged.",
+    "brief": "A narrow sliver of hot glass darts toward an enemy, trailing a thread of molten light. The thread curls as it cools. On contact it pulls into a brief white spark.",
+    "intent": "Aimed at a unit. One leading silhouette and one connected wake. Preserve the material's identity as it arrives.",
+    "scope": "Example choices for a new sculpted spell. These are partial fields. Apply refinements only to the named stage.",
+    "stages": {
+      "Charge": {
+        "principle": "Let the head form in place. Keep motion inside the material until release. The Workshop hand stream toggle overrides feed, so keep that preference off for this example.",
+        "example": {
+          "delivery": "Unit",
+          "origin": [2, 4],
+          "sculpture": {
+            "seeds": "1,0,2",
+            "moveAfter": 1,
+            "body": "Blade",
+            "inside": "Plain",
+            "copies": 0,
+            "school": "Fire",
+            "coreSparks": 0,
+            "feed": false
+          }
+        },
+        "review": "The head forms at the same point from which it departs. A hand connection is unnecessary.",
+        "roles": ["form", "interior", "motion"]
+      },
+      "Flight": {
+        "principle": "Keep the head readable ahead of a single connected wake. The example palette and aspect apply to the shared sculpture unless a phase overrides them.",
+        "example": {
+          "paths": [
+            [0, 0]
+          ],
+          "speed": 14,
+          "pace": "Steady",
+          "trail": 1,
+          "sculpture": {
+            "trails": 1,
+            "spin": 0,
+            "aspect": 1.6,
+            "shadow": "#321626",
+            "mid": "#D44925",
+            "light": "#FFF0CF",
+            "edge": "#FFBF72"
+          }
+        },
+        "review": "In side and oblique views, check the lead silhouette, negative space and connection to the last few positions of the head.",
+        "roles": ["path", "form", "light", "wake"]
+      },
+      "Impact": {
+        "principle": "Continue the arriving shape into a compact collapse. Reuse its hottest highlight for the glint.",
+        "example": {
+          "impact": "None",
+          "sculpture": {
+            "echo": "Collapse",
+            "scatter": "Implode",
+            "count": 0,
+            "pulses": 0
+          }
+        },
+        "review": "Compare the last flying frame with first contact. The convergence glint takes the impact light colour. The wake does not itself collapse. Check for a gap.",
+        "roles": ["contact", "light"]
+      }
+    },
+    "avoid": [
+      "inside=Solar",
+      "marks=Spots",
+      "whitePulse",
+      "plasmaFlow",
+      "outerRadius",
+      "outerVariation",
+      "outerFlow",
+      "the solar palette as a default",
+      "the ten-second demonstration duration"
+    ],
+    "tests": {
+      "trailBend": {
+        "stage": "Flight",
+        "support": "gap",
+        "try": "A trail should bend along its length with changing distance from its centreline. A straight flight with fixed spin exposes rigid beams. True local deformation of this straight wake needs a new control.",
+        "fields": [],
+        "check": "Follow one kink relative to the head. Curved travel can leave a curved history, which is a different effect.",
+        "related": ["outerFlow"]
+      },
+      "attachment": {
+        "stage": "Flight",
+        "support": "partial",
+        "try": "Start with trails 1. Vary trail only if the wake reaches too far behind. The lateral offset of 0.32 × head diameter is fixed. Pulling it toward the centreline requires a separate control.",
+        "fields": ["trails", "trail"],
+        "check": "Brief gaps at the root and excess length at the tail have different causes. Preserve the path while judging both.",
+        "related": ["outerRadius", "plasmaFlow"]
+      },
+      "trailFade": {
+        "stage": "Flight",
+        "support": "partial",
+        "try": "Shorten trail from 1 to 0.7 to compare persistence. This also shortens the beam. Independent opacity along the wake is unavailable here.",
+        "fields": ["trail", "trails"],
+        "check": "The oldest section should thin away before it distracts from the head. Do not equate shorter lifetime with a softer fade curve.",
+        "related": ["outerVariation"]
+      },
+      "rhythm": {
+        "stage": "Flight",
+        "support": "gap",
+        "try": "Look for a small variation travelling from head to tail. The current sculpted wake has no exposed delay or pulse propagation control.",
+        "fields": [],
+        "check": "A feature that starts at the head should reach the tail later. This is a hypothesis to test, not a result from the sphere.",
+        "related": ["pulseVariation", "spotVariation"]
+      },
+      "contrast": {
+        "stage": "Flight",
+        "support": "partial",
+        "try": "The darkest body and the brightest accent need different jobs. The first wake beam uses edge and its ribbon uses light. Both share the head palette. Test the ribbon at speed before increasing strand count.",
+        "fields": ["shadow", "mid", "light", "edge", "shell"],
+        "check": "At the brightest moment the head still leads. If the ribbon is too bright, independent ribbon gain would preserve the head."
+      },
+      "depth": {
+        "stage": "Flight",
+        "support": "partial",
+        "try": "Use the Blade silhouette and moving surface layers. Plain still has a base, a current, a crest, an edge and spill. Review thickness and edge visibility from the side.",
+        "fields": ["body", "inside", "aspect", "shell"],
+        "check": "Pause on two views and check for a solid profile and material passing in front of other material."
+      },
+      "path": {
+        "stage": "Flight",
+        "support": "available",
+        "try": "Use one direct path first. Compare a single lifted path only when travel should change. Hold trail length and spin fixed. Spin rotates the head and the attached beam together.",
+        "fields": ["paths", "bend", "speed", "pace", "spin"],
+        "check": "The projectile reaches the same target. Adding paths would multiply projectiles."
+      }
+    },
+    "controls": {
+      "body": "Shared sculpture. Blade uses a faceted solid. Verify orientation from the side in flight.",
+      "inside": "Shared sculpture. Choose Plain for this Blade. Solar requires Sphere.",
+      "aspect": "Shared or phase look. Ratio of height to width, 0.2–4.",
+      "shadow": "Dark mass tint mixed with mid.",
+      "mid": "Base current colour and soft spill.",
+      "light": "Crest, first ribbon and convergence glint unless overridden.",
+      "edge": "Edge surface and first wake beam.",
+      "shell": "Opacity of the mass before the currents are added.",
+      "spin": "Degrees per second around the flight axis, −720 to 720. Also drives the attached wake.",
+      "paths": "One to six distinct [side, lift] pairs in half yards. One projectile per pair.",
+      "bend": "40–160% path bend. A zero offset gives no lift or lateral detour to amplify.",
+      "speed": "5, 8, 14 or 24 yards per second. Affects how much ground a ribbon covers during its lifetime.",
+      "pace": "Steady, Accelerate, Brake, Bell or Pounce. Changes progression along the path.",
+      "trail": "Top level, 0.4–1.8. Scales every wake beam length and donor ribbon lifetime together.",
+      "trails": "Sculpture, integer 0–5. Adds one turning beam per strand, and a SoftWide ribbon on even zero-based strands when donor data is available."
+    }
+  },
+  "additionalStudies": [
+    {
+      "id": "windcut-kunai",
+      "recipe": "windcut-kunai.json",
+      "roles": ["form", "boundary", "motion", "wake", "path", "contact"],
+      "phrases": ["splits the air", "fixed trail", "flows over", "collapses back", "air shield", "same level of attention", "fidelity", "coherent", "every part works", "pleasure to watch"],
+      "test": "Watch the air at a fixed point after the blade passes. Check the shield's clearance at the tip, broad shoulders and narrow grip from two angles.",
+      "preserve": "The leading volume follows the object. The fading trace stays on the travelled path.",
+      "decisions": {
+        "stageContinuity": {
+          "stages": ["Charge", "Flight", "Impact"],
+          "when": "Individual stages work in isolation but the action feels interrupted or the hit could belong to any projectile.",
+          "concept": "Follow one recognisable feature and one material movement across the transition. Give the material a reason to change direction, shape or speed.",
+          "preserve": "The last pose of the earlier stage, including the scale, axis and location of the feature being followed.",
+          "try": "Check the last three frames before the transition and the next three. Let the following stage inherit the feature before changing it.",
+          "review": "Can the eye follow the same feature through release and see what becomes of it on contact at playing speed?",
+          "example": "Hone carries the ring and banked edges through the swing. Shear starts with the arriving pressure volume, contracts and vents past the cut.",
+          "transfer": "A frost spell could gather frost along a staff, shed a shard from its tip and grow cracks from the shard's leading facet. Follow that facet across both changes.",
+          "evidence": "windcut-kunai.json revisions 4–7. The proposed transfer is untested."
+        },
+        "materialMotion": {
+          "stages": ["Flight", "Impact"],
+          "when": "A trail feels attached or the environment stops moving the instant an object lands.",
+          "concept": "Separate the material carried by the object from material disturbed along its path. Give each an independent position and lifetime.",
+          "preserve": "Flight speed and blade silhouette while judging the wake.",
+          "try": "Change the moving surface profile for clearance, the history lifetime for persistence and the landing paths for forward motion after contact.",
+          "review": "Watch one point in space before passage, after passage and after contact. Can the object stop while the displaced material continues?",
+          "transfer": "Compare fog moving back into a boat's path with water spreading outward.",
+          "evidence": "windcut-kunai.json revisions 1–4 and 7."
+        }
+      },
+      "status": "Player-selected reference for whole-spell coherence, revision 7. The comparison covers the Studio preview."
+    }
+  ],
+  "retrieval": {
+    "unit": "One decision plus its matching destination test. Treat repeated phrases as alternative readings, not votes.",
+    "order": [
+      "Apply artDirection to the whole requested scope before looking for matching phrases. The amount of detail in the brief does not set the quality target.",
+      "Resolve stage, visible part and feature the user wants preserved.",
+      "Find candidate meanings by phrase and role. Use the visible symptom to choose. If it is ambiguous, ask what should stay the same.",
+      "Check the destination geometry and allowed stage actions. Transfer only the principle, compatible fields and review question.",
+      "Label gaps. Supply at most one comparison for each requested change. Leave unrelated settings untouched.",
+      "Judge the result with matching frames and record the player's actual correction separately from the proposed diagnosis."
+    ],
+    "evidencePolicy": "Engine formulas describe implementation. Feedback is a paraphrase scoped to a recorded take. Proposed missile choices and unreviewed values are hypotheses. Missing fields on historical clips predate the feature."
+  }
+}

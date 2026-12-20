@@ -26,6 +26,8 @@ public sealed class SpellRibbonRenderer : IDisposable
         public string Path = "";
         public int EmitterIndex;
         public bool Filament;
+        public bool Air;
+        public float AirScale = 1, AirSpeed;
     }
 
     private readonly GL _gl;
@@ -40,6 +42,7 @@ public sealed class SpellRibbonRenderer : IDisposable
     private uint _vao, _vbo, _ebo;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _lastWall;
+    private double? _lastEffectTime;
     public int DrawnLastFrame { get; private set; }
     public int CandidatesLastFrame { get; private set; }
     public int VisibilityRejectedLastFrame { get; private set; }
@@ -81,7 +84,7 @@ public sealed class SpellRibbonRenderer : IDisposable
 
     public unsafe void Render(Camera camera,
         IEnumerable<(long Id, string Path, M2Model Model, Matrix4x4 Transform,
-            float Age, int SequenceIndex)> instances, bool billboardJointPoseB = false)
+            float Age, int SequenceIndex)> instances, bool billboardJointPoseB = false, double? effectTime = null)
     {
         DrawnLastFrame = 0;
         CandidatesLastFrame = 0;
@@ -93,6 +96,9 @@ public sealed class SpellRibbonRenderer : IDisposable
         float rawWallDelta = double.IsFinite(wall - _lastWall)
             ? (float)Math.Max(0, wall - _lastWall) : 0f;
         _lastWall = wall;
+        float airDelta = effectTime is double now && _lastEffectTime is double prior
+            ? (float)Math.Max(0,now-prior) : rawWallDelta;
+        _lastEffectTime = effectTime;
         var seen = new HashSet<(long, int)>();
         _shader.Use();
         _shader.Set("uViewProjection", camera.RelativeViewProjection);
@@ -146,10 +152,12 @@ public sealed class SpellRibbonRenderer : IDisposable
                 if (!ReferenceEquals(trail.Model, instance.Model))
                 {
                     trail.Model = instance.Model;
+                    trail.Air = def.Id == M2RibbonEmitter.AirWakeId;
                     trail.Filament = def.TextureRows <= 1 && def.TextureColumns <= 1 &&
                         (def.Material >= instance.Model.RenderFlags.Count ||
                          instance.Model.RenderFlags[def.Material].BlendingMode is 3 or 4) &&
-                        SpellMissileLaw.AuthoredPath(instance.Model.Name) is >= SpellFlightPath.Zigzag;
+                        (SpellMissileLaw.AuthoredPath(instance.Model.Name, out var motion) is >= SpellFlightPath.Zigzag ||
+                         motion.Fan != null);
                 }
                 trail.Definition = def;
                 trail.SequenceIndex = sequence;
@@ -172,6 +180,17 @@ public sealed class SpellRibbonRenderer : IDisposable
                     instance.Model, sequence, trail.History.ClipAge));
                 Vector3 liveTop = head + axis * above, liveBottom = head - axis * below;
 
+                if (trail.Air)
+                {
+                    trail.AirScale = Math.Max(.01f,Vector3.TransformNormal(Vector3.UnitX, instance.Transform).Length());
+                    if (trail.History.Edges.Count > 0)
+                    {
+                        var last = trail.History.Edges[^1];
+                        float dt = trail.History.RawAge-last.BornRawAge;
+                        if (dt > .0001f)
+                            trail.AirSpeed = Vector3.Distance(head,(last.Top+last.Bottom)*.5f)/dt/trail.AirScale;
+                    }
+                }
                 if (step.Commit)
                     SpellRibbonHistoryLaw.Commit(trail.History, liveTop, liveBottom);
                 if (trail.History.Edges.Count == 0)
@@ -229,8 +248,7 @@ public sealed class SpellRibbonRenderer : IDisposable
                 M2RenderFlag? renderFlag = def.Material < instance.Model.RenderFlags.Count
                     ? instance.Model.RenderFlags[def.Material] : null;
                 trail.Blend = blend;
-                if (trail.Filament) FaceTrail(vertices, anchor - camera.Position);
-                _shader.Set("uFilament", trail.Filament ? 1 : 0);
+                ShapeTrail(trail, vertices, anchor - camera.Position);
                 trail.FogPolicy = renderFlag?.Unfogged == true
                     ? 0 : blend is 3 or 4 ? 2 : 1;
                 _shader.Set("uFogPolicy", trail.FogPolicy);
@@ -257,7 +275,7 @@ public sealed class SpellRibbonRenderer : IDisposable
         foreach (var key in _trails.Keys.Where(k => !seen.Contains(k)).ToArray())
         {
             Trail trail = _trails[key];
-            SpellRibbonHistoryLaw.AdvanceDrain(trail.History, rawWallDelta,
+            SpellRibbonHistoryLaw.AdvanceDrain(trail.History, trail.Air ? airDelta : rawWallDelta,
                 trail.Definition.EdgeLifetime, trail.Definition.Gravity);
             trail.Color = M2TrackSampling.Vector(trail.Definition.Color, trail.Model,
                 trail.SequenceIndex, trail.History.ClipAge, Vector3.One);
@@ -282,8 +300,7 @@ public sealed class SpellRibbonRenderer : IDisposable
                     trail.Color, trail.Alpha, trail.U0, trail.U1, trail.V0, trail.V1);
             }
             trail.Texture.Bind(0);
-            if (trail.Filament) FaceTrail(vertices, anchor - camera.Position);
-            _shader.Set("uFilament", trail.Filament ? 1 : 0);
+            ShapeTrail(trail, vertices, anchor - camera.Position);
             _shader.Set("uFogPolicy", trail.FogPolicy);
             _shader.Set("uAnchor", anchor - camera.Position);
             if (trail.Blend is 3 or 4)
@@ -336,9 +353,20 @@ public sealed class SpellRibbonRenderer : IDisposable
         return indices;
     }
 
+    private void ShapeTrail(Trail trail, float[] data, Vector3 eyeToAnchor)
+    {
+        _shader!.Set("uFilament", trail.Air ? 2 : trail.Filament ? 1 : 0);
+        if (!trail.Filament && !trail.Air) return;
+        if (trail.Air)
+        {
+            _shader.Set("uAir",new Vector3(trail.History.RawAge,trail.Definition.EdgeLifetime,trail.AirSpeed));
+        }
+        FaceTrail(data,eyeToAnchor,trail.Air ? 1.35f*trail.AirScale : 0);
+    }
+
     // Keep the authored centre line and timestamps. Orient each cross section
     // toward the eye so a bank or dive doesn't turn the luminous core edge-on.
-    private static void FaceTrail(float[] data, Vector3 eyeToAnchor)
+    private static void FaceTrail(float[] data, Vector3 eyeToAnchor, float airRadius)
     {
         Vector3 Read(int i) => new(data[i],data[i+1],data[i+2]);
         Vector3 Centre(int i) => .5f*(Read(i)+Read(i+9));
@@ -357,7 +385,7 @@ public sealed class SpellRibbonRenderer : IDisposable
             float radius = Vector3.Distance(Read(i),p);
             if (radius < 1e-6f) continue;
             radius = Math.Clamp(radius*1.55f,.085f,.225f);
-            var delta = across*radius*(1-.49f*data[i+3]);
+            var delta = across*(airRadius > 0 ? airRadius : radius*(1-.49f*data[i+3]));
             Vector3 top=p+delta, bottom=p-delta;
             data[i]=top.X; data[i+1]=top.Y; data[i+2]=top.Z;
             data[i+9]=bottom.X; data[i+10]=bottom.Y; data[i+11]=bottom.Z;
@@ -478,6 +506,7 @@ in vec4 vColor;
 in float vEyeDepth;
 uniform sampler2D uTexture;
 uniform int uFilament;
+uniform vec3 uAir;
 uniform int uFogEnabled;
 uniform int uFogPolicy;
 uniform vec3 uFogColor;
@@ -485,10 +514,26 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uFarClip;
 out vec4 FragColor;
+float bell(float x){return exp(-x*x);}
 void main(){
     if(uFarClip>0.0 && vEyeDepth>uFarClip) discard;
     FragColor=texture(uTexture,vUV)*vColor;
-    if(uFilament!=0){
+    if(uFilament==2){
+        float age=clamp(vUV.x,0.,1.);
+        // d is distance behind the moving compression front. The phase of
+        // a wisp belongs to its world sample and survives the end of flight.
+        float elapsed=age*uAir.y;
+        float born=uAir.x-elapsed;
+        float d=elapsed*uAir.z;
+        float y=(vUV.y*2.-1.)*1.35;
+        float curl=sin(23.*born+6.*age)+.43*sin(49.*born-8.*age);
+        float slip=y-(.095*curl+.08*sin(11.*born+age*7.))*smoothstep(3.2,5.1,d);
+        float mist=bell(slip/(.13+.21*age))*(.34+.12*curl);
+        float seam=bell(slip/.044)*.38*(1.-smoothstep(3.9,6.1,d));
+        float wake=smoothstep(2.8,3.48,d)*(mist+seam)*(1.-smoothstep(.45,1.,age));
+        FragColor=vec4(vColor.rgb,vColor.a*wake);
+    }
+    else if(uFilament!=0){
         float age=clamp(vUV.x,0.,1.);
         float y=vUV.y*2.-1.;
         float side=y+.075*sin(age*13.);

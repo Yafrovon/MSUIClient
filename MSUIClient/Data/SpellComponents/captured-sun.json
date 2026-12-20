@@ -1,0 +1,97 @@
+{
+  "name": "Captured Sun",
+  "status": "study",
+  "terms": ["solar", "sun", "sunlight", "stellar", "miniature star", "pocket star"],
+  "description": "A miniature star with a hot gold interior behind a restless orange surface. Narrow streams of plasma rise out of the surface, bend over and sink back in. The centre stays put while the material moves.",
+  "values": {
+    "body": "Sphere", "inside": "Solar", "aspect": 1,
+    "shadow": "#681506", "mid": "#FF510B", "light": "#FFBC36", "edge": "#FFF1A8",
+    "radiance": 1, "shell": 0.83, "spin": 32, "prominences": 5, "copies": 0,
+    "coreSparks": 0, "plasmaFlow": "Crawl", "whitePulse": 1.2,
+    "marks": "Spots", "markOpacity": 0.82,
+    "pulseStrength": 0.46, "pulseVariation": 0.85, "spotVariation": 0.85,
+    "outerVariation": 0.95, "outerFlow": 0.8, "outerRadius": 0.86
+  },
+  "meaning": {
+    "outerRadius": "At 0.86 the orange layers and the bases of the arches sit 14% closer to the centre. The two resting radii are about 97% and 110% of the main sphere radius, so the folds can emerge from within the gold. Use this to draw the edge inward while keeping the movement strong. One restores the previous placement.",
+    "outerFlow": "At 0.80 the orange layers lift and twist locally and the arches bend near their tops. This is a small reduction from the 0.90 preview. Zero keeps each shape rigid as it rotates. This setting controls deformation independently of the resting radius, speed and fades.",
+    "outerVariation": "At 0.95 the two orange layers thin out and return on different rhythms, roughly 2.13 and 1.49 seconds. Each of the five arches has its own fade. Zero keeps their opacity steady while the material still flows. Neither the core nor the shadow timing follows the rim.",
+    "marks, markOpacity": "None leaves the light alone. Crust adds irregular plates with luminous cracks. Spots adds shallow, warm depressions with frayed rims. Both rotate at 78% of the base spin speed under the white pulse and plasma strands. An opacity multiplier of 0.82 lets the inner light show through.",
+    "body, aspect": "Round from every direction. Equal height and width keep the sun spherical.",
+    "inside": "Solar uses uneven surfaces and gaps between currents. Hard concentric outlines made the first version feel flat even while turning.",
+    "coreSparks": "Zero keeps the separate specks off. A peak of 96 per second tested as detached white points, a poor match for flowing plasma.",
+    "plasmaFlow": "None keeps the base sphere. Crawl sends fine white strands skimming over the surface and back in. Stream carries them out beyond the rim to a tapered tip. Both use irregular travelling pulses.",
+    "whitePulse, pulseVariation": "A white centre brightens and recedes about every 1.2 seconds. Variation of 0.85 stretches some beats, shortens others and varies their strength. Zero variation gives an even beat. Zero whitePulse removes the layer.",
+    "pulseStrength": "At 0.46 the white heart reaches at most 46% of its original peak opacity. The surrounding glow reaches only 21% so the bright centre stays compact and leaves room for shadow.",
+    "spotVariation": "Three groups of spots darken and soften independently over roughly 1.67, 2.31 and 3.07 seconds. At 0.85 they retain at least 41% of their own opacity before the light passes over them. At zero their darkness stays constant as they turn.",
+    "radiance": "Bright means an additive gold core, luminous seams and soft spill beyond the edge. Higher values brighten all three together and can wash out detail.",
+    "shadow, shell": "Broken patches of deep red at up to 83% opacity give the hot currents darker gaps. Lower opacity lets more scenery through.",
+    "mid, light, edge": "Orange carries the surface and spill, gold lights the interior and arches, pale yellow picks out fine hot seams.",
+    "spin": "32 degrees per second on the base. The core turns more slowly in the opposite direction. Surface flow continues even at zero spin.",
+    "prominences, copies": "Five plasma arches grow out of the surface and return to it. Zero separate orbiting ornaments. Fewer arches make a calmer silhouette."
+  },
+  "observations": [
+    {
+      "revision": 1,
+      "source": "player",
+      "interpretation": "A circular boundary around each layer exposes the construction. Rotation alone does not make the material feel alive."
+    },
+    {
+      "revision": 2,
+      "source": "player",
+      "interpretation": "Keep the sphere as it is. Add unevenly escaping white light from the very centre as a separate layer."
+    },
+    {
+      "revision": 3,
+      "source": "player",
+      "interpretation": "The separate sparks missed the intended effect. Explore white plasma snaking off the surface."
+    },
+    {
+      "revision": 4,
+      "source": "player",
+      "interpretation": "Crawl was preferred over Stream. The centre was too uniformly yellow. Try a white pulse on top."
+    },
+    {
+      "revision": 5,
+      "source": "player",
+      "interpretation": "The colour is intense. Try adding depth through darker surface features while keeping the existing light intact."
+    },
+    {
+      "revision": 6,
+      "source": "player",
+      "interpretation": "The first rock treatment looked odd. The regular, repeated fractures are a possible cause."
+    },
+    {
+      "revision": 6,
+      "source": "player",
+      "interpretation": "The idea of sunspots was promising but the first spots felt flat and out of place."
+    },
+    {
+      "revision": 7,
+      "source": "player",
+      "interpretation": "The recessed spots are close. Keep them visible through a softer, uneven white pulse and let the spots themselves deepen and recede at different times."
+    },
+    {
+      "revision": 8,
+      "source": "player",
+      "interpretation": "The outer oranges should also fade in and out so the whole sphere feels unstable and continually changing."
+    },
+    {
+      "revision": 9,
+      "source": "player",
+      "interpretation": "The fading works, but the rotating orange shapes look rigid. The material itself should flow and change shape."
+    },
+    {
+      "revision": 10,
+      "source": "player",
+      "interpretation": "Keep the fluid motion at 0.90. The orange rim is too far out and should move inward."
+    },
+    {
+      "revision": 11,
+      "source": "player",
+      "interpretation": "Turn it down a little and pause the study. The result still feels unresolved."
+    }
+  ],
+  "revision": 12,
+  "hypothesis": "Keep the inward placement and slightly reduce the strength of the folds. This setting has not been visually reviewed."
+}

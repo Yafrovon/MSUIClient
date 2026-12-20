@@ -31,6 +31,7 @@ public static class SketchJson
             ["pieces"] = JsonSerializer.SerializeToNode(doc.Pieces, CreatorJson.Options),
         };
         if (doc.RifleTiming) node["rifleTiming"] = true;
+        if (doc.FeedCount > 0) { node["feedCount"] = doc.FeedCount; node["feedRgb"] = doc.FeedRgb; }
         if (doc.FlightTuning != World.Units.FlightTuning.Default)
             node["flightTuning"] = JsonSerializer.SerializeToNode(doc.FlightTuning);
         return node;
@@ -48,6 +49,8 @@ public static class SketchJson
         if (Enum.TryParse<World.Units.SpellFlightPath>(obj["flightPath"]?.ToString(), out var path) && Enum.IsDefined(path))
             doc.FlightPath = path;
         doc.RifleTiming = obj["rifleTiming"]?.GetValue<bool>() ?? false;
+        doc.FeedCount = obj["feedCount"]?.GetValue<int>() ?? 0;
+        doc.FeedRgb = obj["feedRgb"]?.GetValue<int>() ?? 0;
         if (obj["flightTuning"] is JsonObject tuning &&
             tuning.Deserialize<World.Units.FlightTuning>() is { Valid: true } motion)
             doc.FlightTuning = motion;

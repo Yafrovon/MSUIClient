@@ -120,9 +120,24 @@ public sealed partial class GameLoop
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(.42f, .39f) * f);
             ImGui.TextColored(SpellIdeGold, "SPELL STUDIO");
             ImGui.SameLine();
+            bool model = ImGui.SmallButton(_modelOpen ? "Back" : "Model");
+            ObserveModelButton("Model", model);
+            if (model)
+            {
+                if (_modelOpen) FinishStudioModel(false);
+                else OpenStudioModel();
+            }
+            if (_modelOpen)
+            {
+                DrawStudioModel();
+                ImGui.PopStyleVar();
+                EndSpellIdeWindow();
+                return;
+            }
+            ImGui.SameLine();
             if (ImGui.SmallButton(_voicePanel ? "Back" : "Voice")) ToggleStudioVoice();
             ImGui.SameLine();
-            if (ImGui.SmallButton("Advanced workshop"))
+            if (ImGui.SmallButton("Advanced"))
             {
                 if (_voicePanel) ToggleStudioVoice();
                 _creatorGroundPickArmed = false;
@@ -187,6 +202,17 @@ public sealed partial class GameLoop
                 if (ImGui.GetContentRegionAvail().X > 0 && ImGui.GetWindowWidth() - ImGui.GetItemRectMax().X > 90)
                     ImGui.SameLine();
                 if (StudioButton("Slow", _studioSlow)) _studioSlow = !_studioSlow;
+                var review = SpellStudioLaw.VanillaReview(p);
+                ImGui.TextColored(SpellIdeGold, $"1.12   /   {review.Tag}");
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.BeginTooltip();
+                    ImGui.PushTextWrapPos(22 * f);
+                    ImGui.TextWrapped(review.Check);
+                    ImGui.PopTextWrapPos();
+                    ImGui.EndTooltip();
+                }
+                if (_studioPage == 3 && !_voicePanel) ImGui.TextWrapped(review.Check);
                 ImGui.Separator();
             }
             else _studioPage = 0;
@@ -224,6 +250,13 @@ public sealed partial class GameLoop
         cam.Pitch = spell?.Swing == true ? .29f : .24f;
         cam.Distance = spell?.Swing == true ? (spell.Axe ? 15.5f : 14.5f) : 8.5f;
         if (spell?.Imbue == true) { cam.OrbitYaw = 1.65f; cam.Distance = 4.85f; cam.Pitch = .13f; }
+        if (spell?.Motion.Fan != null)
+        {
+            cam.OrbitYaw = spell.Sculpture == null ? .85f : .91f;
+            cam.Distance = spell.Sculpture == null ? 10.1f : 11.6f;
+            cam.Pitch = spell.Sculpture == null ? .31f : .2f;
+            return;
+        }
         if (spell?.Armour == true) { cam.OrbitYaw = 2.67f; cam.Distance = 3.85f; cam.Pitch = .14f; }
         if (spell?.Ray.Active == true) { cam.OrbitYaw = 1.07f; cam.Distance = 9.25f; cam.Pitch = .105f; }
         if (spell is { Routed: true, Path: >= SpellFlightPath.Zigzag })
@@ -242,7 +275,7 @@ public sealed partial class GameLoop
         }
         // The sculpted set pieces are watched in profile, far enough back to hold the caster
         // and the target at one depth. A totem's wings face the usual camera, so it keeps that.
-        if (spell is { Burst: >= 31, Gather: not StudioGather.Totem } or
+        if (spell is { Burst: >= 31 and <= 92, Gather: not StudioGather.Totem } or
             { Routed: true, Form: StudioForm.Dice or StudioForm.Aurochs or StudioForm.Panther or StudioForm.Eagle })
         {
             cam.OrbitYaw = 1.6f;
@@ -251,6 +284,8 @@ public sealed partial class GameLoop
         }
         else if (spell?.Gather == StudioGather.Totem) cam.Distance = 10;
         if (spell?.Melee == true) { cam.OrbitYaw = 1.65f; cam.Pitch = .16f; cam.Distance = 7.5f; }
+        if (spell?.HandThrownKunai == true) { cam.OrbitYaw = 1.24f; cam.Pitch = .15f; cam.Distance = 14.6f; }
+        if (spell?.RapidFire == true) { cam.OrbitYaw = 1.13f; cam.Pitch = .13f; cam.Distance = 12.5f; }
         if (spell?.Projected == true && !SpellMissileLaw.IsHunter(spell.Path))
         {
             cam.OrbitYaw = spell.Path == SpellFlightPath.Wings ? .78f : .62f;
@@ -343,8 +378,9 @@ public sealed partial class GameLoop
             _studioOpen = false;
             _spellIdeHidden = _spellIdeInspectorHidden = false;
             bool gather = p.CastMs > 0 && p.Gather != StudioGather.None;
-            _sketchOpen = p.CustomFlight || p.Projected || p.Burst != 0 || gather;
-            _sketchStage = p.CustomFlight || p.Projected ? SpellStage.Cast : p.Burst != 0 ? SpellStage.Impact : SpellStage.Precast;
+            _sketchOpen = p.CustomFlight || p.Projected || p.Burst != 0 || gather || p.WardArt != StudioWard.None;
+            _sketchStage = p.WardArt != StudioWard.None ? SpellStage.State :
+                p.CustomFlight || p.Projected ? SpellStage.Cast : p.Burst != 0 ? SpellStage.Impact : SpellStage.Precast;
             _sketchSelected = 0;
             _sketchSlot = 2;
         }
@@ -560,10 +596,10 @@ public sealed partial class GameLoop
         if (!p.Dash && !p.Ward)
         {
             StudioHeading("Wind-up");
-            int[] times = [0, 1000, 1500, 2500];
-            int ms = times[StudioRow("wind", Array.IndexOf(times, p.CastMs), "Instant", "1 sec", "1.5 sec", "2.5 sec")];
+            int[] times = [0, 1000, 1500, 2500, 10000];
+            int ms = times[StudioRow("wind", Array.IndexOf(times, p.CastMs), "Instant", "1 sec", "1.5 sec", "2.5 sec", "10 sec")];
             p = p with { CastMs = ms, Charge = p.Charge == 0 && ms > 0 ? (p.Source == 403 ? 403u : 585u) : p.Charge };
-            if (ms > 0) p = StudioGatherLayer(p);
+            if (ms > 0 && p.Sculpture == null) p = StudioGatherLayer(p);
         }
         if (p.Projectile)
         {
@@ -577,10 +613,16 @@ public sealed partial class GameLoop
             else if (p.Routed)
             {
                 StudioHeading("Flight path");
-                var routes = SpellStudioLaw.Routes;
-                var route = routes[StudioRow("path", Array.FindIndex(routes, r => r.Path == p.Path), StudioRouteNames)];
-                p = p with { Path = route.Path };
-                ImGui.TextWrapped(route.Hint);
+                if (p.Motion.Fan is { } fan)
+                    ImGui.TextWrapped($"Custom formation with {fan.Length/2-1} paths. " +
+                        (p.Sculpture == null ? "Select a different route to override." : "Switch to standard art to replace it."));
+                if (p.Sculpture == null)
+                {
+                    var routes = SpellStudioLaw.Routes;
+                    var route = routes[StudioRow("path", Array.FindIndex(routes, r => r.Path == p.Path), StudioRouteNames)];
+                    p = p with { Path = route.Path };
+                    ImGui.TextWrapped(route.Hint);
+                }
                 StudioHeading("Flight timing");
                 p = p with { Pace = (SpellFlightPace)StudioRow("pace", (int)p.Pace, StudioPaceNames) };
                 string timing = p.Pace == SpellFlightPace.Auto ? $"Auto uses {StudioPaceNames[(int)SpellMissileLaw.DefaultPace(p.Path)]}. " : "";
@@ -654,6 +696,16 @@ public sealed partial class GameLoop
 
     private StudioPlan DrawStudioArt(StudioPlan p)
     {
+        if (p.Sculpture is { } design)
+        {
+            StudioHeading("Custom shapes");
+            ImGui.TextWrapped($"{design.School}  /  {design.Points().Length} starting shapes  /  {p.Formation!.Fan.Length/2-1} projectiles");
+            var flight = design.Look(StudioPhase.Flight);
+            ImGui.TextWrapped($"{design.Look(StudioPhase.Charge).Body} charge, {flight.Body} with {flight.Copies} {flight.Accent} accents in flight and {design.Debris} fragments on impact.");
+            ImGui.TextWrapped("Use the advanced workshop to edit individual pieces. Switching to standard art replaces the custom charge, flight and impact.");
+            return StudioButton("Switch to standard art", false, -1)
+                ? p with { Sculpture = null, SoloLanding = false, Formation = null } : p;
+        }
         var parts = new List<(string Label, SpellStage? Stage, uint Donor)>();
         if (p.CastMs > 0) parts.Add(("Gather", SpellStage.Precast, p.Charge));
         parts.Add(("Release", SpellStage.Cast, p.Release));
@@ -667,7 +719,14 @@ public sealed partial class GameLoop
         if (stage == SpellStage.Precast) p = StudioGatherLayer(p);
         if (stage == SpellStage.State)
         {
-            p = p with { Armour = StudioRow("armour", p.Armour ? 1 : 0,"Borrowed aura","Body shell") == 1 };
+            int ward = StudioRow("armour", p.Armour ? 1 : p.WardArt == StudioWard.None ? 0 : (int)p.WardArt+1,
+                "Borrowed aura","Body shell","Rime","Cloister","Rosette");
+            p = p with { Armour = ward == 1, WardArt = ward < 2 ? StudioWard.None : (StudioWard)(ward-1) };
+            if (p.WardArt != StudioWard.None)
+            {
+                ImGui.TextWrapped("The ward turns around your body. Set the colour and size in Finish.");
+                return p;
+            }
             if (p.Armour)
             {
                 ImGui.TextWrapped("Follows your moving body, helmet and shoulders. Choose the metal colour in Finish. Keeps the ward's rules.");
@@ -775,7 +834,7 @@ public sealed partial class GameLoop
 
     private StudioPlan DrawStudioFinish(StudioPlan p)
     {
-        StudioHeading(p.Imbue ? "Shell colour" : "Colour");
+        StudioHeading(p.Imbue ? "Shell colour" : p.Sculpture != null ? "Hand colour" : "Colour");
         if (p.Imbue) ImGui.TextWrapped("Auto picks one of six colours from the main-hand display. The impact keeps its original tint.");
         var colours = SpellStudioLaw.Colours;
         for (int i = 0; i < (p.Imbue ? 7 : colours.Length); i++)
@@ -799,9 +858,12 @@ public sealed partial class GameLoop
         }
         if (!p.Ward)
         {
-            StudioHeading("Extra layer on impact");
-            p = p with { Burst = StudioRow("burst", p.Burst, SpellStudioLaw.LandingNames) };
-            ImGui.TextWrapped(SpellStudioLaw.LandingHints[p.Burst]);
+            if (p.Sculpture == null)
+            {
+                StudioHeading("Extra layer on impact");
+                p = p with { Burst = StudioRow("burst", p.Burst, SpellStudioLaw.LandingNames) };
+                ImGui.TextWrapped(SpellStudioLaw.LandingHints[p.Burst]);
+            }
             bool shake = p.Shake;
             ImGui.Checkbox("Shake the camera on impact", ref shake);
             p = p with { Shake = shake };

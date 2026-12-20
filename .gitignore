@@ -52,6 +52,7 @@ local-credentials/
 # person's machine. The built-in quality levels live in code (GameSettings
 # .ApplyQuality), so a fresh clone is never short of a sane starting point.
 settings.json
+local-model.json
 
 # Per-character Encounter Lab combat doctrine (the two reusable slots, §8.9).
 # Rotation and positioning libraries are user preferences and stable across

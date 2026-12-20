@@ -41,6 +41,192 @@ public static partial class StudioSketch
         return parts;
     }
 
+    // Bank the knife so the cutting plane stays legible
+    // from both the side and a camera looking over the caster's shoulder.
+    private static readonly Vector3 KunaiSpan = Vector3.Normalize(new Vector3(0,.43f,1));
+
+    private static void KunaiParts(Sculpt s, StudioPlan plan, Vector3 main, Vector3 light, bool flight)
+    {
+        var x = Vector3.UnitX;
+        var across = KunaiSpan;
+        var blade = Pose(across,x);
+        var silver = Vector3.Lerp(light,Vector3.One,.42f);
+        var brass = new Vector3(.94f,.66f,.31f);
+        s.Add("Kite blade",FacetedBlade,.54f*x,.81f,1.44f,silver,HonedSteel,blade);
+        s.Add("Wrapped grip",Cylinder,-.46f*x,.148f,.68f,new(.12f,.16f,.23f),Ivory,Aim(x));
+        for (int i=0; i<6; i++)
+            s.Add($"Binding {i}",Cylinder,(-.695f+.09f*i)*x,.158f,.057f,
+                new(.34f,.41f,.51f),Ivory,Aim(x+.29f*across));
+        foreach (int side in new[] {-1,1})
+        {
+            s.Add($"Ferrule {side}",Cylinder,(-.46f+side*.306f)*x,.197f,.079f,brass,Bronze,Aim(x));
+            var shoulder = .137f*x + side*.405f*across;
+            s.Streak($"Edge {side}",shoulder,1.26f*x,.057f,light,.72f);
+            s.Streak($"Heel {side}",-.18f*x,shoulder,.055f,main,.58f);
+        }
+        var ring = s.Add("Pommel ring",Torus,-.985f*x,.39f,.39f,Steel,Ivory,
+            EulerOf(x,across,Vector3.Cross(x,across)));
+        ring.Shape.Thickness = .22f;
+        ring.Shape.Segments = 32;
+        if (!plan.Trail) return;
+        // The air touches down behind the ring. Its outer layer runs more
+        // slowly than the compressed skin, with their tips at the same point.
+        var skin = s.Add("Pressure skin",Cylinder,-.235f*x,1.14f,3.37f,light,AirSheath,blade,.57f);
+        skin.Shape.Segments = 40;
+        skin.Look.UvScroll = new(0,-plan.Speed/3.37f);
+        var veil = s.Add("Shear layer",Cylinder,-.275f*x,1.28f,3.45f,
+            Vector3.Lerp(main,light,.55f),AirSheath,blade,.24f);
+        veil.Shape.Segments = 36;
+        veil.Look.UvScroll = new(0,-plan.Speed/5.6f);
+        if (!flight) return;
+        // Start a little ahead of the point. Keep enough history for the two
+        // sides to meet beyond the ring, even on a shorter trail setting.
+        var air = s.Hub("Air history",1.45f*x);
+        air.Extras.Trail.Preset = SketchTrailPreset.SoftWide;
+        air.Extras.Trail.Colour = Vector3.Lerp(light,Vector3.One,.35f);
+        air.Extras.Trail.Length = Max(.25f,(3.9f+4.4f*plan.Wake)*plan.Size/plan.Speed);
+        air.Extras.Trail.AirWake = true;
+    }
+
+    private static SketchPiece Curl(Sculpt s, string name, Vector3 at, Vector3 along, Vector3 outwards,
+        float width, Vector3 tint, float alpha, float start, float duration, float scroll)
+    {
+        var p = Brief(s.Add(name,Cylinder,at,width,along.Length(),tint,AirCurl,
+            Pose(outwards,along),alpha),start,duration);
+        p.Shape.Segments = 24;
+        p.Look.UvScroll = new(0,scroll);
+        p.Motion.FadeIn = .18f*duration;
+        p.Motion.FadeOut = .56f*duration;
+        return p;
+    }
+
+    private static SketchDoc HoneGather(StudioPlan plan, float seconds, Vector3 origin)
+    {
+        var s = new Sculpt("precast");
+        var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
+        var x = Vector3.UnitX;
+        var normal = Vector3.Cross(KunaiSpan,x);
+        float size = plan.Size;
+        float end = seconds + (plan.HandThrownKunai ? StudioPlan.ThrowLeadSeconds : 0) + .08f;
+        // Grow the same metal and pressure surfaces about the grip. The ring
+        // appears first, then the facets resolve between the converging sheets.
+        if (plan.HeldKunai)
+        {
+            KunaiParts(s,plan,main,light,false);
+            var grip = Brief(s.Hub("Throwing grip",origin),.15f*seconds,end-.15f*seconds,.12f);
+            grip.Motion.GrowSeconds = .76f*seconds;
+            grip.Place.Scale = size;
+            foreach (var p in s.Doc.Pieces)
+            {
+                if (p==grip) continue;
+                p.Place.Origin += origin+StudioPlan.KunaiGripOffset*x;
+                bool air = p.Look.Surface==AirSheath;
+                float start = seconds*(air ? .21f : p.Shape.Kind==FacetedBlade ? .49f : .32f);
+                On(Brief(p,start,end-start),grip);
+                if (p.Look.Blend==SketchBlend.Solid) p.Look.Blend=SketchBlend.Alpha;
+                p.Motion.FadeIn = seconds*(air ? .39f : .26f);
+                p.Motion.FadeOut = .035f;
+                if (air) p.Look.UvScroll *= .45f;
+            }
+        }
+        // The outer folds draw in at different times and meet just above
+        // the ferrule. A second pair skims the bevel all the way to the tip.
+        for (int i=0; i<6; i++)
+        {
+            float a = i*Tau/6;
+            var radial = Cos(a)*KunaiSpan + Sin(a)*normal;
+            var tangent = Vector3.Cross(x,radial);
+            float start = (.013f+.053f*i)*seconds;
+            var at = origin + size*(.15f*x+1.28f*radial-.51f*tangent);
+            var p = Curl(s,$"Intake {i}",at,size*(2.45f*x+1.17f*tangent-.61f*radial),radial,
+                1.75f*size,i%2==0?light:main,.96f,start,.63f*seconds,-1.1f);
+            p.Motion.GrowTo=.27f;
+            for (int k=0; k<=18; k++)
+            {
+                float t=k/18f;
+                p.Motion.Path.Add(Vector3.Lerp(at,origin+size*(.52f*x+.09f*radial),t)
+                    +size*Sin(PI*t)*(.74f*tangent-.23f*radial));
+            }
+        }
+        foreach (int side in new[] {-1,1})
+        {
+            // A thin second fold stays behind the edge and tightens during the backswing.
+            var root=origin+size*(.34f*x+side*.07f*KunaiSpan);
+            var draw=Curl(s,$"Slipstream {side}",root,2.77f*size*x,side*KunaiSpan,
+                1.55f*size,light,.58f,.42f*seconds,end-.42f*seconds,-1.7f);
+            draw.Motion.GrowFrom=1.32f;
+            draw.Motion.GrowTo=.76f;
+            draw.Motion.FadeOut=.16f*seconds;
+            var at=origin+size*(.55f*x+side*.44f*KunaiSpan);
+            var p=Curl(s,$"Honing edge {side}",at,1.52f*size*x,side*KunaiSpan,
+                .46f*size,light,.98f,.54f*seconds,.45f*seconds,-2.1f);
+            p.Motion.Path.AddRange([at,origin+size*1.72f*x]);
+            p.Motion.GrowTo=.09f;
+            var polish=Brief(s.Light($"Bevel glint {side}",at,.39f*size,light,Spark,.85f),
+                .59f*seconds,.33f*seconds,.4f);
+            polish.Motion.FadeIn=.12f*seconds;
+            polish.Motion.Path.AddRange([origin+size*(.32f*x+side*.22f*KunaiSpan),at,origin+size*1.72f*x]);
+        }
+        var gleam = Brief(s.Light("Point glint",origin+1.72f*size*x,1.01f*size,light,Starburst,.95f),
+            .82f*seconds,.21f*seconds,.3f);
+        gleam.Motion.FadeIn=.065f*seconds;
+        s.Hold(end);
+        ApplyIntensity(s.Doc,plan);
+        return s.Doc;
+    }
+
+    private static SketchDoc ShearLanding(StudioPlan plan)
+    {
+        var s = new Sculpt("impact");
+        var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
+        var centre = Up;
+        var x = Vector3.UnitX;
+        var line = KunaiSpan;
+        var normal = Vector3.Cross(line,x);
+        // Keep the trailing half of the bow wave visible as the nose stalls.
+        var cap = Brief(s.Add("Crush",Cylinder,centre-.32f*x,1.31f,2.96f,light,AirSheath,
+            Pose(line,x),.79f),0,.145f);
+        cap.Motion.GrowTo=.12f;
+        cap.Motion.Path.AddRange([cap.Place.Origin,centre]);
+        cap.Look.UvScroll=new(0,-3.8f);
+        cap.Shape.Segments=36;
+        Flash(s,"Contact",centre,1.72f,light,.024f,.14f);
+        var incision=Brief(s.Streak("Incision",centre-line*1.57f,centre+line*1.57f,.36f,light,1),
+            .028f,.208f,.08f);
+        incision.Motion.GrowSeconds=.074f*plan.Afterglow;
+        for (int side=-1; side<=1; side+=2)
+        {
+            var lip = Curl(s,$"Lip {side}",centre,3.05f*line,side*normal+.35f*x,
+                1.32f,light,1,.048f,.29f,-1.6f);
+            lip.Motion.GrowFrom=.14f;
+            lip.Motion.GrowSeconds=.079f*plan.Afterglow;
+            lip.Motion.Path.AddRange([centre,centre+.24f*x+side*.13f*normal,centre+.98f*x+side*.27f*normal]);
+            foreach (int end in new[] {-1,1})
+            {
+                // Air peels off the two faces, curls beyond the cut, then
+                // rolls back toward the line of travel as it loses definition.
+                for (int layer=0;layer<2;layer++)
+                {
+                    var radial=Vector3.Normalize(side*normal+end*(.98f+.28f*layer)*line);
+                    var at=centre-.34f*x+.07f*radial;
+                    var p=Curl(s,$"Break {side}/{end}/{layer}",at,(2.78f-.46f*layer)*x+end*1.19f*line,
+                        radial,1.45f+.49f*layer,layer==0?light:main,layer==0?.91f:.63f,
+                        .044f+.057f*layer+.011f*(side+end),.4f+.19f*layer,-2.7f+layer);
+                    p.Motion.GrowFrom=.24f;
+                    p.Motion.GrowSeconds=.14f*plan.Afterglow;
+                    for (int k=0;k<=16;k++)
+                    {
+                        float t=k/16f;
+                        p.Motion.Path.Add(Vector3.Lerp(at,centre+(2.64f+.31f*side)*x+.08f*radial,t)
+                            + .61f*Sin(PI*t)*radial);
+                    }
+                }
+            }
+        }
+        s.Hold(.8f);
+        return s.Doc;
+    }
+
     private static void ShotFlight(Sculpt s, StudioPlan plan, Vector3 main, Vector3 light)
     {
         Vector3 x = Vector3.UnitX, y = Vector3.UnitY;
@@ -54,6 +240,9 @@ public static partial class StudioSketch
         }
         switch (plan.Form)
         {
+            case StudioForm.Kunai:
+                KunaiParts(s,plan,main,light,true);
+                break;
             case StudioForm.Arrow:
                 ArrowParts(s, "Arrow", new(1.4f, 0, 0), x, 2.7f, Vector3.Lerp(light, Vector3.One, .5f));
                 s.Light("Glint", new(1.4f, 0, 0), .7f, light, Starburst, .8f);
@@ -73,12 +262,14 @@ public static partial class StudioSketch
             case StudioForm.Slug:
             {
                 s.Ovoid("Slug", default, x, .24f, .56f, new(.92f, .7f, .32f), Bronze);
-                s.Streak("Tracer", new(-3.6f, 0, 0), new(.25f, 0, 0), .5f, light, .9f);
-                s.Streak("Tracer core", new(-1.8f, 0, 0), new(.25f, 0, 0), .2f, Vector3.One, .95f);
+                s.Streak("Tracer", new(plan.RapidFire ? -4.25f : -3.6f, 0, 0), new(.25f, 0, 0),
+                    plan.RapidFire ? .42f : .5f, light, .9f);
+                s.Streak("Tracer core", new(plan.RapidFire ? -2.3f : -1.8f, 0, 0), new(.25f, 0, 0),
+                    plan.RapidFire ? .16f : .2f, Vector3.One, .95f);
                 var smoke = s.Light("Powder", new(-.4f, 0, 0), .6f, new(.5f, .5f, .5f), Smoke, .4f);
                 smoke.Extras.Sparks.Preset = SketchSparkPreset.Smoke;
-                smoke.Extras.Sparks.Rate = 30;
-                s.Light("Heat", new(.2f, 0, 0), 1.1f, main, Corona, .6f);
+                smoke.Extras.Sparks.Rate = plan.RapidFire ? 4 : 30;
+                s.Light("Heat", new(.2f, 0, 0), 1.1f, main, plan.RapidFire ? Spark : Corona, .6f);
                 break;
             }
             case StudioForm.Pellets:
@@ -206,8 +397,14 @@ public static partial class StudioSketch
                     var point = Polar(a, r, -.3f);
                     var heading = Vector3.Normalize(new Vector3(lean * Cos(a * 1.7f), lean * Sin(a * 1.7f), -1));
                     var fall = Arrive(s.Hub($"Fall {i}", point), -heading * 9, start, .12f);
-                    foreach (var p in ArrowParts(s, $"Arrow {i}", point, heading, 2.2f + .2f * (i % 3), i % 3 == 0 ? main : fletch, false))
+                    float length = 2.43f + .23f * (i % 3);
+                    foreach (var p in ArrowParts(s, $"Arrow {i}", point, heading, length, i % 3 == 0 ? main : fletch, false))
                         Late(On(p, fall), start);
+                    // The nock draws the descent. Kill its trail just after the
+                    // shaft plants so the field resolves to ordinary arrows.
+                    var nock=point-heading*length;
+                    var flight=On(s.Streak($"Fletching light {i}",nock-heading*2.9f,nock,.29f,light,.87f),fall);
+                    Brief(flight,start,.23f);
                     Brief(s.Light($"Dust {i}", Polar(a, r, .15f), .9f, Dust, Smoke, .5f), start + .11f, .4f, .4f).Look.Blend = SketchBlend.Alpha;
                     if (i % 3 == 0) Flash(s, $"Hit {i}", Polar(a, r, .2f), 1.3f, light, start + .11f, .16f);
                 }
@@ -217,6 +414,14 @@ public static partial class StudioSketch
                 break;
             }
             case 66: // Impale: straight through, with sparks either side
+                // Give the exit its own beat and carry the metal beyond the flash.
+                for(int i=0;i<7;i++)
+                {
+                    var exit=chest+new Vector3(.38f,0,0);
+                    var end=exit+new Vector3(1.71f+.26f*i,.41f*Sin(3*i),.57f*Cos(2*i));
+                    var streak=Brief(s.Streak($"Exit {i}",exit,end,.29f,i%2==0?light:Steel,.97f),.058f+.013f*i,.35f,.32f);
+                    Arc(streak,exit,(end+exit)*.5f,.13f);
+                }
                 Brief(s.Streak("Through", new(-3, 0, .9f), new(3, 0, .9f), .5f, light, .95f), 0, .22f, .3f);
                 Brief(s.Streak("Through core", new(-3, 0, .9f), new(3, 0, .9f), .18f, Vector3.One, 1), 0, .16f, .3f);
                 for (int k = -1; k <= 1; k += 2)
@@ -240,6 +445,35 @@ public static partial class StudioSketch
                 Ripple(s, "Stagger", 4.4f, main, 0);
                 hold = 1;
                 break;
+            case 67 when plan.RapidFire:
+            {
+                // Light the incoming face of the target. Each pulse clears before
+                // the next round, leaving only detached chips and soot in flight.
+                Vector3 x=Vector3.UnitX;
+                var contact=(chest-.49f*x)/plan.HitSize;
+                float pulse=Min(1,6/plan.Gun.Rate);
+                Brief(s.Light("Contact",contact,4.6f,fletch,Starburst,1),0,.136f*pulse,.94f);
+                Brief(s.Light("Powder",contact,3.8f,main,Spark,.95f),0,.163f*pulse,.57f);
+                Brief(s.Ovoid("Fire",contact,x,1.48f,1.24f,main,Plasma,.82f),0,.142f*pulse,.51f);
+                Puffs(s,"Smoke",3,contact,.52f,1.72f,Soot,.027f,.54f,.95f,.48f,true);
+                for (int i=0;i<14;i++)
+                {
+                    float a=Tau*i/14+.17f, t=.009f*(i%3);
+                    var side=Cos(a)*Vector3.UnitY+Sin(a)*Up;
+                    var ray=Vector3.Normalize(side+(i%3==0?1.4f:-.38f-.58f*Cos(3*a))*x);
+                    var tip=contact+ray*(1.54f+.38f*(i%4));
+                    var streak=Brief(s.Streak($"Shrapnel {i}",contact,tip,.27f,
+                        i%3==0?fletch:light,1),t,.152f*pulse,.38f);
+                    streak.Motion.GrowSeconds=.048f*plan.Afterglow;
+                    if (i%2!=0) continue;
+                    var spark=Brief(s.Light($"Chip {i}",contact,.42f,light,Spark,1),t,.29f);
+                    Arc(spark,contact,tip*1.14f-.14f*contact-.45f*Up,.23f);
+                    spark.Motion.GrowTo=.31f;
+                }
+                hold=.75f;
+                s.Hold(hold);
+                return s.Doc; // SetPieceLanding applies Reach and Afterglow once.
+            }
             case 67: // Flak: a black burst with a hot core
                 Flash(s, "Core", chest, 3.4f, light, 0, .22f);
                 Brief(s.Ovoid("Fire", chest, Up, 1.3f, 1.3f, main, Plasma, .8f), 0, .22f, .2f);
@@ -260,8 +494,14 @@ public static partial class StudioSketch
                 {
                     float a = i * 2.4f, r = i == 0 ? 0 : .3f + 1.6f * Sqrt(i / 13f), start = .02f * i;
                     var at = Polar(a, r, .1f);
-                    Stain(s, $"Pock {i}", .5f, Soot, start).Motion.FadeIn = .03f;
-                    Flash(s, $"Hit {i}", at, .9f, i % 3 == 0 ? light : Steel, start, .12f);
+                    var mark=Stain(s, $"Pock {i}", .78f, Soot, start);
+                    mark.Place.Origin=at;
+                    mark.Motion.FadeIn=.03f;
+                    Flash(s, $"Hit {i}", at, 1.53f, i % 3 == 0 ? light : Steel, start, .18f);
+                    var chip=Brief(s.Add($"Ricochet {i}",Cone,at,.09f,.47f,light,Plain,Aim(Polar(a,1,1)),.97f),
+                        start+.03f,.32f);
+                    Arc(chip,at,at+Polar(a,.96f,.12f),.62f+.19f*(i%4));
+                    chip.Motion.SwingDegrees=126;
                     var spurt = s.Streak($"Spurt {i}", at, at + new Vector3(.2f * Cos(a), .2f * Sin(a), .9f + .3f * (i % 3)), .34f, Dust, .7f);
                     Brief(spurt, start, .3f, .3f).Look.Blend = SketchBlend.Alpha;
                 }
@@ -295,11 +535,30 @@ public static partial class StudioSketch
                 var hub = s.Hub("Shake", foot);
                 hub.Motion.JitterDegrees = 3;
                 hub.Motion.JitterRate = 20;
-                On(s.Limb("Shaft", foot, foot + up * 3.5f, .09f, Wood, Bark), hub).Shape.Segments = 6;
+                On(s.Limb("Shaft", foot, foot + up * 3.5f, .13f, Wood, Bark), hub).Shape.Segments = 6;
                 On(s.Limb("Butt", foot + up * 3.45f, foot + up * 3.7f, .13f, Iron * 1.5f, Stud), hub).Shape.Segments = 6;
                 var pennant = On(s.Streak("Pennant", foot + up * 3.1f + new Vector3(-1.1f, 0, .1f), foot + up * 3.2f, .4f, main, .9f), hub);
                 pennant.Motion.JitterDegrees = 10;
                 pennant.Motion.JitterSmooth = true;
+                for(int i=0;i<16;i++)
+                {
+                    // Each strip lags its neighbour, so wind travels from the pole
+                    // to the narrow end. Close the gaps with overlapping hems.
+                    float f=i/15f;
+                    var at=foot+up*3.23f+new Vector3(-1.31f,-.5f,.14f)*f;
+                    var shade=Vector3.Lerp(main,light,.12f+.09f*Sin(11*f));
+                    var strip=On(s.Add($"Silk {i}",Rect,at,.143f,.68f-.59f*f,
+                        i==0||i==12?light:shade,Plain,Pose(new(-1,-.38f,0),Up)),hub);
+                    strip.Look.Blend=SketchBlend.Alpha;
+                    strip.Look.Alpha=.94f;
+                    for(int j=0;j<=28;j++)
+                    {
+                        float a=j*Tau/7-5*f;
+                        strip.Motion.Path.Add(at+new Vector3(0,.09f*Cos(a),.13f*Sin(a))*f);
+                    }
+                    strip.Motion.Ease=SketchEase.Linear;
+                    strip.Motion.Duration=1.7f;
+                }
                 Stain(s, "Crack", 3.2f, Soot * .6f, 0, Fracture);
                 Flash(s, "Drive", new(.2f, 0, .2f), 3, light, 0);
                 Scatter(s, "Clod", 7, Cone, new(.2f, 0, .15f), 1.4f, 1, .16f, .22f, Dust * .7f, Masonry, .02f, .55f);
@@ -314,18 +573,28 @@ public static partial class StudioSketch
                 for (int i = 0; i < 3; i++)
                 {
                     var cord = s.Add($"Cord {i}", Torus, new(0, 0, .35f + .4f * i), 1.05f, 1.05f, Hemp, Bark, new(8 * (i - 1), 6 * i, 0));
-                    cord.Shape.Thickness = .05f;
+                    cord.Shape.Thickness = .077f;
                     cord.Shape.Segments = 24;
                     Sprout(cord, .05f * i, .22f, 2.6f).Motion.SwingDegrees = 220;
+                    var glint=s.Add($"Tension {i}",Torus,cord.Place.Origin,1.1f,1.1f,
+                        light,Runestone,cord.Place.CustomEuler,.92f);
+                    glint.Shape.Thickness=.052f;
+                    glint.Shape.Segments=24;
+                    Brief(glint,.05f*i,.38f,2.6f).Motion.SwingDegrees=220;
                 }
-                var hub = s.Hub("Swing", chest);
-                hub.Motion.SpinDegreesPerSecond = 520;
-                Brief(hub, 0, .5f);
+                var winding = Upright(s,"Swing",chest);
+                var hub = winding.Arm;
+                winding.Turn.Motion.SwingDegrees=326;
+                winding.Turn.Motion.Duration=.5f;
+                winding.Turn.Motion.Ease=SketchEase.Linear;
                 for (int k = -1; k <= 1; k += 2)
                 {
                     var weight = On(s.Ovoid($"Weight {k}", chest, Up, .34f, .4f, Iron * 1.3f, Stud), hub);
                     weight.Motion.Path.AddRange([chest + new Vector3(1.6f * k, 0, .2f), chest + new Vector3(.5f * k, 0, 0)]);
                     Brief(weight, 0, .5f).Motion.FadeOut = .02f;
+                    weight.Extras.Trail.Preset=SketchTrailPreset.ThinWhite;
+                    weight.Extras.Trail.Length=.17f;
+                    weight.Extras.Trail.Colour=light;
                     Late(s.Ovoid($"Hung weight {k}", new(.3f * k, .42f, .5f), Up, .34f, .4f, Iron * 1.3f, Stud), .5f);
                 }
                 Flash(s, "Clack", chest + Vector3.UnitY * .42f, 1.8f, light, .5f, .2f);

@@ -29,15 +29,19 @@ public static class StudioArsenal
         ["Ranged"] =
         [
             ("Pinning shot", "A fast arrow stands quivering where it lands", new(403,0,8676,0,2098,Speed:24,Palette:0,Form:StudioForm.Arrow,Burst:64,Attack:Bow,Lightning:false,Size:1.4f,HitSize:1.4f)),
-            ("Arrowstorm", "An arrow dives and eighteen more fall in a ring", new(403,0,8676,0,2643,Speed:14,Palette:5,Form:StudioForm.Arrow,Path:SpellFlightPath.Skyfall,Burst:65,Attack:Bow,Lightning:false,Shake:true,Size:1.4f)),
-            ("Ironbolt", "A heavy quarrel goes straight through", new(403,0,8676,0,78,Speed:24,Palette:1,Form:StudioForm.Quarrel,Burst:66,Attack:Gun,Lightning:false,Size:1.4f)),
+            ("Arrowstorm", "An arrow dives and eighteen more fall in a ring", new(403,0,8676,0,2643,Speed:14,Palette:5,Form:StudioForm.Arrow,Path:SpellFlightPath.Skyfall,Reach:1.36f,Burst:65,Attack:Bow,Lightning:false,Shake:true,Size:1.4f)),
+            ("Ironbolt", "A heavy quarrel goes straight through", new(403,0,8676,0,78,Speed:24,Palette:1,Form:StudioForm.Quarrel,Reach:1.27f,Burst:66,Attack:Gun,Lightning:false,Size:1.4f)),
             ("Tracer round", "A tracer ends in a black burst of smoke", new(403,0,8676,0,2098,Speed:24,Palette:2,Form:StudioForm.Slug,Burst:67,Attack:Gun,Lightning:false,Size:1.4f)),
-            ("Scattershot", "A cluster of shot peppers the ground", new(403,0,8676,0,2643,Speed:24,Palette:5,Form:StudioForm.Pellets,Burst:68,Attack:Gun,Lightning:false,Size:1.4f)),
+            ("Scattershot", "A cluster of shot peppers the ground", new(403,0,8676,0,2643,Speed:24,Palette:5,Form:StudioForm.Pellets,Reach:1.45f,Burst:68,Attack:Gun,Lightning:false,Size:1.4f)),
             ("Tomahawk", "A hatchet turns end over end and bites in", new(403,0,8676,0,78,Speed:14,Palette:2,Form:StudioForm.Tomahawk,Path:SpellFlightPath.Lob,Bend:60,Burst:69,Attack:Throw,Lightning:false,Size:1.4f,HitSize:1.4f)),
-            ("Skewer", "A javelin vaults in and stands with its pennant flying", new(403,0,8676,0,6343,Speed:14,Palette:7,Form:StudioForm.Javelin,Path:SpellFlightPath.Vault,Burst:70,Attack:Throw,Lightning:false,Shake:true)),
-            ("Bola", "Whirling weights hook in and wind the target", new(403,0,8676,0,408,Speed:14,Palette:5,Form:StudioForm.Bola,Path:SpellFlightPath.HookRight,Burst:71,Attack:Throw,Lightning:false,Size:1.4f)),
+            ("Skewer", "A javelin vaults in and stands with its pennant flying", new(403,0,8676,0,6343,Speed:14,Palette:7,Form:StudioForm.Javelin,Path:SpellFlightPath.Vault,Reach:1.44f,Burst:70,Attack:Throw,Lightning:false,Shake:true)),
+            ("Bola", "Whirling weights hook in and wind the target", new(403,0,8676,0,408,Speed:14,Palette:5,Form:StudioForm.Bola,Path:SpellFlightPath.HookRight,Reach:1.48f,Burst:71,Attack:Throw,Lightning:false,Size:1.4f)),
             ("Grenadier", "A fused bomb lobs in and goes up in a black mushroom", new(403,0,8676,0,2136,Speed:8,Palette:2,Form:StudioForm.Bomb,Path:SpellFlightPath.Lob,Burst:72,Attack:Throw,Lightning:false,Shake:true,Size:1.4f)),
-            ("Retiarius", "A weighted net spins open and is pegged down", new(403,0,8676,0,408,Speed:14,Palette:5,Form:StudioForm.Net,Path:SpellFlightPath.Lob,Burst:73,Attack:Throw,Lightning:false,Size:1.4f))
+            ("Retiarius", "A weighted net spins open and is pegged down", new(403,0,8676,0,408,Speed:14,Palette:5,Form:StudioForm.Net,Path:SpellFlightPath.Lob,Burst:73,Attack:Throw,Lightning:false,Size:1.4f)),
+            ("Windcut Kunai", "Throw a kunai through a bow wave that closes into a fading seam",
+                new(403,116,8676,0,2098,CastMs:1000,Speed:14,Palette:4,Form:StudioForm.Kunai,Gather:StudioGather.Hone,
+                    Burst:92,Attack:Throw,Lightning:false)
+                    { SoloLanding = true })
         ],
         ["Casts"] =
         [

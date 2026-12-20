@@ -10,6 +10,7 @@ public static partial class StudioSketch
 {
     public static SketchDoc Flight(StudioPlan plan) => plan switch
     {
+        { Sculpture: { } sculpt } => SculptFlight(plan, sculpt),
         { Orb: true } => Orb(plan),
         { Routed: true } => ShapedFlight(plan),
         { Knives: true } => MidnightFan(plan),

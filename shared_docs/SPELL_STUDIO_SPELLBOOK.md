@@ -5,9 +5,38 @@ Open **Creator → Spells → Spell → Spell Studio**. Pick a spell to see it l
 sets the colour, size and landing effect and saves a local copy under **My spells**.
 Use **Slow** to watch the timing or **Frame** to bring the action back into view.
 
+The **1.12** line identifies the main compatibility check for the current recipe.
+Hover for details or open **Finish**. **Grip differs**, **Volley differs**,
+**Beam differs** and **Flight differs** call out behavior that can change
+when the spell reaches the original client. A **Check** label
+names the event to verify in the game. Neither kind certifies a finished cast.
+See the [comparison method and field notes](SPELL_112_VALIDITY.md).
+
+## What to watch in the revised collection
+
+Open **Art → Aura** on a ward to try Rime, Cloister or Rosette. Each
+turns around the wearer. The borrowed aura and the body shell remain
+available. Use **Finish** to change size and colour. On a spell with an
+impact, **Finish → Extra layer on impact** includes 28 more choices,
+starting with Moonwake.
+
+| Try these together | What to compare |
+|---|---|
+| Winter veil, Sanctuary, Rose glass | A circulating ice barrier, a gold arcade and overlapping glass. Look through the moving gaps at the wearer. |
+| Ice needle, Falcon's return, Comet fall | Chips fly out, hooks close in, or whole plates lift. Same school, three different weights. |
+| Sunwell, Halo, Quiet vow | Follow the spiral, the opening wings and the smaller lift of the quiet heal. |
+| Night bloom, Pollen burst, Briar moon | A second opening, rising seeds or barbs pushing through the leaves. |
+| Fault line, Iron cyclone, Shadowstep | Follow the displaced stone, the sweep of the blade and the crossing ambush through the end of the rush. |
+| Crosscut, Midnight fan | A swing in reach and a fan of knives at range. Check where the strokes cross. |
+| Arrowstorm, Scattershot, Skewer, Bola | Each arrow plants, each pellet leaves its own mark, a pennant ripples and the cords cinch. |
+| Strike twelve, Drum roll | Watch the clock hands meet, then switch to four waves that rise in time with the strikes. |
+
+These are revised starter recipes. A saved design can still contain the
+previous choices. Reopen the starter itself to compare with a saved take.
+
 ## Arsenal
 
-**Starters → Featured → Arsenal** holds forty casts in three groups. They
+**Starters → Featured → Arsenal** holds 41 casts in three groups. They
 are visuals on ordinary rules: one hit or one heal.
 
 **Melee** attacks are made in reach. Studio stands a sparring target in
@@ -45,6 +74,7 @@ animation. Your character has no bow or gun model in hand.
 | Bola | Whirling weights hook in and wind the target. |
 | Grenadier | A fused bomb goes up in a black mushroom of smoke. |
 | Retiarius | A weighted net spins open and is pegged down. |
+| Windcut Kunai | Air gathers around the throwing hand and reveals a steel kunai. A pressure wave wraps the blade in flight, then folds into a cut and curls past the target. |
 
 **Casts** have a subject of their own. The first eight are weather: a
 sky, something falling from it and what it does to the ground.
@@ -251,13 +281,13 @@ consumption still need a published test. The shell requires MSUI.
 ## Signatures
 
 Open **Starters → Signatures** and choose a class. Each vanilla talent tree
-has a visual theme. Moonstring is a second Marksmanship option, and five
+has a visual theme. Moonstring and Rapid Fire Cannon are alternate Marksmanship options, and five
 trees list an earlier cast after their sculpted signature. The tree
 doesn't change who can cast the spell. See **Sequence** for the actual rules.
 
 | Class | First tree | Second tree | Third tree |
 |---|---|---|---|
-| Hunter | Beast Mastery · Great eagle or Wind caller | Marksmanship · Starforge or Moonstring | Survival · Jawtrap or Briar trap |
+| Hunter | Beast Mastery · Great eagle or Wind caller | Marksmanship · Starforge, Moonstring or Rapid Fire Cannon | Survival · Jawtrap or Briar trap |
 | Shaman | Elemental · Stormhenge or Cloud serpent | Enhancement · Stormcarver | Restoration · Wellspring or Tide pool |
 | Warrior | Arms · Worldsplitter | Fury · Bloodhorn or Red wake | Protection · Bastion or Iron keep |
 | Paladin | Holy · First light | Protection · Signet or Oathwheel | Retribution · Dawnbreaker |
@@ -266,6 +296,21 @@ doesn't change who can cast the spell. See **Sequence** for the actual rules.
 | Druid | Balance · Wildheart | Feral Combat · Pounce or Briar claw | Restoration · Heartwood or Second spring |
 | Priest | Discipline · Evensong or Quiet vow | Holy · Ascension | Shadow · Kraken or Ink tide |
 | Rogue | Assassination · Hooded asp or Glass venom | Combat · Snake eyes or Crosscut | Subtlety · Midnight fan |
+
+### Rapid Fire Cannon
+
+Open **Starters → Signatures → Hunter → Rapid Fire Cannon** or find it under
+**By class → Hunter**. The hunter keeps the Windcut Kunai preparation pose.
+Two grips form first. The receiver hangs underneath them, the magazine sits aft,
+six barrels slide onto the axle and a bright ring closes around them. Watch
+the hot rim rotate away from the top after each shot.
+
+The Studio preview fires ten Tracer rounds at six per second. Watch the
+group climb and settle as the hunter corrects for recoil. Each round
+has a short Flak flash at its own contact point. The spray of hot chips
+turns slightly with each shot. The mechanism and
+the volley are timed together in Studio. The underlying unit spell still
+resolves once.
 
 ## Build a cast in three moments
 
@@ -350,7 +395,7 @@ The entries below are available to preview and save locally. Live casts still ne
 | Mage | **Frozen caldera** blasts the ground and channels Blizzard. | **Star slalom** winds six stars into Fire Blast. | **Polar orbit** sweeps ice shards around the right flank. |
 | Warlock | **Infernal breach** erupts into Rain of Fire. | **Soul auger** spirals into a draining beam. | **Falling cinder** arcs over the field and leaves burning ground. |
 | Druid | **Briar moon** curls two crescents into Earth Shock. | **Pollen burst** delivers an instant heal amid sparks. | **Moonwell** fills a chosen circle with falling stars. |
-| Priest | **Mind eclipse** strikes and channels Mind Flay. | **Halo** gathers a slow heal and releases a broad spiral. | **Rose glass** surrounds the caster with a pink shield. |
+| Priest | **Mind eclipse** strikes and channels Mind Flay. | **Halo** opens wings beneath a halo around the ally. | **Rose glass** surrounds the caster with a pink shield. |
 | Rogue | **Shadowstep** rushes in under an ambush effect. | **Serpent fang** hooks a small green shard in from the left. | **Cold snap** follows a close strike with Frost Shock. |
 
 ## Ideas for new mechanics

@@ -20,6 +20,7 @@ public sealed partial class GameLoop
     private double _studioDashAt, _studioDashDuration;
     private Vector3 _studioDashFrom, _studioDashTo;
     private ulong _studioPracticeTarget;
+    private bool _studioLongThrow;
     private double _studioChargedUntil, _studioStrikeAt;
     private bool _studioHoldCharge;
     private double _studioMeleeGlowUntil;
@@ -28,6 +29,7 @@ public sealed partial class GameLoop
     {
         if (_studioPracticeTarget != 0) DespawnCreatorCreature(_studioPracticeTarget);
         _studioPracticeTarget = 0;
+        _studioLongThrow = false;
         _studioChargedUntil = _studioStrikeAt = 0;
         _studioMeleeGlowUntil = 0;
         if (_creatorWorldRequested && _character != null)
@@ -102,6 +104,7 @@ public sealed partial class GameLoop
 
     private void OpenSpellStudio()
     {
+        if (_modelOpen) FinishStudioModel(false);
         if (_voicePanel) ToggleStudioVoice();
         _creatorPanel = CreatorPanel.Spells;
         _studioOpen = true;
@@ -126,18 +129,24 @@ public sealed partial class GameLoop
     private void PlayStudio(CreatorSpellDoc doc)
     {
         if (doc.Studio is not { } plan) return;
+        if (_creatorWorldRequested)
+            _spellEffects?.StopStudioPreview(LocalPlayerGuid, CreatorMissileTargetGuid(), doc.Info.Id);
         _studioReplace = null;
         _studioPlayingDesign = doc.DesignId;
         _studioPending = null;
         _creatorGroundPickArmed = false;
         if (_creatorLoopOn) ToggleCreatorLoop();
-        // A weapon attack is made in reach of a sparring target, which stays between passes.
-        if (plan.Melee)
+        // Keep the selected creature if the artist is already aiming at one.
+        bool longThrow = (plan.HandThrownKunai || plan.RapidFire) && !_creatorSpawns.Any(s =>
+            s.Guid == _selectionGuid && s.Guid != _studioPracticeTarget);
+        if (_studioPracticeTarget != 0 && _studioLongThrow != longThrow) EndStudioInfusion();
+        if (plan.Melee || longThrow)
         {
             if (_studioPracticeTarget == 0)
             {
-                SpawnCreatorCreature("Practice target", 10912, 0, 1.94f);
+                SpawnCreatorCreature("Practice target", 10912, 0, longThrow ? 20f : 1.94f);
                 _studioPracticeTarget = _creatorSpawns[^1].Guid;
+                _studioLongThrow = longThrow;
             }
         }
         else if (!plan.Imbue && _studioPracticeTarget != 0) EndStudioInfusion();
@@ -160,7 +169,7 @@ public sealed partial class GameLoop
 
     // Generate a fresh ordinary document per click. No residue from abandoned models, palettes
     // or triggers can leak into the next variant. Commit the whole click as a single undo step.
-    private bool BuildStudio(StudioPlan plan, string? starter = null)
+    private bool BuildStudio(StudioPlan plan, string? starter = null, StudioLiveDraft? draft = null)
     {
         if (!SpellStudioLaw.Supported(plan))
         {
@@ -178,6 +187,8 @@ public sealed partial class GameLoop
         if (previous != null && ReferenceEquals(previous, _designCommittedDoc)) CommitDesignIfChanged(previous);
         try
         {
+            if (_creatorWorldRequested && previous?.Studio != null && previous.Info.Id != source.Id)
+                _spellEffects?.StopStudioPreview(LocalPlayerGuid, CreatorMissileTargetGuid(), previous.Info.Id);
             SelectCreatorSpell(source);
             var doc = _creatorSpell!;
             if (starter == null && previous != null) doc.DesignId = previous.DesignId;
@@ -217,6 +228,7 @@ public sealed partial class GameLoop
 
             string Sketch(SpellStage stage, SketchDoc sketch)
             {
+                draft?.Apply(sketch);
                 doc.Sketches.Add(stage, sketch);
                 var result = CompileSketchModel(doc, sketch, false);
                 if (result == null || result.Notes is { Count: > 0 })
@@ -228,17 +240,30 @@ public sealed partial class GameLoop
             if (plan.CastMs > 0)
             {
                 CopyKit(SpellStage.Precast, plan.Charge, 1);
-                if (plan.Gather != StudioGather.None)
+                if (plan.Gather != StudioGather.None || plan.Motion.Fan != null)
                 {
                     var gather = doc.Composition[SpellStage.Precast];
-                    if (gather.Slots[2] != null && gather.WorldEffect != null)
-                        throw new InvalidOperationException("This gather already fills the floor. Choose simpler art or turn off the extra layer.");
-                    gather.WorldEffect ??= gather.Slots[2];
-                    gather.Slots[2] = Sketch(SpellStage.Precast, StudioSketch.Gather(plan));
-                    gather.Scales[2] = 1;
+                    if (plan.HeldKunai || plan.RapidFire)
+                    {
+                        // Keep the casting pose. The prop owns the hand light.
+                        Array.Clear(gather.Slots);
+                        gather.WorldEffect = null;
+                        gather.Slots[4] = Sketch(SpellStage.Precast, StudioSketch.Gather(plan));
+                        gather.Scales[4] = plan.RapidFire ? plan.Gun.Scale : 1;
+                        if (plan.RapidFire) gather.Sound = 1147; // GunPrecastOneShot
+                    }
+                    else
+                    {
+                        if (gather.Slots[2] != null && gather.WorldEffect != null)
+                            throw new InvalidOperationException("This gather already fills the floor. Choose simpler art or turn off the extra layer.");
+                        gather.WorldEffect ??= gather.Slots[2];
+                        gather.Slots[2] = Sketch(SpellStage.Precast, StudioSketch.Gather(plan));
+                        gather.Scales[2] = 1;
+                    }
                 }
             }
             CopyKit(SpellStage.Cast, plan.Release, 1);
+            if (plan.RapidFire) doc.Composition[SpellStage.Cast].Sound = 1148; // GunRelease
             if (plan.Strands > 0 || plan.Ray.Active)
             {
                 var cast = doc.Composition[SpellStage.Cast];
@@ -315,12 +340,23 @@ public sealed partial class GameLoop
                 state.WorldEffect = null;
                 state.Body = state.Body with { Armour = plan.Palette };
             }
+            else if (plan.WardArt != StudioWard.None)
+            {
+                var state = doc.Composition[SpellStage.State];
+                Array.Clear(state.Slots);
+                state.WorldEffect = null;
+                state.Slots[2] = Sketch(SpellStage.State, StudioSketch.Ward(plan));
+                state.Scales[2] = plan.HitSize;
+            }
             if (!plan.Ward)
             {
                 var hit = doc.Composition[SpellStage.Impact];
                 hit.Shake = plan.Shake ? 3u : null;
-                if (plan.Burst != 0)
+                if (plan.Burst != 0 || plan.Sculpture != null)
                 {
+                    // A borrowed hit can carry unrelated particles, even after tinting.
+                    // Preserve its sound and animation when the design owns the visuals.
+                    if (plan.SoloLanding) { Array.Clear(hit.Slots); hit.WorldEffect = null; }
                     // The floor wave must be at the feet. Preserve a donor's floor model
                     // in the world slot when possible instead of replacing the whole impact.
                     if (hit.Slots[2] != null && hit.WorldEffect != null)
@@ -335,6 +371,7 @@ public sealed partial class GameLoop
                 doc.Area.ShardSelector = plan.Palette switch { 2 => 1, 4 => 0, 6 => 6, _ => 2 };
                 doc.Area.ShardRate = 5;
             }
+            draft?.CheckStages();
             RefreshCreatorPhaseModels(doc);
             if (plan.Palette != 0 || plan.Intensity != 1 || plan.Scatter != 1)
             {
@@ -362,7 +399,8 @@ public sealed partial class GameLoop
                         }
                 }
             }
-            _sketchStage = plan.CustomFlight || plan.Projected ? SpellStage.Cast : SpellStage.Impact;
+            _sketchStage = plan.WardArt != StudioWard.None ? SpellStage.State :
+                plan.CustomFlight || plan.Projected ? SpellStage.Cast : SpellStage.Impact;
             _sketchSlot = 2;
             _sketchSelected = 0;
             AttachStudioPlan(doc, plan);
@@ -382,6 +420,8 @@ public sealed partial class GameLoop
                 plan.Ray.Focus != (previous?.Studio?.Ray.Focus ?? default) || plan.Imbue != (previous?.Studio?.Imbue == true) ||
                 plan.Swing != (previous?.Studio?.Swing == true) ||
                 plan.Melee != (previous?.Studio?.Melee == true) ||
+                plan.HandThrownKunai != (previous?.Studio?.HandThrownKunai == true) ||
+                plan.RapidFire != (previous?.Studio?.RapidFire == true) ||
                 plan.Projected != (previous?.Studio?.Projected == true) ||
                 (plan.Projected || plan.Routed) && previous?.Studio?.Path != plan.Path) FrameStudio();
             return true;
