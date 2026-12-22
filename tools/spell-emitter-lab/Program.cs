@@ -17,6 +17,47 @@ using SkiaSharp;
 
 // Voice planning needs neither game archives nor a graphics context.
 if (args is ["--voice-check"]) return VoiceLab.Check();
+// List the game's own sounds whose name or file contains every given word.
+if (args.Length >= 3 && args[0] == "--sound-search")
+{
+    using var archive = new MpqMount(ClientConfig.Load(args[1]).ClientDataPath);
+    var all = SoundEntriesCatalog.Load(archive) ?? throw new InvalidOperationException("No SoundEntries.");
+    var words = args[2..];
+    foreach (var e in all.Entries.OrderBy(e => e.Id))
+    {
+        string text = e.Name + " " + string.Join(" ", e.Variants.Select(v => v.Path));
+        if (!words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+        Console.WriteLine($"{e.Id}\t{e.Name}\t{e.Variants.Count}\t{(e.Variants.Count > 0 ? e.Variants[0].Path : "")}");
+    }
+    return 0;
+}
+// Mix every Studio sound from the game's samples, write it out and measure it. No audio device.
+if (args is ["--studio-sounds", var soundConfig, var folder])
+{
+    Directory.CreateDirectory(folder);
+    using var samples_ = new MpqMount(ClientConfig.Load(soundConfig).ClientDataPath);
+    var (studioCues, unread) = StudioSounds.All(samples_);
+    foreach (string path in unread) Console.WriteLine($"[studio-sounds] FAIL could not read {path}");
+    int bad = unread.Count;
+    foreach (var (name, id, wav) in studioCues)
+    {
+        File.WriteAllBytes(Path.Combine(folder, name + ".wav"), wav);
+        int samples = (wav.Length - 44) / 2, peak = 0;
+        double energy = 0;
+        for (int i = 0; i < samples; i++)
+        {
+            int v = BitConverter.ToInt16(wav, 44 + i * 2);
+            peak = Math.Max(peak, Math.Abs(v));
+            energy += (double)v * v;
+        }
+        double rms = Math.Sqrt(energy / Math.Max(1, samples)) / 32768;
+        // Audible, unclipped and short enough for one spell stage.
+        bool ok = samples > 4410 && samples < 44100 * 4 && peak > 6000 && peak < 32767 && rms > .01;
+        if (!ok) bad++;
+        Console.WriteLine($"[studio-sounds] {(ok ? "ok  " : "FAIL")} {id} {name,-12} {samples / 44100.0:0.00}s peak={peak / 32768.0:0.00} rms={rms:0.000}");
+    }
+    return bad == 0 ? 0 : 1;
+}
 if (args is ["--studio-reference", var query]) return VoiceLab.Reference(query);
 if (args is ["--studio-reference"])
 {

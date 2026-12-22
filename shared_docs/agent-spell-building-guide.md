@@ -123,6 +123,9 @@ probe verifies playback. Only claim visual review after opening the images.
 | `MSUIClient/Engine/UI/SpellStudioLaw.cs` | `StudioPlan` (the recipe), `StudioForm`, `StudioGather`, `StudioAttack`, name and hint tables, `Supported`, palettes, the class and signature shelves |
 | `MSUIClient/Engine/UI/StudioBooks.cs` | The twenty tomes and Basics |
 | `MSUIClient/Engine/UI/StudioArsenal.cs` | Arsenal: Melee, Ranged, Casts. The simplest shelf to copy |
+| `MSUIClient/Engine/UI/StudioCards.cs` | Card Master: a whole invented class on one shelf |
+| `…/StudioSketch.Cards.cs` | The card kit, two flights, two gathers, a ward and fourteen landings |
+| `…/StudioSounds.cs` | One cue per stage, mixed from the game's samples at startup |
 | `MSUIClient/Engine/UI/StudioVolleys.cs` | Volleys |
 | `MSUIClient/Creator/Sketch/StudioSketch.cs` | `Landing(plan)` entry point and landings 1–3 |
 | `…/StudioSketch.Forms.cs` | `GatherBase`, `ShapedLanding` (4–30) and `ShapedFlight` |
@@ -408,9 +411,15 @@ renders six sides. Torus thickness is clamped to .05–.9.
 **Materials** (`SketchSurface`):
 
 - *Opaque, for modelled parts:* `Masonry` stone, `Bark` wood, `Carving`,
-  `Bronze`, `Stud` iron or spotted, `Ivory` bone, ice or steel, `Mint`
-  coin and sand, `Runestone`, `Plasma` (also the standard lit skin),
-  `Plank` and `Folio` (flat cut-out boards and pages).
+  `Bronze`, `Ivory` ice or steel, `Mint` coin and sand, `Runestone`,
+  `Plasma` (also the standard lit skin), `Machined` polished metal,
+  `HonedSteel` blades, `Plank` and `Folio` (flat cut-out boards and pages).
+- *Painted, for props that looked flat:* `Forged` iron and `Bone`. Each has
+  a lit flank, a shaded flank and a second hue in the shade (cold iron with
+  rust, amber in old bone), so one tint no longer gives one flat colour.
+  Write `SketchSurface.Bone`: a `Bone` colour field hides the short name.
+- `Stud` is a round dot mask for pips and spots. On a solid it draws an
+  untextured, alpha-blended fill. Use `Forged` for iron.
 - *Lit masks, for energy:* `Starburst`, `Spark`, `Corona` (a ring, not a
   glow), `Smoke`, `Flame`, `Wave`, `Fracture`, `Sundial`, `Accretion`,
   `Veil`, `Wake`, `Slipstream`, `Web`, `Feather`, `Iris`, `Plain`.
@@ -709,6 +718,15 @@ count before you add.
 | A white blob where a cloud should be | Additive puffs stack | Darker tint, fewer puffs, lower alpha |
 | Smoke or shadow is invisible | Additive cannot darken | `Look.Blend = SketchBlend.Alpha` |
 | A flat piece is a thin line on film | Seen edge on | Use a solid, a `Streak`, or lay it on the diagonal |
+| A modelled prop is one flat colour | A near-constant material (`Ivory`, `Stud`, `Plain`) times one tint | `Forged`, `Bone` or `Machined`, and give neighbouring parts different tints |
+| A dial, a card or a bird vanishes from the side | Everything lies in one plane | Lean the plane off the view line, stack parts at different depths, or ride a slow wheel (`Upright`) |
+| A bell reads as a drum | A straight cylinder, whatever its material | Build the profile: flared wall, rounded shoulder, thick lip |
+| A summoned object looks printed, not conjured | Fully opaque | `SketchBlend.Glass` with a see-through body and solid marks (the cards in `CardArt`) |
+| A see-through object shows its far side over its near side | Alpha blending never writes depth | `SketchBlend.Glass` writes depth. Add the near part first |
+| A blinking piece shows before its start | `FlashEvery` ignores the `Brief` window | Use two short `Brief` pieces for a double flash |
+| A summoned thing ends as more of itself | The ending re-deals the subject (cards into cards) | End it by releasing what it is made of: `Shred` outward or inward, with its light left behind |
+| The client dies with "skin array holds 160" | A jittering or orbiting piece takes a second bone | Count two bones for each. The writer now refuses the Sketch, so the probe reports it |
+| A new sound is thin and "arcadey" | Pure synthesis: dry clicks and sine arpeggios | Build the cue from the game's samples in `StudioSounds`. Use synthesis only for weight and air |
 | A "glow" draws as a ring | `Corona` is a ring | Use `Spark` or `Starburst` |
 | Fletching or a blade looks like a disc | A near-square `Plank` board | Make it slender or try `FacetedBlade` |
 | A feather refuses to turn | `FaceCamera` replaces its rotation | Set `SketchFacing.Custom` with a rest pose before adding swing |

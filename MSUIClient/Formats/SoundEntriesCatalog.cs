@@ -22,6 +22,12 @@ public sealed class SoundEntriesCatalog
     /// <summary>Every row, for pickers (SPELL_CREATOR_PLAN.md P3.9).</summary>
     public IEnumerable<SoundEntry> Entries => _byId.Values;
     public bool TryGet(uint id, out SoundEntry entry) => _byId.TryGetValue(id, out entry);
+    /// <summary>Add a sound the client supplies itself, above the game's own id range.</summary>
+    public void Add(SoundEntry entry)
+    {
+        _byId[entry.Id] = entry;
+        if (entry.Name.Length > 0) _byName[entry.Name] = entry.Id;
+    }
     public bool TryGet(string name, out SoundEntry entry)
     {
         entry = default;

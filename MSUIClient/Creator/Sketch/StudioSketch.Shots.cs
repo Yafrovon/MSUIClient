@@ -286,12 +286,14 @@ public static partial class StudioSketch
             {
                 var (_, turn, arm) = s.Hinge("Tumble", default, y);
                 turn.Motion.SpinDegreesPerSecond = -560;
-                On(s.Limb("Haft", new(0, 0, -.8f), new(0, 0, .55f), .11f, Wood, Bark), arm).Shape.Segments = 6;
+                On(s.Limb("Haft", new(0, 0, -1.05f), new(0, 0, .7f), .15f, new(.92f, .68f, .4f), Bark), arm).Shape.Segments = 8;
                 // The bit is a wedge: wide at the edge, narrow at the eye.
-                On(s.Limb("Bit", new(.5f, 0, .38f), new(0, 0, .38f), .46f, Steel * .62f, Ivory, kind: Cone), arm).Shape.Segments = 4;
-                On(s.Limb("Poll", new(0, 0, .38f), new(-.16f, 0, .38f), .16f, Iron * 1.3f, Stud), arm).Shape.Segments = 6;
-                On(s.Streak("Edge", new(.52f, 0, .16f), new(.52f, 0, .6f), .16f, light, .9f), arm);
-                On(s.Limb("Wrap", new(0, 0, -.5f), new(0, 0, -.2f), .14f, Hemp * .6f, Bark), arm).Shape.Segments = 6;
+                On(s.Limb("Bit", new(.74f, 0, .46f), new(0, 0, .46f), .7f, new(.74f, .78f, .88f), Forged, kind: Cone), arm).Shape.Segments = 4;
+                On(s.Limb("Poll", new(0, 0, .46f), new(-.24f, 0, .46f), .24f, new(.5f, .52f, .6f), Forged), arm).Shape.Segments = 6;
+                On(s.Streak("Edge", new(.76f, 0, .14f), new(.76f, 0, .78f), .2f, light, .95f), arm);
+                On(s.Light("Edge glint", new(.76f, 0, .46f), .7f, light, Starburst, .8f), arm);
+                On(s.Limb("Wrap", new(0, 0, -.7f), new(0, 0, -.3f), .19f, Hemp * .55f, Bark), arm).Shape.Segments = 8;
+                On(s.Limb("Lashing", new(0, 0, .28f), new(0, 0, .62f), .2f, Hemp * 1.1f, Bark), arm).Shape.Segments = 8;
                 Wake(default, .28f);
                 break;
             }
@@ -315,7 +317,7 @@ public static partial class StudioSketch
                 On(s.Limb("Cord", new(-.8f, 0, 0), new(.8f, 0, 0), .05f, Hemp, Bark), arm).Shape.Segments = 6;
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    On(s.Ovoid($"Weight {k}", new(.85f * k, 0, 0), x, .34f, .4f, Iron * 1.3f, Stud), arm);
+                    On(s.Ovoid($"Weight {k}", new(.85f * k, 0, 0), x, .34f, .4f, Iron * 2, Forged), arm);
                     On(s.Light($"Shine {k}", new(.85f * k, 0, 0), .8f, light, Spark, .6f), arm);
                 }
                 On(s.Ovoid("Knot", default, x, .14f, .14f, Hemp * .8f, Bark), arm);
@@ -327,8 +329,8 @@ public static partial class StudioSketch
             {
                 var hub = s.Hub("Tumble", default);
                 hub.Motion.SpinDegreesPerSecond = 200;
-                On(s.Ovoid("Shell", default, Up, .66f, .66f, Iron, Stud), hub);
-                On(s.Limb("Neck", new(0, 0, .28f), new(0, 0, .42f), .2f, Iron * 1.4f, Stud), hub).Shape.Segments = 8;
+                On(s.Ovoid("Shell", default, Up, .82f, .82f, new(.5f, .53f, .62f), Forged), hub);
+                On(s.Limb("Neck", new(0, 0, .34f), new(0, 0, .52f), .28f, new(1, .76f, .34f), Machined), hub).Shape.Segments = 8;
                 On(s.Limb("Fuse", new(0, 0, .4f), new(-.14f, 0, .62f), .05f, Hemp, Bark), hub).Shape.Segments = 5;
                 var spark = s.Light("Fuse spark", new(-.14f, 0, .66f), .7f, light, Starburst, 1);
                 spark.Motion.FlashEvery = .1f;
@@ -354,7 +356,7 @@ public static partial class StudioSketch
                 for (int i = 0; i < 6; i++)
                 {
                     var at = 1.15f * (Cos(Tau * i / 6) * u + Sin(Tau * i / 6) * v);
-                    On(s.Ovoid($"Weight {i}", at, Up, .22f, .22f, Iron * 1.4f, Stud), arm).Shape.Segments = 10;
+                    On(s.Ovoid($"Weight {i}", at, Up, .22f, .22f, Iron * 2, Forged), arm).Shape.Segments = 10;
                 }
                 Wake(default, .2f);
                 break;
@@ -518,8 +520,11 @@ public static partial class StudioSketch
                 var hub = s.Hub("Shake", bit);
                 hub.Motion.JitterDegrees = 4;
                 hub.Motion.JitterRate = 24;
-                On(s.Limb("Haft", bit + up * .1f, bit + up * 1.5f, .11f, Wood, Bark), hub).Shape.Segments = 6;
-                On(s.Limb("Bit", bit - up * .25f, bit + up * .22f, .46f, Steel * .62f, Ivory, kind: Cone), hub).Shape.Segments = 4;
+                On(s.Limb("Haft", bit + up * .1f, bit + up * 1.95f, .15f, new(.92f, .68f, .4f), Bark), hub).Shape.Segments = 8;
+                On(s.Limb("Bit", bit - up * .3f, bit + up * .4f, .7f, new(.74f, .78f, .88f), Forged, kind: Cone), hub).Shape.Segments = 4;
+                On(s.Limb("Poll", bit + up * .36f - side * .12f, bit + up * .36f + side * .12f, .24f, new(.5f, .52f, .6f), Forged), hub).Shape.Segments = 6;
+                On(s.Limb("Wrap", bit + up * 1.25f, bit + up * 1.65f, .19f, Hemp * .55f, Bark), hub).Shape.Segments = 8;
+                Brief(s.Streak("Cleft", bit - side * .7f + Up * .08f, bit + side * .7f + Up * .08f, .3f, light, .9f), 0, .3f, .2f);
                 Flash(s, "Chop", chest, 2.8f, light, 0);
                 Scatter(s, "Chip", 8, Cone, bit + Up * .2f, 1.3f, .9f, .1f, .3f, Wood, Bark, .02f, .55f);
                 Rays(s, "Bite", 5, bit + Up * .3f, 1.4f, .5f, Steel, main, 0);
@@ -536,7 +541,7 @@ public static partial class StudioSketch
                 hub.Motion.JitterDegrees = 3;
                 hub.Motion.JitterRate = 20;
                 On(s.Limb("Shaft", foot, foot + up * 3.5f, .13f, Wood, Bark), hub).Shape.Segments = 6;
-                On(s.Limb("Butt", foot + up * 3.45f, foot + up * 3.7f, .13f, Iron * 1.5f, Stud), hub).Shape.Segments = 6;
+                On(s.Limb("Butt", foot + up * 3.45f, foot + up * 3.7f, .13f, Iron * 2, Forged), hub).Shape.Segments = 6;
                 var pennant = On(s.Streak("Pennant", foot + up * 3.1f + new Vector3(-1.1f, 0, .1f), foot + up * 3.2f, .4f, main, .9f), hub);
                 pennant.Motion.JitterDegrees = 10;
                 pennant.Motion.JitterSmooth = true;
@@ -589,13 +594,13 @@ public static partial class StudioSketch
                 winding.Turn.Motion.Ease=SketchEase.Linear;
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    var weight = On(s.Ovoid($"Weight {k}", chest, Up, .34f, .4f, Iron * 1.3f, Stud), hub);
+                    var weight = On(s.Ovoid($"Weight {k}", chest, Up, .34f, .4f, Iron * 2, Forged), hub);
                     weight.Motion.Path.AddRange([chest + new Vector3(1.6f * k, 0, .2f), chest + new Vector3(.5f * k, 0, 0)]);
                     Brief(weight, 0, .5f).Motion.FadeOut = .02f;
                     weight.Extras.Trail.Preset=SketchTrailPreset.ThinWhite;
                     weight.Extras.Trail.Length=.17f;
                     weight.Extras.Trail.Colour=light;
-                    Late(s.Ovoid($"Hung weight {k}", new(.3f * k, .42f, .5f), Up, .34f, .4f, Iron * 1.3f, Stud), .5f);
+                    Late(s.Ovoid($"Hung weight {k}", new(.3f * k, .42f, .5f), Up, .34f, .4f, Iron * 2, Forged), .5f);
                 }
                 Flash(s, "Clack", chest + Vector3.UnitY * .42f, 1.8f, light, .5f, .2f);
                 Flash(s, "Snag", chest, 2.4f, light, 0);
@@ -607,11 +612,30 @@ public static partial class StudioSketch
             {
                 Stain(s, "Scorch", 5.4f, Soot * .5f);
                 Flash(s, "Blast", new(0, 0, .8f), 6, light, 0, .26f);
-                Brief(s.Ovoid("Fireball", new(0, 0, .8f), Up, 2.6f, 2.4f, main, Plasma, .85f), 0, .3f, .15f);
-                Brief(s.Ovoid("White heat", new(0, 0, .8f), Up, 1.5f, 1.5f, light, Plasma, .9f), 0, .2f, .15f);
-                Puffs(s, "Stem", 4, new(0, 0, .8f), .3f, 1.7f, Soot, .14f, 1.3f, 1.4f, .8f, true);
-                Puffs(s, "Cap", 7, new(0, 0, 2.5f), 1, 2.1f, Soot * 1.6f, .26f, 1.3f, .9f, .8f, true);
-                Brief(s.Light("Cap glow", new(0, 0, 2.6f), 2.6f, main, Corona, .5f), .26f, .7f, .5f);
+                // The fire rolls upward for half a second before the smoke closes over it.
+                var fireball = Brief(s.Ovoid("Fireball", new(0, 0, .8f), Up, 3, 2.8f, main, Plasma, .9f), 0, .5f, .15f);
+                fireball.Motion.GrowSeconds = .12f;
+                fireball.Motion.Direction = SketchDirection.Up;
+                fireball.Motion.Distance = 1.3f;
+                fireball.Look.UvScroll = new(.3f, -.8f);
+                var heat = Brief(s.Ovoid("White heat", new(0, 0, .8f), Up, 1.8f, 1.8f, light, Plasma, .95f), 0, .32f, .15f);
+                heat.Motion.GrowSeconds = .09f;
+                heat.Motion.Direction = SketchDirection.Up;
+                heat.Motion.Distance = .8f;
+                for (int i = 0; i < 6; i++)
+                {
+                    // Tongues face six ways, so some of them are broadside to any camera.
+                    float a = Tau * i / 6 + .3f;
+                    var across = new Vector3(-Sin(a), Cos(a), 0);
+                    var tongue = s.Add($"Tongue {i}", Rect, Polar(a, .5f, .2f), 1.3f, 2.4f + .5f * (i % 2), i % 2 == 0 ? light : main, Flame,
+                        Pose(across, Up + Polar(a, .22f)), .92f);
+                    tongue.Place.Offset = new(0, 0, 1.1f);
+                    Brief(tongue, .02f * i, .46f, .2f).Motion.GrowSeconds = .16f;
+                }
+                Puffs(s, "Stem", 5, new(0, 0, .8f), .35f, 2, Soot, .16f, 1.4f, 1.6f, .9f, true);
+                Puffs(s, "Cap", 8, new(0, 0, 2.7f), 1.15f, 2.6f, Soot * 1.4f, .28f, 1.4f, 1, .9f, true);
+                Puffs(s, "Ember glow", 3, new(0, 0, 2.5f), .5f, 2, main, .3f, .6f, .9f, .45f);
+                Brief(s.Light("Cap glow", new(0, 0, 2.6f), 3, main, Spark, .6f), .26f, .7f, .5f);
                 Scatter(s, "Shrapnel", 10, Cone, new(0, 0, .5f), 3, 1.5f, .12f, .32f, Iron * 1.6f, Ivory, .01f, .7f);
                 Scatter(s, "Cinder", 8, Sphere, new(0, 0, .5f), 2.4f, 2.2f, .14f, .14f, light, Plasma, .02f, .8f, .9f);
                 Rays(s, "Flare", 10, new(0, 0, .6f), 3, .8f, light, main, 0, .26f, .7f);
@@ -633,7 +657,7 @@ public static partial class StudioSketch
                     var peg = s.Limb($"Peg {i}", Polar(a, 1.55f, .5f), Polar(a, 1.4f, -.1f), .16f, Wood, Bark, kind: Cone);
                     peg.Shape.Segments = 6;
                     Arrive(peg, new(0, 0, 1.6f), .18f + .05f * i, .08f);
-                    Late(s.Ovoid($"Weight {i}", Polar(a, 1.45f, .12f), Up, .24f, .24f, Iron * 1.4f, Stud), .2f).Shape.Segments = 10;
+                    Late(s.Ovoid($"Weight {i}", Polar(a, 1.45f, .12f), Up, .24f, .24f, Iron * 2, Forged), .2f).Shape.Segments = 10;
                     Flash(s, $"Knock {i}", Polar(a, 1.45f, .15f), 1, light, .26f + .05f * i, .14f);
                 }
                 Flash(s, "Catch", chest, 2.6f, light, .05f);

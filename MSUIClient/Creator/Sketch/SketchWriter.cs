@@ -348,10 +348,13 @@ public static partial class SketchWriter
             modifierBone[i] = HasModifiers(doc.Pieces[i]) ? nextBone++ : -1;
         var skins = FlowSkins(doc,ref nextBone);
         int boneCount = nextBone;
-        if (boneCount > 255)
+        // A vertex names its bone in a byte, and the skinning palette is smaller still. A piece
+        // that jitters or orbits takes a second bone, so 128 pieces can ask for more than the
+        // palette holds: refuse here, where the caller reports it, not in the renderer.
+        if (boneCount > Math.Min(255, World.Units.M2Animator.MaxBones))
         {
             stats = default;
-            return null;                                       // a vertex names its bone in a byte
+            return null;
         }
         int[] parentPiece = ResolveParents(doc);
         var boneRecords = new BoneRecord[boneCount];
@@ -582,7 +585,8 @@ public static partial class SketchWriter
                 ? (ushort)0 : (ushort)0x04;
             if (quad.Piece.Look.Unlit) flags |= 0x01;
             ushort blend = quad.Glow ? (ushort)4 : BlendMode(quad.Piece.Look.Blend);
-            if (blend > 1) flags |= 0x10;                      // no Z-write for anything blended
+            // No Z-write for anything blended, except glass, which keeps a definite front.
+            if (blend > 1 && (quad.Glow || quad.Piece.Look.Blend != SketchBlend.Glass)) flags |= 0x10;
             b.U16(flags);
             b.U16(blend);
         }
@@ -878,7 +882,7 @@ public static partial class SketchWriter
 
     private static ushort BlendMode(SketchBlend blend) => blend switch
     {
-        SketchBlend.Alpha => 2,
+        SketchBlend.Alpha or SketchBlend.Glass => 2,
         SketchBlend.Mod => 5,
         SketchBlend.Solid => 1,
         _ => 4,       // Additive

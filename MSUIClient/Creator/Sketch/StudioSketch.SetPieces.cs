@@ -253,6 +253,7 @@ public static partial class StudioSketch
         >= 74 and <= 91 => WonderLanding(plan),
         92 => ShearLanding(plan),
         >= 93 and <= 120 => Reaction(plan),
+        >= 121 and <= 134 => CardLanding(plan),
         _ => throw new ArgumentOutOfRangeException(nameof(plan.Burst))
     }, plan);
 

@@ -68,6 +68,7 @@ public static class StudioVoiceLaw
         if (p.Ray.Active) book = "Charged rays";
         book ??= StudioVolleys.Books.FirstOrDefault(x => x.Value.Any(v => v.Name == s.Name)).Key;
         book ??= StudioArsenal.Books.FirstOrDefault(x => x.Value.Any(v => v.Name == s.Name)).Key;
+        book ??= StudioCards.Books.FirstOrDefault(x => x.Value.Any(v => v.Name == s.Name)).Key;
         string cues = Aliases.GetValueOrDefault(s.Name, "");
         if (p.Ray.Active) cues += " charge charged charging beam ray laser gather channel focus";
         if (p.AimRadius > 0) cues += $" ground aimed skillshot spot place radius {p.AimRadius} yards";

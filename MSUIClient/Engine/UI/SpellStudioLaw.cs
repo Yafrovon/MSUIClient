@@ -9,12 +9,12 @@ namespace MSUIClient.Engine.UI;
 public enum StudioForm { Orb, Fork, Firebird, Seal, Moth, Prism, Thorn, Wyrm,
     Sun, Needle, Chakram, Lotus, Meteor, Lantern, Bell, Scythe, Quill, Cage, Tide, Comet, Umbra,
     Dice, Aurochs, Panther, Eagle, Glyph, Plume, Moon,
-    Arrow, Quarrel, Slug, Pellets, Tomahawk, Javelin, Bola, Bomb, Net, Kunai }
+    Arrow, Quarrel, Slug, Pellets, Tomahawk, Javelin, Bola, Bomb, Net, Kunai, Card, Chip }
 public enum StudioGather { None, Halos, Shafts, Cathedral, Infall, Petals, Furnace, Lattice, Rift,
-    Palms, Wings, Undertow, Blossom, Forge, Clock, Swarm, Mantle, Vortex, Shroud, Pinions, Totem, Grimoire, Hone, Cannon }
+    Palms, Wings, Undertow, Blossom, Forge, Clock, Swarm, Mantle, Vortex, Shroud, Pinions, Totem, Grimoire, Hone, Cannon, Deal, Arcana }
 // A weapon attack. The first three stand in reach and swing. The others loose a shaped shot.
 public enum StudioAttack { None, Slash, Heavy, Special, Bow, Gun, Throw }
-public enum StudioWard { None, Rime, Cloister, Rosette }
+public enum StudioWard { None, Rime, Cloister, Rosette, Hand }
 
 // Keep the generated mechanism and the preview's launch clock on the same recipe.
 // The frame uses 90 pieces and each shot contributes a rim, a case and a puff.
@@ -174,7 +174,9 @@ public static class SpellStudioLaw
         (StudioForm.Bola, "Two weights whirling on a cord.", "bola cord weights sling whirl"),
         (StudioForm.Bomb, "An iron bomb with a burning fuse.", "bomb grenade fuse mortar powder"),
         (StudioForm.Net, "A weighted net spinning open.", "net web mesh snare gladiator"),
-        (StudioForm.Kunai, "Air splits ahead of the point and closes behind the ring.", "kunai knife dagger split wake air")
+        (StudioForm.Kunai, "Air splits ahead of the point and closes behind the ring.", "kunai knife dagger split wake air"),
+        (StudioForm.Card, "A playing card spins in a banked plane and smears a gilt edge behind it.", "card playing cards deck ace king joker tarot throw sling"),
+        (StudioForm.Chip, "A striped gaming chip rolls through the air on its edge.", "chip token coin wager bet gamble stake")
     ];
     public static readonly string[] FormNames = Forms.Select(f => f.Form.ToString()).ToArray();
     public static readonly string[] GatherNames = Enum.GetNames<StudioGather>();
@@ -191,7 +193,7 @@ public static class SpellStudioLaw
         "Droplets climb from a whirlpool at your feet.",
         "A cup of petals closes around you.",
         "Blocks rise from a cracked floor and assemble in midair.",
-        "Two hands sweep around a dial behind you.",
+        "A standing clock turns behind you: two hands, an escape wheel and a gimbal ring.",
         "A cloud of fireflies winds inward.",
         "A curtain of falling light gathers around your shoulders.",
         "A gust spirals around you and pours into the casting hand.",
@@ -200,7 +202,9 @@ public static class SpellStudioLaw
         "A carved totem pole rises beside you, opens its wings and answers the cast.",
         "A book opens in the air beside you, turns its pages and gives up its script.",
         "Air folds inward and runs along the edges to the point.",
-        "Assemble six barrels in the hands. A straight tracer fires 10 times in Studio."
+        "Assemble six barrels in the hands. A straight tracer fires 10 times in Studio.",
+        "A deck springs from one hand to the other and opens into a fan.",
+        "Nine trumps rise out of the ground and climb around you in a turning stair."
     ];
     public static readonly string[] LandingNames = ["None", "Smash", "Sparks", "Spiral", "Bloom", "Ward", "Shatter", "Rake",
         "Rebound", "Halos", "Sunburst", "Collapse", "Crackle", "Sanctum", "Cyclone", "Bindings", "Eclipse", "Rift",
@@ -215,7 +219,9 @@ public static class SpellStudioLaw
         "Wind trap", "Surge", "Corona seal", "Razorwind", "Spall", "Star map",
         "Pollen", "Moon basin", "Ambush", "Bite", "Conductor", "Rain beads",
         "Three strokes", "Mirrors", "Moult", "Clock strike", "Resonance", "Ice shelf",
-        "Cinder", "Thicket", "Daybreak"];
+        "Cinder", "Thicket", "Daybreak",
+        "Stuck card", "Flush", "Crosscut", "Pickup", "Guillotine", "Tower", "Lodestar", "Fortune", "Reaper", "Last trump",
+        "Card house", "Jester", "All in", "Waterfall"];
     public static readonly string[] LandingHints =
     [
         "Use the borrowed hit on its own.", "Crack the ground and throw up rock.", "Forks of lightning flash out.",
@@ -323,7 +329,21 @@ public static class SpellStudioLaw
         "A fault in the frost lifts a shelf of ice and throws splinters.",
         "A coal cracks into an ember bed and releases a thin wisp of smoke.",
         "Thorn shoots curl up through a ring of new leaves.",
-        "A wide halo opens on two wings of golden light."
+        "A wide halo opens on two wings of golden light.",
+        "One card stands quivering beside a clean cut, then folds in on itself.",
+        "Five cards plant in a ring, a gilt star joins them and breaks.",
+        "Cards hang along the line of the dash, then cut inward one after another.",
+        "Four cards strike in a column and burst one after another.",
+        "A giant court card drops edge first and a crown of gilt shards rises round it.",
+        "A trump lands face up, a tower climbs out of its picture and lightning breaks the crown.",
+        "A star lifts out of its card, turns overhead and sheds light.",
+        "Twelve cards wheel round the target, slow under a pointer and pay out.",
+        "A scythe swings out of a dark card in one full reap.",
+        "A colossal card turns in a column of light and breaks into shards.",
+        "A two-storey house of cards builds round the target, comes down and burns away.",
+        "A joker card springs a two-faced jester on a coil, in a burst of confetti.",
+        "A stack of chips slams down and the chips roll away on their edges.",
+        "A deck pours down in a ribbon, heaps at the feet and bursts into burning scraps."
     ];
 
     // The picker order is independent of the persisted enum (which also includes conjurations).
@@ -554,7 +574,8 @@ public static class SpellStudioLaw
     public static readonly (string Name, string Description, StudioPlan Plan)[] Starters =
         [.. Highlights, .. ByClass.Values.SelectMany(s => s), .. Flights,
          .. Signatures.Where(s => !ByClass[s.Class].Any(b => b.Name == s.Name)).Select(s => (s.Name, s.Description, s.Plan)),
-         .. StudioBooks.Shelves.Values.SelectMany(s => s), .. Charges, .. StudioVolleys.All, .. StudioArsenal.All];
+         .. StudioBooks.Shelves.Values.SelectMany(s => s), .. Charges, .. StudioVolleys.All, .. StudioArsenal.All,
+         .. StudioCards.All];
     public static readonly uint[] GroundChannels = [10, 5740, 16914];
 
     public static readonly (string Name, Vector3 Main, Vector3 Light)[] Colours =

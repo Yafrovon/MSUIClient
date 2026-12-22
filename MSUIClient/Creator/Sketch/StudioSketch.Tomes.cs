@@ -192,7 +192,7 @@ public static partial class StudioSketch
         {
             float a = Tau * i / 7 + .2f, height = 1.3f + .22f * (i % 3), start = .045f * i;
             var foot = new Vector3(1.75f * Cos(a), 1.75f * Sin(a), 0);
-            var candle = s.Add($"Candle {i}", Cylinder, foot + Up * (height * .5f), .26f, height, wax, Ivory);
+            var candle = s.Add($"Candle {i}", Cylinder, foot + Up * (height * .5f), .3f, height, wax, SketchSurface.Bone);
             candle.Shape.Segments = 10;
             Arrive(candle, -Up * (height + .2f), start, .16f);
             var dish = s.Add($"Dish {i}", Cone, foot + Up * .08f, .6f, .16f, main * .7f, Runestone, new(180, 0, 0));

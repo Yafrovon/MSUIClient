@@ -72,6 +72,10 @@ public enum SketchBlend
     /// behind it whatever order the pieces were added in. Blended pieces never write depth, so
     /// a late one paints over a nearer early one. A fade on a solid part still blends.</summary>
     Solid = 3,
+    /// <summary>M2 blend mode 2 that still writes depth: a see-through part with a definite
+    /// front, such as a conjured card. What lies behind it in the world shows through, and
+    /// the far side of the same object does not paint over the near side.</summary>
+    Glass = 4,
 }
 
 /// <summary>The bone's rest orientation. "Vertical, forward" is a sword slash standing on edge.</summary>

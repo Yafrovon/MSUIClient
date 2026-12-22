@@ -27,6 +27,7 @@ public static partial class StudioSketch
         if (plan.Gather == StudioGather.Totem) return TotemGather(plan);
         if (plan.Gather == StudioGather.Grimoire) return GrimoireGather(plan);
         if (plan.Gather == StudioGather.Cannon) return CannonGather(plan);
+        if (plan.Gather is StudioGather.Deal or StudioGather.Arcana) return CardGather(plan);
         if (plan.Gather >= StudioGather.Palms) return VolleyGather(plan);
         if (plan.Focus.Active) return Charge(plan);
         var doc = new SketchDoc { Stage = "precast" };
@@ -853,6 +854,10 @@ public static partial class StudioSketch
             case StudioForm.Kunai:
                 ShotFlight(new Sculpt(doc, plan.Speed), plan, main, light);
                 break;
+            case StudioForm.Card:
+            case StudioForm.Chip:
+                CardFlight(new Sculpt(doc, plan.Speed), plan, main, light);
+                break;
             case StudioForm.Moon:
                 MoonFlight(new Sculpt(doc, plan.Speed), plan, main, light);
                 break;
@@ -967,22 +972,31 @@ public static partial class StudioSketch
                 }
                 break;
             case StudioForm.Bell:
-                var brass=Part("Bell metal",Cylinder,new(0,0,.08f),1.68f,1.26f,
-                    Vector3.Lerp(main,light,.19f),Bronze,1);
-                brass.Look.Blend=SketchBlend.Alpha;
+                // A flared wall under a rounded shoulder, with a thick lip at the mouth.
+                // A straight cylinder read as a drum, whatever it was made of.
+                var metal=Vector3.Lerp(main,light,.5f);
+                var brass=Part("Bell metal",Cone,new(0,0,.12f),1.72f,1.5f,metal,Machined,1);
+                brass.Look.Blend=SketchBlend.Solid;
                 brass.Shape.Segments=40;
                 brass.Look.UvScroll=new(.27f,0);
-                Rim("Sound bow",new(0,0,-.5f),1.65f,.052f,main);
+                var shoulder=Part("Shoulder",Sphere,new(0,0,.38f),.98f,.8f,Vector3.Lerp(metal,Vector3.One,.14f),Machined,1);
+                shoulder.Look.Blend=SketchBlend.Solid;
+                shoulder.Shape.Segments=28;
+                var lip=Part("Lip",Torus,new(0,0,-.59f),1.72f,1.72f,metal*.86f,Machined,1);
+                lip.Look.Blend=SketchBlend.Solid;
+                lip.Shape.Thickness=.1f;
+                lip.Shape.Segments=40;
+                Rim("Sound bow",new(0,0,-.66f),1.84f,.03f,main);
                 for(int i=0;i<8;i++)
                 {
                     float a=Tau*i/8;
                     var rib=new Vector3(Cos(a),Sin(a),0);
-                    var stud=Part($"Stud {i}",BevelBlock,.53f*rib+Vector3.UnitZ*.32f,.12f,.13f,light,Runestone,.86f,new(45,0,i*45));
+                    var stud=Part($"Stud {i}",BevelBlock,.67f*rib-Vector3.UnitZ*.24f,.12f,.13f,light,Runestone,.86f,new(45,0,i*45));
                     if (i%2==0)
                         Part($"Chime {i}",Disc,stud.Place.Origin,.54f,.54f,light,Starburst,.7f).Place.Facing=SketchFacing.FaceCamera;
                 }
-                Trail(Part("Clapper",Sphere,new(0,0,-.62f),.46f,.46f,light,Plain,1),.31f,light);
-                Part("Crown",Torus,new(0,0,.83f),.45f,.45f,light,Runestone,1,new(90,0,0));
+                Trail(Part("Clapper",Sphere,new(0,0,-.78f),.46f,.46f,light,Plain,1),.31f,light);
+                Part("Crown",Torus,new(0,0,.9f),.45f,.45f,light,Runestone,1,new(90,0,0));
                 break;
             case StudioForm.Scythe:
                 for(int i=0;i<14;i++)
@@ -1139,7 +1153,7 @@ public static partial class StudioSketch
             default: throw new ArgumentOutOfRangeException(nameof(plan.Form));
         }
         // On the bull the glint sits between the horns, clear of the opaque body.
-        bool kunai = plan.Form == StudioForm.Kunai;
+        bool kunai = plan.Form is StudioForm.Kunai or StudioForm.Card or StudioForm.Chip;
         var glint = Part("Catchlight",Disc,plan.Form switch
             {
                 StudioForm.Kunai => new(1.25f,0,0),

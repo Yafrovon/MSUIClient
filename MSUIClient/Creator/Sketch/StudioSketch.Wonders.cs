@@ -379,22 +379,31 @@ public static partial class StudioSketch
             }
             case 83: // Hourglass
             {
-                var brass = new Vector3(.9f, .68f, .3f);
-                var grain = new Vector3(1, .86f, .5f);
+                var brass = new Vector3(1, .74f, .27f);
+                var grain = new Vector3(1, .7f, .24f);
                 const float waist = 1.75f, top = 3.3f, stop = 1.75f;
                 Late(s.Floor("Dial", new(0, 0, .08f), 5.4f, main, Sundial, .7f), 0).Motion.SwingDegrees = 200;
                 s.Doc.Pieces[^1].Motion.Duration = stop;
                 foreach (float z in (float[])[.12f, top])
                 {
-                    var plate = s.Add($"Plate {z}", Cylinder, new(0, 0, z), 2.3f, .16f, brass, Bronze);
-                    plate.Shape.Segments = 16;
+                    var plate = s.Add($"Plate {z}", Cylinder, new(0, 0, z), 2.3f, .2f, brass, Machined);
+                    plate.Shape.Segments = 20;
                     Sprout(plate, 0, .2f, .2f);
                 }
+                // Twelve hours stand around the dial and light in turn until the sand runs out.
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = Tau * i / 12, tall = i % 3 == 0 ? .62f : .36f, tick = .3f + (stop - .3f) * i / 12;
+                    var hour = s.Limb($"Hour {i}", Polar(a, 2.25f, .04f), Polar(a, 2.25f, .04f + tall), i % 3 == 0 ? .26f : .18f, brass, Machined);
+                    hour.Shape.Segments = 6;
+                    Sprout(hour, .02f * i, .16f, .1f);
+                    Brief(s.Light($"Hour light {i}", Polar(a, 2.25f, .12f + tall), .7f, light, Spark, .9f), tick, stop + .5f - tick, .3f);
+                }
                 for (int i = 0; i < 3; i++)
-                    Sprout(s.Limb($"Post {i}", Polar(Tau * i / 3 + .5f, 1.02f, .15f), Polar(Tau * i / 3 + .5f, 1.02f, top), .12f, brass, Bronze), .05f * i, .22f, .1f);
+                    Sprout(s.Limb($"Post {i}", Polar(Tau * i / 3 + .5f, 1.02f, .15f), Polar(Tau * i / 3 + .5f, 1.02f, top), .17f, brass * .86f, Machined), .05f * i, .22f, .1f);
                 // Two glass bulbs meet at the waist. The sand above shrinks as the heap below grows.
-                Sprout(s.Limb("Upper glass", new(0, 0, top - .08f), new(0, 0, waist), 1.9f, light, Plasma, .28f, Cone), .1f, .25f, .2f).Shape.Segments = 20;
-                Sprout(s.Limb("Lower glass", new(0, 0, .2f), new(0, 0, waist), 1.9f, light, Plasma, .28f, Cone), .1f, .25f, .2f).Shape.Segments = 20;
+                Sprout(s.Limb("Upper glass", new(0, 0, top - .08f), new(0, 0, waist), 1.9f, light, Plasma, .4f, Cone), .1f, .25f, .2f).Shape.Segments = 20;
+                Sprout(s.Limb("Lower glass", new(0, 0, .2f), new(0, 0, waist), 1.9f, light, Plasma, .4f, Cone), .1f, .25f, .2f).Shape.Segments = 20;
                 var upper = s.Limb("Upper sand", new(0, 0, top - .5f), new(0, 0, waist + .05f), 1.3f, grain, Mint, kind: Cone);
                 // Pivot at the waist so the sand sinks toward it.
                 upper.Place.Origin = new(0, 0, waist + .05f);
@@ -405,7 +414,7 @@ public static partial class StudioSketch
                 var heap = s.Limb("Heap", new(0, 0, .22f), new(0, 0, 1), 1.5f, grain, Mint, kind: Cone);
                 heap.Shape.Segments = 16;
                 Sprout(heap, .3f, stop - .3f, .12f);
-                var stream = s.Streak("Sand stream", new(0, 0, waist), new(0, 0, .4f), .2f, grain, .95f);
+                var stream = s.Streak("Sand stream", new(0, 0, waist), new(0, 0, .4f), .32f, grain, .95f);
                 Brief(stream, .3f, stop - .3f).Motion.FlashEvery = .06f;
                 stream.Motion.FlashOn = .05f;
                 for (int i = 0; i < 4; i++) Flash(s, $"Tick {i}", new(0, 0, waist), 1.1f, light, .45f + .32f * i, .12f);
@@ -456,13 +465,13 @@ public static partial class StudioSketch
             }
             case 85: // Ossuary
             {
-                var bone = new Vector3(.93f, .89f, .78f);
+                var bone = new Vector3(1, .97f, .86f);
                 Stain(s, "Grave", 5.6f, new(.03f, .04f, .03f), 0, Fracture);
                 Late(s.Light("Grave light", new(0, 0, 1), 3.4f, main, Corona, .5f), .5f).Motion.FadeIn = .4f;
                 for (int i = 0; i < 6; i++)
                 {
                     float x = -1.5f + .6f * i, start = .08f * i;
-                    Sprout(s.Ovoid($"Vertebra {i}", new(x, 0, 2.5f), Vector3.UnitX, .34f, .5f, bone, Ivory), .5f + start, .12f, .1f);
+                    Sprout(s.Ovoid($"Vertebra {i}", new(x, 0, 2.5f), Vector3.UnitX, .42f, .56f, bone, SketchSurface.Bone), .5f + start, .12f, .1f);
                     for (int side = -1; side <= 1; side += 2)
                     {
                         // A rib is drawn closed, laid open about its foot, and swung shut by its hinge.
@@ -477,9 +486,11 @@ public static partial class StudioSketch
                             float t = k / 4f, lean = PI / 2 * t;
                             var next = new Vector3(x, side * (1.5f - 1.45f * Sin(lean) * (.4f + .6f * t)), 2.5f * Sin(lean * .5f + PI / 4 * t));
                             if (k == 4) next = new(x, .12f * side, 2.5f);
+                            // Earth-stained at the foot, bleached toward the spine.
                             var seg = s.Limb($"Rib {i}/{side}/{k}", TurnX(prev, foot, -72 * side), TurnX(next, foot, -72 * side),
-                                .2f - .03f * k, bone, Ivory, kind: k == 4 ? Cone : Cylinder);
-                            seg.Shape.Segments = 6;
+                                .27f - .04f * k, bone * new Vector3(.88f + .03f * k, .86f + .035f * k, .8f + .05f * k), SketchSurface.Bone,
+                                kind: k == 4 ? Cone : Cylinder);
+                            seg.Shape.Segments = 8;
                             Sprout(On(seg, arm), start, .2f, .1f);
                             prev = next;
                         }
@@ -497,20 +508,25 @@ public static partial class StudioSketch
             {
                 Vector3[] inks = [new(1, .78f, .25f), new(.45f, .7f, 1), new(1, .25f, .2f)];
                 SketchSurface[] signs = [Sundial, Iris, Fracture];
+                // A standing card is a line from the side. All three ride one slow wheel,
+                // so each turns its face to every camera before it burns.
+                var wheel = Upright(s, "Wheel of fates", default);
+                wheel.Turn.Motion.SpinDegreesPerSecond = 104;
                 for (int i = 0; i < 3; i++)
                 {
+                    int first = s.Doc.Pieces.Count;
                     float a = Tau * i / 3 + .5f, fall = .18f * i, turn = .75f + .22f * i, burn = 1.75f;
                     var at = Polar(a, 1.8f, 1.5f);
                     var across = new Vector3(-Sin(a), Cos(a), 0);
                     var drop = Arrive(s.Hub($"Card {i}", at), new(0, 0, 6), fall, .16f);
-                    var back = On(Board(s, $"Back {i}", at, 1.3f, 2, new(.3f, .14f, .42f), across, Up), drop);
+                    var back = On(Board(s, $"Back {i}", at, 1.5f, 2.3f, new(.42f, .17f, .6f), across, Up), drop);
                     Brief(back, fall, turn - fall).Motion.FadeOut = .02f;
                     back.Look.Surface = Folio;
                     Brief(On(s.Add($"Back sign {i}", Disc, at + Polar(a, .03f), 1.2f, 1.2f, light, Runestone, Pose(across, Up), .7f), drop), fall, turn - fall);
                     Flash(s, $"Land {i}", at - Up * 1.1f, 1.4f, light, fall + .15f, .16f);
                     // It turns: the face shows its sign in its own colour.
                     Flash(s, $"Turn {i}", at, 2.6f, inks[i], turn, .22f);
-                    var face = Board(s, $"Face {i}", at, 1.3f, 2, new(.96f, .92f, .8f), across, Up);
+                    var face = Board(s, $"Face {i}", at, 1.5f, 2.3f, new(1, .95f, .8f), across, Up);
                     face.Look.Surface = Folio;
                     Brief(face, turn, burn - turn + .3f).Motion.FadeOut = .25f;
                     foreach (float off in (float[])[.03f, -.03f])
@@ -524,6 +540,7 @@ public static partial class StudioSketch
                         flame.Place.Offset = new(0, 0, .6f);
                         Brief(flame, burn + .04f * k, .5f, .15f);
                     }
+                    foreach (var piece in s.Doc.Pieces.Skip(first)) piece.Place.Parent ??= wheel.Arm.Name;
                 }
                 Flash(s, "Reading", chest, 4.6f, light, 1.75f);
                 Rays(s, "Fate", 9, chest, 2.4f, .7f, inks[0], inks[2], 1.75f);
@@ -537,22 +554,23 @@ public static partial class StudioSketch
                 var side = new Vector3(-diag.Y, diag.X, 0);
                 for (int k = 0; k < 5; k++)
                 {
-                    var stave = s.Streak($"Stave {k}", side * -3 + Up * (.7f + .22f * k), side * 3 + Up * (.9f + .22f * k), .04f, k % 2 == 0 ? light : main, .45f, Plain);
+                    var stave = s.Streak($"Stave {k}", side * -3.4f + Up * (.7f + .3f * k), side * 3.4f + Up * (.95f + .3f * k), .09f, k % 2 == 0 ? light : main, .6f, Plain);
                     Sprout(stave, .04f * k, .3f, .1f).Motion.JitterYards = .05f;
                     stave.Motion.JitterSmooth = true;
                     stave.Motion.JitterSeed = k;
                 }
                 for (int i = 0; i < 9; i++)
                 {
-                    float u = -2.4f + .6f * i, start = .15f + .16f * i, lift = 1.2f + .16f * i;
-                    var at = side * u + Up * (.8f + .2f * (i * 2 % 5));
-                    var head = s.Ovoid($"Note {i}", at, side + Up * .5f, .44f, .62f, i % 2 == 0 ? light : main, Plasma);
+                    float u = -2.8f + .7f * i, start = .15f + .16f * i, lift = 1.2f + .16f * i;
+                    var at = side * u + Up * (.8f + .3f * (i * 2 % 5));
+                    // A lit head on a white stem. A dark head vanished against the grass.
+                    var head = s.Ovoid($"Note {i}", at, side + Up * .5f, .66f, .9f, i % 2 == 0 ? light : main, Plasma, .95f);
                     Brief(head, start, .5f).Motion.Direction = SketchDirection.Up;
                     head.Motion.Distance = lift;
                     head.Motion.FadeOut = .04f;
-                    var stem = s.Limb($"Stem {i}", at + side * .2f, at + side * .2f + Up * 1.1f, .08f, Vector3.One, Plain, .95f);
+                    var stem = s.Limb($"Stem {i}", at + side * .3f, at + side * .3f + Up * 1.5f, .13f, Vector3.One, Plain, .95f);
                     stem.Motion = head.Motion.Clone();
-                    var flag = s.Streak($"Flag {i}", at + side * .2f + Up * 1.1f, at + side * .7f + Up * .7f, .3f, light, .9f);
+                    var flag = s.Streak($"Flag {i}", at + side * .3f + Up * 1.5f, at + side * .95f + Up * .95f, .46f, light, .9f);
                     flag.Motion = head.Motion.Clone();
                     // Each note bursts where it stops, a little higher and wider than the last.
                     var burst = at + Up * lift;
@@ -575,13 +593,15 @@ public static partial class StudioSketch
             }
             case 88: // Grindworks
             {
-                var brass = new Vector3(.88f, .64f, .28f);
                 (Vector3 At, float D, float Spin, Vector3 Axis)[] gears =
                 [
-                    (new(.95f, .2f, .75f), 2.1f, 150, new(.2f, -.5f, .85f)),
-                    (new(-.8f, .85f, 1.25f), 1.6f, -197, new(-.4f, .3f, .87f)),
-                    (new(-.5f, -1, 1.7f), 1.35f, 233, new(.5f, .4f, .77f))
+                    (new(.95f, .2f, 1.05f), 2.3f, 150, new(.55f, -.62f, .56f)),
+                    (new(-.8f, .85f, 1.35f), 1.75f, -197, new(-.66f, .5f, .56f)),
+                    (new(-.5f, -1, 1.95f), 1.45f, 233, new(.42f, .7f, .58f))
                 ];
+                // Polished brass drives blued steel and a copper idler. Each keeps its own colour.
+                Vector3[] metals = [new(1, .79f, .36f), new(.63f, .71f, .84f), new(.97f, .52f, .31f)];
+                var spark = new Vector3(1, .66f, .24f);
                 Stain(s, "Oil", 4.4f, Soot * .5f);
                 for (int g = 0; g < gears.Length; g++)
                 {
@@ -592,34 +612,36 @@ public static partial class StudioSketch
                     var (mount, turn, arm) = s.Hinge($"Gear {g}", at, axis);
                     turn.Motion.SpinDegreesPerSecond = spin;
                     float start = .12f * g;
-                    var rim = On(s.Add($"Rim {g}", Torus, at, d, d, brass, Bronze, Aim(axis)), arm);
-                    rim.Shape.Thickness = .2f;
+                    var metal = metals[g];
+                    var rim = On(s.Add($"Rim {g}", Torus, at, d, d, metal, Machined, Aim(axis)), arm);
+                    rim.Shape.Thickness = .22f;
                     rim.Shape.Segments = 24;
                     Sprout(rim, start, .2f, .1f);
                     int teeth = (int)(d * 5);
                     for (int i = 0; i < teeth; i++)
                     {
                         var dir = Cos(Tau * i / teeth) * u + Sin(Tau * i / teeth) * v;
-                        var tooth = On(s.Limb($"Tooth {g}/{i}", at + dir * (d * .5f), at + dir * (d * .5f + .24f), .22f, brass, Bronze), arm);
+                        var tooth = On(s.Limb($"Tooth {g}/{i}", at + dir * (d * .5f), at + dir * (d * .5f + .3f), .27f,
+                            Vector3.Lerp(metal, Vector3.One, .22f), Machined), arm);
                         tooth.Shape.Segments = 4;
                         Sprout(tooth, start, .2f, .1f);
                     }
                     for (int i = 0; i < 2; i++)
                     {
                         var dir = Cos(PI * i / 2) * u + Sin(PI * i / 2) * v;
-                        Sprout(On(s.Limb($"Spoke {g}/{i}", at - dir * (d * .46f), at + dir * (d * .46f), .12f, brass * .8f, Bronze), arm), start, .2f, .1f)
+                        Sprout(On(s.Limb($"Spoke {g}/{i}", at - dir * (d * .46f), at + dir * (d * .46f), .15f, metal * .6f, Machined), arm), start, .2f, .1f)
                             .Shape.Segments = 6;
                     }
-                    Sprout(On(s.Ovoid($"Boss {g}", at, axis, .4f, .3f, brass, Bronze), arm), start, .2f, .1f);
-                    var grind = s.Light($"Grind {g}", at + u * (d * .55f), 1, light, Starburst, 1);
+                    Sprout(On(s.Ovoid($"Boss {g}", at, axis, .46f, .36f, new(.24f, .24f, .27f), Machined), arm), start, .2f, .1f);
+                    var grind = s.Light($"Grind {g}", at + u * (d * .55f), 1.2f, spark, Starburst, 1);
                     Late(grind, .4f + start).Motion.FlashEvery = .09f;
                     grind.Motion.FlashOn = .05f;
                     grind.Extras.Sparks.Preset = SketchSparkPreset.Sparkle;
-                    grind.Extras.Sparks.Colour = light;
-                    grind.Extras.Sparks.Rate = 34;
+                    grind.Extras.Sparks.Colour = spark;
+                    grind.Extras.Sparks.Rate = 46;
                 }
-                Scatter(s, "Filing", 9, Cone, chest, 2, .8f, .07f, .26f, light, Plain, .6f, .45f, .95f);
-                Scatter(s, "Second filing", 9, Cone, chest, 2.2f, .9f, .07f, .26f, light, Plain, 1.3f, .45f, .95f);
+                Scatter(s, "Filing", 9, Cone, chest, 2, .8f, .09f, .32f, spark, Plain, .6f, .45f, .95f);
+                Scatter(s, "Second filing", 9, Cone, chest, 2.2f, .9f, .09f, .32f, spark, Plain, 1.3f, .45f, .95f);
                 Flash(s, "Mesh", chest, 3, light, .4f);
                 Flash(s, "Bind", chest, 4.4f, light, 1.9f);
                 Ripple(s, "Wind up", 5, main, 0);
@@ -635,12 +657,19 @@ public static partial class StudioSketch
                 {
                     float a = Tau * i / 9 + .2f, h = .5f + .22f * (i % 3), start = .08f * i;
                     var foot = Polar(a, 1.7f);
-                    var stem = s.Limb($"Stem {i}", foot, foot + Up * h, .2f + .04f * (i % 2), cream, Ivory);
+                    var stem = s.Limb($"Stem {i}", foot, foot + Up * h, .24f + .05f * (i % 2), cream, SketchSurface.Bone);
                     stem.Shape.Segments = 8;
                     Sprout(stem, start, .18f, .05f);
-                    var cap = s.Ovoid($"Cap {i}", foot + Up * (h + .06f), Up, .7f + .14f * (i % 3), .42f, i % 3 == 0 ? light : main, Stud);
+                    float broad = .78f + .16f * (i % 3);
+                    var cap = s.Ovoid($"Cap {i}", foot + Up * (h + .06f), Up, broad, .46f, Vector3.Lerp(i % 3 == 0 ? light : main, Vector3.One, .12f),
+                        SketchSurface.Bone);
                     cap.Place.Offset = new(0, 0, 0);
                     Sprout(cap, start + .08f, .16f, .05f);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        var wart = s.Light($"Wart {i}/{k}", foot + Up * (h + .24f) + Polar(a + 2.1f * k + i, .19f * broad), .2f, cream, Spark, .9f);
+                        Late(wart, start + .2f).Motion.FadeIn = .1f;
+                    }
                     Flash(s, $"Pop {i}", foot + Up * h, 1.2f, light, start + .2f, .14f);
                     var gill = s.Light($"Gill light {i}", foot + Up * (h - .05f), .9f, light, Spark, .6f);
                     Late(gill, start + .3f).Motion.FadeIn = .2f;
@@ -670,13 +699,18 @@ public static partial class StudioSketch
             case 90: // Anchor
             {
                 var across = new Vector3(-diag.Y, diag.X, 0);
-                var iron = Iron * 2;
+                var iron = new Vector3(.66f, .7f, .8f);
+                var rope = new Vector3(.84f, .7f, .46f);
                 var drop = Arrive(s.Hub("Drop", default), new(0, 0, 10), .15f, .24f);
                 drop.Motion.Ease = SketchEase.Linear;
                 SketchPiece Part(SketchPiece p) => Late(On(p, drop), .15f);
-                Part(s.Limb("Shank", new(0, 0, .15f), new(0, 0, 4), .42f, iron, Stud)).Shape.Segments = 8;
-                Part(s.Limb("Stock", across * -1.5f + Up * 3.4f, across * 1.5f + Up * 3.4f, .3f, Wood * .7f, Bark)).Shape.Segments = 8;
-                var eye = Part(s.Add("Ring", Torus, new(0, 0, 4.35f), .9f, .9f, iron, Stud, Aim(across)));
+                Part(s.Limb("Shank", new(0, 0, .15f), new(0, 0, 4), .46f, iron, Forged)).Shape.Segments = 10;
+                Part(s.Limb("Stock", across * -1.5f + Up * 3.4f, across * 1.5f + Up * 3.4f, .42f, new(1, .86f, .6f), Bark)).Shape.Segments = 8;
+                // Tarred rope seizes the stock to the shank, and both stock ends are shod.
+                Part(s.Limb("Seizing", new(0, 0, 3.12f), new(0, 0, 3.68f), .56f, rope, Bark)).Shape.Segments = 10;
+                foreach (int end in (int[])[-1, 1])
+                    Part(s.Limb($"Shoe {end}", across * (1.36f * end) + Up * 3.4f, across * (1.58f * end) + Up * 3.4f, .42f, iron * 1.15f, Forged)).Shape.Segments = 8;
+                var eye = Part(s.Add("Ring", Torus, new(0, 0, 4.35f), .9f, .9f, iron * 1.1f, Forged, Aim(across)));
                 eye.Shape.Thickness = .22f;
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -684,14 +718,18 @@ public static partial class StudioSketch
                     for (int k = 1; k <= 3; k++)
                     {
                         var next = diag * (side * (.62f * k)) + Up * (.2f + .14f * k * k);
-                        Part(s.Limb($"Arm {side}/{k}", prev, next, .42f - .04f * k, iron, Stud)).Shape.Segments = 8;
+                        Part(s.Limb($"Arm {side}/{k}", prev, next, .46f - .04f * k, iron, Forged)).Shape.Segments = 10;
                         prev = next;
                     }
-                    Part(s.Limb($"Fluke {side}", prev - Up * .15f, prev + diag * (side * .2f) + Up * 1.1f, .9f, iron, Stud, kind: Cone)).Shape.Segments = 4;
+                    var tip = prev + diag * (side * .2f) + Up * 1.1f;
+                    Part(s.Limb($"Fluke {side}", prev - Up * .15f, tip, .96f, iron * 1.12f, Forged, kind: Cone)).Shape.Segments = 4;
+                    // Sea water runs off the palm of each fluke.
+                    Part(s.Streak($"Wet edge {side}", prev - Up * .05f, tip, .12f, light, .7f));
                 }
                 for (int i = 0; i < 9; i++)
                 {
-                    var link = Part(s.Add($"Link {i}", Torus, new(0, 0, 4.95f + .56f * i), .6f, .6f, iron, Stud, Aim(i % 2 == 0 ? across : diag)));
+                    var link = Part(s.Add($"Link {i}", Torus, new(0, 0, 4.95f + .56f * i), .62f, .62f, iron * (i % 2 == 0 ? 1 : .72f), Forged,
+                        Aim(i % 2 == 0 ? across : diag)));
                     link.Shape.Thickness = .24f;
                     link.Shape.Segments = 12;
                     link.Motion.JitterDegrees = 6;
@@ -718,42 +756,76 @@ public static partial class StudioSketch
             }
             default: // Crows
             {
-                var black = new Vector3(.1f, .08f, .16f);
+                // Blue-black plumage. Bark's furrows read as feather tracts at this size.
+                var black = new Vector3(.21f, .21f, .33f);
+                var gloss = new Vector3(.29f, .31f, .48f);
+                var horn = new Vector3(.56f, .53f, .48f);
                 var shade = Stain(s, "Shadow", 5, new(.02f, .02f, .04f));
                 shade.Look.Alpha = .5f;
-                for (int i = 0; i < 9; i++)
+                // Two rings wheel in opposite directions. Each bird's own course carries it
+                // down its ring to the target and out again, so it always flies along its heading.
+                var rings = new[] { Upright(s, "Sunwise", default), Upright(s, "Widdershins", default) };
+                rings[0].Turn.Motion.SpinDegreesPerSecond = 205;
+                rings[1].Turn.Motion.SpinDegreesPerSecond = -170;
+                const float pass = 1.6f, dive = .55f;
+                for (int i = 0; i < 8; i++)
                 {
-                    float a0 = Tau * i / 9, start = .09f * i, turn = i % 2 == 0 ? 1 : -1;
-                    var flock = s.Hub($"Crow {i}", default);
+                    int turn = i % 2 == 0 ? 1 : -1;
+                    float a0 = Tau * i / 8, start = .15f * i;
+                    var radial = Polar(a0, 1);
+                    var ahead = turn * new Vector3(-radial.Y, radial.X, 0);
+                    var left = Vector3.Cross(Up, ahead);
+                    var bird = s.Hub($"Crow {i}", default);
+                    float before = 0, total = 0;
                     for (int k = 0; k <= 20; k++)
                     {
-                        // Wheel in from above, strike, then climb away.
-                        float t = k / 20f, r = t < .55f ? 3.4f - 5.2f * t : .55f + 7 * (t - .55f), z = t < .55f ? 4.6f - 6.6f * t : 1 + 8.5f * (t - .55f);
-                        flock.Motion.Path.Add(Polar(a0 + turn * 5.2f * t, Max(.5f, r), Max(.9f, z)));
+                        float t = k / 20f, r = t < dive ? 3.5f - 5.4f * t : .53f + 7 * (t - dive), z = t < dive ? 4.7f - 6.6f * t : 1.07f + 9 * (t - dive);
+                        bird.Motion.Path.Add(radial * r + Up * z);
+                        if (k == 0) continue;
+                        total += Vector3.Distance(bird.Motion.Path[k], bird.Motion.Path[k - 1]);
+                        if (k == 11) before = total;
                     }
-                    flock.Place.Origin = flock.Motion.Path[0];
-                    Brief(flock, start, 1.7f).Motion.Ease = SketchEase.Linear;
-                    var at = flock.Place.Origin;
-                    Brief(On(s.Ovoid($"Body {i}", at, new(Cos(a0), Sin(a0), 0), .36f, .95f, black, Plain), flock), start, 1.7f).Shape.Segments = 10;
-                    Brief(On(s.Light($"Eye {i}", at + Up * .1f, .5f, light, Spark, .9f), flock), start, 1.7f);
+                    var at = bird.Place.Origin = bird.Motion.Path[0];
+                    Brief(On(bird, rings[i % 2].Arm), start, pass).Motion.Ease = SketchEase.Linear;
+                    SketchPiece Ride(SketchPiece p)
+                    {
+                        Brief(On(p, bird), start, pass).Motion.FadeIn = .12f;
+                        p.Motion.FadeOut = .2f;
+                        return p;
+                    }
+                    Ride(s.Ovoid($"Body {i}", at, ahead, .46f, 1.1f, black, Bark)).Shape.Segments = 10;
+                    Ride(s.Ovoid($"Head {i}", at + ahead * .58f + Up * .12f, ahead, .32f, .4f, black * 1.2f, Bark)).Shape.Segments = 8;
+                    Ride(s.Limb($"Beak {i}", at + ahead * .7f + Up * .1f, at + ahead * 1.08f + Up * .02f, .15f, horn, Ivory, kind: Cone)).Shape.Segments = 5;
+                    Ride(s.Light($"Eye {i}", at + ahead * .64f + Up * .2f, .36f, light, Spark, .95f));
+                    Ride(Board(s, $"Tail {i}", at - ahead * .86f, .36f, .42f, black * .9f, left, -ahead));
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        var wing = On(s.Add($"Wing {i}/{side}", Rect, at + new Vector3(-Sin(a0), Cos(a0), 0) * (.5f * side) + Up * .08f, .95f, .5f, black, Plain,
-                            Pose(new(-Sin(a0) * side, Cos(a0) * side, .3f), new(Cos(a0), Sin(a0), 0))), flock);
-                        wing.Look.Blend = SketchBlend.Alpha;
-                        Brief(wing, start, 1.7f).Motion.JitterDegrees = 34;
-                        wing.Motion.JitterRate = 8;
-                        wing.Motion.JitterSmooth = true;
-                        wing.Motion.JitterSeed = i * 2 + side;
+                        // A feather-cut board draws 1.67 times its nominal length about its centre.
+                        // The hand beats far more than the arm, and a little later.
+                        (Vector3 Root, Vector3 Along, float Length, float Chord, float Beat, Vector3 Tint)[] wing =
+                        [
+                            (left * (side * .12f) + Up * .08f, left * side + Up * .42f - ahead * .08f, 1.05f, .48f, .12f, black),
+                            (left * (side * .74f) + Up * .4f, left * side + Up * .62f - ahead * .3f, 1.25f, .4f, .46f, gloss)
+                        ];
+                        for (int j = 0; j < wing.Length; j++)
+                        {
+                            var along = Vector3.Normalize(wing[j].Along);
+                            var feather = Ride(Board(s, $"Wing {i}/{side}/{j}", at + wing[j].Root + along * (wing[j].Length * .5f),
+                                wing[j].Chord, wing[j].Length / 1.67f, wing[j].Tint, ahead, along));
+                            var rest = feather.Place.Origin;
+                            for (int k = 0; k <= 36; k++)
+                                feather.Motion.Path.Add(rest + Up * (wing[j].Beat * Sin(Tau * 5 * k / 36 - .9f * j)));
+                            feather.Motion.Ease = SketchEase.Linear;
+                        }
                     }
-                    Flash(s, $"Peck {i}", chest + Polar(a0, .3f, .3f * Sin(i)), 1.2f, light, start + .93f, .14f);
+                    Flash(s, $"Peck {i}", chest + Polar(a0 * 3, .3f, .3f * Sin(i)), 1.3f, light, start + pass * before / total, .14f);
                 }
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 10; i++)
                 {
-                    float a = i * 2.4f, r = .4f + 1.5f * Sqrt(i / 12f);
-                    var feather = s.Add($"Feather {i}", Rect, Polar(a, r, 2.2f + .2f * (i % 4)), .22f, .6f, black, Feather, new(i * 30, 20, i * 77));
-                    feather.Look.Blend = SketchBlend.Alpha;
-                    Brief(feather, .9f + .08f * i, 1.2f).Motion.Ease = SketchEase.Linear;
+                    float a = i * 2.4f, r = .4f + 1.5f * Sqrt(i / 10f);
+                    var feather = Board(s, $"Feather {i}", Polar(a, r, 2.2f + .2f * (i % 4)), .2f, .3f, i % 3 == 0 ? gloss : black,
+                        Polar(a + 1.3f, 1), Polar(a, .6f, .8f));
+                    Brief(feather, 1.1f + .1f * i, 1.2f).Motion.Ease = SketchEase.Linear;
                     feather.Motion.Direction = SketchDirection.Custom;
                     feather.Motion.CustomDirection = new(0, 0, -1);
                     feather.Motion.Distance = 2;
@@ -762,10 +834,10 @@ public static partial class StudioSketch
                     feather.Motion.JitterSmooth = true;
                     feather.Motion.JitterSeed = i;
                 }
-                Puffs(s, "Dusk", 4, chest, .8f, 2.4f, main * .5f, .7f, 1.2f, .3f, .22f);
+                Puffs(s, "Dusk", 3, chest, .8f, 2.4f, main * .5f, .7f, 1.2f, .3f, .22f);
                 Ripple(s, "Wheel", 5.4f, main, .1f);
                 Ripple(s, "Strike", 4.4f, light, 1);
-                hold = 2.8f;
+                hold = 3.2f;
                 break;
             }
         }

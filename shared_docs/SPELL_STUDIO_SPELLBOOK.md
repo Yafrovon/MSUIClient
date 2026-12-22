@@ -34,6 +34,55 @@ starting with Moonwake.
 These are revised starter recipes. A saved design can still contain the
 previous choices. Reopen the starter itself to compare with a saved take.
 
+## Card Master
+
+**Starters → Featured → Card Master** is an invented class in three specs,
+five spells each. Every card is conjured: the stock is see-through, the
+print and the gilt rim are solid, and it stands in a glow of its spec's
+colour. A card has a face and a back, and whatever it summons is a modelled
+object. A card never ends as more cards. It bursts into burning scraps or
+folds in on itself, and its light is what is left. Chips carry the same
+glow and go up in it. They are visuals on ordinary rules: one
+hit, one heal or a ward.
+
+**Sharp** throws cards. Crimson backs.
+
+| Choose | What to watch for |
+|---|---|
+| Ace of blades | One flicked card cuts clean through, stands quivering and folds in on itself. |
+| Five of a kind | A deck springs between the hands and fans out. Five cards arc in and plant a gilt star. |
+| Cut the deck | A dash leaves cards hanging on its line. They cut inward one after another. |
+| Riffle shot | Four cards leave the hand in a rattle, strike in a column and burst one after another. |
+| Kingmaker | A giant court card is raised overhead and dropped edge first inside a crown. |
+
+**Arcana** turns fate cards whose pictures step out. Violet backs.
+
+| Choose | What to watch for |
+|---|---|
+| The Tower | A trump lands face up. A tower climbs out of the picture and lightning breaks its crown. |
+| The Star | A star lifts out of its card over an ally, turns and sheds light. |
+| Wheel of fortune | Twelve cards wheel round the target, slow under a pointer and pay out. |
+| The Reaper | A scythe swings out of a dark card in one full reap. |
+| Last trump | Nine trumps climb around you. One colossal card turns in a column of light and breaks. |
+
+**Gambit** plays tricks and wagers. Green backs.
+
+| Choose | What to watch for |
+|---|---|
+| House of cards | A two-storey house of cards builds round the target, comes down and burns away. |
+| Joker's wild | A joker zigzags in and springs a two-faced jester on a coil. |
+| Hole cards | Five cards turn around you as a ward. |
+| All in | A lobbed chip brings down a glowing stack. The chips roll away on their edges and go up in light. |
+| Waterfall | A deck pours down in a ribbon, heaps at the feet and bursts into burning scraps. |
+
+The pieces mix like any other. **Art → Flight → Shape** has **Card** and
+**Chip**. **Art → Gather** has **Deal** and **Arcana**. The fourteen landings
+are under **Finish**, from **Stuck card** to **Waterfall**, and **Hole cards**
+is a ward style. A thrown card's face follows the core: spade, diamond, court
+card or joker. Card art brings its own sound, mixed from the game's samples.
+Those sounds play in MSUIClient's preview only until a published spell can
+carry them.
+
 ## Arsenal
 
 **Starters → Featured → Arsenal** holds 41 casts in three groups. They
@@ -69,10 +118,10 @@ animation. Your character has no bow or gun model in hand.
 | Ironbolt | A heavy quarrel goes straight through. |
 | Tracer round | A tracer ends in a black burst of smoke. |
 | Scattershot | A cluster of shot peppers the ground. |
-| Tomahawk | A hatchet turns end over end and bites in. |
+| Tomahawk | A bound hatchet with a forged head turns end over end and stays planted. |
 | Skewer | A javelin vaults in and stands. |
 | Bola | Whirling weights hook in and wind the target. |
-| Grenadier | A fused bomb goes up in a black mushroom of smoke. |
+| Grenadier | A fused iron bomb bursts into a rolling fireball, then a black mushroom of smoke. |
 | Retiarius | A weighted net spins open and is pegged down. |
 | Windcut Kunai | Air gathers around the throwing hand and reveals a steel kunai. A pressure wave wraps the blade in flight, then folds into a cut and curls past the target. |
 
@@ -90,15 +139,15 @@ sky, something falling from it and what it does to the ground.
 | Borealis | Curtains of light ripple over an ally. |
 | Breaker | A wave rears, rolls over the target and washes out. |
 | Locust years | A swarm darts in a cloud around the target. |
-| Last grain | Sand runs through a great hourglass and the moment holds. |
+| Last grain | Sand runs through a brass hourglass while twelve standing hours light in turn. |
 | Constellation | Stars kindle, lines join them and the figure strikes. |
 | Ossuary | Ribs of bone rise from the ground and close. |
-| Three fates | Three cards fall, turn face up and burn. |
+| Three fates | Three cards fall onto a slow wheel, turn face up to every side and burn. |
 | Crescendo | Notes climb the staves and burst higher each time. |
-| Grindworks | Three bronze gears mesh around a chosen spot. |
+| Grindworks | Brass, blued steel and copper gears mesh around a chosen spot. |
 | Fairy ring | Mushrooms spring up around an ally and shed spores. |
 | Dead weight | An anchor falls on its chain and throws water. |
-| Murder of crows | Crows wheel down, strike and scatter feathers. |
+| Murder of crows | Crows wheel down on two opposed rings, strike in turn and climb away. |
 
 ## Sculpted signatures
 

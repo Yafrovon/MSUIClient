@@ -333,6 +333,11 @@ public sealed partial class GameLoop
             if (plan.Attack != StudioAttack.None)
                 doc.Composition[SpellStage.Cast].AnimationId = plan.AttackAnimation;
             CopyKit(plan.Ward ? SpellStage.State : SpellStage.Impact, plan.Hit, plan.HitSize);
+            // Card art brings its own sound for each moment it draws.
+            var (precastSound, castSound, impactSound) = StudioSounds.For(plan);
+            if (precastSound != null && doc.Composition.TryGetValue(SpellStage.Precast, out var gathering)) gathering.Sound = precastSound;
+            if (castSound != null && doc.Composition.TryGetValue(SpellStage.Cast, out var releasing)) releasing.Sound = castSound;
+            if (impactSound != null && doc.Composition.TryGetValue(SpellStage.Impact, out var landing)) landing.Sound = impactSound;
             if (plan.Armour)
             {
                 var state = doc.Composition[SpellStage.State];

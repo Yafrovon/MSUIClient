@@ -1,4 +1,105 @@
-# Spell Workshop handoff · December 19, 2026
+# Spell Workshop handoff · December 20, 2026
+
+## December 20 · Card Master (fifteen new spells, with sound)
+
+Nico asked for an original class, "Card Master": fifteen spells, five per
+invented spec, the obvious ideas of the genre done well, and fidelity past
+the current starters. Studio now has 257 starters. The
+[spellbook](SPELL_STUDIO_SPELLBOOK.md#card-master) lists them.
+
+- **Where.** Recipes in `Engine/UI/StudioCards.cs`. Art in
+  `Creator/Sketch/StudioSketch.Cards.cs`: the card kit (`Card`, `LooseCard`,
+  `Dealt`, `Flutter`), the Card and Chip flights, the Deal and Arcana gathers,
+  the Hole cards ward and landings 121 to 134. Card art and the chip are
+  materials in `StudioSurfaces.cs` (`CardArt`).
+- **Conjured cards.** Nico's first look: opaque cards "don't feel conjured".
+  The stock is now see-through and the print and gilt rim solid. That needed
+  a new blend, `SketchBlend.Glass`: alpha blending that still writes depth, so
+  the far side of a card does not paint over the near side.
+- **Endings and tint.** Nico's second look: "many of the cards just turn into
+  more cards", and cards and chips should keep a "magical tint". Every card is
+  now tinted by its spec's light and stands in an additive glow (`CardAura`).
+  `Shred` ends a card: outward into burning scraps (`CardShred`) with rays, or
+  inward to its heart, with a ring and motes of its light. Loose cards remain
+  only where they are the idea itself (the spring, the pour, the house coming
+  down), and those burn away too. Chips carry a rim of light and go up in it.
+- **Bone limit.** A piece that jitters takes a second bone. The Wheel reached
+  164 of 160 and crashed the client in the renderer: `SketchWriter` only
+  refused above 255. It now refuses above `M2Animator.MaxBones`, so the build
+  reports the failure. Count two bones for each scrap.
+- **Sound.** A stage carries one sound, so each card gather, throw and landing
+  has one cue timed to its beats. `Creator/Sketch/StudioSounds.cs` mixes them at
+  startup from the game's own samples and registers them as sound entries
+  910000 and up, served through the archive override. Nothing is on disk.
+  A first pass of pure synthesis was rejected: "super arcadey", "nothing from
+  Azeroth". Synthesis now only adds weight and air, and every cue shares one
+  short room. `StudioSounds.For(plan)` attaches the cue that belongs to the
+  card art in a recipe.
+- **Checks.** `spell-emitter-lab --studio-sounds <config> <folder>` writes
+  every cue as a WAV and fails on a sample it cannot read or a silent or
+  clipped cue. `--sound-search <config> WORD...` lists the game's sounds by
+  name or file.
+- **Checked.** Release and Debug build. Emitter lab exit 0, 257 starters,
+  147,584 checks, the same 18 unresolved models. Voice 52,349 checks. The
+  workflow probe, shared docs and ImGui policy pass. Sound check: 22 cues, no
+  unread samples. Films on NICOMAIN, ignored `scratch/sig5/video`:
+  `Card-Master.mp4` (first cut) and `Card-Master-2.mp4` (163 s, glow and new
+  endings): every spell at full speed with sound, then a half-speed close-up.
+- **Not checked.** The agent cannot hear: the rebuilt cues were measured, not
+  auditioned, and Nico had not yet reviewed them. All frames are from one side
+  view. No export, server or stock-client test. Slopes, interiors and moving
+  targets are unchecked.
+- **Open.** A published Card Master spell would point at sound ids the patch
+  does not contain. The Completer needs to write the SoundEntries rows and the
+  WAVs first. `Glass` is untested on the original client. The Wheel's winning
+  card and the Reaper's sweep direction were reasoned, not measured.
+
+## December 20 · Polish pass on the weak starters
+
+Nico asked for the starters that fall short of stock Fireball and Frostbolt
+to be lifted, with [Windcut Kunai](SPELL_VISUAL_LANGUAGE.md#windcut-kunai) as
+the bar. He had named two faults: clock parts that were flat on the caster and
+at the impact, and modelled props that were flat in colour. Names, recipes and
+indices are unchanged, so saved spells reopen.
+
+| Starter or part | Was | Now |
+|---|---|---|
+| `Clock` gather (nine starters) | One flat dial, lost in profile | A leaning bezel with standing hours, two solid hands at two depths, an escape wheel behind and a gimbal ring |
+| Clock strike landing (Minute hands, Strike twelve) | Hands and marks drawn on the ground | A bezel at the waist, standing hour studs, solid hands sweeping at chest and knee height |
+| Bell form | A straight cylinder | A flared wall, rounded shoulder and thick lip in polished metal |
+| Dead weight | Flat pale fill | Forged iron with a lit flank, alternate dark links, a roped wooden stock |
+| Ossuary | Flat cream ribs | Heavier ribs in painted bone, one continuous shaft |
+| Grindworks | Three dull, flat-lying rings | Brass, blued steel and copper on steeper axes with larger teeth |
+| Murder of crows | Flat chevrons sliding sideways | Whole birds on two opposed rings: body, head, beak, eye, tail, four beating wing feathers |
+| Three fates | Two of three cards edge-on | All three ride one slow wheel |
+| Crescendo | Thin staves, dark heads | Heavier staves, lit heads on white stems |
+| Last grain | Pale frame, flat dial | Polished brass, amber sand, twelve standing hours that light in turn |
+| Tomahawk | A small pale wedge | A larger forged head, bound haft, glint on the edge |
+| Grenadier | A dim red shell | A forged bomb with a brass collar, a rolling fireball with tongues, a heavier cap |
+| Fairy ring, Benediction | Flat caps and candles | A lit and a shaded side, warts on the caps |
+
+- **Materials.** `Forged` and `Bone` are new painted surfaces in
+  `StudioSurfaces.cs`. `Stud` is a dot mask and was never opaque: the bola,
+  net and javelin weights now use `Forged` too.
+- **Where.** `StudioSketch.Wonders.cs`, `.Shots.cs`, `.Reactions.cs` (case
+  115), `.Volleys.cs` (`ClockGather`), `.Forms.cs` (Bell), `.Tomes.cs`.
+- **How it was tuned.** One offline Studio window per build, driven by
+  `tools/spell-studio-reel/live.py`. This machine has no PowerShell 7, so
+  `scratch/reel/live-launch.ps1` stands in for `run.ps1 -mode edit` and
+  `scratch/reel/shots.py` tiles a few frames into one sheet. Both are scratch.
+- **Checked.** Release and Debug build. Emitter lab exit 0, 242 starters,
+  141,743 checks, the same 18 unresolved models. Voice 45,728 checks. The
+  workflow probe, shared docs and ImGui policy pass. Frames were read from the side for every row
+  above, and from behind for the clock gather.
+- **Not checked.** No film with sound, no full-speed review by Nico, no
+  export, server or stock-client test. Slopes, interiors and moving targets
+  are unchecked. The crows, cards and clock were judged from one or two
+  camera angles each. The bola, net and javelin weights and the Grenadier's
+  softer cap glow changed after their last look.
+- **Left alone.** Landings 52 to 91 still run `Finish` twice, so Burst width,
+  Fade time and Intensity over-respond there. The Ranged recipes were tuned
+  on that behaviour, so fixing it needs their values squared first. The
+  `Seal` wheel still has a flat face. Quiet vow is deliberately quiet.
 
 ## December 19 · Workshop art review
 

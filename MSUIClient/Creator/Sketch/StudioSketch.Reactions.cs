@@ -23,6 +23,7 @@ public static partial class StudioSketch
     public static SketchDoc Ward(StudioPlan plan)
     {
         if (!plan.Ward || plan.WardArt == StudioWard.None) throw new ArgumentException("Choose a sculpted ward.");
+        if (plan.WardArt == StudioWard.Hand) return HandWard(plan);
         var s = new Sculpt("state");
         var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
         bool ice = plan.WardArt == StudioWard.Rime, rose = plan.WardArt == StudioWard.Rosette;
@@ -448,21 +449,51 @@ public static partial class StudioSketch
                 Glint("Stamp",centre,2.31f,clock?.48f:0,white);
                 if(clock)
                 {
+                    // The clock stands around the target: a bezel at the waist, the long
+                    // hand sweeping at chest height and the short one at the knee. Both
+                    // are solid blades with a shaded face, so no view sees a flat drawing.
+                    var gilt=Vector3.Lerp(main,light,.5f);
+                    var bezel=Brief(s.Add("Bezel",Torus,foot+Up*.87f,3.96f,3.96f,gilt,Machined),0,.9f,.3f);
+                    bezel.Shape.Thickness=.04f;
+                    bezel.Shape.Segments=40;
+                    bezel.Motion.GrowSeconds=.12f;
+                    bezel.Motion.FadeOut=.2f;
+                    var halo=Brief(s.Add("Bezel light",Torus,foot+Up*.87f,4.05f,4.05f,light,Runestone,default,.72f),0,.9f,.3f);
+                    halo.Shape.Thickness=.02f;
+                    halo.Shape.Segments=40;
+                    halo.Motion.GrowSeconds=.12f;
                     for(int i=0;i<2;i++)
                     {
-                        var spindle=Upright(s,$"Spindle {i}",foot+Up*.08f);
+                        float height=i==0?1.17f:.5f, reach=1.92f-.56f*i;
+                        var spindle=Upright(s,$"Spindle {i}",foot+Up*height);
                         var hub=spindle.Arm;
                         spindle.Turn.Motion.SwingDegrees=i==0?278:-82;
                         spindle.Turn.Motion.Duration=.48f;
-                        var hand=On(s.Streak($"Hand {i}",hub.Place.Origin,hub.Place.Origin+Polar(1.43f,1.9f-.56f*i),.26f,white,.95f),hub);
-                        Brief(hand,0,.83f);
+                        var pivot=hub.Place.Origin;
+                        var tip=pivot+Polar(1.43f,reach);
+                        var hand=On(s.Limb($"Hand {i}",pivot-Polar(1.43f,.34f),tip,.42f-.08f*i,white,HonedSteel,kind:FacetedBlade),hub);
+                        Brief(hand,0,.83f).Look.Blend=SketchBlend.Alpha;
+                        hand.Motion.FadeOut=.16f;
+                        Brief(On(s.Limb($"Hand {i} edge",pivot-Polar(1.43f,.34f),tip+Polar(1.43f,.1f),.46f-.08f*i,light,Flute,.6f,FacetedBlade),hub),0,.83f);
+                        Brief(On(s.Light($"Hand {i} point",tip,.6f,white,Spark,.95f),hub),0,.83f);
+                        Brief(s.Ovoid($"Arbor {i}",pivot,Up,.34f,.2f,gilt,Machined),0,.83f);
                     }
                 }
                 for(int i=0;i<12;i++)
                 {
                     float a=Tau*i/12,t=clock?.49f+i*.009f:.024f*i;
                     var root=Polar(a,1.32f,.11f);
-                    var ray=Brief(s.Streak($"Mark {i}",root,Polar(a,1.94f,.11f),.22f,light,.99f),.03f,.74f,.1f);
+                    if(clock)
+                    {
+                        // Each hour is a standing stud. The quarters stand taller.
+                        float tall=i%3==0?1.05f:.6f;
+                        var stud=Brief(s.Limb($"Hour {i}",Polar(a,1.96f,.06f),Polar(a,1.96f,.06f+tall),i%3==0?.3f:.2f,
+                            Vector3.Lerp(main,light,.5f),Machined,kind:Cone),.012f*i,.86f,.12f);
+                        stud.Shape.Segments=6;
+                        stud.Motion.GrowSeconds=.1f;
+                        stud.Motion.FadeOut=.16f;
+                    }
+                    var ray=Brief(s.Streak($"Mark {i}",root,Polar(a,1.94f,.11f),.22f,light,clock?.6f:.99f),.03f,.74f,.1f);
                     ray.Motion.FadeOut=.17f;
                     Curl($"Chime {i}",a,clock?.13f:0,1.5f,clock?2.18f:1.26f,.13f,i%3==0?2.3f:1.44f,
                         clock?.92f:.12f,t,.51f,.64f,light);

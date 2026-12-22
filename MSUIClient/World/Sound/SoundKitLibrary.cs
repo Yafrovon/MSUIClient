@@ -24,7 +24,12 @@ public sealed class SoundKitLibrary
     /// complete authored pool is restored only when exhausted.</summary>
     private readonly Dictionary<uint, uint[]> _remainingWeights = [];
 
-    public SoundKitLibrary(MpqMount mpq) => _catalog = SoundEntriesCatalog.Load(mpq);
+    public SoundKitLibrary(MpqMount mpq)
+    {
+        _catalog = SoundEntriesCatalog.Load(mpq);
+        // Sounds the client makes itself (Spell Studio) join the game's own rows.
+        if (_catalog != null) MSUIClient.Creator.Sketch.StudioSounds.Register(_catalog, mpq);
+    }
 
     /// <summary>The SoundEntries rows themselves (read-only), for the creator's sound picker.</summary>
     public SoundEntriesCatalog? Catalog => _catalog;

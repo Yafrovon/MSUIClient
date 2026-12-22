@@ -51,6 +51,112 @@ public static partial class StudioSketch
         spark.Motion.FadeOut=0;
     }
 
+    // A clock built in depth behind the caster. The face leans and turns away from
+    // the line of sight, the hands ride in front of it at two depths, an escape wheel
+    // turns behind it and a gimbal ring swings around all of it, so a side view shows
+    // an ellipse, a ring and moving teeth where the flat dial showed a line.
+    private static SketchDoc ClockGather(StudioPlan plan, float seconds, Vector3 focus)
+    {
+        var s = new Sculpt("precast");
+        var (_, main, light) = SpellStudioLaw.Colours[plan.Palette];
+        var gilt = Vector3.Lerp(main,light,.45f);
+        var pale = Vector3.Lerp(light,Vector3.One,.5f);
+        var centre = new Vector3(-.62f,0,2.05f);
+        var normal = Vector3.Normalize(new Vector3(.86f,.42f,.28f));
+        var right = Vector3.Normalize(Vector3.Cross(Up,normal));
+        var up = Vector3.Cross(normal,right);
+        Vector3 Face(float angle, float radius, float depth=0) =>
+            centre + radius*(Cos(angle)*right + Sin(angle)*up) + depth*normal;
+        float end = seconds + .1f;
+        SketchPiece Stay(SketchPiece p, float start, float grow=.16f)
+        {
+            Sprout(p,start*seconds,grow,.12f).Motion.FadeIn = .08f;
+            return p;
+        }
+
+        var bezel = Stay(s.Add("Bezel",Torus,centre,3.5f,3.5f,gilt,Machined,Aim(normal)),0,.22f);
+        bezel.Shape.Thickness = .05f;
+        bezel.Shape.Segments = 44;
+        var glow = Stay(s.Add("Bezel light",Torus,centre,3.6f,3.6f,light,Runestone,Aim(normal),.7f),.02f,.22f);
+        glow.Shape.Thickness = .022f;
+        glow.Shape.Segments = 44;
+        var chapter = Stay(s.Add("Chapter ring",Torus,centre-.26f*normal,2.5f,2.5f,main,Runestone,Aim(normal),.62f),.06f,.22f);
+        chapter.Shape.Thickness = .03f;
+        chapter.Shape.Segments = 40;
+        // Twelve hours stand out from the bezel one after another. The quarters are longer.
+        for (int i=0;i<12;i++)
+        {
+            float a = PI/2 - Tau*i/12, reach = i%3==0 ? .5f : .3f;
+            var hour = Stay(s.Limb($"Hour {i}",Face(a,1.72f),Face(a,1.76f+reach),i%3==0?.3f:.2f,
+                i%3==0?pale:gilt,Machined,kind:Cone),.03f+.028f*i,.12f);
+            hour.Shape.Segments = 6;
+        }
+        // Two solid hands at different depths in front of the face. The long one makes
+        // one full turn over the cast and both come to rest at twelve.
+        for (int i=0;i<2;i++)
+        {
+            float depth = .2f+.16f*i, length = 1.52f-.5f*i;
+            var (_,turn,arm) = s.Hinge($"Hand {i}",centre+depth*normal,normal);
+            turn.Motion.StartAt = .08f*seconds;
+            turn.Motion.Duration = .84f*seconds;
+            turn.Motion.SwingDegrees = i==0 ? 360 : -150;
+            if (i==0) turn.Motion.Ease = SketchEase.Linear;
+            // Drawn at rest on twelve, laid back by the swing it is about to make.
+            float from = PI/2 - turn.Motion.SwingDegrees*PI/180;
+            var pivot = centre+depth*normal;
+            Vector3 Reach(float r) => pivot + r*(Cos(from)*right + Sin(from)*up);
+            var hand = Stay(On(s.Limb($"Hand {i} blade",Reach(-.3f),Reach(length),.34f-.07f*i,pale,HonedSteel,kind:FacetedBlade),arm),.08f);
+            hand.Look.Blend = SketchBlend.Alpha;
+            Stay(On(s.Limb($"Hand {i} edge",Reach(-.3f),Reach(length+.08f),.38f-.07f*i,light,Flute,.55f,FacetedBlade),arm),.08f);
+            Stay(On(s.Light($"Hand {i} point",Reach(length),.5f,pale,Spark,.9f),arm),.1f);
+        }
+        Stay(s.Ovoid("Arbor",centre+.4f*normal,normal,.36f,.3f,gilt,Machined),.06f);
+        // An escape wheel turns behind the face, low on the off side.
+        {
+            var at = Face(-2.2f,1.05f,-.5f);
+            var (_,turn,arm) = s.Hinge("Escape wheel",at,normal);
+            turn.Motion.SpinDegreesPerSecond = -135;
+            var rim = Stay(On(s.Add("Escape rim",Torus,at,1.2f,1.2f,gilt*.82f,Machined,Aim(normal)),arm),.12f);
+            rim.Shape.Thickness = .16f;
+            rim.Shape.Segments = 24;
+            for (int i=0;i<8;i++)
+            {
+                float a = Tau*i/8;
+                var dir = Cos(a)*right + Sin(a)*up;
+                Stay(On(s.Limb($"Escape tooth {i}",at+.56f*dir,at+.82f*dir,.2f,gilt,Machined,kind:Cone),arm),.12f+.01f*i)
+                    .Shape.Segments = 4;
+            }
+        }
+        // A gimbal ring swings once around the whole clock, edge on to the face.
+        {
+            var gimbal = Upright(s,"Gimbal",centre);
+            gimbal.Turn.Motion.SpinDegreesPerSecond = 360/seconds;
+            var ring = Stay(On(s.Add("Gimbal ring",Torus,centre,3.96f,3.96f,light,Runestone,Aim(right),.66f),gimbal.Arm),.1f,.26f);
+            ring.Shape.Thickness = .02f;
+            ring.Shape.Segments = 44;
+            for (int i=0;i<4;i++)
+            {
+                float a = Tau*i/4 + PI/4;
+                var at = centre + 1.98f*(Cos(a)*normal + Sin(a)*up);
+                Stay(On(s.Ovoid($"Gimbal bead {i}",at,up,.2f,.2f,pale,Machined),gimbal.Arm),.14f);
+            }
+        }
+        // The stroke. Light leaves the quarter hours for the hands as the long hand lands on twelve.
+        for (int i=0;i<4;i++)
+        {
+            float a = PI/2 - Tau*i/4;
+            var ray = Brief(s.Streak($"Stroke {i}",Face(a,2.2f),focus,.26f,i%2==0?light:main,.85f),(.82f+.02f*i)*seconds,.24f*seconds,.2f);
+            ray.Motion.FadeIn = .05f*seconds;
+        }
+        Flash(s,"Twelve",Face(PI/2,1.9f,.2f),1.8f,pale,.9f*seconds,.2f*seconds);
+        var spark = Brief(s.Light("Gathered light",focus,3.3f,light,Starburst,.86f),.56f*seconds,end-.56f*seconds,.02f);
+        spark.Motion.GrowSeconds = .4f*seconds;
+        spark.Motion.FadeOut = .1f;
+        s.Hold(end);
+        ApplyIntensity(s.Doc,plan);
+        return s.Doc;
+    }
+
     private static SketchDoc VolleyGather(StudioPlan plan)
     {
         var doc = new SketchDoc { Stage="precast" };
@@ -87,6 +193,7 @@ public static partial class StudioSketch
         {
             return HoneGather(plan,seconds,plan.HandThrownKunai ? Vector3.Zero : focus);
         }
+        if (plan.Gather == StudioGather.Clock) return ClockGather(plan,seconds,focus);
         var spark=Add("Gathered light",Disc,focus,2.7f,2.7f,Starburst,light,.56f,1.18f);
         spark.Motion.GrowFrom=.02f;
         if (plan.Gather == StudioGather.Vortex)

@@ -21,6 +21,7 @@ public sealed partial class GameLoop
     private int _studioFeatured;
     private int _studioVolleyBook;
     private int _studioArsenal;
+    private int _studioCardSpec;
     private static readonly string[] StudioRouteNames = SpellStudioLaw.Routes.Select(r => r.Label).ToArray();
     private static readonly string[] StudioPaceNames = ["Auto", "Steady", "Speed up", "Slow down", "Bell curve", "Pounce"];
     private string? _studioDrag;
@@ -466,7 +467,7 @@ public sealed partial class GameLoop
         }
         else
         {
-            int group = StudioRow("featured", _studioFeatured, "Essentials", "New flights", "Charged rays", "Volleys", "Arsenal");
+            int group = StudioRow("featured", _studioFeatured, "Essentials", "New flights", "Charged rays", "Volleys", "Arsenal", "Card Master");
             if (group != _studioFeatured) _studioPending = null;
             _studioFeatured = group;
             if (group == 1) starters = SpellStudioLaw.Flights;
@@ -488,6 +489,16 @@ public sealed partial class GameLoop
                 ImGui.TextWrapped(kind == 0 ? "Weapon attacks made in reach of a sparring target. The effect rides the swing and the hit."
                     : kind == 1 ? "Shots from a bow, a gun or the hand. Each is a shaped missile with its own landing."
                     : "Casts with a subject of their own: weather, wonders and traps.");
+            }
+            else if (group == 5)
+            {
+                int spec = StudioRow("cardmaster", _studioCardSpec, StudioCards.Names);
+                if (spec != _studioCardSpec) _studioPending = null;
+                _studioCardSpec = spec;
+                starters = StudioCards.Books[StudioCards.Names[spec]];
+                ImGui.TextWrapped(spec == 0 ? "Sharp: thrown cards, quick hands and clean cuts."
+                    : spec == 1 ? "Arcana: fate cards whose pictures step out into the world."
+                    : "Gambit: tricks, wagers and luck.");
             }
             else ImGui.TextWrapped(group == 2 ? "Build the charge on your caster, then release it in a single hit. Change the focus in Sequence."
                 : group == 1 ? "Choose a cast. Mix its path and timing under Sequence. Each shot hits once."
@@ -720,7 +731,7 @@ public sealed partial class GameLoop
         if (stage == SpellStage.State)
         {
             int ward = StudioRow("armour", p.Armour ? 1 : p.WardArt == StudioWard.None ? 0 : (int)p.WardArt+1,
-                "Borrowed aura","Body shell","Rime","Cloister","Rosette");
+                "Borrowed aura","Body shell","Rime","Cloister","Rosette","Hole cards");
             p = p with { Armour = ward == 1, WardArt = ward < 2 ? StudioWard.None : (StudioWard)(ward-1) };
             if (p.WardArt != StudioWard.None)
             {

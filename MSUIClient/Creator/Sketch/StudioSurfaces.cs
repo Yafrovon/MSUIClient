@@ -13,7 +13,14 @@ public enum SketchSurface
     // Set-piece materials (appended): opaque shading for the sculpted signatures.
     Stud, Ivory, Mint, Masonry, Bark, Carving, Plank, Folio, Pawprint, Web,
     Pressure, Photosphere, Granulation, Prominence, PlasmaCrawl, PlasmaStream,
-    Crust, Sunspots, SunspotsA, SunspotsB, SunspotsC, HonedSteel, AirSheath, AirCurl, Machined
+    Crust, Sunspots, SunspotsA, SunspotsB, SunspotsC, HonedSteel, AirSheath, AirCurl, Machined,
+    // Painted prop materials (appended): a lit side, a shaded side and a hue that shifts between them.
+    Forged, Bone,
+    // Card Master (appended): printed cards with their own colours, cut out with round corners,
+    // and a striped gaming chip. Tint the cards white.
+    CardBackRed, CardBackViolet, CardBackGreen, CardSpade, CardDiamond, CardCourt, CardTrump, CardJoker, Chip,
+    // What a conjured card is made of (appended): a torn scrap with a burning edge, and a glow in the shape of a card.
+    CardShred, CardAura
 }
 
 public static class StudioSurfaces
@@ -152,6 +159,26 @@ public static class StudioSurfaces
                     continue;
                 }
                 float x = 2*u - 1, y = 1 - 2*v;
+                if (IsCard(surface))
+                {
+                    pixels[j*n+i] = CardArt(surface, x/.6f, y/.6f);
+                    continue;
+                }
+                if (surface == SketchSurface.CardShred)
+                {
+                    // A scrap torn from a card: a ragged outline, a little print, and an edge that is burning up.
+                    float turn = Atan2(y, x), reach = Sqrt(x*x + y*y);
+                    float outline = .56f + .17f*Sin(3*turn + 1) + .1f*Sin(5*turn + 2.3f) + .12f*(Cloud(3*x + 9, 3*y) - .5f);
+                    float within = outline - reach;
+                    float ember = Saturate(1 - within*7);
+                    var paper = new Vector3(1, .97f, .89f) * (.9f + .14f*Cloud(8*x, 8*y));
+                    paper = Vector3.Lerp(paper, new Vector3(.14f, .12f, .18f), Saturate((.07f - Abs(y + .5f*x - .08f))*30) * Saturate(within*8));
+                    var hot = Vector3.Lerp(paper, new Vector3(1, .96f, .8f), ember);
+                    byte Channel(float c) => (byte)Round(255 * Saturate(c));
+                    pixels[j*n+i] = new SKColor(Channel(hot.X), Channel(hot.Y), Channel(hot.Z),
+                        Channel(Saturate(within*26) * (.62f + .38f*ember)));
+                    continue;
+                }
                 float r = Sqrt(x*x + y*y);
                 float opacity = Mask(surface, u, v, x, y, r);
                 // Materials on solid shells carry their shading in RGB.
@@ -161,6 +188,7 @@ public static class StudioSurfaces
                     ? new SKColor(a, a, a, (byte)Round(255 * Saturate(surface == SketchSurface.Folio
                         ? (.6f - Max(Abs(x), Abs(y)))*40
                         : (.78f*Pow(Saturate(1 - Pow(Abs(y), 2.2f)), .6f) - Abs(x))*22)))
+                    : Painted(surface) ? Paint(surface, Saturate(opacity), u, v)
                     : Opaque(surface) ? new SKColor(a, a, a, 255) : new SKColor(255, 255, 255, a);
             }
         bitmap.Pixels = pixels;
@@ -169,10 +197,204 @@ public static class StudioSurfaces
 
     // These carry their shading in RGB on an opaque texture. The rest are alpha masks.
     public static bool Opaque(SketchSurface surface) => surface is SketchSurface.Plasma or SketchSurface.Runestone
-        or SketchSurface.Bronze or SketchSurface.HonedSteel or SketchSurface.Machined or (>= SketchSurface.Ivory and <= SketchSurface.Folio);
+        or SketchSurface.Bronze or SketchSurface.HonedSteel or SketchSurface.Machined or (>= SketchSurface.Ivory and <= SketchSurface.Folio)
+        or SketchSurface.Forged or SketchSurface.Bone or SketchSurface.Chip || IsCard(surface);
+
+    internal static bool IsCard(SketchSurface surface) => surface is >= SketchSurface.CardBackRed and <= SketchSurface.CardJoker;
+
+    // A printed card in the middle of the quad, like a page. Units: the card spans -1..1 both
+    // ways in texture space and is drawn five wide by seven tall, so cx is the true horizontal.
+    private static SKColor CardArt(SketchSurface surface, float px, float py)
+    {
+        float cx = px*5/7;
+        // Rounded corners, in true proportions.
+        float qx = Max(Abs(cx) - (5/7f - .13f), 0), qy = Max(Abs(py) - (1 - .13f), 0);
+        float edge = .13f - Sqrt(qx*qx + qy*qy);
+        byte alpha = (byte)Round(255 * Saturate(edge*46));
+        var ivory = new Vector3(1, .97f, .89f);
+        var gold = new Vector3(1, .78f, .3f);
+        var ink = new Vector3(.1f, .09f, .13f);
+        var red = new Vector3(.8f, .07f, .1f);
+        float inset = Min(5/7f - Abs(cx), 1 - Abs(py));
+        float r = Sqrt(cx*cx + py*py), angle = Atan2(py, cx);
+        float grain = Cloud(9*cx, 9*py);
+        Vector3 c;
+        static float Step(float v) => Math.Clamp(v*60, 0, 1);
+        // Suits. A spade is a point, two lobes and a stem. A diamond is a lozenge.
+        static float Spade(float x, float y, float s)
+        {
+            x /= s; y /= s;
+            float point = Min(y + .12f, (.5f - y)*.66f - Abs(x));
+            float lobes = .2f - Sqrt((Abs(x) - .17f)*(Abs(x) - .17f) + (y + .1f)*(y + .1f));
+            float stem = Min(-.12f - y + .02f, Min(y + .5f, .05f + (-.14f - y)*.3f - Abs(x)));
+            return Max(Max(point, lobes), stem)*s;
+        }
+        static float Lozenge(float x, float y, float s) => (1 - Abs(x)/(.3f*s) - Abs(y)/(.43f*s))*.2f*s;
+        if (surface is SketchSurface.CardBackRed or SketchSurface.CardBackViolet or SketchSurface.CardBackGreen)
+        {
+            var hue = surface == SketchSurface.CardBackRed ? new Vector3(.74f, .07f, .13f)
+                : surface == SketchSurface.CardBackViolet ? new Vector3(.3f, .13f, .64f) : new Vector3(.06f, .43f, .25f);
+            // A lattice of small lozenges, a gilt rule and a medallion with eight rays.
+            float a = cx*6 + py*6, b = cx*6 - py*6;
+            float lattice = Bell(Min(Abs(a - Round(a)), Abs(b - Round(b)))*11);
+            float cell = (Floor(a) + Floor(b)) % 2 == 0 ? .82f : 1.08f;
+            c = hue * cell * (.82f + .3f*grain) + .34f*lattice*Vector3.Lerp(hue, Vector3.One, .5f);
+            float medal = Saturate((.36f - r)*30);
+            float rays = Pow(.5f + .5f*Cos(8*angle), 3);
+            c = Vector3.Lerp(c, hue*.42f, medal);
+            c = Vector3.Lerp(c, gold, medal * Saturate(Bell((r - .3f)*26) + .9f*rays*Saturate((.26f - r)*14) + Bell(r*16)));
+            c = Vector3.Lerp(c, gold, Bell((inset - .17f)*60));
+            c = Vector3.Lerp(c, ivory, Step(.11f - inset));
+        }
+        else if (surface == SketchSurface.CardTrump)
+        {
+            // A night field inside a double gilt frame, with a sixteen-pointed star.
+            var night = Vector3.Lerp(new(.07f, .04f, .2f), new(.34f, .13f, .6f), Saturate(1 - r*1.1f));
+            float rays = Pow(.5f + .5f*Cos(8*angle), 5) * Saturate((.62f - r)*5) + Pow(.5f + .5f*Cos(8*angle + PI), 9) * Saturate((.4f - r)*7);
+            float speck = Saturate((Hash((int)Floor(cx*23 + 60), (int)Floor(py*23 + 60)) - .93f)*30);
+            c = night + .5f*speck*ivory;
+            c = Vector3.Lerp(c, gold, Saturate(rays + Saturate((.13f - r)*30)));
+            c = Vector3.Lerp(c, ivory, Saturate((.07f - r)*40));
+            c = Vector3.Lerp(c, gold, Saturate(Bell((inset - .1f)*55) + Bell((inset - .19f)*80)));
+            c = Vector3.Lerp(c, gold*.8f, Step(.045f - inset));
+            float cartouche = Min(.17f - Abs(cx), .06f - Abs(Abs(py) - .78f));
+            c = Vector3.Lerp(c, gold, Step(cartouche));
+        }
+        else
+        {
+            c = ivory * (.93f + .1f*grain);
+            if (surface == SketchSurface.CardCourt)
+            {
+                // Two mirrored half figures: a gilt crown over a red and blue robe.
+                float sy = py < 0 ? -py : py, sx = py < 0 ? -cx : cx;
+                var blue = new Vector3(.13f, .22f, .62f);
+                float panel = Min(.54f - Abs(cx), .8f - Abs(py));
+                float robe = Min(panel, sy - .04f);
+                var cloth = (Floor((sx + sy)*7) % 2 == 0) ? red : blue;
+                c = Vector3.Lerp(c, cloth, Step(robe));
+                float crown = Min(sy - .5f, .78f - sy - .34f*Abs(Abs(sx*4.2f) % 1 - .5f)) ;
+                crown = Min(crown, .36f - Abs(sx));
+                c = Vector3.Lerp(c, gold, Step(crown));
+                float face = .15f - Sqrt(sx*sx + (sy - .36f)*(sy - .36f));
+                c = Vector3.Lerp(c, ivory*.97f, Step(face));
+                c = Vector3.Lerp(c, ink, Step(Min(panel, .012f - Abs(py))));
+                c = Vector3.Lerp(c, ink, Bell((panel - .0f)*70)*Step(panel + .02f));
+            }
+            else if (surface == SketchSurface.CardJoker)
+            {
+                // Harlequin lozenges and a gilt star.
+                float a = cx*3.2f + py*2.3f, b = cx*3.2f - py*2.3f;
+                var motley = (Floor(a) + Floor(b)) % 2 == 0 ? red : new Vector3(.06f, .5f, .28f);
+                float field = Min(.56f - Abs(cx), .84f - Abs(py));
+                c = Vector3.Lerp(c, motley, Step(field));
+                c = Vector3.Lerp(c, ink, Step(field) * Bell(Min(Abs(a - Round(a)), Abs(b - Round(b)))*16));
+                float star = .12f + .2f*Pow(.5f + .5f*Cos(5*angle + PI/2), 2.4f) - r;
+                c = Vector3.Lerp(c, gold, Step(star));
+                c = Vector3.Lerp(c, ink, Bell(star*60)*Step(star + .03f));
+            }
+            else
+            {
+                bool spade = surface == SketchSurface.CardSpade;
+                var pip = spade ? ink : red;
+                float mark = spade ? Spade(cx, py, 1.05f) : Lozenge(cx, py, 1.05f);
+                // One index pip in each of two opposite corners.
+                foreach (int corner in (int[])[-1, 1])
+                {
+                    float ox = cx + corner*.5f, oy = py - corner*.74f;
+                    mark = Max(mark, spade ? Spade(ox, corner > 0 ? oy : -oy, .3f) : Lozenge(ox, oy, .3f));
+                }
+                c = Vector3.Lerp(c, pip, Step(mark));
+            }
+            c = Vector3.Lerp(c, ink*2.2f, .55f*Bell((inset - .07f)*90));
+        }
+        // A conjured card: the stock is ghostly, and whatever is printed or gilded on it is solid.
+        // Measure how far the pixel has moved from its plain stock and let that carry the opacity.
+        bool printed = surface is SketchSurface.CardSpade or SketchSurface.CardDiamond or SketchSurface.CardCourt or SketchSurface.CardJoker;
+        var stock = printed ? ivory
+            : surface == SketchSurface.CardTrump ? new Vector3(.2f, .09f, .4f)
+            : surface == SketchSurface.CardBackRed ? new Vector3(.74f, .07f, .13f)
+            : surface == SketchSurface.CardBackViolet ? new Vector3(.3f, .13f, .64f) : new Vector3(.06f, .43f, .25f);
+        float inked = Saturate((c - stock).Length() * (printed ? 2.4f : 1.9f) - .12f);
+        float border = Saturate((.12f - inset) * 14);
+        float body = printed ? .56f : .7f;
+        float solid = body + (1 - body) * Max(inked, border);
+        // A bright gilt rim all round, so the edge of a see-through card still reads.
+        c = Vector3.Lerp(c, Vector3.Lerp(gold, Vector3.One, .35f), Saturate((.05f - inset) * 30));
+        byte Byte(float v) => (byte)Round(255 * Saturate(v));
+        return new SKColor(Byte(c.X), Byte(c.Y), Byte(c.Z), (byte)Round(alpha * solid));
+    }
+
+    // A grey ramp times one tint gives a prop a single hue from shadow to highlight.
+    // These carry a second hue in the texture: the tint still chooses the material's colour.
+    private static bool Painted(SketchSurface surface) => surface is SketchSurface.Forged or SketchSurface.Bone;
+
+    private static SKColor Paint(SketchSurface surface, float value, float u, float v)
+    {
+        float a = Tau*u;
+        Vector3 rgb;
+        if (surface == SketchSurface.Forged)
+        {
+            // Cold in the hollows, with warm scale where the iron has rusted.
+            float rust = Smooth(Saturate((Cloud(2.6f*Cos(a) + 6*v, 2.6f*Sin(a) - 3*v) - .5f)*5));
+            var cold = Vector3.Lerp(new(.8f,.92f,1.12f), Vector3.One, Smooth(Saturate(value*1.6f)));
+            rgb = value * Vector3.Lerp(cold, new(1.34f,.86f,.58f), .62f*rust*(1 - Saturate(value*1.25f - .35f)));
+        }
+        else
+        {
+            // Old bone: amber in the pores and the shaded side, chalk white on the ridge.
+            float warm = 1 - Smooth(Saturate(value*1.45f - .2f));
+            rgb = value * Vector3.Lerp(Vector3.One, new(1.12f,.84f,.56f), .78f*warm);
+        }
+        byte Byte(float c) => (byte)Round(255 * Saturate(c));
+        return new SKColor(Byte(rgb.X), Byte(rgb.Y), Byte(rgb.Z), 255);
+    }
 
     private static float Mask(SketchSurface surface, float u, float v, float x, float y, float r)
     {
+        if (surface == SketchSurface.CardAura)
+        {
+            // The light a conjured card stands in: brightest on its outline, falling off both ways.
+            // Same quad as the card, so the card sits in the middle six tenths.
+            float cardX = x/.6f*5/7, cardY = y/.6f;
+            float outX = Max(Abs(cardX) - (5/7f - .13f), 0), outY = Max(Abs(cardY) - (1 - .13f), 0);
+            float inside = Min(5/7f - Abs(cardX), 1 - Abs(cardY));
+            float beyond = Sqrt(outX*outX + outY*outY) - .13f;
+            float fade = Saturate((.98f - Max(Abs(x), Abs(y)))*8);
+            return fade * (beyond > 0 ? .9f*Exp(-beyond*5.5f) : .9f*Exp(-inside*9) + .1f);
+        }
+        if (surface == SketchSurface.Chip)
+        {
+            // A gaming chip on a cylinder. The caps carry an inlay ring and eight edge
+            // inserts. The side samples the rows beyond the rim and repeats the inserts.
+            float insert = Pow(.5f + .5f*Cos(8*Atan2(y, x)), 5) > .32f ? 1 : 0;
+            if (r > 1) return (Pow(.5f + .5f*Cos(8*Tau*u), 5) > .32f ? 1 : .42f) * (.86f + .14f*Sin(PI*v));
+            float ring = Bell((r - .58f)*26);
+            float rim = Saturate((r - .74f)*30);
+            return .44f + .5f*ring + rim*(insert > 0 ? .5f : -.04f) + .22f*Bell(r*5) + .06f*Cloud(7*x, 7*y);
+        }
+        if (surface == SketchSurface.Forged)
+        {
+            // Hammered iron around a bar: one lit flank, a hard specular line,
+            // dimples from the hammer and bright wear on the two ends.
+            float a = Tau*u;
+            float lit = .5f + .5f*Cos(a - 1.1f);
+            float dimple = Cloud(3.4f*Cos(a) + 17*v, 3.4f*Sin(a) + 5*v);
+            float scale = Smooth(Saturate((Cloud(2.6f*Cos(a) + 6*v, 2.6f*Sin(a) - 3*v) - .5f)*5));
+            float end = Min(v, 1 - v);
+            return .13f + .33f*Pow(lit, 1.4f) + .46f*Pow(lit, 18) + .16f*(dimple - .5f)
+                + .12f*scale*(1 - lit) + .3f*Bell((end - .035f)*38) + .1f*Bell((Cos(a + .9f) - .2f)*7);
+        }
+        if (surface == SketchSurface.Bone)
+        {
+            // Fine grain along the length, a lit ridge down one side and a soft
+            // bounce on the far edge of the shade. The ends stay clean: a rib is
+            // several segments end to end and must not show its joints.
+            float a = Tau*u;
+            float lit = .5f + .5f*Cos(a - .9f);
+            float grain = Cloud(2.2f*Cos(a) + 2*v, 2.2f*Sin(a) + 26*v);
+            return .4f + .44f*Pow(lit, 1.15f) + .2f*Pow(lit, 9) + .12f*(grain - .5f)
+                + .1f*Bell((Cos(a + 2.2f) - .55f)*6);
+        }
         if (surface == SketchSurface.Machined)
         {
             float shine=.5f+.5f*Cos(Tau*3*u+.08f*Sin(7*v));
