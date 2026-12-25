@@ -84,6 +84,11 @@ public static class ReputationFrameUiLaw
         (flags & PeaceForced) == 0 && standing >= -3000;
     public static byte WithAtWar(byte flags, bool enabled) =>
         enabled ? (byte)(flags | AtWar) : (byte)(flags & ~AtWar);
+    /// <summary>The flags after a new standing: below Unfriendly the faction is at war, and a rise in
+    /// rank ends it. The server sets the war itself and sends no packet for it.</summary>
+    public static byte AfterStanding(byte flags, byte oldRank, byte newRank) =>
+        newRank < 2 ? WithAtWar(flags, true) :
+        newRank > oldRank ? WithAtWar(flags, false) : flags;
     public static byte WithInactive(byte flags, bool enabled) =>
         enabled ? (byte)(flags | Inactive) : (byte)(flags & ~Inactive);
 

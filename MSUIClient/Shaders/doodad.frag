@@ -13,12 +13,26 @@
 in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUV;
+in vec2 vUV2;
 in vec4 vLight;
 in float vAppearStart;
 in float vHighlight;
+in float vRoomFog;
+uniform vec3 uRoomFogColor;  // the building's own fog, for the props of the camera's rooms
+uniform vec2 uRoomFogRange;  // start, end
+in vec3 vSunLit;         // doodad.vert: per-vertex daylight, batch colour included
+uniform int uVertexLit;  // 0 = the older per-pixel light
 
 uniform sampler2D uTexture;
 uniform int   uHasTexture;
+uniform sampler2D uTexture2;    // second texture unit, multiplied in
+uniform int   uHasTexture2;
+
+// 1 Mod, 2 Mod2x: the texel multiplies the screen, with no light and no tint, and fades toward the
+// factor that changes nothing (ModelMaterialLaw.Output). 0 for every other batch.
+uniform int   uModulate;
+// Hover brighten: the scene ambient (ModelMaterialLaw.Highlighted).
+uniform vec3  uHighlightColor;
 
 // Per-object appear fade (benilla model_fade.rs). Only the OUTPUT ALPHA is
 // touched - never the lighting - so this is purely a reveal, not a colour
@@ -26,7 +40,8 @@ uniform int   uHasTexture;
 // uAppearFadeSecs is the ramp length (2.0 in benilla). A fragment fades in as
 // alpha = t^3 over uAppearFadeSecs from vAppearStart. vAppearStart <= 0 means
 // "already resident" -> fully opaque, which is every instance except one just
-// streamed in while the world was on screen.
+// streamed in while the world was on screen. A NEGATIVE start is an object on
+// its way out: minus the alpha it has this frame (DoodadRenderer.Fades.cs).
 uniform int   uAppearFadeEnabled;
 uniform float uNow;
 uniform float uAppearFadeSecs;
@@ -220,11 +235,12 @@ void main()
     vec4 albedo = uHasTexture == 1
         ? texture(uTexture, vUV)
         : vec4(0.62, 0.60, 0.56, 1.0);
+    if (uHasTexture2 == 1) albedo *= texture(uTexture2, vUV2);
+    vec3 texel = albedo.rgb;
     if (uBatchTintOn == 1)
     {
         // A batch authored invisible right now draws nothing and writes no depth (vanilla skips its submission).
         if (uBatchTint.a < 1.0 / 255.0) discard;
-        albedo.rgb *= uBatchTint.rgb;
         // Only a blending batch fades: on an opaque or alpha-key batch a partial weight would just eat into the
         // 0.5 cutout and delete foliage, and the opaque pass has no blend func to consume it.
         if (uBlendedBatch == 1) albedo.a *= uBatchTint.a;
@@ -254,7 +270,8 @@ void main()
     // values. Adding it on one side and not the other is what makes props
     // detach from the floor.
     vec3 baked = vLight.rgb * uVertexColorScale;
-    vec3 lighting = mix(baked, light, vLight.a);
+    vec3 tint = uBatchTintOn == 1 ? uBatchTint.rgb : vec3(1.0);
+    vec3 lighting = mix(baked, uVertexLit == 1 ? vec3(0.0) : light, vLight.a);
     lighting += carriedPointLight(normal, vWorldPos);
 
     // Beyond-portal fill (see the uniform block). Scaled by (1 - vLight.a) so
@@ -267,19 +284,25 @@ void main()
     }
 
     if (uUnlit == 1) lighting = vec3(1.0);
+    lighting *= tint;
+    if (uVertexLit == 1 && uUnlit == 0)
+    {
+        lighting += vSunLit * vLight.a;
+        lighting = mix(lighting, min(lighting, vec3(1.0)), vLight.a);
+    }
 
-    // Mouse-over highlight for the hovered server gameobject: the same
-    // additive brighten the creature/player shaders apply (light + 64/255),
-    // added AFTER the unlit clamp so even a glow batch brightens on hover.
-    lighting += vec3(vHighlight);
+    // Mouse-over highlight for the hovered server gameobject: the scene
+    // ambient, up to full brightness, on top of the batch's own colour.
+    lighting = max(lighting, min(lighting + vHighlight * uHighlightColor, vec3(1.0)));
 
     vec3 lit = albedo.rgb * lighting;
 
     float dist = distance(uCameraPos, vWorldPos);
-    float fog = clamp((dist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
+    vec2 fogRange = vRoomFog > 0.5 ? uRoomFogRange : vec2(uFogStart, uFogEnd);
+    float fog = clamp((dist - fogRange.x) / max(fogRange.y - fogRange.x, 1.0), 0.0, 1.0);
 
     // See uFogMode. The identity colour per blend equation, or no fog at all.
-    vec3 fogTarget = uFogColor;
+    vec3 fogTarget = vRoomFog > 0.5 ? uRoomFogColor : uFogColor;
     if      (uFogMode == 1) fog = 0.0;
     else if (uFogMode == 2) fogTarget = vec3(0.0);
     else if (uFogMode == 3) fogTarget = vec3(1.0);
@@ -294,6 +317,16 @@ void main()
         float t = clamp((uNow - vAppearStart) / max(uAppearFadeSecs, 0.0001), 0.0, 1.0);
         fade = t * t * t;
         if (fade <= 0.0) discard;   // invisible AND writes no depth
+    }
+    else if (uAppearFadeEnabled == 1 && vAppearStart < 0.0) fade = clamp(-vAppearStart, 0.0, 1.0);
+
+    if (uModulate != 0)
+    {
+        vec3 neutral = vec3(uModulate == 2 ? 0.50196078 : 1.0);
+        float weight = clamp((uBatchTintOn == 1 ? uBatchTint.a : 1.0) * fade, 0.0, 1.0);
+        vec3 factor = mix(mix(neutral, texel, weight), neutral, max(uFogMode == 1 ? 0.0 : fog, partyFog));
+        FragColor = vec4(factor, 1.0);
+        return;
     }
 
     float outAlpha;

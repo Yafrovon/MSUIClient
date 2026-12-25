@@ -76,6 +76,9 @@ public sealed partial class CreatureRenderer
     /// </summary>
     public Func<int, MountTuning>? TuningFor { get; set; }
 
+    /// <summary>The rider's own sun strength, so the local steed never differs from its rider.</summary>
+    public Vector2 SelfMountGroundShade { get; set; }
+
     /// <summary>The saddle. Same id GlueScene uses to seat the char-select body on its stage.</summary>
     private const int MountSeatAttachment = 0;
 
@@ -113,7 +116,10 @@ public sealed partial class CreatureRenderer
     public void TriggerMountFlourish(ulong riderGuid)
     {
         if (riderGuid != 0 && !TacticalFreezePoseLaw.IsFrozen(riderGuid))
+        {
             _mountFlourishTime[riderGuid] = 0f;
+            _mountOneShots.Remove(riderGuid);
+        }
     }
 
     /// <summary>Publish the frame's mount count. Called once, at the end of the unit pass.</summary>
@@ -180,6 +186,8 @@ public sealed partial class CreatureRenderer
         _selfMountLastSeconds = nowS;
 
         BeginUnitShader(camera);
+        _currentGroundShade = SelfMountGroundShade;
+        _shader.Set("uGroundShade", _currentGroundShade);
         bool drew = TryDrawMount(camera, guid, mountDisplayId, position, orientation,
             travelSpeed, walkSpeed, flying, dt, true, false,
             bodyAlpha, bodyTint, freezeAnimation, out MountDraw drawn);
@@ -207,11 +215,16 @@ public sealed partial class CreatureRenderer
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _currentInteriorLight = Vector4.Zero;
         _shader.Set("uInteriorLight", _currentInteriorLight);
+        _currentGroundShade = Vector2.Zero;
+        _currentRoomFog = false;
+        _shader.Set("uGroundShade", _currentGroundShade);
         _shader.Set("uBakedLightScale", BakedLightScale);
         _shader.Set("uFogColor", FogColor);
         _shader.Set("uFogStart", FogStart);
         _shader.Set("uFogEnd", FogEnd);
         _shader.Set("uTex", 0);
+        _shader.Set("uTex2", 1);
+        _shader.Set("uView", camera.RelativeView);
         _shader.Set("uUnlit", 0);
         _shader.Set("uFogMode", 0);
         _shader.Set("uUvOffset", Vector2.Zero);
@@ -226,7 +239,7 @@ public sealed partial class CreatureRenderer
     private bool TryDrawMount(Camera camera, ulong guid, int mountDisplayId, Vector3 position,
         float orientation, float travelSpeed, float walkSpeed, bool flying, float dt,
         bool emitAnimationEvents, bool highlight, float bodyAlpha, Vector3 bodyTint,
-        bool freezeAnimation, out MountDraw drawn)
+        bool freezeAnimation, out MountDraw drawn, bool bodyFading = false)
     {
         drawn = default;
         if (_shader is null || _resolver is null || mountDisplayId <= 0) return false;
@@ -284,7 +297,8 @@ public sealed partial class CreatureRenderer
         Matrix4x4 m = mountWorld;
         m.M41 -= camera.Position.X; m.M42 -= camera.Position.Y; m.M43 -= camera.Position.Z;
         _shader.Set("uModel", m);
-        _shader.Set("uHighlight", highlight ? 64f / 255f : 0f);
+        _shader.Set("uHighlight", highlight ? HighlightLift : Vector3.Zero);
+        _shader.Set("uHighlightPulse", 0f);
         bodyAlpha = Math.Clamp(bodyAlpha, 0f, 1f);
         bool bodyTranslucent = bodyAlpha < 1f - AuraVisualLaw.AlphaSettledEpsilon;
         _shader.Set("uBodyAlpha", bodyAlpha);
@@ -299,7 +313,9 @@ public sealed partial class CreatureRenderer
             M2Animator.Clip? clip;
             float rate;
             if (_mountFlourishTime.TryGetValue(guid, out float flourishAt) &&
-                model.Animator.Resolve($"mount:{mountDisplayId}", BaseAnimationTrack, 94, true) is { } flourish)
+                (_mountOneShots.TryGetValue(guid, out int mountOneShot)
+                    ? model.Animator.Resolve($"mount:{mountDisplayId}", BaseAnimationTrack, mountOneShot, true)
+                    : model.Animator.Resolve($"mount:{mountDisplayId}", BaseAnimationTrack, 94, true)) is { } flourish)
             {
                 if (!freezeAnimation) flourishAt += dt;
                 if (flourishAt < flourish.DurationSeconds)
@@ -370,14 +386,15 @@ public sealed partial class CreatureRenderer
         for (int batchIndex = 0; batchIndex < model.Batches.Count; batchIndex++)
         {
             DrawBatch b = model.Batches[batchIndex];
-            if (filter && !appearance.VisibleGeosets!.Contains(b.GeosetId)) continue;
+            if (filter && !CharacterGeosets.Shows(appearance.VisibleGeosets!, b.GeosetId)) continue;
             if (tune.HiddenSubmeshes?.Contains(b.SubmeshIndex) == true) continue;
 
             ApplyBatchCulling(b, ref cullingOn);
             if (!BindBatchMaterial(b, model.Source, pickClip?.SequenceIndex ?? -1,
-                    _mountAnimTime.GetValueOrDefault(guid), bodyTranslucent, bodyAlpha, bodyTint))
+                    _mountAnimTime.GetValueOrDefault(guid), bodyTranslucent, bodyAlpha, bodyTint,
+                    bodyFading))
                 continue;
-            appearance.Textures[batchIndex]?.Bind(0);
+            BindBatchTextures(appearance, batchIndex);
             DrawElements(b.Start, b.Count);
         }
         if (!cullingOn) _gl.Enable(EnableCap.CullFace);

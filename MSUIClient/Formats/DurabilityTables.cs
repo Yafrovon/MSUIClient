@@ -5,7 +5,7 @@ namespace MSUIClient.Formats;
 /// <summary>
 /// Build-5875 client-side repair tables. DurabilityCosts is keyed by item level and stores the
 /// twenty-one weapon columns followed by the eight armor columns; DurabilityQuality is keyed by
-/// the odd row id selected by <see cref="MerchantFrameUiLaw.DurabilityQualityRowKey"/>.
+/// the even row id selected by <see cref="MerchantFrameUiLaw.DurabilityQualityRowKey"/>.
 ///
 /// Both files are one optional resource: if either file is absent, malformed, or has a different
 /// schema, <see cref="Load"/> returns <see langword="null"/>. Merchant callers therefore display

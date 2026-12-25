@@ -102,6 +102,7 @@ public sealed partial class GameLoop
 
     private void UpdateVendorLifecycle()
     {
+        UpdateRepairCursor();
         if (_vendor is null) return;
         // The established session closes only when its actor is gone or moves beyond service
         // range. Opener-only type/death/service-bit gates must not tear down a live window, and a

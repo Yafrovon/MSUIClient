@@ -22,6 +22,20 @@ internal static class StandStateClinicalChecks
               !StandStateUiLaw.IsClientState(2),
             "posture alias/state law drift");
 
+        var idle = new StandStateUiLaw.Gate();
+        Check(!StandStateUiLaw.Refused(idle, 1) && !StandStateUiLaw.Refused(idle, 0) &&
+              StandStateUiLaw.Refused(idle with { Swimming = true }, 1) &&
+              StandStateUiLaw.Refused(idle with { Translating = true }, 8) &&
+              !StandStateUiLaw.Refused(idle with { Swimming = true, Translating = true }, 0) &&
+              StandStateUiLaw.Refused(idle with { Turning = true }, 3) &&
+              !StandStateUiLaw.Refused(idle with { Turning = true }, 1) &&
+              StandStateUiLaw.Refused(idle with { Mounted = true }, 0) &&
+              StandStateUiLaw.Refused(idle with { ReadsDead = true }, 0) &&
+              StandStateUiLaw.Refused(idle with { Channelling = true }, 1) &&
+              StandStateUiLaw.Refused(idle with { Casting = true }, 1) &&
+              StandStateUiLaw.Refused(idle with { OnTaxi = true }, 0),
+            "posture gate drift: swimming/moving bodies must not sit, mounted/dead/casting ones not change at all");
+
         var fields = new ObjectFields();
         fields.SetU32(ObjectFields.UNIT_FIELD_BYTES_1, 0xAABB_CC00u);
         fields.SetUnitStandState(StandStateUiLaw.Kneel);

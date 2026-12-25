@@ -13,7 +13,7 @@ public sealed partial class GameLoop
 
     private sealed record EnchantConfirmation(
         EnchantConfirmationKind Kind, uint SpellId, ulong ItemGuid,
-        string ExistingName = "", string NewName = "");
+        string ExistingName = "", string NewName = "", uint TradeEntry = 0);
 
     private EnchantConfirmation? _enchantConfirmation;
 
@@ -124,6 +124,7 @@ public sealed partial class GameLoop
     {
         EnchantConfirmation? answer = _enchantConfirmation;
         if (answer is null) return;
+        if (answer.TradeEntry != 0) { AcceptTradeEnchant(answer); return; }
         if (_itemCastSpell != answer.SpellId ||
             !_entities.TryGet(answer.ItemGuid, out WorldEntity instance))
         {

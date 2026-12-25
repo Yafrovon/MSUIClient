@@ -117,6 +117,18 @@ public sealed class CollisionWorld
         _pendingSource.Add(sourceId);
     }
 
+    /// <summary>Record a placement whose faces are in this world.</summary>
+    public void NotePlacement(string path, Vector3 origin) => _placements.Add((path, origin));
+
+    /// <summary>
+    /// Whether the world was built with this placement in it. A world built by a path that notes no
+    /// placements cannot tell, and answers yes.
+    /// </summary>
+    public bool HoldsPlacement(string path, Vector3 origin) =>
+        _placements.Count == 0 || _placements.Contains((path, origin));
+
+    private readonly HashSet<(string Path, Vector3 Origin)> _placements = [];
+
     /// <summary>
     /// Register a source and get its id. Self-registering so several producers
     /// can feed one world — WMO geometry from the renderer, doodads later, and
@@ -191,6 +203,43 @@ public sealed class CollisionWorld
                 float length = normal.Length();
                 if (length < 1e-6f || MathF.Abs(normal.Z) / length < 0.5f) continue;
                 output.Add((tri.A + Offset, tri.B + Offset, tri.C + Offset));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Append every built triangle that overlaps a world-space box, in the form the
+    /// body sweep reads (<see cref="BodySweep"/>). Walls and floors alike.
+    /// </summary>
+    public void GatherFaces(Vector3 min, Vector3 max, List<SolidFace> output)
+    {
+        if (_nodes.Length == 0) return;
+        Vector3 queryMin = min - Offset, queryMax = max - Offset;
+        Span<int> stack = stackalloc int[MaxDepth * 2 + 8];
+        int sp = 0;
+        stack[sp++] = 0;
+        while (sp > 0)
+        {
+            int ni = stack[--sp];
+            ref readonly Node node = ref _nodes[ni];
+            if (!BoundsOverlap(node.Min, node.Max, queryMin, queryMax)) continue;
+            if (node.Count == 0)
+            {
+                if (sp + 2 <= stack.Length)
+                {
+                    stack[sp++] = node.Right;
+                    stack[sp++] = ni + 1;
+                }
+                continue;
+            }
+            for (int i = node.Start; i < node.Start + node.Count; i++)
+            {
+                int index = _index[i];
+                ref readonly Tri tri = ref _tris[index];
+                Vector3 triMin = Vector3.Min(tri.A, Vector3.Min(tri.B, tri.C));
+                Vector3 triMax = Vector3.Max(tri.A, Vector3.Max(tri.B, tri.C));
+                if (BoundsOverlap(triMin, triMax, queryMin, queryMax))
+                    output.Add(new SolidFace(tri.A + Offset, tri.B + Offset, tri.C + Offset, index));
             }
         }
     }

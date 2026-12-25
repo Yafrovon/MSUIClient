@@ -19,6 +19,8 @@ public enum MovementFlags : uint
     StrafeRight   = 0x00000008,
     TurnLeft      = 0x00000010,
     TurnRight     = 0x00000020,
+    PitchUp       = 0x00000040,
+    PitchDown     = 0x00000080,
     WalkMode      = 0x00000100,
     Root          = 0x00001000,
     FallingFar    = 0x00004000,

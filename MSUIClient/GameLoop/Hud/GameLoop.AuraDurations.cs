@@ -1,3 +1,4 @@
+using MSUIClient.Engine.UI;
 using MSUIClient.Net;
 
 namespace MSUIClient;
@@ -19,7 +20,9 @@ public sealed partial class GameLoop
             ? foundPlayer : null;
         Dictionary<byte, AuraSnapshot> auras = SnapshotAuras(player);
         double now = NowSeconds();
-        _playerAuraDurations[slot] = new AuraTimer(duration, now + duration / 1000.0, now);
+        if (BuffUiLaw.HasCountdown(duration))
+            _playerAuraDurations[slot] = new AuraTimer(duration, now + duration / 1000.0, now);
+        else _playerAuraDurations.Remove(slot);
         if (auras.TryGetValue(slot, out AuraSnapshot aura))
             EmitAuraVerdict(aura, owner, "DURATION", "SMSG_UPDATE_AURA_DURATION");
     }

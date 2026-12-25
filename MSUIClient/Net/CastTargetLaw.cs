@@ -32,10 +32,16 @@ public enum CastTargetReason
     CasterAuraState,
     TargetAuraState,
     ComboTarget,
+    CasterState,
+    UnitTargeting,
 }
 
+/// <param name="CreatureTypeMask">1 &lt;&lt; (creature type - 1); 0 = not known, which no gate refuses.</param>
+/// <param name="NotTargetable">UNIT_FIELD_FLAGS 0x10000: no spell may be aimed at it.</param>
+/// <param name="ReleasedCorpse">A Corpse object left by a player who released, not a dead unit.</param>
 public readonly record struct CastTargetCandidate(
-    ulong Guid, bool IsSelf, bool Friendly, bool Attackable, bool Dead, bool PartyEligible = false);
+    ulong Guid, bool IsSelf, bool Friendly, bool Attackable, bool Dead, bool PartyEligible = false,
+    uint CreatureTypeMask = 0, bool NotTargetable = false, bool ReleasedCorpse = false);
 
 public readonly record struct CastTargetVerdict(
     CastTargetKind Kind, CastTargetReason Reason, ulong Guid = 0);
@@ -64,6 +70,9 @@ public static class CastTargetLaw
     /// press with no target selected should auto-acquire the nearest enemy before resolving,
     /// same as the Attack button already does.</summary>
     public static bool RequiresHostileUnit(in SpellInfo spell) => (TargetMask(spell) & Enemy) != 0;
+
+    /// <summary>The press arms the ground cursor; the cast itself goes out with the click.</summary>
+    public static bool AimsAtGround(in SpellInfo spell) => (TargetMask(spell) & LocationBits) != 0;
 
     public static ushort TargetMask(in SpellInfo spell)
     {
@@ -104,9 +113,9 @@ public static class CastTargetLaw
             return new(CastTargetKind.Item, CastTargetReason.ItemTargeting);
         if ((word & ~UnitBits) != 0)
             return new(CastTargetKind.Refused, CastTargetReason.UnsupportedTargetShape);
-        if (selection is { } selected && ClearSatisfied(word, selected) == 0)
+        if (selection is { } selected && Binds(spell, word, selected))
             return new(CastTargetKind.Unit, CastTargetReason.SelectedUnit, selected.Guid);
-        if (autoSelfCast && self is { } player && ClearSatisfied(word, player) == 0)
+        if (autoSelfCast && self is { } player && Binds(spell, word, player))
             return new(CastTargetKind.Unit, CastTargetReason.SelfFallback, player.Guid);
         return new(CastTargetKind.Refused, CastTargetReason.NoValidUnit);
     }
@@ -144,8 +153,58 @@ public static class CastTargetLaw
         return acceptsFriendly && !acceptsHostile;
     }
 
+    /// <summary>
+    /// Whether a refused press may ask for its target with the unit cursor: a word made only of
+    /// unit bits, none of which wants an enemy. A spell that needs an enemy refuses instead.
+    /// </summary>
+    public static bool AsksForUnit(in SpellInfo spell)
+    {
+        ushort word = TargetMask(spell);
+        return word != 0 && (word & ~UnitBits) == 0 && (word & (Enemy | CorpseEnemy)) == 0;
+    }
+
+    /// <summary>The corpse bits: whether the spell is aimed at a dead player at all.</summary>
+    public static bool AcceptsCorpse(in SpellInfo spell) =>
+        (TargetMask(spell) & (CorpseAlly | CorpseEnemy)) != 0;
+
+    /// <summary>Whether a cast stays valid when its target dies under it.</summary>
+    /// <remarks>A word with no relation bit is a generic unit target: the server decides those per
+    /// item (quest items used on corpses), so nothing here may refuse them.</remarks>
+    public static bool WorksOnDead(in SpellInfo spell) => WorksOnDead(spell, TargetMask(spell));
+
+    private static bool WorksOnDead(in SpellInfo spell, ushort word) =>
+        (spell.AttributesEx2 & 0x1) != 0 ||
+        (word & (CorpseEnemy | ExplicitGate | CorpseAlly)) != 0 ||
+        (word & (Assist | Enemy | Party | Raid)) == 0;
+
+    private static bool Binds(in SpellInfo spell, ushort word, in CastTargetCandidate candidate) =>
+        PassesGates(spell, word, candidate) && ClearSatisfied(word, candidate) == 0;
+
+    // The 1.12 bind's silent exits, met before any relation bit: self exclusion, the not-targetable
+    // unit flag, creature type, and life or death.
+    private static bool PassesGates(in SpellInfo spell, ushort word, in CastTargetCandidate candidate)
+    {
+        if (candidate.IsSelf && (spell.AttributesEx & 0x0008_0000) != 0) return false;
+        if (candidate.NotTargetable) return false;
+        if (candidate.CreatureTypeMask != 0 && spell.TargetCreatureType != 0 &&
+            (spell.TargetCreatureType & candidate.CreatureTypeMask) == 0 &&
+            !CreatureTypeGateExempt(spell.Id)) return false;
+        return candidate.Dead ? WorksOnDead(spell, word) : (word & ExplicitGate) == 0;
+    }
+
+    // Curse of Doom's mask is overridden and Dismiss Pet / the Gurubashi parrot are waved through
+    // by the live core (Spell::CheckTargetCreatureType).
+    private static bool CreatureTypeGateExempt(uint spellId) => spellId is 603 or 2641 or 23356;
+
     private static ushort ClearSatisfied(ushort word, in CastTargetCandidate candidate)
     {
+        // A released corpse answers the corpse bits and nothing else.
+        if (candidate.ReleasedCorpse)
+        {
+            if ((word & CorpseAlly) != 0 && candidate.Friendly) return 0;
+            if ((word & CorpseEnemy) != 0 && !candidate.Friendly) return 0;
+            return word;
+        }
         bool assist = candidate.IsSelf || candidate.Friendly;
         if ((word & Party) != 0 && !candidate.IsSelf && assist && candidate.PartyEligible) word &= unchecked((ushort)~Party);
         // Core TARGET_UNIT_RAID selects the explicit friendly target; group membership

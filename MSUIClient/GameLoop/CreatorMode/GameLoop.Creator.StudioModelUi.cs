@@ -50,6 +50,19 @@ public sealed partial class GameLoop
         try
         {
             StudioHeading("OpenAI-compatible chat");
+            if (ModelAction("Use HomeAI (Qwen4 Vision)"))
+            {
+                var preset = LocalModel.HomeAiVision();
+                o.Endpoint = preset.Endpoint;
+                o.Model = preset.Model;
+                o.KeyVariable = o.KeyFile = "";
+                o.DisableThinking = preset.DisableThinking;
+                o.Vision = preset.Vision;
+                o.TimeoutSeconds = preset.TimeoutSeconds;
+                _modelStatus = "HomeAI selected. Test the loaded model before saving.";
+            }
+            if (o.Endpoint.TrimEnd('/') == LocalModel.HomeAiEndpoint)
+                ImGui.TextWrapped("HomeAI receives prompts and vision frames over unencrypted LAN HTTP. Leave both key fields blank.");
             o.Endpoint = Field("API base URL (include /v1)", o.Endpoint);
             o.Model = Field("Model ID", o.Model);
             ImGui.TextWrapped("Authentication is optional. Choose one key source. Never paste the key here.");
@@ -78,12 +91,12 @@ public sealed partial class GameLoop
             if (ModelAction("Test connection"))
             {
                 o.Validate();
-                _modelStatus = "Checking connection";
+                _modelStatus = o.Vision ? "Checking vision with a color chart" : "Checking connection";
                 _modelStop = new();
                 _modelStarted = NowSeconds();
                 var ct = _modelStop.Token;
                 var copy = o with { };
-                _modelTest = Task.Run(() => copy.Chat("Reply with OK only.", "Connection test", null, ct),ct);
+                _modelTest = Task.Run(() => copy.TestConnection(ct), ct);
             }
             ImGui.SameLine();
             if (ModelAction("Save settings", true))

@@ -75,7 +75,7 @@ public static class TalentFrameUiLaw
     public static readonly LogicalRect ScrollUp = new(325, 77, 16, 16);
     public static readonly LogicalRect ScrollDown = new(325, 393, 16, 16);
     public static readonly LogicalRect FirstTab = new(15, 434, 0, 32);
-    public static readonly LogicalRect ResetButton = new(95, 409, 120, 22);
+    public static readonly LogicalRect ResetButton = new(18, 409, 120, 22);
     public static readonly LogicalRect CloseButton = new(265, 409, 80, 22);
     public static readonly LogicalRect CloseX = new(324, 9, 32, 32);
     public static readonly Vector2 PortraitUvMin = new(0, 1);
@@ -158,6 +158,9 @@ public static class TalentFrameUiLaw
         if (display.CastTime is not null)
             rows.Add(new(display.CastTime, display.Cooldown,
                 "GameTooltipText", TooltipWhite, false));
+        foreach (SpellTooltipRequirement requirement in display.Requirements ?? [])
+            rows.Add(new(requirement.Text, null, "GameTooltipText",
+                requirement.Met ? TooltipWhite : TooltipRed, true));
         if (!string.IsNullOrWhiteSpace(display.Description))
             rows.Add(new(display.Description, null, "GameTooltipText", TooltipGold, true));
         if (!string.IsNullOrWhiteSpace(nextRankDescription))

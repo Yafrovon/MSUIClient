@@ -110,7 +110,7 @@ public sealed partial class GameLoop
         if (_net is not { IsInWorld: true }) { _commanderRaidMessage = "Not in the world."; return; }
         uint schools = 0;
         foreach (var policy in _commanderRaidDraft.Encounter.Mechanics.DamagePolicies) schools |= policy.Schools;
-        if (!_net.SuiOrder(SuiOrderPrepare, bots, 0, schools, 0, 0)) { _commanderRaidMessage = "Could not send the preparation order."; return; }
+        if (!TrySendLiveSuiOrder(SuiOrderPrepare, bots, 0, schools, 0, 0)) { _commanderRaidMessage = "Could not send the preparation order."; return; }
         _commanderPrepareSentAt = NowSeconds();
         _commanderRaidMessage = $"Preparing {bots.Length} members: buffs, elixirs, food and pets from their own bags. The raid reports when done.";
         Console.WriteLine($"[commander-raid] prepare members={bots.Length} schools={schools}");
@@ -131,8 +131,12 @@ public sealed partial class GameLoop
             (buckets.TryGetValue(role, out var list) ? list : buckets[role] = []).Add(member.Guid);
         }
         if (buckets.Count == 0) { _commanderRaidMessage = "No commandable raid members to supply."; return; }
+        // One order per role: refuse up front, so a half-frozen raid is never half supplied.
+        if (RefuseTacticalFreezeLiveCommand("supplying the raid") ||
+            RefuseTacticalFrozenActors(buckets.Values.SelectMany(b => b), "supply the raid"))
+        { _commanderRaidMessage = "Could not send the supply order."; return; }
         foreach (var (role, guids) in buckets)
-            if (!_net.SuiOrder(SuiOrderSupply, guids, 0, (int)role, 0, 0)) { _commanderRaidMessage = "Could not send the supply order."; return; }
+            if (!TrySendLiveSuiOrder(SuiOrderSupply, guids, 0, (int)role, 0, 0)) { _commanderRaidMessage = "Could not send the supply order."; return; }
         _commanderSupplySentAt = NowSeconds();
         int total = buckets.Sum(b => b.Value.Count);
         _commanderRaidMessage = $"Supplying {total} members by role: " + string.Join(", ", buckets.OrderBy(b => b.Key)

@@ -29,7 +29,7 @@ public sealed partial class GameLoop
     // 1.215 em factor and is gone; nudge this only to A/B against a same-resolution capture.
     private float _spellbookFontDiagnosticScale = 1f;
 
-    private enum SpellTooltipPlacement { OwnerRight, DefaultBottomRight }
+    private enum SpellTooltipPlacement { OwnerRight, DefaultBottomRight, OwnerBottomLeft }
     private readonly record struct SpellTooltipRenderSnapshot(
         SpellTooltipView View,
         WowSkin Skin,
@@ -39,12 +39,13 @@ public sealed partial class GameLoop
         Vector2 OwnerMin,
         Vector2 OwnerMax,
         float BottomClearance = 0f,   // device px kept clear of the display's bottom edge
-        IReadOnlyList<(string Text, uint Color)>? SupplementalRows = null);
+        IReadOnlyList<(string Text, uint Color)>? SupplementalRows = null,
+        bool Aura = false);           // gold name and type over a white effect text
     private readonly record struct PreparedSharedSpellTooltip(
         GameTooltipOwnerKey Owner,
         SpellTooltipRenderSnapshot Snapshot);
     private readonly record struct TooltipPaintRow(string Left, string? Right, string FontObject,
-        uint Color, bool GapBefore);
+        uint Color, bool GapBefore, IReadOnlyList<SpellTooltipPart>? Runs = null);
 
     private bool SetSpellbookOpen(bool open)
     {
@@ -61,8 +62,19 @@ public sealed partial class GameLoop
         _petBookSpells.Any(word => _spellCatalog.TryGet(PetSpellBookUiLaw.SpellId(word),
             out SpellInfo spell) && PetSpellBookUiLaw.Eligible(spell.Attributes));
 
+    private readonly SpellTabFlashLaw _spellTabFlash = new();
+    private IReadOnlyCollection<uint> _spellTabFlashing = [];
+
+    private void NoteSpellForTabFlash(uint spellId, ulong owner)
+    {
+        if (owner == ControlledGuid && _spellCatalog?.TryGet(spellId, out SpellInfo spell) == true &&
+            SpellbookLaw.Eligible(spell))
+            _spellTabFlash.Learned(owner, spellId);
+    }
+
     private void UpdateSpellbookInput(bool typing)
     {
+        if (!_spellbookOpen) _spellTabFlash.Closed();
         bool calibration = _window.IsDown(Key.F6) || _liveInputHeld.Contains(Key.F6);
         if (calibration && !_spellbookFontCalibrationKeyDown && !typing && _config.DevTools)
             _spellbookFontCalibrationOpen = !_spellbookFontCalibrationOpen;
@@ -158,9 +170,16 @@ public sealed partial class GameLoop
             }
         }
         if (!_spellbookPetBook)
+        {
+            _spellTabFlashing = _spellTabFlash.Shown(ControlledGuid, NowSeconds());
             for (int i = 0; i < tabs.Count; i++)
+            {
+                uint tab = tabs[i].Id;
                 DrawSpellTab(dl, p + SpellbookLaw.SkillLineTabSeat(i).Min * s, s, i + 1,
-                    tabs[i].Id, tabs[i].Name, tabs[i].Icon);
+                    tab, tabs[i].Name, tabs[i].Icon,
+                    id => (_skillLines?.SpellTab(id, identity.Race, identity.Class) ?? 0) == tab);
+            }
+        }
 
         GameText.DrawCentered(dl, "GameFontNormal", $"Page {_spellbookPage + 1}",
             p + SpellbookLaw.PageTextCenter * s, s);
@@ -196,10 +215,10 @@ public sealed partial class GameLoop
 
         if (_pressedSpellId != 0 && _draggingSpellId != _pressedSpellId &&
             ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
-            Vector2.Distance(ImGui.GetIO().MousePos, _spellPressPosition) > 6f * s)
+            ActionDragStarted(_spellPressPosition))
             PickupSpellToCursor(_pressedSpellId);
         if (_pressedPetBookWord != 0 && ImGui.IsMouseDown(ImGuiMouseButton.Left) &&
-            Vector2.Distance(ImGui.GetIO().MousePos, _spellPressPosition) > 6f * s &&
+            ActionDragStarted(_spellPressPosition) &&
             _spellCatalog.TryGet(PetSpellBookUiLaw.SpellId(_pressedPetBookWord),
                 out SpellInfo pressedPetSpell))
         {
@@ -260,6 +279,7 @@ public sealed partial class GameLoop
     {
         if (!CanAuthorControlledGameplay || _petGuid == 0 || spell.Passive) return;
         if (RefuseTacticalFrozenActor(_petGuid, "command it")) return;
+        if (!PetTakesOrders(pet)) return;
         if (IsPetSpellShowingActive(packed, spell, pet))
         {
             _net?.PetCancelAura(_petGuid, spell.Id);
@@ -267,13 +287,15 @@ public sealed partial class GameLoop
         }
         ulong actionTarget = PetActionBarUiLaw.ActionTarget(_selectionGuid);
         if (RefuseTacticalFrozenActor(actionTarget, "target it with a pet spell")) return;
-        _net?.PetAction(_petGuid, PetSpellBookUiLaw.CastWord(spell.Id), actionTarget);
+        if (_net?.PetAction(_petGuid, PetSpellBookUiLaw.CastWord(spell.Id), actionTarget) == true)
+            StartPetGlobalCooldown(_petGuid, spell);
     }
 
     private void TogglePetBookAutocast(uint spellId)
     {
         if (!CanAuthorControlledGameplay || _petGuid == 0 ||
             RefuseTacticalFrozenActor(_petGuid, "change its autocast") ||
+            !PetTakesOrders(_entities.TryGet(_petGuid, out WorldEntity pet) ? pet : null) ||
             !PetSpellBookUiLaw.TryToggleAutocast(
                 _petBookSpells, _petActions, spellId, out bool enabled)) return;
         _net?.PetSpellAutocast(_petGuid, spellId, enabled);
@@ -457,7 +479,7 @@ public sealed partial class GameLoop
                 : new GameTooltipOwnerKey("spellbook-button", (ulong)buttonOrdinal);
             _hoveredSpellTooltip = PrepareSharedSpellTooltip(
                 tooltipOwner,
-                id, s, SpellTooltipPlacement.OwnerRight, min, max);
+                id, s, SpellTooltipPlacement.OwnerRight, min, max, caster: petBook ? _petGuid : 0);
         }
     }
 
@@ -586,7 +608,7 @@ public sealed partial class GameLoop
     }
 
     private void DrawSpellTab(ImDrawListPtr dl, Vector2 min, float s, int tabOrdinal,
-        uint id, string name, string iconPath)
+        uint id, string name, string iconPath, Func<uint, bool> onThisTab)
     {
         static Vector2 Snap(Vector2 value) => new(MathF.Round(value.X), MathF.Round(value.Y));
         uint back = _gameplayArt!.Handle(@"Interface\SpellBook\SpellBook-SkillLineTab");
@@ -602,7 +624,17 @@ public sealed partial class GameLoop
         if (icon != 0) dl.AddImage((nint)icon, Snap(min), Snap(min + tabSize));
         ImGui.SetCursorScreenPos(min);
         ImGui.InvisibleButton($"##spell-tab-{id}", tabSize);
-        if (ImGui.IsItemClicked()) { _spellbookLine = id; _spellbookPage = 0; }
+        if (ImGui.IsItemClicked())
+        {
+            _spellbookLine = id; _spellbookPage = 0;
+            _spellTabFlash.TabClicked(onThisTab);
+        }
+        else if (_spellTabFlashing.Any(onThisTab) &&
+                 _gameplayArt.AdditiveHandle(@"Interface\Buttons\CheckButtonGlow") is not 0 and var glow)
+            // SpellBookSkillLineTabNFlash: 64x64, centred on the 32x32 tab.
+            dl.AddImage((nint)glow, Snap(min - tabSize * .5f), Snap(min + tabSize * 1.5f),
+                Vector2.Zero, Vector2.One, ImGui.ColorConvertFloat4ToU32(
+                    new Vector4(1, 1, 1, _spellTabFlash.Alpha(NowSeconds()))));
         if (id == _spellbookLine)
         {
             uint checkedArt = _gameplayArt.AdditiveHandle(@"Interface\Buttons\CheckButtonHilight");
@@ -662,13 +694,16 @@ public sealed partial class GameLoop
         SpellTooltipPlacement placement,
         Vector2 ownerMin = default,
         Vector2 ownerMax = default,
-        IReadOnlyList<(string Text, uint Color)>? supplementalRows = null)
+        IReadOnlyList<(string Text, uint Color)>? supplementalRows = null,
+        ulong caster = 0)
     {
         if (_spellCatalog is null || _skin is not { } skin ||
             !_spellCatalog.TryGet(spellId, out SpellInfo spell)) return null;
-        uint casterLevel = _net is not null && _entities.TryGet(ControlledGuid, out WorldEntity player)
-            ? player.Level : 0;
-        SpellTooltipView view = BuildActorSpellTooltip(spell, casterLevel, ControlledGuid);
+        // The pet surfaces pass the pet: its level and power pay for and scale its spells.
+        if (caster == 0) caster = ControlledGuid;
+        uint casterLevel = _net is not null && _entities.TryGet(caster, out WorldEntity body)
+            ? body.Level : 0;
+        SpellTooltipView view = BuildActorSpellTooltip(spell, casterLevel, caster);
         // The free view's bottom edge belongs to the commander console; the
         // prepared clearance lifts the vanilla default anchor above that line
         // (the minimap docks bottom-LEFT there, away from this corner).
@@ -698,12 +733,23 @@ public sealed partial class GameLoop
         // but this client deliberately keeps the user's preferred rank display in the spellbook
         // while retaining the authentic same-line/right-aligned presentation.
         AddRow(view.Name, string.IsNullOrWhiteSpace(view.Rank) ? null : view.Rank,
-            "GameTooltipHeaderText", 0xffffffff);
+            "GameTooltipHeaderText", snapshot.Aura ? TooltipGold : 0xffffffff);
         if (view.Cost is not null || view.Range is not null)
             AddRow(view.Cost ?? view.Range!, view.Cost is null ? null : view.Range,
                 "GameTooltipText", 0xffffffff);
         if (view.CastTime is not null)
             AddRow(view.CastTime, view.Cooldown, "GameTooltipText", 0xffffffff);
+        foreach (SpellTooltipRequirement requirement in view.Requirements ?? [])
+        {
+            bool first = true;
+            foreach (List<SpellTooltipPart> line in SpellTooltipRequirementLaw.Wrap(requirement,
+                         text => GameText.MeasureWidth("GameTooltipText", text, s), SpellTooltipLaw.WrapWidth * s))
+            {
+                rows.Add(new TooltipPaintRow(string.Concat(line.Select(run => run.Text)), null,
+                    "GameTooltipText", 0xffffffff, first && rows.Count > 0, line));
+                first = false;
+            }
+        }
         if (!string.IsNullOrWhiteSpace(view.Description))
         {
             bool first = true;
@@ -713,7 +759,7 @@ public sealed partial class GameLoop
                 // A wrapped FontString is one logical tooltip row. Its continuation lines use
                 // the font's own line height; TOOLTIP_LINE_GAP applies only before the block.
                 rows.Add(new TooltipPaintRow(line, null, "GameTooltipText",
-                    TooltipGold, first && rows.Count > 0));
+                    snapshot.Aura ? 0xffffffff : TooltipGold, first && rows.Count > 0));
                 first = false;
             }
         }
@@ -751,6 +797,8 @@ public sealed partial class GameLoop
                 pos.Y = MathF.Min(pos.Y, display.Y - snapshot.BottomClearance - size.Y);
             pos = SpellTooltipLaw.ClampOrigin(pos, size, display);
         }
+        else if (placement == SpellTooltipPlacement.OwnerBottomLeft)
+            pos = SpellTooltipLaw.OwnerBottomLeftOrigin(ownerMin, ownerMax, size, display);
         else
             pos = SpellTooltipLaw.OwnerRightOrigin(ownerMin, ownerMax, size, display, s);
 
@@ -775,12 +823,22 @@ public sealed partial class GameLoop
             {
                 TooltipPaintRow row = rows[rowIndex];
                 if (row.GapBefore) y += SpellTooltipLaw.LineGap * s;
-                GameText.Draw(dl, row.FontObject, row.Left,
+                if (row.Runs is { } runs)
+                {
+                    Vector2 at = SpellTooltipLaw.LeftTextPosition(pos, y, s);
+                    foreach (SpellTooltipPart run in runs)
+                    {
+                        GameText.Draw(dl, row.FontObject, run.Text, at, s,
+                            run.Met ? row.Color : SpellTooltipLaw.UnmetColor);
+                        at.X += GameText.MeasureWidth(row.FontObject, run.Text, s);
+                    }
+                }
+                else GameText.Draw(dl, row.FontObject, row.Left,
                     SpellTooltipLaw.LeftTextPosition(pos, y, s), s, row.Color);
                 if (!string.IsNullOrEmpty(row.Right))
                     GameText.DrawRightAligned(dl, row.FontObject, row.Right,
                         SpellTooltipLaw.RightTextPosition(pos, size, y, s), s,
-                        rowIndex == 0 ? SpellTooltipLaw.RankColor : row.Color);
+                        rowIndex == 0 && !snapshot.Aura ? SpellTooltipLaw.RankColor : row.Color);
                 y += GameText.LinePitch(row.FontObject, s);
             }
         }

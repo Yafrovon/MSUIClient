@@ -2,7 +2,8 @@ using System.Numerics;
 
 namespace MSUIClient.Formats;
 
-public readonly record struct TaxiNodeInfo(uint Id, uint MapId, Vector3 Position, string Name);
+public readonly record struct TaxiNodeInfo(uint Id, uint MapId, Vector3 Position, string Name,
+    uint FirstMount = 0, uint SecondMount = 0);
 
 public sealed class TaxiNodeCatalog
 {
@@ -24,7 +25,7 @@ public sealed class TaxiNodeCatalog
             if (id == 0) continue;
             result._nodes[id] = new TaxiNodeInfo(id, dbc.GetUInt(row, 1),
                 new Vector3(dbc.GetFloat(row, 2), dbc.GetFloat(row, 3), dbc.GetFloat(row, 4)),
-                dbc.GetString(row, 5));
+                dbc.GetLocalizedString(row, 5), dbc.GetUInt(row, 14), dbc.GetUInt(row, 15));
         }
         return result;
     }

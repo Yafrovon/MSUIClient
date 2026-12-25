@@ -53,7 +53,6 @@ public static class WorldCursorUiLaw
     public const float AttackRangeSquared = 109.2025f;
     public const float MeleeReachOffset = 1.33333f;
     public const float MeleeReachFloor = 5f;
-    public const float GameObjectInteractRangeSquared = ServiceRangeSquared;
 
     /// <summary>
     /// Build-5875 unit interaction reach shared by the cursor verdict and the actual commit
@@ -119,10 +118,10 @@ public static class WorldCursorUiLaw
     /// requirement's LockType id: 1 Pick Lock, 2 Herbalism, 3 Mining, or zero/other.</summary>
     public static WorldCursorState? GameObject(int type, uint flags, uint dynamicFlags,
         uint firstLockType, bool fishingChannelOwned, bool meetingStoneQueued,
-        bool? hostileTowardPlayer, bool lockRequirementMet, float distanceSquared)
+        bool? hostileTowardPlayer, bool lockRequirementMet, bool inReach, bool trapOffered = true)
     {
         if (!HighlightableGameObject(type, flags, dynamicFlags, hostileTowardPlayer,
-                fishingChannelOwned, meetingStoneQueued)) return null;
+                fishingChannelOwned, meetingStoneQueued, trapOffered)) return null;
 
         WorldCursorKind kind = type switch
         {
@@ -136,15 +135,9 @@ public static class WorldCursorUiLaw
                 _ => WorldCursorKind.Interact,
             },
         };
-        float rangeSquared = type switch
-        {
-            7 => 9f,
-            17 => 10_000f,
-            _ => GameObjectInteractRangeSquared,
-        };
         bool lockUnmet = (flags & GameObjectLocked) != 0 && !lockRequirementMet;
         bool unable = kind != WorldCursorKind.PickLock &&
-            (lockUnmet || distanceSquared > rangeSquared);
+            (lockUnmet || !inReach);
         return new(kind, unable);
     }
 
@@ -155,7 +148,8 @@ public static class WorldCursorUiLaw
 
     /// <summary>The per-type +0x14 gate shared by cursor, brighten and right-click USE.</summary>
     public static bool HighlightableGameObject(int type, uint flags, uint dynamicFlags,
-        bool? hostileTowardPlayer, bool fishingChannelOwned, bool meetingStoneQueued)
+        bool? hostileTowardPlayer, bool fishingChannelOwned, bool meetingStoneQueued,
+        bool trapOffered = true)
     {
         if (StrategyNeverHighlightable(type)) return false;
         if (type == 17 && !fishingChannelOwned) return false;
@@ -164,7 +158,7 @@ public static class WorldCursorUiLaw
         // TRAP alone inverts the faction term. Unknown reaction is permissive.
         if (type == 6)
         {
-            if (hostileTowardPlayer == false) return false;
+            if (hostileTowardPlayer == false || !trapOffered) return false;
         }
         else if (hostileTowardPlayer == true) return false;
         if ((flags & (GameObjectInUse | GameObjectNoInteract)) != 0) return false;

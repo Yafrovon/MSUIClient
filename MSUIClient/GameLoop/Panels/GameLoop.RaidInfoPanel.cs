@@ -103,7 +103,7 @@ public sealed partial class GameLoop
         foreach (RaidLockout lockout in lockouts)
         {
             string name = GameText.EllipsizeToBox("GameFontNormalSmall",
-                RaidMapName(lockout.MapId), nameBoxWidth, RaidInfoRowHeight, scale);
+                $"{RaidMapName(lockout.MapId)} ({lockout.InstanceId})", nameBoxWidth, RaidInfoRowHeight, scale);
             GameText.Draw(dl, "GameFontNormalSmall", name,
                 c0 + new Vector2(0, y) * scale, scale, 0xffd8e0e6);
 

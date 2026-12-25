@@ -91,7 +91,10 @@ internal static class TradeProtocolClinicalChecks
         Check(trade.Contains("TradePackets.ParseStatus(body)", StringComparison.Ordinal) &&
               trade.Contains("TradePackets.ParseExtended(body)", StringComparison.Ordinal),
             "production trade decoder is not using the strict packet law");
-        Check(trade.Contains("ShowUiError(TradeFrameUiLaw.FormatStatusError", StringComparison.Ordinal),
+        string offer = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
+            "GameLoop.TradeOffer.cs"));
+        Check(trade.Contains("ShowTradeStatusLine(", StringComparison.Ordinal) &&
+              offer.Contains("ShowUiError(TradeFrameUiLaw.FormatStatusError", StringComparison.Ordinal),
             "trade refusal feedback is not routed into UIErrorsFrame");
         Check(trade.Contains("wire.EnchantSpellId", StringComparison.Ordinal) &&
               trade.Contains("proposed.Name", StringComparison.Ordinal),

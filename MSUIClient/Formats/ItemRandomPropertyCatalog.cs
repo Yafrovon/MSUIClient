@@ -27,7 +27,7 @@ public sealed class ItemRandomPropertyCatalog
         {
             uint id = dbc.GetUInt(row, 0);
             if (id == 0) continue;
-            string suffix = dbc.GetString(row, 7);
+            string suffix = dbc.GetLocalizedString(row, 7);
             if (suffix.Length == 0) suffix = dbc.GetString(row, 1);
             result._rows[id] = new(id, suffix, [dbc.GetUInt(row, 2), dbc.GetUInt(row, 3), dbc.GetUInt(row, 4)]);
         }

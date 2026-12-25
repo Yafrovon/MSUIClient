@@ -20,8 +20,8 @@ public sealed partial class GameLoop
     private ShapeshiftFormCatalog? _shapeshiftForms;
     private GameplayArt? _gameplayArt;
     private readonly bool[] _actionKeyWasDown = new bool[12];
-    private readonly bool[] _multiActionKeyWasDown = new bool[24];
-    private readonly bool[] _multiActionKeyArmed = new bool[24];
+    private readonly bool[] _multiActionKeyWasDown = new bool[48];
+    private readonly bool[] _multiActionKeyArmed = new bool[48];
     private readonly bool[] _shapeshiftKeyWasDown = new bool[10];
     private readonly bool[] _bonusActionKeyWasDown = new bool[10];
     private readonly bool[] _bonusActionKeyArmed = new bool[10];
@@ -72,6 +72,7 @@ public sealed partial class GameLoop
             _spellVisualCatalog = SpellVisualCatalog.Load(_mpq);
             _animationData = AnimationDataCatalog.Load(_mpq);
             _shapeshiftForms = ShapeshiftFormCatalog.Load(_mpq);
+            InitUnitBlood();
             _gameplayArt = new GameplayArt(gl, _mpq);
             // These immutable catalogs are needed by the first WMO-interior
             // minimap frame. Pay their MPQ read/parse cost here behind startup
@@ -120,7 +121,8 @@ public sealed partial class GameLoop
         for (int i = 0; i < _actionKeyWasDown.Length; i++)
         {
             bool altPrimaryCast = RtsCastOnPrimaryBindingDown(ActionBinding(i));
-            bool down = BindingDown(ActionBinding(i)) || altPrimaryCast;
+            bool selfCast = SelfCastBindingDown(ActionBinding(i));
+            bool down = BindingDown(ActionBinding(i)) || altPrimaryCast || selfCast;
             if (down && !_actionKeyWasDown[i] && !typing &&
                 !RtsControlGroupClaimsBinding(ActionBinding(i)))
             {
@@ -129,24 +131,28 @@ public sealed partial class GameLoop
                 // Outside it, preserve the ordinary mount/action-bar routing.
                 if (!TryUseRtsPrimaryAbilityBinding(i, altPrimaryCast) &&
                     !TryMountKitNumberKey(i + 1) && _net is { IsInWorld: true })
-                    UseAction(ActionWireSlot(i));
+                {
+                    if (selfCast) UseActionOnSelf(ActionWireSlot(i));
+                    else UseAction(ActionWireSlot(i));
+                }
             }
             _actionKeyWasDown[i] = down;
         }
-        for (int barIndex = 0; barIndex < 2; barIndex++)
+        for (int barIndex = 0; barIndex < ActionBarToggleLaw.BarCount; barIndex++)
         {
-            BottomMultiActionBar bar = barIndex == 0
-                ? BottomMultiActionBar.Left : BottomMultiActionBar.Right;
+            var bar = (BottomMultiActionBar)barIndex;
             for (int i = 0; i < MultiActionBarUiLaw.ButtonsPerBar; i++)
             {
                 int stateIndex = barIndex * MultiActionBarUiLaw.ButtonsPerBar + i;
-                bool down = BindingDown(MultiActionBinding(bar, i));
+                bool selfCast = SelfCastBindingDown(MultiActionBinding(bar, i));
+                bool down = BindingDown(MultiActionBinding(bar, i)) || selfCast;
                 MultiActionKeyTransition transition = MultiActionBarUiLaw.AdvanceKey(
                     _multiActionKeyArmed[stateIndex], _multiActionKeyWasDown[stateIndex], down,
                     typing || RtsControlGroupClaimsBinding(MultiActionBinding(bar, i)),
                     _net is { IsInWorld: true });
                 _multiActionKeyArmed[stateIndex] = transition.Armed;
-                if (transition.Fire)
+                if (transition.Fire && selfCast) UseActionOnSelf(MultiActionBarUiLaw.WireSlot(bar, i));
+                else if (transition.Fire)
                     UseAction(MultiActionBarUiLaw.WireSlot(bar, i));
                 _multiActionKeyWasDown[stateIndex] = down;
             }
@@ -154,6 +160,8 @@ public sealed partial class GameLoop
         UpdateMicroMenuBindingInput(typing);
         UpdateSocialTabBindings(typing);
         UpdateActionBarTailBindings(typing);
+        UpdateSelfCastBinding(typing);
+        UpdateStockCommandBindings(typing);
     }
 
     private void UpdateActionBarTailBindings(bool typing)
@@ -243,8 +251,9 @@ public sealed partial class GameLoop
         switch (slot.Kind)
         {
             case ActionSlot.Spell when slot.ActionId == 6603:
-                // 1.12: pressing Attack with nothing selected picks the nearest valid enemy
-                // within a sensible range, rather than silently doing nothing.
+                // 1.12: pressing Attack with nothing or a friend selected picks the nearest valid
+                // enemy within a sensible range, or says why it cannot (AttackStartLaw).
+                if (!_freeView) { StartAttackCommand(); break; }
                 if (_selectionGuid == 0) AutoAcquireAttackTarget();
                 if (_selectionGuid != 0) CommitSelection(_selectionGuid, beginAttack: true);
                 break;
@@ -276,7 +285,7 @@ public sealed partial class GameLoop
         float nearestDistance = float.PositiveInfinity;
         foreach (WorldEntity unit in _entities.Units)
         {
-            if (unit.Guid == ControlledGuid || unit.Fields.ReadsDead || !CanAttack(unit)) continue;
+            if (unit.Guid == ControlledGuid || unit.Fields.ReadsDead || !UnitSelectable(unit) || !CanAttack(unit)) continue;
             if (unit.IsCreature &&
                 _creatureQueryRecords.TryGetValue(unit.Entry, out CreatureQueryInfo? query) &&
                 query?.CreatureType == 8)
@@ -331,6 +340,11 @@ public sealed partial class GameLoop
             return;
         }
         double now = MovementInfo.ClientUptimeMs() / 1000.0;
+        if (ActorIsDeadOrGhost && !CasterStateLaw.CastableWhileDead(spell))
+        {
+            RefuseCasterState(spell, CasterStateLaw.CasterDead);
+            return;
+        }
         // Ahead of every cooldown/range/power refusal below: the swing starts even when the
         // ability itself cannot go out (AttackAbilitySwingLaw).
         StartSwingForAttackAbility(spell, explicitTarget);
@@ -389,7 +403,11 @@ public sealed partial class GameLoop
             }
         }
 
+        // A ground spell only arms its circle here; whether the body may cast is asked on the click.
+        bool aimsFirst = CastTargetLaw.AimsAtGround(spell);
+        if (!aimsFirst && RefuseCasterBeforeForm(spell)) return;
         if (RefuseSpellForm(spell)) return;
+        if (!aimsFirst && RefuseCasterAfterForm(spell)) return;
         if (RefuseSpellReactive(spell, 0, checkTarget: false)) return;
         SpellReagent? missingReagent = _spellCatalog.Reagents(spellId)
             .FirstOrDefault(reagent => CarriedCount(reagent.ItemId) < reagent.Count);
@@ -432,6 +450,7 @@ public sealed partial class GameLoop
 
         CastTargetVerdict targetVerdict = ResolveCastTarget(spell, explicitTarget);
         if (_itemCastSpell != 0 && _itemCastSpell != spellId) CancelItemTargeting();
+        CancelUnitTargeting();
         ulong target = targetVerdict.Guid;
         if (targetVerdict.Kind == CastTargetKind.Ground)
         {
@@ -448,15 +467,19 @@ public sealed partial class GameLoop
         {
             CancelGroundTargeting();
             ClearEnchantConfirmation();
+            _itemTargetUse = null;
             _itemCastSpell = spellId;
             EmitCastVerdict(spellId, CastTargetReason.ItemTargeting, 0, sent: false);
             return;
         }
+        if (targetVerdict.Reason == CastTargetReason.NoValidUnit &&
+            TryArmUnitTargeting(spell, explicitTarget != 0)) return;
         if (targetVerdict.Kind == CastTargetKind.Refused)
         {
             EmitCastVerdict(spellId, targetVerdict.Reason, target, sent: false);
             RefuseCast(spellId, targetVerdict.Reason.ToString(),
-                explicitTarget == 0 && _selectionGuid == 0
+                targetVerdict.Reason == CastTargetReason.OutOfRange ? "Out of range."
+                    : explicitTarget == 0 && _selectionGuid == 0
                     ? "You have no target." : "Invalid target");
             return;
         }
@@ -534,16 +557,18 @@ public sealed partial class GameLoop
             EmitCastVerdict(spellId, CastTargetReason.UnavailableOrPassive, target, sent: false);
             return;
         }
-        if (RefuseSpellForm(spell)) return;
+        if (RefuseCasterBeforeForm(spell) || RefuseSpellForm(spell) || RefuseCasterAfterForm(spell)) return;
         if (RefuseSpellReactive(spell, target)) return;
         bool sent = ground is { } dest
             ? _net.CastSpellAtLocation(spellId, dest)
-            : _net.CastSpell(spellId, target);
+            : CorpseTargetMask(target) is var corpseMask and not 0
+                ? _net.CastSpellOnCorpse(spellId, target, corpseMask)
+                : _net.CastSpell(spellId, target);
         EmitCastVerdict(spellId, reason, target, sent);
         if (!sent) return;
         if (spell.AutoRepeat) _autoRepeatSpell = spellId;
         else if (spell.OnNextSwing) _queuedMeleeSpell = spellId;
-        else _pendingCastSpell = spellId;
+        else { _pendingCastSpell = spellId; TrackCastTarget(spellId, target); }
         if (spell.StartRecoveryMs > 0)
         {
             double now = NowSeconds();
@@ -568,6 +593,7 @@ public sealed partial class GameLoop
 
     private void CommitItemCast(uint spellId, ulong itemGuid)
     {
+        if (CommitItemTargetUse(spellId, itemGuid, UseTargetItem)) return;
         if (!CanAuthorControlledGameplay || _net is null || _spellCatalog is null ||
             !_spellCatalog.TryGet(spellId, out SpellInfo spell)) return;
         if (!CastTargetLaw.AcceptsItem(spell)) return;
@@ -591,6 +617,8 @@ public sealed partial class GameLoop
     private void CancelItemTargeting()
     {
         _itemCastSpell = 0;
+        _itemTargetUse = null;
+        CancelUnitTargeting();
         ClearEnchantConfirmation();
     }
 
@@ -608,7 +636,7 @@ public sealed partial class GameLoop
             CancelGroundTargeting();
             return true;
         }
-        if (_itemCastSpell == 0) return false;
+        if (_itemCastSpell == 0 && _unitCastSpell == 0) return false;
         CancelItemTargeting();
         return true;
     }
@@ -623,19 +651,9 @@ public sealed partial class GameLoop
             _spellCatalog is null || targetGuid == 0 ||
             !_entities.TryGet(targetGuid, out WorldEntity target) ||
             !_spellCatalog.TryGetRange(spell.RangeIndex, out SpellRangeRow row)) return null;
-        float selfReach = _entities.TryGet(ControlledGuid, out WorldEntity self)
-            ? self.Fields.CombatReach : 1.5f;
-        float targetReach = target.Fields.CombatReach;
-        row = ActorSpellRange(spell, ControlledGuid, row);
-        float min = row.Min, max = row.Max;
-        if (row.Melee) { min = 0f; max = MathF.Max(selfReach + targetReach + 1.3333f, 5f); }
-        else
-        {
-            if (min <= 0f && max <= 0f) return null;
-            max += selfReach + targetReach;
-            if (min != 0f) min += selfReach + targetReach;
-        }
-        float d2 = Vector3.DistanceSquared(controlledBody.Position, target.Position);
+        if (ActorSpellBounds(spell, row, target) is not { } bounds) return null;
+        (float min, float max) = bounds;
+        float d2 = Vector3.DistanceSquared(controlledBody.Position, CastTargetPosition(target));
         if (min > 0f && d2 < min * min)
             return ("Target too close", CastTargetReason.TooClose);
         return d2 > max * max ? ("Out of range.", CastTargetReason.OutOfRange) : null;
@@ -656,10 +674,17 @@ public sealed partial class GameLoop
                 $"friendly={selected.Value.Friendly};attackable={selected.Value.Attackable};dead={selected.Value.Dead};" +
                 $"unitFlags=0x{selectedEntity.Fields.UnitFlags:X8};faction={selectedEntity.Fields.FactionTemplate};" +
                 $"reaction={ReactionPlayerToward(selectedEntity)}");
+            if (CorpseCastCandidate(selectedEntity) is { } body) selected = body;
         }
         if (_net is not null && _entities.TryGet(ControlledGuid, out WorldEntity player))
             self = CastCandidate(player, isSelf: true);
-        return CastTargetLaw.Resolve(spell, selected, self, autoSelfCast: explicitTarget == 0);
+        // The self-cast key names the caster first; a spell that cannot take him goes out as usual.
+        if (_selfCastPress && explicitTarget == 0 && CastTargetLaw.Resolve(spell, self, null, false) is
+                { Kind: CastTargetKind.Unit } onSelf) return onSelf;
+        if (selected is null && explicitTarget == 0 && FarSelectionWouldBind(spell))
+            return new(CastTargetKind.Refused, CastTargetReason.OutOfRange, _selectionGuid);
+        return CastTargetLaw.Resolve(spell, selected, self, autoSelfCast: explicitTarget == 0 &&
+            SelfCastLaw.FallsBackToSelf(false, _freeView, Settings.Controls.AutoSelfCast));
     }
 
     private void EmitCastVerdict(uint spellId, CastTargetReason reason, ulong resolvedGuid, bool sent)
@@ -685,7 +710,8 @@ public sealed partial class GameLoop
         }
         return new(candidate.Guid, isSelf,
             isSelf || (caster is not null && ReactionBetween(caster, candidate) == FactionReaction.Friendly),
-            !isSelf && CanActorAttack(candidate, actor), candidate.IsDead, partyEligible);
+            !isSelf && CanActorAttack(candidate, actor), candidate.IsDead, partyEligible,
+            CastCreatureTypeMask(candidate), (candidate.Fields.UnitFlags & 0x0001_0000) != 0);
     }
 
     private bool InKnownGroup(ulong guid)
@@ -766,9 +792,10 @@ public sealed partial class GameLoop
 
         // FrameXML child order: XP and the LOW-strata latency meter sit beneath the dwarf art.
         if (_uiParityArmed && _uiParityPanel == "reputation-bar") DrawReputationWatchBar(bg, barMin, scale);
-        else DrawExpBar(bg, barMin, scale);
+        else DrawExperienceRail(bg, barMin, scale);
         DrawPerformanceMeter(bg, barMin, scale, display);
         DrawMainMenuBarArt(bg, barMin, scale);
+        DrawExperienceRailText(bg, barMin, scale);
 
         // The host used to be 86 tall, which reached 29 of the 36 logical pixels into the
         // MultiBarBottomLeft/Right button row above it. Both this window and the ##MultiBar*-hit-*
@@ -786,12 +813,13 @@ public sealed partial class GameLoop
                                  ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground |
                                  ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus;
         if (!ImGui.Begin("##main-action-bar", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         double now = MovementInfo.ClientUptimeMs() / 1000.0;
         if (_pressedActionSlot >= 0 &&
             ActionBarLockLaw.DragGestureAllowed(Settings.Controls.LockActionBars) &&
             ImGui.IsMouseDown(_actionPressMouseButton) &&
-            Vector2.Distance(ImGui.GetIO().MousePos, _actionPressPosition) > 6f * scale)
+            ActionDragStarted(_actionPressPosition))
         {
             // ActionButton_OnDragStart always calls PickupAction, for either mouse button and
             // independently of Shift. The source is cleared immediately; a displaced target
@@ -835,7 +863,9 @@ public sealed partial class GameLoop
             }
 
             ImGui.SetCursorScreenPos(buttonMin);
-            bool clicked = ImGui.InvisibleButton($"##action-{i}", buttonMax - buttonMin);
+            // ActionButton_OnLoad registers both buttons for the click and for the drag.
+            bool clicked = ImGui.InvisibleButton($"##action-{i}", buttonMax - buttonMin,
+                ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             // AllowWhenBlockedByActiveItem: during a drag the source button (spellbook,
             // macro pane, another slot) is ImGui's active item, which suppresses plain
             // IsItemHovered() on every other item — hoveredSlot stayed -1 for the whole
@@ -892,12 +922,7 @@ public sealed partial class GameLoop
                 }
 
                 CooldownDisplay cooldown = default;
-                bool hasCooldown = verdict.IsItem && itemInfo is { UseSpellId: not 0 }
-                    ? _actions.TryCooldownDisplay(itemInfo.UseSpellId, itemInfo.Entry,
-                        itemInfo.UseSpellCategory, now, out cooldown)
-                    : spellInfo is { } cooldownSpell &&
-                      _actions.TryCooldownDisplay(verdict.ActionId, 0, cooldownSpell, now,
-                          out cooldown);
+                bool hasCooldown = TryActionCooldown(wireSlot, now, out cooldown);
                 if (hasCooldown)
                 {
                     if (cooldown.SweepFraction is { } sweep)
@@ -917,7 +942,8 @@ public sealed partial class GameLoop
                 {
                     _pressedActionSlot = wireSlot;
                     _actionPressPosition = ImGui.GetIO().MousePos;
-                    _actionPressMouseButton = ImGuiMouseButton.Left;
+                    _actionPressMouseButton = ImGui.IsMouseDown(ImGuiMouseButton.Right)
+                        ? ImGuiMouseButton.Right : ImGuiMouseButton.Left;
                 }
                 if (clicked && !ConsumeActionButtonClick(wireSlot, ShiftHeld()))
                     UseAction(wireSlot);
@@ -943,20 +969,7 @@ public sealed partial class GameLoop
                             tooltipOwner, action.ActionId, scale,
                             SpellTooltipPlacement.DefaultBottomRight);
                     }
-                    else
-                    {
-                        GameTooltipOwnerKey tooltipOwner =
-                            new("action-main", (ulong)(i + 1));
-                        string tooltipTitle = title;
-                        string tooltipAction = $"Action {wireSlot + 1}";
-                        OfferPreservedSharedGameTooltipRenderer(tooltipOwner, () =>
-                        {
-                            ImGui.BeginTooltip();
-                            ImGui.TextUnformatted(tooltipTitle);
-                            ImGui.TextDisabled(tooltipAction);
-                            ImGui.EndTooltip();
-                        });
-                    }
+                    else OfferActionTooltip(new("action-main", (ulong)(i + 1)), action, itemInfo, title);
                 }
                 if (verdict.Checked)
                 {
@@ -979,11 +992,12 @@ public sealed partial class GameLoop
                 uint hotkeyColor = verdict.Range == ButtonRange.OutOfRange
                     ? 0xff1a1affu : 0xff999999u;
                 DrawActionText(dl, buttonMin,
-                    FriendlyHotkey(BoundKeys(ActionBinding(i)).Primary), scale, hotkeyColor);
+                    ActionKeyLabel(ActionBinding(i), verdict.Range, scale), scale, hotkeyColor);
                 if (action.Kind == ActionSlot.Macro)
                     DrawActionMacroName(dl, buttonMin, MacroName(action.ActionId), scale);
 
-                if (verdict.IsItem && verdict.StackCount > 0)
+                if (itemInfo is not null && MultiActionBarUiLaw.ShowItemCount(
+                        itemInfo.InventoryType, itemInfo.HasNegativeOnUseCharges))
                     DrawActionCount(dl, buttonMax, verdict.StackCount, scale);
             }
             else
@@ -998,7 +1012,7 @@ public sealed partial class GameLoop
                         ? @"Interface\Buttons\UI-Quickslot"
                         : @"Interface\Buttons\UI-Quickslot2", scale, emptySlot: true);
                 DrawActionText(dl, buttonMin,
-                    FriendlyHotkey(BoundKeys(ActionBinding(i)).Primary), scale, 0xff999999);
+                    ActionKeyLabel(ActionBinding(i), ButtonRange.NoCheck, scale), scale, 0xff999999);
             }
         }
 
@@ -1025,29 +1039,25 @@ public sealed partial class GameLoop
         float scale = GameplayUiScale();
         Vector2 barMin = GameplayBarMin(display, scale);
         bool proof = _uiParityArmed && _uiParityPanel == "multi-action-bar";
-        bool gridShown = HasCarriedItem || HasActionBarCursor;
+        bool gridShown = ActionBarToggleLaw.ShowGrid(HasCarriedItem || HasActionBarCursor,
+            Settings.Controls.AlwaysShowActionBars);
         double now = MovementInfo.ClientUptimeMs() / 1000.0;
         bool flashPhase = now % 0.8 < 0.4;
         WorldEntity? player = _entities.TryGet(ControlledGuid, out WorldEntity self) ? self : null;
-        (string Name, int FirstSlot, bool Vertical, Vector2 Origin, BottomMultiActionBar? BindingBar)[] bars =
+        (string Name, int FirstSlot, bool Vertical, Vector2 Origin, BottomMultiActionBar BindingBar)[] bars =
         [
             ("MultiBarBottomLeft", MultiActionBarUiLaw.BottomLeftBase, false,
-                new Vector2(barMin.X + 8 * scale, display.Y - MultiActionBarUiLaw.BottomRowRise * scale), BottomMultiActionBar.Left),
+                new Vector2(barMin.X + 8 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale), BottomMultiActionBar.Left),
             ("MultiBarBottomRight", MultiActionBarUiLaw.BottomRightBase, false,
-                new Vector2(barMin.X + 518 * scale, display.Y - MultiActionBarUiLaw.BottomRowRise * scale), BottomMultiActionBar.Right),
-            // These two were already implemented by MSUI. They are outside Benilla's requested
-            // bottom-bar scope, so preserve them instead of deleting a present MSUI feature.
+                new Vector2(barMin.X + 518 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale), BottomMultiActionBar.Right),
             ("MultiBarRight", 24, true,
-                new Vector2(display.X - 45 * scale, display.Y - 598 * scale), null),
+                new Vector2(display.X - 45 * scale, display.Y - 598 * scale), BottomMultiActionBar.SideRight),
             ("MultiBarLeft", 36, true,
-                new Vector2(display.X - 88 * scale, display.Y - 598 * scale), null),
+                new Vector2(display.X - 88 * scale, display.Y - 598 * scale), BottomMultiActionBar.SideLeft),
         ];
         foreach (var bar in bars)
         {
-            bool populated = Enumerable.Range(bar.FirstSlot, MultiActionBarUiLaw.ButtonsPerBar)
-                .Any(slot => _actions[slot] is not null);
-            bool bottomReferenceBar = bar.BindingBar is not null;
-            if (!bottomReferenceBar && !populated) continue;
+            if (!proof && !ExtraBarVisible((int)bar.BindingBar)) continue;
             DrawMultiActionBar(bar.Name, bar.FirstSlot, bar.Vertical, bar.Origin, scale, proof,
                 gridShown, now, flashPhase, player, bar.BindingBar);
         }
@@ -1060,7 +1070,7 @@ public sealed partial class GameLoop
 
     private void DrawMultiActionBar(string name, int firstSlot, bool vertical,
         Vector2 origin, float scale, bool proof, bool gridShown, double now, bool flashPhase,
-        WorldEntity? player, BottomMultiActionBar? bindingBar)
+        WorldEntity? player, BottomMultiActionBar bindingBar)
     {
         if (_gameplayArt is null) return;
         Vector2 logicalSize = vertical ? new Vector2(38, 500) : new Vector2(500, 38);
@@ -1098,6 +1108,7 @@ public sealed partial class GameLoop
             ImGui.SetNextWindowBgAlpha(0);
             if (ImGui.Begin($"##{name}-hit-{i}", inputFlags))
             {
+                PassWheelToWorld();
                 ImGui.SetCursorScreenPos(min);
                 clickedSlots[i] = ImGui.InvisibleButton($"##hit-{i}", size,
                     ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -1117,10 +1128,11 @@ public sealed partial class GameLoop
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoMouseInputs;
         if (!ImGui.Begin($"##{name}", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         dl.PushClipRectFullScreen();
 
-        bool proofBar = proof && bindingBar is not null;
+        bool proofBar = proof && bindingBar is BottomMultiActionBar.Left or BottomMultiActionBar.Right;
         if (proofBar && name == "MultiBarBottomLeft")
         {
             BeginUiParityFrame(origin, scale);
@@ -1149,9 +1161,8 @@ public sealed partial class GameLoop
             bool clicked = clickedSlots[i];
             bool hovered = hoveredSlots[i];
             bool activated = activatedSlots[i];
-            bool pushed = pushedSlots[i] || bindingBar is { } bindBar &&
-                _multiActionKeyArmed[(bindBar == BottomMultiActionBar.Left ? 0 : 1) *
-                    MultiActionBarUiLaw.ButtonsPerBar + i];
+            bool pushed = pushedSlots[i] ||
+                _multiActionKeyArmed[(int)bindingBar * MultiActionBarUiLaw.ButtonsPerBar + i];
             if (hovered) _hoveredActionSlot = slotNumber;
             if (proofBar)
                 CollectUiParityDraw(button, "CheckButton", buttonMin,
@@ -1227,12 +1238,7 @@ public sealed partial class GameLoop
                         "action-not-flashing-or-off-phase");
                 bool cooldownVisible = false;
                 CooldownDisplay cooldown = default;
-                bool hasCooldown = verdict.IsItem && itemInfo is { UseSpellId: not 0 }
-                    ? _actions.TryCooldownDisplay(itemInfo.UseSpellId, itemInfo.Entry,
-                        itemInfo.UseSpellCategory, now, out cooldown)
-                    : spellInfo is { } cooldownSpell &&
-                      _actions.TryCooldownDisplay(verdict.ActionId, 0, cooldownSpell, now,
-                          out cooldown);
+                bool hasCooldown = TryActionCooldown(slotNumber, now, out cooldown);
                 if (hasCooldown)
                 {
                     if (cooldown.SweepFraction is { } sweep)
@@ -1317,26 +1323,7 @@ public sealed partial class GameLoop
                             tooltipOwner, action.ActionId, scale,
                             SpellTooltipPlacement.DefaultBottomRight);
                     }
-                    else if (itemInfo is not null)
-                    {
-                        GameTooltipOwnerKey tooltipOwner = ActionBarGameTooltipOwner(name, i);
-                        ItemTooltipBodySnapshot tooltipBody =
-                            PrepareItemTooltipBodySnapshot(itemInfo, 1);
-                        OfferPreparedItemTooltip(tooltipOwner, tooltipBody);
-                    }
-                    else
-                    {
-                        GameTooltipOwnerKey tooltipOwner = ActionBarGameTooltipOwner(name, i);
-                        string tooltipTitle = fallbackTitle;
-                        string tooltipAction = $"Action {slotNumber + 1}";
-                        OfferPreservedSharedGameTooltipRenderer(tooltipOwner, () =>
-                        {
-                            ImGui.BeginTooltip();
-                            ImGui.TextUnformatted(tooltipTitle);
-                            ImGui.TextDisabled(tooltipAction);
-                            ImGui.EndTooltip();
-                        });
-                    }
+                    else OfferActionTooltip(ActionBarGameTooltipOwner(name, i), action, itemInfo, fallbackTitle);
                 }
                 else if (proofBar)
                     ClassifyUiParity(button + "HighlightTexture", "HighlightTexture", button,
@@ -1376,11 +1363,7 @@ public sealed partial class GameLoop
                 else if (proofBar)
                     ClassifyUiParity(button + "Border", "Texture", button, "NOT-DRAWN",
                         "item-action-not-equipped");
-                GameBinding? binding = bindingBar is { } hotkeyBar
-                    ? MultiActionBinding(hotkeyBar, i) : null;
-                string hotkey = binding is { } command
-                    ? FriendlyHotkey(BoundKeys(command).Primary) : "";
-                if (hotkey.Length == 0 && verdict.Range == ButtonRange.OutOfRange) hotkey = "·";
+                string hotkey = ActionKeyLabel(MultiActionBinding(bindingBar, i), verdict.Range, scale);
                 uint hotkeyColor = verdict.Range == ButtonRange.OutOfRange
                     ? 0xff1a1affu : 0xff999999u;
                 DrawActionText(dl, buttonMin, hotkey, scale, hotkeyColor);
@@ -1516,8 +1499,8 @@ public sealed partial class GameLoop
         bool InRow(Vector2 origin) => MultiActionBarUiLaw.InHorizontalButton(
             mouse.X / scale, mouse.Y / scale, origin.X / scale, origin.Y / scale);
         Vector2 mainOrigin = new(barMin.X + 8 * scale, display.Y - 42 * scale);
-        Vector2 leftOrigin = new(barMin.X + 8 * scale, display.Y - MultiActionBarUiLaw.BottomRowRise * scale);
-        Vector2 rightOrigin = new(barMin.X + 518 * scale, display.Y - MultiActionBarUiLaw.BottomRowRise * scale);
+        Vector2 leftOrigin = new(barMin.X + 8 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale);
+        Vector2 rightOrigin = new(barMin.X + 518 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale);
         return InRow(mainOrigin) || InRow(leftOrigin) || InRow(rightOrigin);
     }
 
@@ -1672,6 +1655,7 @@ public sealed partial class GameLoop
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav |
             ImGuiWindowFlags.NoBringToFrontOnFocus;
         if (!ImGui.Begin("##micro-menu", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
 
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         uint playerLevel = _entities.TryGet(ControlledGuid, out WorldEntity player)
@@ -2135,40 +2119,18 @@ public sealed partial class GameLoop
         uint actionId = action?.ActionId ?? 0;
         ButtonUsability usability = action is null ? ButtonUsability.Unusable : ButtonUsability.Usable;
         int powerCost = 0, currentPower = 0, baseMana = 0, stackCount = 0;
-        bool equipped = false;
+        bool equipped = false, rangeApplies = false;
 
         if (player is { } p)
         {
             baseMana = (int)Math.Min(p.Fields.BaseMana, int.MaxValue);
-            if (spell is { } sp)
+            if (action is { } held)
             {
-                if (p.IsDead)
-                {
-                    usability = ButtonUsability.Unusable;
-                }
-                else
-                {
-                    bool canPay = ActorCanPaySpell(sp, p, out uint power, out uint cost);
-                    powerCost = (int)Math.Min(cost, int.MaxValue);
-                    currentPower = (int)Math.Min(power, int.MaxValue);
-                    if (!canPay)
-                        usability = ButtonUsability.NotEnoughPower;
-                    if (SpellFormRestrictionFor(sp, p) != SpellFormRestriction.None)
-                        usability = ButtonUsability.Unusable;
-                    WorldEntity? reactiveTarget = _entities.TryGet(_selectionGuid, out WorldEntity selected) ? selected : null;
-                    if (SpellReactiveLaw.Refusal(sp, p, reactiveTarget) is not null)
-                        usability = ButtonUsability.Unusable;
-                }
-            }
-            else if (isItem)
-            {
-                stackCount = CountItemInBags(p, actionId);
-                equipped = IsItemEquipped(p, actionId);
-                // Preserve the reference/MSUI state-feed rule: item-button greying follows the
-                // bag count or a worn copy. The broader mode-0x47 walk belongs only to UseAction;
-                // using it here would incorrectly light an equipped-bag object or keyring-only item.
-                usability = stackCount > 0 || equipped
-                    ? ButtonUsability.Usable : ButtonUsability.Unusable;
+                ActionSlotState state = ActionState(slot, held, p);
+                (usability, spell, rangeApplies) = (state.Usability, state.Spell, state.RangeApplies);
+                (stackCount, equipped) = (state.Count, state.Worn);
+                powerCost = (int)Math.Min(state.Cost, int.MaxValue);
+                currentPower = (int)Math.Min(state.Power, int.MaxValue);
             }
         }
 
@@ -2176,7 +2138,7 @@ public sealed partial class GameLoop
         int rangeIndex = spell is { } indexed
             ? (int)Math.Min(indexed.RangeIndex, int.MaxValue) : 0;
         float rangeMin = 0f, rangeMax = 0f, distance = -1f;
-        if (spell is { } rangeSpell)
+        if (rangeApplies && spell is { } rangeSpell)
             (range, rangeMin, rangeMax, distance) = ComputeButtonRange(rangeSpell);
 
         bool isAttack = spell is { Id: 6603 };
@@ -2201,23 +2163,9 @@ public sealed partial class GameLoop
             !_spellCatalog.TryGetRange(spell.RangeIndex, out SpellRangeRow row))
             return (ButtonRange.NoCheck, 0f, 0f, -1f);
 
-        float selfReach = _entities.TryGet(ControlledGuid, out WorldEntity self)
-            ? self.Fields.CombatReach : 1.5f;
-        float targetReach = target.Fields.CombatReach;
-        row = ActorSpellRange(spell, ControlledGuid, row);
-        float min = row.Min, max = row.Max;
-        if (row.Melee)
-        {
-            min = 0f;
-            max = MathF.Max(selfReach + targetReach + 1.3333f, 5f);
-        }
-        else
-        {
-            if (min <= 0f && max <= 0f)
-                return (ButtonRange.NoCheck, min, max, -1f);
-            max += selfReach + targetReach;
-            if (min != 0f) min += selfReach + targetReach;
-        }
+        if (ActorSpellBounds(spell, row, target) is not { } bounds)
+            return (ButtonRange.NoCheck, 0f, 0f, -1f);
+        (float min, float max) = bounds;
 
         float distanceSquared = Vector3.DistanceSquared(controlledBody.Position, target.Position);
         float distance = MathF.Sqrt(distanceSquared);

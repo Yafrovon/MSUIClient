@@ -133,6 +133,9 @@ public sealed class InteriorUnitLight
         return e.Resolved ? new Vector4(e.Color, e.Weight) : Vector4.Zero;
     }
 
+    /// <summary>Whether the last answer for this unit put it in a room.</summary>
+    public bool Indoors(ulong guid) => _entries.TryGetValue(guid, out var e) && e.TargetWeight > 0.5f;
+
     public void Forget(ulong guid) => _entries.Remove(guid);
     public void Clear() => _entries.Clear();
 }

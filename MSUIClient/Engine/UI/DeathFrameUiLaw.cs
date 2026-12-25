@@ -21,6 +21,9 @@ public enum DeathDialogKind
 /// </summary>
 public static class DeathFrameUiLaw
 {
+    /// <summary>Whether a character first seen in this state after a login is released unasked.</summary>
+    public static bool ReleasesAtLogin(bool atLogin, bool dead, bool ghost) => atLogin && dead && !ghost;
+
     public const float PopupWidth = 320f;
     public const float AlertPopupWidth = 420f;
     public const float TextWidth = 290f;

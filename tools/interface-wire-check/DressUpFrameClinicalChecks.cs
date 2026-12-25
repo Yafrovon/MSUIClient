@@ -31,10 +31,10 @@ internal static class DressUpFrameClinicalChecks
               DressUpFrameUiLaw.EquipmentSlot(23) == 16 &&
               DressUpFrameUiLaw.EquipmentSlot(26) == 17 &&
               DressUpFrameUiLaw.EquipmentSlot(0) == -1 &&
-              DressUpFrameUiLaw.HeldLanesCoexist(13, 14) &&
-              DressUpFrameUiLaw.HeldLanesCoexist(21, 23) &&
-              !DressUpFrameUiLaw.HeldLanesCoexist(17, 14) &&
-              !DressUpFrameUiLaw.HeldLanesCoexist(13, 15) &&
+              DressUpFrameUiLaw.HeldLanesCoexist(13, 14, false) &&
+              DressUpFrameUiLaw.HeldLanesCoexist(21, 23, false) &&
+              !DressUpFrameUiLaw.HeldLanesCoexist(17, 14, true) &&
+              !DressUpFrameUiLaw.HeldLanesCoexist(13, 15, true) &&
               DressUpFrameUiLaw.RangedUsesOffLane(15) &&
               !DressUpFrameUiLaw.RangedUsesOffLane(26) &&
               DressUpFrameUiLaw.BackgroundRace("Gnome") == "Dwarf" &&
@@ -64,6 +64,8 @@ internal static class DressUpFrameClinicalChecks
             "GameLoop.ItemRef.cs"));
         string inventory = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.Inventory.cs"));
+        string itemLinks = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
+            "GameLoop.ItemLinks.cs"));
         string paperDoll = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.CharacterPage.cs"));
         string inspect = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
@@ -97,10 +99,12 @@ internal static class DressUpFrameClinicalChecks
               dressUp.Contains("_dressUpRenderer.FrozenStandPose = false",
                   StringComparison.Ordinal) &&
               itemRef.Contains("TryOnDressUp(entry)", StringComparison.Ordinal) &&
-              inventory.Contains("TryOnDressUp(instance!.Entry)", StringComparison.Ordinal) &&
-              paperDoll.Contains("TryOnDressUp(instance!.Entry)", StringComparison.Ordinal) &&
+              // Bags, paper doll and vendor share one Ctrl/Shift-click helper.
+              itemLinks.Contains("TryOnDressUp(entry)", StringComparison.Ordinal) &&
+              inventory.Contains("LinkOrTryOnItem(item, instance,", StringComparison.Ordinal) &&
+              paperDoll.Contains("LinkOrTryOnItem(item, instance,", StringComparison.Ordinal) &&
               inspect.Contains("TryOnDressUp(entry)", StringComparison.Ordinal) &&
-              vendor.Contains("TryOnDressUp(row.ItemId)", StringComparison.Ordinal) &&
+              vendor.Contains("LinkOrTryOnItem(item, null,", StringComparison.Ordinal) &&
               quest.Contains("TryOnDressUp(row.ItemId)", StringComparison.Ordinal) &&
               loot.Contains("TryOnDressUp(row.ItemId)", StringComparison.Ordinal) &&
               groupLoot.Contains("TryOnDressUp(roll.ItemId)", StringComparison.Ordinal),

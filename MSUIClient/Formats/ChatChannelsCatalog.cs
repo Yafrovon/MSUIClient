@@ -13,6 +13,7 @@ public sealed class ChatChannelsCatalog
     public const uint FlagZoneDependent = 0x2;
     public const uint FlagCityOnly = 0x10;
     public const uint FlagCityName = 0x20;
+    public const uint FlagGuildRecruitment = 0x20000;
 
     public readonly record struct Row(uint Id, uint Flags, uint FactionGroup, string Name, string Shortcut)
     {
@@ -20,6 +21,7 @@ public sealed class ChatChannelsCatalog
         public bool IsZoneDependent => (Flags & FlagZoneDependent) != 0;
         public bool IsCityOnly => (Flags & FlagCityOnly) != 0;
         public bool TakesCityName => (Flags & FlagCityName) != 0;
+        public bool IsGuildRecruitment => (Flags & FlagGuildRecruitment) != 0;
         /// <summary>The joinable name: the pattern's "%s" filled with the zone name, or the city word for a city-named row.</summary>
         public string JoinableName(string zoneName, string cityWord) =>
             Name.Replace("%s", TakesCityName ? cityWord : zoneName, StringComparison.Ordinal);
@@ -36,7 +38,7 @@ public sealed class ChatChannelsCatalog
         var result = new ChatChannelsCatalog();
         for (int row = 0; row < dbc.RecordCount; row++)
             result._rows.Add(new Row(dbc.GetUInt(row, 0), dbc.GetUInt(row, 1), dbc.GetUInt(row, 2),
-                dbc.GetString(row, 3), dbc.GetString(row, 12)));
+                dbc.GetLocalizedString(row, 3), dbc.GetLocalizedString(row, 12)));
         return result;
     }
 }

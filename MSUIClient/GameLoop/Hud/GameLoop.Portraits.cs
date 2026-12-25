@@ -206,7 +206,7 @@ public sealed partial class GameLoop
         {
             if (!_entities.TryGet(subjectGuid, out WorldEntity unit) || !unit.IsPlayer) continue;
 
-            ulong appearance = PlayerAppearanceSignature(unit);
+            ulong appearance = PlayerAppearanceSignature(unit) ^ GuildEmblemSignature(unit);
             if (!_partyPortraits.TryGetValue(subjectGuid, out PartyPortrait? entry))
                 _partyPortraits[subjectGuid] = entry = new PartyPortrait();
             if (entry.Usable && entry.Appearance == appearance) continue;
@@ -433,6 +433,8 @@ public sealed partial class GameLoop
         // Settle any pending painterly rebake first, so a style change that
         // lands this frame is baked in this frame rather than the next one.
         FlushPainterlyArt();
+        BakeStablePet();
+        BakeTabardPreview();
 
         // The reference's body-model widgets are live while an item/enchant effect is present.
         // One final bake after an effect disappears clears it; then the ordinary appearance-edge
@@ -508,6 +510,7 @@ public sealed partial class GameLoop
             float ambientIntensity = _character.AmbientIntensity;
             float fogStart = _character.FogStart;
             float fogEnd = _character.FogEnd;
+            _character.GroundShade = Vector2.Zero;   // set again before every world draw
             try
             {
                 // Stable portrait-booth light, independent of the zone's time of day.
@@ -706,6 +709,7 @@ public sealed partial class GameLoop
                         inspected.Fields.PlayerVisibleItemEnchant(slot, enchantSlot)) *
                         1099511628211ul);
             }
+            appearance ^= GuildEmblemSignature(inspected);
             if (_inspectPaperDollGuid != inspected.Guid ||
                 _inspectPaperDollAppearance != appearance)
             {
@@ -783,16 +787,7 @@ public sealed partial class GameLoop
             _petPortraitGuid = 0;
         }
 
-        if (_targetPortrait is null || _creatures is null || _selectionGuid == 0 ||
-            !_entities.TryGet(_selectionGuid, out WorldEntity target) || !target.IsUnit ||
-            target.Guid == ControlledGuid)
-        {
-            _portraitTargetGuid = 0;
-            _portraitRequestAppearance = 0;
-            _targetPortraitUsable = false;
-            return;
-        }
-
+        // Before the target gate below, which leaves: the pet page needs no selected target.
         if (_characterOpen && _characterTab == 1 && _petPaperDoll is not null &&
             _creatures is not null && TryGetControlledPet(out WorldEntity pet))
         {
@@ -836,10 +831,20 @@ public sealed partial class GameLoop
             }
         }
 
+        if (_targetPortrait is null || _creatures is null || _selectionGuid == 0 ||
+            !_entities.TryGet(_selectionGuid, out WorldEntity target) || !target.IsUnit ||
+            target.Guid == ControlledGuid)
+        {
+            _portraitTargetGuid = 0;
+            _portraitRequestAppearance = 0;
+            _targetPortraitUsable = false;
+            return;
+        }
+
         // Benilla keys the frozen booth image by rendered appearance, not by unit GUID.
         // Players include their face/hair/facial-hair and visible equipment in that key: while
         // possessing a bot, targeting the parked session character must show that exact body.
-        ulong targetAppearance = PortraitAppearanceSignature(target);
+        ulong targetAppearance = PortraitAppearanceSignature(target) ^ GuildEmblemSignature(target);
         bool requestChanged = targetAppearance != _portraitRequestAppearance;
         if (requestChanged)
         {
@@ -1222,6 +1227,8 @@ public sealed partial class GameLoop
         _paperDoll?.Dispose();
         _inspectPaperDoll?.Dispose();
         _petPaperDoll?.Dispose();
+        DisposeStablePetView();
+        DisposeTabardPreview();
         _dressUpTarget?.Dispose();
         _paperDollGlow?.Dispose();
         _inspectPaperDollGlow?.Dispose();

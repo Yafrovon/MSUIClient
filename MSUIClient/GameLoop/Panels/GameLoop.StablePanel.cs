@@ -24,9 +24,9 @@ public sealed partial class GameLoop
         if (!_stableOpen || _net is null || _gameplayArt is null || _stableList is null) return;
         float scale = GameplayUiScale();
 
-        ImGui.SetNextWindowSize(new Vector2(320f, 360f) * scale, ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(320f, 560f) * scale, ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(
-            new Vector2(290f, 240f) * scale, new Vector2(float.MaxValue, float.MaxValue));
+            new Vector2(290f, 500f) * scale, new Vector2(float.MaxValue, float.MaxValue));
         ImGui.SetNextWindowBgAlpha(0f);
         if (!ImGui.Begin("###stable", ref _stableOpen,
                 ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoBackground |
@@ -61,15 +61,16 @@ public sealed partial class GameLoop
         int stabledCount = list.Stabled.Count();
         bool hasFreeSlot = stabledCount < list.StableSlots;
 
+        y = DrawStablePetView(dl, c0, y, scale, innerWidth);
+
         // --- active pet + Stable button ---
         GameText.Draw(dl, "GameFontNormal", "Current Pet",
             c0 + new Vector2(0, y) * scale, scale, VanillaGold);
         y += 20f;
         if (active is { } cur)
         {
-            GameText.Draw(dl, "GameFontNormalSmall", $"{cur.Name}  (Level {cur.Level})",
-                c0 + new Vector2(6f, y) * scale, scale, 0xffd8e0e6);
             var stableBtn = new Vector2(78f, 18f);
+            DrawStablePetRow(dl, c0, y, scale, innerWidth - stableBtn.X - 6f, cur);
             if (VanillaButton(dl, "##stable-current", "Stable",
                     c0 + new Vector2(innerWidth - stableBtn.X, y - 2f) * scale,
                     stableBtn, scale, hasFreeSlot))
@@ -99,19 +100,7 @@ public sealed partial class GameLoop
         {
             foreach (StabledPet pet in list.Stabled)
             {
-                var rowMin = new Vector2(c0.X, c0.Y + (y - 2f) * scale);
-                var rowSize = new Vector2(innerWidth * scale, StableRowHeight * scale);
-                ImGui.SetCursorScreenPos(rowMin);
-                if (ImGui.InvisibleButton($"##stable-row-{pet.PetNumber}", rowSize))
-                    _stableSelected = pet.PetNumber;
-                bool hovered = ImGui.IsItemHovered();
-                if (_stableSelected == pet.PetNumber)
-                    dl.AddRectFilled(rowMin, rowMin + rowSize, 0x33d0b060);
-                else if (hovered)
-                    dl.AddRectFilled(rowMin, rowMin + rowSize, 0x22ffffff);
-
-                GameText.Draw(dl, "GameFontNormalSmall", $"{pet.Name}  (Level {pet.Level})",
-                    c0 + new Vector2(6f, y) * scale, scale, 0xffd8e0e6);
+                DrawStablePetRow(dl, c0, y, scale, innerWidth, pet);
                 y += StableRowHeight;
             }
         }
@@ -131,6 +120,25 @@ public sealed partial class GameLoop
             y += 24f;
         }
         return y;
+    }
+
+    /// <summary>One pet to pick: its family's icon and its name.</summary>
+    private void DrawStablePetRow(ImDrawListPtr dl, Vector2 c0, float y, float scale, float width, StabledPet pet)
+    {
+        var rowMin = new Vector2(c0.X, c0.Y + (y - 2f) * scale);
+        var rowSize = new Vector2(width * scale, StableRowHeight * scale);
+        ImGui.SetCursorScreenPos(rowMin);
+        if (ImGui.InvisibleButton($"##stable-row-{pet.PetNumber}", rowSize))
+            _stableSelected = pet.PetNumber;
+        bool hovered = ImGui.IsItemHovered();
+        if (_stableSelected == pet.PetNumber)
+            dl.AddRectFilled(rowMin, rowMin + rowSize, 0x33d0b060);
+        else if (hovered)
+            dl.AddRectFilled(rowMin, rowMin + rowSize, 0x22ffffff);
+
+        DrawStablePetIcon(dl, pet.Entry, rowMin + new Vector2(2f, 1f) * scale, scale);
+        GameText.Draw(dl, "GameFontNormalSmall", $"{pet.Name}  (Level {pet.Level})",
+            c0 + new Vector2(StablePetUiLaw.IconSize + 8f, y) * scale, scale, 0xffd8e0e6);
     }
 
     private void DrawStableFooter(ImDrawListPtr dl, Vector2 wMin, Vector2 wMax, float edge, float scale)

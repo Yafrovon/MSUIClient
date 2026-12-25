@@ -22,6 +22,10 @@ public sealed class FootstepCatalog
         return effectId >= 0 && _effectTerrain.TryGetValue((uint)effectId, out terrainType);
     }
 
+    /// <summary>TerrainType's sound class, which footsteps and falling bodies share.</summary>
+    public bool TryTerrainSound(uint terrainType, out uint sound) =>
+        _terrainSound.TryGetValue(terrainType, out sound);
+
     public bool TryResolveTerrain(uint footstepClass, uint terrainType,
         out (uint Dry, uint Splash) kits)
     {

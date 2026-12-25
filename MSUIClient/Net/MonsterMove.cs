@@ -11,7 +11,9 @@ namespace MSUIClient.Net;
 // move-type u8, a move-type-keyed facing union, spline-flags u32, duration u32,
 // point count u32, then the points. A move-type of 1 (STOP) short-circuits: nothing
 // after it. Ground paths are LINEAR — one absolute endpoint then (count-1) PACKED
-// 11/11/10-bit signed quarter-yard offsets, each stored as (endpoint - waypoint).
+// 11/11/10-bit signed quarter-yard offsets, each stored as (endpoint - waypoint). They
+// are the corners AFTER the start: the core writes from real_path[1], so the start is
+// only ever in the header, and count==2 is a path with exactly one corner.
 // Flying/taxi paths (flag 0x200) are Catmull-Rom over `count` absolute points.
 //
 // Everything stays in raw WoW space (X north, Y west, Z up) — the same space
@@ -112,7 +114,8 @@ public static class MonsterMoveParser
             mm.EnterCycle = (flags & 0x00200000) != 0;
 
             uint count = r.ReadU32();
-            var points = new List<Vector3>((int)Math.Min(count + 1, 0xFFFF)) { start };
+            // A point takes at least four bytes, so a damaged count cannot ask for more than the body holds.
+            var points = new List<Vector3>((int)Math.Min(count, (uint)(r.Remaining / 4)) + 1) { start };
 
             if (mm.Flying)
             {
@@ -133,18 +136,11 @@ public static class MonsterMoveParser
                     mm.Points = Array.Empty<Vector3>();
                     return mm;
                 }
-                // Linear path: one endpoint, then offsets. The producer's last_idx>1 guard means
-                // count==2 carries no offsets at all (the direct start -> endpoint hop).
+                // Linear path: the endpoint, then count-1 offsets, one per corner in travel order.
+                // count==1 is the direct start -> endpoint hop and carries none.
                 Vector3 endpoint = r.ReadVector3();
-                var mids = new List<Vector3>(Math.Max(0, (int)count - 1));
-                uint offsetCount = count > 2 ? count - 1 : 0;
-                for (uint i = 0; i < offsetCount; i++)
-                {
-                    int packed = r.ReadI32();
-                    mids.Add(endpoint - PacketReader.DecodePackedSplinePoint(packed));
-                }
-                // mids[0] is a quarter-yard-quantised copy of start; drop it for the exact start.
-                for (int i = 1; i < mids.Count; i++) points.Add(mids[i]);
+                for (uint i = 1; i < count; i++)
+                    points.Add(endpoint - PacketReader.DecodePackedSplinePoint(r.ReadI32()));
                 points.Add(endpoint);
             }
 
@@ -225,8 +221,43 @@ public sealed class CreatureSpline
             (!spline.Cyclic && spline.TimePassedMs >= spline.DurationMs))
             return null;
         return new CreatureSpline(spline.Path, spline.DurationMs, spline.Flying,
-            nowMs - spline.TimePassedMs, spline.Id, spline.Cyclic, spline.Facing, spline.Falling, transportGuid);
+            nowMs - spline.TimePassedMs, spline.Id, spline.Cyclic, spline.Facing, spline.Falling, transportGuid)
+        { WholePath = true };
     }
+
+    /// <summary>From a create block, which holds every corner: later parts of this path bring nothing new.</summary>
+    public bool WholePath { get; private init; }
+
+    /// <summary>
+    /// The core sends a path of more than Movement.MaxPointsPerPacket corners in parts: the next
+    /// part repeats the spline id and the path's ORIGIN as its start, then only the corners not sent
+    /// yet, with the time that is left. Join it to what this body still has to walk; taken as a new
+    /// path it would throw the body back to where the whole path began.
+    /// </summary>
+    public Vector3[] ContinueWith(MonsterMove part, long nowMs)
+    {
+        Sample(nowMs, out Vector3 at, out _);
+        var points = new List<Vector3>(_pts.Length + part.Points.Length) { at };
+        for (int i = _leg + 1; i < _pts.Length; i++) points.Add(_pts[i]);
+        for (int i = 1; i < part.Points.Length; i++) points.Add(part.Points[i]);
+        return points.ToArray();
+    }
+
+    private int _leg;   // the leg the last Sample stood on
+
+    /// <summary>
+    /// Yards along the path from the last sampled point to the nearest corner. A corner is a point the
+    /// server put on the ground; between corners the path is a straight line. The path's first point is
+    /// the server's own mid-path estimate when a walk is re-routed, so it does not count.
+    /// </summary>
+    public float NearestCornerYards()
+    {
+        if (_segLen.Length == 0) return 0f;
+        float ahead = _segLen[_leg] - _legYards;
+        return _leg == 0 && !Cyclic ? ahead : MathF.Min(ahead, _legYards);
+    }
+
+    private float _legYards;   // how far along that leg
 
     /// <summary>Average speed along the whole path (yd/s) — used to pick walk vs run later.</summary>
     public float AverageSpeed => _total / (_durationMs / 1000f);
@@ -275,6 +306,9 @@ public sealed class CreatureSpline
             float span = _fallEndMs[seg] - start;
             lt = span > 0 ? Math.Clamp((at - start) / span, 0, 1) : 1;
         }
+
+        _leg = seg;
+        _legYards = lt * _segLen[seg];
 
         Vector3 dir;
         if (Flying)

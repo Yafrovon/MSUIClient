@@ -62,7 +62,7 @@ public sealed partial class GameLoop
             0x1B => "Must have a %s equipped in the offhand",
             _ => "Must have a %s equipped",
         };
-        return InventoryGlobalString("SPELL_FAILED_" + SpellCastResultNames.Name(reason), template)
+        return InventoryGlobalString(SpellCastResultNames.Name(reason), template)
             .Replace("%s", requirement);
     }
 }

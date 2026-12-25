@@ -41,6 +41,13 @@ public static class WmoMinimapProjection
         return (count, pixels * YardsPerTexel);
     }
 
+    /// <summary>A tile's local corners in picture order: top left, top right, bottom right, bottom
+    /// left. The pictures are stored with local +Y at the top row (Stormwind's street 285 covers 98 %
+    /// of its own floor this way and 8 % the other way up).</summary>
+    public static (Vector2 TopLeft, Vector2 TopRight, Vector2 BottomRight, Vector2 BottomLeft) TileCorners(
+        float x0, float x1, float y0, float y1) =>
+        (new(x0, y1), new(x1, y1), new(x1, y0), new(x0, y0));
+
     /// <summary>North-up screen projection: world +X is up, world +Y is left.</summary>
     public static Vector2 ToScreen(Vector3 world, Vector3 playerWorld, Vector2 center, float pixelsPerYard)
         => center + new Vector2(

@@ -140,11 +140,14 @@ public sealed class ObjectFields
     public const ushort GAMEOBJECT_LEVEL = 22;
 
     public const ushort ITEM_STACK_COUNT = 14;
+    public const ushort ITEM_DURATION = 15;
+    public const ushort ITEM_FIELD_OWNER = 6;        // guid
     public const ushort ITEM_FIELD_CREATOR = 10;     // guid
     public const ushort ITEM_FIELD_GIFTCREATOR = 12;  // guid
     public const ushort ITEM_SPELL_CHARGES = 16;
     public const ushort ITEM_FLAGS = 21;
     public const ushort ITEM_FIELD_ENCHANTMENT = 22; // seven triples: id, duration, charges
+    public const ushort ITEM_RANDOM_SEED = 43;
     public const ushort ITEM_RANDOM_PROPERTIES = 44;
     public const ushort ITEM_TEXT_ID = 45;
     public const ushort ITEM_DURABILITY = 46;
@@ -184,6 +187,8 @@ public sealed class ObjectFields
     public const ushort PLAYER_EXPLORED_ZONES_1 = 1111; // 64 u32 words, AreaTable.ExploreFlag indexed
     public const int PLAYER_EXPLORED_ZONES_SIZE = 64;
     public const ushort PLAYER_REST_STATE_EXPERIENCE = 1175;
+    public const ushort PLAYER_BLOCK_PERCENTAGE = 1106, PLAYER_DODGE_PERCENTAGE = 1107;
+    public const ushort PLAYER_PARRY_PERCENTAGE = 1108, PLAYER_CRIT_PERCENTAGE = 1109;
     public const ushort PLAYER_COINAGE = 1176;
     public const ushort PLAYER_POSSTAT0 = 1177;
     public const ushort PLAYER_NEGSTAT0 = 1182;
@@ -196,6 +201,7 @@ public sealed class ObjectFields
     public const ushort PLAYER_FIELD_MOD_DAMAGE_DONE_NEG = 1208;
     public const ushort PLAYER_FIELD_MOD_DAMAGE_DONE_PCT = 1215;
     public const ushort PLAYER_FIELD_BYTES = 1222;
+    public const ushort PLAYER_FIELD_BYTES2 = 1260;
     public const ushort PLAYER_FIELD_BUYBACK_PRICE_1 = 1226;
     public const ushort PLAYER_FIELD_BUYBACK_TIMESTAMP_1 = 1238;
     public const ushort PLAYER_AMMO_ID = 1223;
@@ -362,6 +368,12 @@ public sealed class ObjectFields
     public ulong? CreatedBy => GetGuid(UNIT_FIELD_CREATEDBY) is { } g && g != 0 ? g : null;
     public uint CreatedBySpell => GetU32(UNIT_CREATED_BY_SPELL) ?? 0;
     public uint PetNumber => GetU32(UNIT_FIELD_PETNUMBER) ?? 0;
+    /// <summary>
+    /// Which cache names a unit: the pet names under this number, or, when null, the creature
+    /// record of its entry. The guid does not say it: a mini-pet has a pet guid and no pet number,
+    /// a mind-controlled creature a creature guid and a pet number.
+    /// </summary>
+    public uint? PetNameKey => PetNumber is var number && number != 0 ? number : null;
     public uint PetNameTimestamp => GetU32(UNIT_FIELD_PET_NAME_TIMESTAMP) ?? 0;
     public bool IsPetOrCharm => PetNumber != 0;
     public uint PetExperience => GetU32(UNIT_FIELD_PETEXPERIENCE) ?? 0;
@@ -442,6 +454,24 @@ public sealed class ObjectFields
         }
     }
 
+    /// <summary>The spell shown in one aura slot, or 0; the same test <see cref="Auras"/> makes.</summary>
+    public uint AuraSpell(byte slot)
+    {
+        uint flags = GetU32((ushort)(UNIT_AURAFLAGS + (slot >> 3))) ?? 0;
+        return ((flags >> ((slot & 7) * 4)) & 0x0e) == 0 ? 0 : GetU32((ushort)(UNIT_AURA + slot)) ?? 0;
+    }
+
+    /// <summary>For the changed fields of one update: whether any of them is about auras.</summary>
+    public bool ChangesAuras
+    {
+        get
+        {
+            foreach (ushort index in _fields.Keys)
+                if (index is >= UNIT_AURA and < UNIT_AURAAPPLICATIONS + 12) return true;
+            return false;
+        }
+    }
+
     /// <summary>race, class, gender, powerType from UNIT_FIELD_BYTES_0 (players + humanoid NPCs).</summary>
     public (byte Race, byte Class, byte Gender, byte PowerType) Bytes0
     {
@@ -465,12 +495,17 @@ public sealed class ObjectFields
     /// <summary>Server-authored drunkenness from PLAYER_BYTES_3 byte one.</summary>
     public byte PlayerDrunkByte => (byte)((GetU32(PLAYER_BYTES_3) ?? 0) >> 8);
 
+    /// <summary>The honor rank held now, PLAYER_BYTES_3 byte three (5 is visible rank one).</summary>
+    public byte PlayerHonorRank => (byte)((GetU32(PLAYER_BYTES_3) ?? 0) >> 24);
+
     /// <summary>Health fraction 0..1 (1 when maxhealth unknown).</summary>
     public float HealthFraction => MaxHealth > 0 ? Math.Clamp((float)Health / MaxHealth, 0f, 1f) : 1f;
 
     public bool IsDead => MaxHealth > 0 && Health == 0;
 
     public uint ItemStackCount => GetU32(ITEM_STACK_COUNT) ?? 1;
+    /// <summary>Seconds this copy has left, 0 when it lasts.</summary>
+    public uint ItemDuration => GetU32(ITEM_DURATION) ?? 0;
     public int? ItemSpellCharges(int block) => block is >= 0 and < 5 &&
         GetU32((ushort)(ITEM_SPELL_CHARGES + block)) is uint value
             ? unchecked((int)value) : null;
@@ -482,7 +517,9 @@ public sealed class ObjectFields
     public uint ItemEnchantmentCharges(int slot) => slot is >= 0 and < 7
         ? GetU32((ushort)(ITEM_FIELD_ENCHANTMENT + slot * 3 + 2)) ?? 0 : 0;
     public int ItemRandomProperty => unchecked((int)(GetU32(ITEM_RANDOM_PROPERTIES) ?? 0));
+    public uint ItemRandomSeed => GetU32(ITEM_RANDOM_SEED) ?? 0;
     public uint ItemTextId => GetU32(ITEM_TEXT_ID) ?? 0;
+    public ulong ItemOwner => GetGuid(ITEM_FIELD_OWNER) ?? 0;
     public ulong ItemCreator => GetGuid(ITEM_FIELD_CREATOR) ?? 0;
     public ulong ItemGiftCreator => GetGuid(ITEM_FIELD_GIFTCREATOR) ?? 0;
     public uint ItemDurability => GetU32(ITEM_DURABILITY) ?? 0;
@@ -560,6 +597,18 @@ public sealed class ObjectFields
                 return (uint)Math.Max(0, skill.Value + (short)(bonuses >> 16));
             }
         return 0;
+    }
+
+    /// <summary>Trained value, permanent and temporary bonus of one skill; all zero when unknown.</summary>
+    public (int Value, int Permanent, int Temporary) PlayerSkillParts(uint skillId)
+    {
+        foreach (var skill in PlayerSkills())
+            if (skill.SkillId == skillId)
+            {
+                uint bonuses = GetU32((ushort)(PLAYER_SKILL_INFO_1_1 + skill.Slot * 3 + 2)) ?? 0;
+                return (skill.Value, (short)(bonuses >> 16), (short)(bonuses & 0xffff));
+            }
+        return default;
     }
 
     public uint PlayerSkillValueWithBonuses(uint skillId)
@@ -665,6 +714,8 @@ public sealed class ObjectFields
     public bool PlayerShowsHelm => (PlayerFlags & 0x400u) == 0;
     public bool PlayerShowsCloak => (PlayerFlags & 0x800u) == 0;
     public byte? PlayerHighestHonorRank => GetU32(PLAYER_FIELD_BYTES) is { } bytes ? (byte)(bytes >> 24) : null;
+    /// <summary>PLAYER_FIELD_BYTES2 byte zero: how far the honor rank is filled, of 255.</summary>
+    public byte PlayerHonorProgress => (byte)(GetU32(PLAYER_FIELD_BYTES2) ?? 0);
     public uint PlayerFieldBytes => GetU32(PLAYER_FIELD_BYTES) ?? 0;
     public int WatchedFactionIndex =>
         GetI32(PLAYER_FIELD_WATCHED_FACTION_INDEX) ?? -1;

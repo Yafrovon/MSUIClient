@@ -81,7 +81,8 @@ public static class SocialPackets
         }
     }
 
-    public static WhoRequest ParseWhoFilter(string filter, Func<string, uint?>? zoneId = null)
+    public static WhoRequest ParseWhoFilter(string filter,
+        Func<string, IReadOnlyList<uint>>? zonesContaining = null)
     {
         uint levelMin = 0, levelMax = 100;
         string player = "", guild = "";
@@ -96,15 +97,15 @@ public static class SocialPackets
                 case 'n': player = value; break;
                 case 'g': guild = value; break;
                 case 'z':
-                    uint? id = zoneId?.Invoke(value);
-                    if (id is uint zone) zones.Add(zone); else terms.Add(value);
+                    IReadOnlyList<uint> found = zonesContaining?.Invoke(value) ?? [];
+                    if (found.Count > 0) zones.AddRange(found); else terms.Add(value);
                     break;
                 case 'c':
-                    if (NamedBit(value, ClassNames) is uint classBit) classMask |= classBit;
+                    if (NamedBits(value, ClassNames) is > 0 and uint classBit) classMask |= classBit;
                     else terms.Add(value);
                     break;
                 case 'r':
-                    if (NamedBit(value, RaceNames) is uint raceBit) raceMask |= raceBit;
+                    if (NamedBits(value, RaceNames) is > 0 and uint raceBit) raceMask |= raceBit;
                     else terms.Add(value);
                     break;
                 default:
@@ -188,13 +189,16 @@ public static class SocialPackets
             ? (Clamp(exact), Clamp(exact)) : null;
     }
 
-    private static uint? NamedBit(string value,
+    /// <summary>Every name containing the text: c-war is Warrior and Warlock.</summary>
+    private static uint NamedBits(string value,
         IEnumerable<(byte Id, string Display, string Token)> names)
     {
+        uint bits = 0;
+        if (value.Length == 0) return bits;
         foreach ((byte id, string display, string token) in names)
-            if (value.Equals(display, StringComparison.OrdinalIgnoreCase) ||
-                value.Equals(token, StringComparison.OrdinalIgnoreCase))
-                return 1u << id;
-        return null;
+            if (display.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                token.Contains(value, StringComparison.OrdinalIgnoreCase))
+                bits |= 1u << id;
+        return bits;
     }
 }

@@ -235,6 +235,7 @@ internal static class PartyQuestClinicalChecks
                   "            ApplyPartyMemberFactsCapability(capabilities);\n" +
                   "            ApplyPartyTaxiCapability(capabilities);\n" +
                   "            ApplyTacticalFreezeCapability(capabilities);\n" +
+                  "            _commanderRaidAvailable = (capabilities & CommanderRaidWire.Capability) != 0;\n" +
                   "        }", StringComparison.Ordinal),
             "the capability applies must stay inside ONE braced guard — without the " +
             "braces a trailerless ACK silently clears capabilities already advertised");

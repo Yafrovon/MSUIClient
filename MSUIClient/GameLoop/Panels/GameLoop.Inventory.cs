@@ -31,7 +31,7 @@ public sealed partial class GameLoop
     private bool _keyringOpen;
     private readonly List<int> _bagWindowOrder = [];
     private readonly Dictionary<int, Vector2> _bagWindowPositions = [];
-    private readonly Dictionary<(int Container, int Slot), PendingBagLock> _pendingBagLocks = [];
+    private readonly Dictionary<ulong, PendingBagLock> _pendingBagLocks = [];   // by item guid
     private int _splitContainer = InventoryUiLaw.EmptyContainer;
     private int _splitSlot = -1;
     private int _splitMaximum;
@@ -76,7 +76,7 @@ public sealed partial class GameLoop
 
     private sealed record InventoryTransition(string Kind, ulong ItemGuid, uint Entry, int SourceSlot,
         int DestinationSlot, double SentAt);
-    private sealed record PendingBagLock(ulong Guid, uint Count, double SentAt, long Operation);
+    private sealed record PendingBagLock(int Container, int Slot, uint Count, double SentAt, long Operation);
 
     private void InitInventory()
     {
@@ -100,6 +100,7 @@ public sealed partial class GameLoop
                 if (_items is not null && _net is not null) _items.Require(entry, 0, _net);
                 return (_items!.TryGet(entry, out ItemTemplate? item), item);
             };
+        if (_creatures is not null) _creatures.GuildEmblemResolver = GuildEmblemOf;
         InitBank();
         InitMail();
         InitAuction();
@@ -173,6 +174,7 @@ public sealed partial class GameLoop
                     _items.Require(entity.Fields.PlayerVisibleItemEntry(slot), 0, _net);
         }
         SyncLiveEquipmentModel();
+        SyncShownGuildEmblem();
         ObserveInventoryTransition();
         ObserveOwnQuestItemProgress();
         ObserveBagLocks();
@@ -356,7 +358,7 @@ public sealed partial class GameLoop
         hash.Add(resolved.Count);
         int signature = hash.ToHashCode();
         if (signature == _liveEquipmentSignature) return;
-        var equipment = new CharacterEquipment { GuildEmblem = _tabardDesign };
+        var equipment = new CharacterEquipment { GuildEmblem = _tabardDesign ?? WornGuildEmblem(player) };
         foreach (var resolvedItem in resolved)
         {
             ItemTemplate item = resolvedItem.Item;
@@ -393,7 +395,7 @@ public sealed partial class GameLoop
     private static bool EquipmentVisuallyMatches(CharacterEquipment current,
         CharacterEquipment incoming)
     {
-        if (current.Pieces.Count != incoming.Pieces.Count) return false;
+        if (current.Pieces.Count != incoming.Pieces.Count || current.GuildEmblem != incoming.GuildEmblem) return false;
         foreach (CharacterEquipment.Piece piece in incoming.Pieces)
         {
             bool found = current.Pieces.Any(existing =>
@@ -423,6 +425,7 @@ public sealed partial class GameLoop
         DrawStackSplit();
         DrawItemPushAnimation();
         DrawCarriedItem(player, GameplayUiScale());
+        DrawCursorMoney(GameplayUiScale());
         TryOpenDeleteItemConfirmation();
     }
 
@@ -472,6 +475,7 @@ public sealed partial class GameLoop
                                  ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground |
                                  ImGuiWindowFlags.NoNav;
         if (!ImGui.Begin("##backpack", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
 
         uint portrait = _gameplayArt.Handle(@"Interface\Buttons\Button-Backpack-Up.blp");
@@ -501,7 +505,7 @@ public sealed partial class GameLoop
             DrawInventorySlot(dl, player, 0, gameSlot, slotMin, scale, $"pack-{gameSlot}");
         }
 
-        DrawMoney(dl, frameMin, player.Fields.Coinage, scale);
+        DrawMoney(dl, frameMin, PickableMoney, scale);
         if (_uiParityArmed && _uiParityPanel == "backpack") MarkUiParityFrameComplete();
         ImGui.End();
 
@@ -528,6 +532,7 @@ public sealed partial class GameLoop
         if (!ImGui.Begin("##bag-bar", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav))
         { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         bool parityProof = _uiParityArmed && _uiParityPanel == "bag-bar";
         const string parityRoot = "MainMenuBarBagButtons";
@@ -615,11 +620,12 @@ public sealed partial class GameLoop
                     case InventoryUiLaw.BagBarClickAction.ToggleBag:
                         SetBagWindowOpen(container, !_equippedBagOpen[container - 1]); break;
                     case InventoryUiLaw.BagBarClickAction.PickupOrPlace:
-                        PickupOrPlaceItem(InventoryUiLaw.EquipmentContainer, equipmentSlot, bagGuid); break;
+                        DropCarriedOnBagButton(container); break;
                 }
             }
             if (container != 0 && !_settingsOpen)
                 HandleBagBarDrag(container, equipmentSlot, bagGuid, bagTemplate, min, buttonSize, s);
+            else if (!_settingsOpen) HandleBagButtonDropTarget(container);
             uint ring = container != 0 ? _gameplayArt.Handle(@"Interface\Buttons\UI-Quickslot2") : 0;
             if (ring != 0)
             {
@@ -779,6 +785,7 @@ public sealed partial class GameLoop
         if (!ImGui.Begin($"##bag-window-{container}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav))
         { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         Vector2 artMin = p - new Vector2(64, 0) * s;
         Vector2 portraitMin = p + new Vector2(7, 5) * s;
@@ -903,6 +910,7 @@ public sealed partial class GameLoop
             container, slot, _carriedCount, carried.Entry, target?.Entry ?? 0);
         if (plan.Kind == InventoryUiLaw.MoveKind.Cancel) { ClearCarriedItem(); return; }
         if (plan.Kind == InventoryUiLaw.MoveKind.Refuse) return;
+        if (target is not null && IsItemLocked(target.Guid)) return;
         if (!bindConfirmed && plan.Kind != InventoryUiLaw.MoveKind.Split &&
             EquipBindingUiLaw.IsEquipPosition(plan.Source) != EquipBindingUiLaw.IsEquipPosition(plan.Destination) &&
             EquipWouldBind(EquipBindingUiLaw.IsEquipPosition(plan.Destination) ? carried : target))
@@ -937,11 +945,12 @@ public sealed partial class GameLoop
         _carriedContainer = InventoryUiLaw.EmptyContainer;
         _carriedSlot = -1;
         _carriedCount = null;
+        _cursorMoney = default;
     }
 
     private void ClearCarriedItemOnEscape()
     {
-        if (HasCarriedItem) ClearCarriedItem();
+        if (HasCarriedItem || HeldMoney != 0) ClearCarriedItem();
         ClearActionBarCursorOnEscape();
     }
 
@@ -1031,11 +1040,12 @@ public sealed partial class GameLoop
     /// the item-authored recovery and the selected spell's GCD as separate history nodes.
     /// </summary>
     private bool SendItemUse(byte bag, byte slot, WorldEntity instance, ItemTemplate template,
-        Vector3? destination = null)
+        Vector3? destination = null, (ulong Guid, ushort Flag)? target = null, bool confirmed = false)
     {
         // Possession-aware (server routes CMSG_USE_ITEM via GetSuiActor): a possessed bot uses its
         // own item, gated by ITS level. Strict session gate only guarded the pre-threading server.
         if (!CanAuthorControlledOrSelf || _net is null) return false;
+        if (destination is null && !confirmed && RefuseOrAskItemUse(bag, slot, instance, template)) return false;
         ItemSpellTemplate useSpell = template.Spells[template.UseSpellIndex];
         SpellInfo? spell = _spellCatalog?.TryGet(useSpell.SpellId, out SpellInfo resolved) == true
             ? resolved : null;
@@ -1061,11 +1071,19 @@ public sealed partial class GameLoop
                 "LOCAL_GATE");
             return false;
         }
-        ulong itemTargetGuid = 0;
-        if (spell is { } targetedSpell)
+        if (spell is { } used && (destination is not null || !CastTargetLaw.AimsAtGround(used)) &&
+            (RefuseCasterBeforeForm(used) || RefuseCasterAfterForm(used))) return false;
+        ulong itemTargetGuid = target?.Guid ?? 0;
+        if (target is null && spell is { } targetedSpell)
         {
-            CastTargetVerdict target = ResolveCastTarget(targetedSpell);
-            if (target.Kind == CastTargetKind.Ground && destination is null)
+            CastTargetVerdict verdict = ResolveCastTarget(targetedSpell);
+            if (verdict.Kind is CastTargetKind.Item or CastTargetKind.GameObject or
+                CastTargetKind.ItemOrGameObject)
+            {
+                ArmItemTargetUse(instance, useSpell.SpellId);
+                return true;
+            }
+            if (verdict.Kind == CastTargetKind.Ground && destination is null)
             {
                 CancelGroundTargeting();
                 CancelItemTargeting();
@@ -1075,15 +1093,21 @@ public sealed partial class GameLoop
                     $"item={template.Entry};spell={useSpell.SpellId};actor=0x{ControlledGuid:X};waitingForGround=true");
                 return true;
             }
-            if (target.Kind == CastTargetKind.Unit) itemTargetGuid = target.Guid;
-            else if (target.Kind == CastTargetKind.Refused)
+            if (verdict.Kind == CastTargetKind.Unit) itemTargetGuid = verdict.Guid;
+            else if (verdict.Reason == CastTargetReason.NoValidUnit && TryArmUnitTargeting(targetedSpell,
+                explicitTarget: false, new(ControlledGuid, instance.Guid, template.Entry, useSpell.SpellId)))
+                return true;
+            else if (verdict.Kind == CastTargetKind.Refused)
             {
-                ShowSpellError(useSpell.SpellId, "LOCAL_ITEM_TARGET", "Invalid target.", "LOCAL_GATE");
+                ShowSpellError(useSpell.SpellId, "LOCAL_ITEM_TARGET",
+                    verdict.Reason == CastTargetReason.OutOfRange ? "Out of range." : "Invalid target.", "LOCAL_GATE");
                 return false;
             }
         }
         CancelGroundTargeting();
-        if (!_net.UseItem(bag, slot, template.UseSpellIndex, itemTargetGuid, destination)) return false;
+        CancelUnitTargeting();
+        if (!_net.UseItem(bag, slot, template.UseSpellIndex, itemTargetGuid, destination,
+                target?.Flag ?? WorldSession.UseTargetUnit)) return false;
         EmitInterface("inventory", "use-target", "SENT", itemTargetGuid,
             $"item={template.Entry};spell={useSpell.SpellId};bag={bag};slot={slot};destination={destination}");
         ScheduleControlledInventoryRefresh(ControlledGuid);   // re-sync a possessed bot's consumed item
@@ -1321,7 +1345,11 @@ public sealed partial class GameLoop
                     PreparedItemTooltipColored(GameTooltipUiLaw.RepairCostText, Vector4.One),
                     PreparedItemTooltipMoney(repair));
         }
-        return AppendVendorSellPrice(body, item, count);
+        // A real item is worth less with charges spent or durability lost.
+        return instance is null || item.SellPrice == 0
+            ? AppendVendorSellPrice(body, item, count)
+            : AppendPreparedItemTooltipBody(body, PreparedItemTooltipMoney(ItemTooltipLaw.SellAmount(item,
+                instance.Fields.ItemSpellCharges(0), MerchantRepairItemCost(instance), count)));
     }
 
     private ItemTooltipBodySnapshot PrepareItemTooltipBodySnapshot(
@@ -1346,6 +1374,8 @@ public sealed partial class GameLoop
         Vector4 green = new(0f, 1f, 0f, 1f);
         Vector4 gold = new(1f, 210f / 255f, 0f, 1f);
         uint actualInstanceFlags = instanceFlags ?? liveInstance?.Fields.ItemFlags ?? 0;
+        // Inventory surfaces may supply an explicit owner; previews use the driven body.
+        ulong requirementOwner = ownerGuid != 0 ? ownerGuid : ControlledGuid;
         if ((item.Flags & 0x0000_2000) != 0)
             operations.Add(PreparedItemTooltipColored("<Right Click for Details>", green));
         if ((item.Flags & 0x0000_0002) != 0)
@@ -1367,12 +1397,13 @@ public sealed partial class GameLoop
             operations.Add(PreparedItemTooltipPlain($"Unique ({item.MaxCount})"));
         if (item.StartQuest != 0)
             operations.Add(PreparedItemTooltipPlain("This Item Begins a Quest"));
-        if (item.LockId != 0 && (actualInstanceFlags &
-                InventoryUiLaw.ItemDynamicUnlocked) == 0)
-            operations.Add(PreparedItemTooltipColored("Locked", red));
+        operations.AddRange(ItemLockLines(item, liveInstance, actualInstanceFlags, requirementOwner));
         if (item.ContainerSlots > 0)
         {
-            operations.Add(PreparedItemTooltipPlain($"{item.ContainerSlots} Slot Bag"));
+            if (ItemTooltipLaw.ContainerLine(item.ContainerSlots,
+                    _itemSubClasses?.DisplayName(item.Class, item.Subclass) ?? "Bag",
+                    InventoryGlobalString) is { } container)
+                operations.Add(PreparedItemTooltipPlain(container));
         }
         else
         {
@@ -1399,37 +1430,9 @@ public sealed partial class GameLoop
                         proficiency.TypeRed ? red : Vector4.One));
             }
         }
-        ItemDamage[] damages = item.Damages.Where(static damage => damage.Max > 0f).ToArray();
-        if (damages.Length > 0)
-        {
-            static string DamageText(in ItemDamage damage, bool extra)
-            {
-                long minimum = (long)Math.Floor(damage.Min + .5f);
-                long maximum = (long)Math.Floor(damage.Max + .5f);
-                string school = damage.School switch
-                {
-                    1 => " Holy", 2 => " Fire", 3 => " Nature", 4 => " Frost",
-                    5 => " Shadow", 6 => " Arcane", _ => "",
-                };
-                return $"{(extra ? "+ " : "")}{minimum} - {maximum}{school} Damage";
-            }
-            double speed = item.DelayMs / 1000d;
-            string firstDamage = DamageText(damages[0], extra: false);
-            if (speed > 0d)
-                operations.Add(PreparedItemTooltipPair(firstDamage, white,
-                    $"Speed {speed.ToString("0.00", CultureInfo.InvariantCulture)}", white));
-            else
-                operations.Add(PreparedItemTooltipPlain(firstDamage));
-            foreach (ItemDamage extraDamage in damages.Skip(1))
-                operations.Add(PreparedItemTooltipPlain(DamageText(extraDamage, extra: true)));
-            if (speed > 0d && item.Class == 2)
-            {
-                double average = damages.Sum(static damage =>
-                    ((double)damage.Min + damage.Max) * .5d);
-                operations.Add(PreparedItemTooltipPlain(
-                    $"({(average / speed).ToString("0.0", CultureInfo.InvariantCulture)} damage per second)"));
-            }
-        }
+        foreach ((string damage, string? speed) in ItemTooltipLaw.DamageLines(item, InventoryGlobalString))
+            operations.Add(speed is null ? PreparedItemTooltipPlain(damage)
+                : PreparedItemTooltipPair(damage, white, speed, white));
         if (item.Armor > 0)
             operations.Add(PreparedItemTooltipPlain($"{item.Armor} Armor"));
         if (item.Block > 0)
@@ -1456,8 +1459,8 @@ public sealed partial class GameLoop
         else
         {
             string[] resistanceNames = ["Holy", "Fire", "Nature", "Frost", "Shadow", "Arcane"];
-            for (int i = 1; i < Math.Min(item.Resistances.Length, resistanceNames.Length); i++)
-                if (item.Resistances[i] != 0)
+            foreach (int i in ItemTooltipLaw.ResistanceOrder)
+                if (i < item.Resistances.Length && item.Resistances[i] != 0)
                     operations.Add(PreparedItemTooltipPlain(
                         $"+{item.Resistances[i]} {resistanceNames[i]} Resistance"));
         }
@@ -1486,16 +1489,16 @@ public sealed partial class GameLoop
         if ((item.Flags & 0x0000_2000) == 0 && noEnchantIdSource &&
             item.RandomProperty != 0)
             operations.Add(PreparedItemTooltipColored("<Random enchantment>", green));
-        uint authoredMaximum = maxDurability > 0 ? maxDurability : item.MaxDurability;
-        if (authoredMaximum > 0)
+        // Durability belongs to one real item: a link, a vendor's goods and a wrapped gift have none.
+        if (maxDurability == 0 && liveInstance is { Guid: not 0 })
+            (durability, maxDurability) = (liveInstance.Fields.ItemDurability, liveInstance.Fields.ItemMaxDurability);
+        if (maxDurability > 0 && (actualInstanceFlags & InventoryUiLaw.ItemDynamicWrapped) == 0)
         {
-            uint current = maxDurability > 0 ? durability : authoredMaximum;
+            uint authoredMaximum = maxDurability, current = Math.Min(durability, maxDurability);
             operations.Add(PreparedItemTooltipColored(
                 $"Durability {current} / {authoredMaximum}", current == 0 ? red : white));
         }
 
-        // Inventory surfaces may supply an explicit owner; previews use the driven body.
-        ulong requirementOwner = ownerGuid != 0 ? ownerGuid : ControlledGuid;
         WorldEntity? player = null;
         if (_entities is not null && requirementOwner != 0 &&
             _entities.TryGet(requirementOwner, out WorldEntity foundPlayer))
@@ -1562,10 +1565,7 @@ public sealed partial class GameLoop
                 known ? white : red));
         }
 
-        IReadOnlySet<uint> knownSpells = _actionsByGuid is not null &&
-            _actionsByGuid.TryGetValue(requirementOwner, out PlayerActions? actions)
-                ? actions.KnownSpells
-                : new HashSet<uint>();
+        IReadOnlySet<uint> knownSpells = TooltipKnownSpells(requirementOwner);
         if (item.RequiredReputationFaction != 0 && _factionCatalog is not null &&
             _factionCatalog.TryGetName(item.RequiredReputationFaction,
                 out string? factionName) && factionName.Length > 0)
@@ -1581,8 +1581,7 @@ public sealed partial class GameLoop
                 !standingKnown || currentRank >= requiredRank ? white : red));
         }
 
-        if (item.Spells.Any(spell => spell.Trigger == 6 && spell.SpellId != 0 &&
-                knownSpells.Contains(spell.SpellId)))
+        if (ItemTeachesKnownSpell(item, knownSpells))
             operations.Add(PreparedItemTooltipColored("Already known", red));
 
         if (_spellCatalog is not null)
@@ -1600,10 +1599,13 @@ public sealed partial class GameLoop
                     string.IsNullOrEmpty(spell.Description))
                     continue;
                 string description = SpellTooltipLaw.Substitute(spell.Description, spell,
-                    _spellCatalog, playerLevel, homeAreaName: HearthAreaName(requirementOwner));
+                    _spellCatalog, playerLevel, homeAreaName: HearthAreaName(requirementOwner),
+                    facts: ActorTooltipFacts(requirementOwner, playerLevel));
+                PreparedItemTooltipPaintOp[] recipe = [.. RecipeLines(itemSpell.SpellId, requirementOwner)];
                 if (description.Length != 0)
-                    operations.Add(PreparedItemTooltipColored(prefix + description, green,
-                        wrap: true));
+                    operations.Add(PreparedItemTooltipColored(prefix + description,
+                        recipe.Length > 0 ? white : green, wrap: true));
+                operations.AddRange(recipe);
             }
 
         if (ItemInstanceTooltipLaw.Charges(item, liveInstance?.Fields) is int charges)
@@ -1656,7 +1658,8 @@ public sealed partial class GameLoop
                         string.IsNullOrEmpty(bonusSpell.Description))
                         continue;
                     string bonus = SpellTooltipLaw.Substitute(bonusSpell.Description,
-                        bonusSpell, _spellCatalog, playerLevel);
+                        bonusSpell, _spellCatalog, playerLevel,
+                        facts: ActorTooltipFacts(requirementOwner, playerLevel));
                     if (bonus.Length == 0) continue;
                     operations.Add(PreparedItemTooltipColored(
                         $"({threshold}) Set: {bonus}",
@@ -1664,15 +1667,24 @@ public sealed partial class GameLoop
                 }
         }
 
+        if (liveInstance is { Guid: not 0 } && ItemUseCooldown(item, requirementOwner) is > 0 and var cooldown)
+            operations.Add(PreparedItemTooltipPlain(
+                SpellTooltipLaw.CooldownRemaining(cooldown, InventoryGlobalString)));
+
         if (!compact && !string.IsNullOrWhiteSpace(item.Description))
             operations.Add(PreparedItemTooltipColored($"\"{item.Description}\"", gold,
                 wrap: true));
         if (!compact && liveInstance is not null)
         {
             ulong creator = liveInstance.Fields.ItemCreator;
-            if ((liveInstance.Fields.ItemFlags & InventoryUiLaw.ItemDynamicWrapped) == 0 &&
-                creator != 0 && _playerNames.TryGetValue(creator, out string? creatorName) &&
-                creatorName.Length > 0)
+            if ((actualInstanceFlags & InventoryUiLaw.ItemDynamicWrapped) != 0)
+            {
+                if (TooltipPlayerName(liveInstance.Fields.ItemGiftCreator) is { } giver)
+                    operations.Add(PreparedItemTooltipColored(ItemTooltipLaw.StripColor(SpellTooltipLaw.Format(
+                        InventoryGlobalString("ITEM_WRAPPED_BY", "<Gift from %s>"), giver)), green));
+            }
+            else if ((liveInstance.Fields.ItemFlags & InventoryUiLaw.ItemDynamicWrapped) == 0 &&
+                TooltipPlayerName(creator) is { } creatorName)
             {
                 string creatorLine = liveInstance.Fields.ItemTextId != 0
                     ? $"Written by {creatorName}"
@@ -1684,6 +1696,9 @@ public sealed partial class GameLoop
                 operations.Add(PreparedItemTooltipColored("<Right Click to Open>", green));
             else if (item.PageText != 0 || liveInstance.Fields.ItemTextId != 0)
                 operations.Add(PreparedItemTooltipColored("<Right Click to Read>", green));
+            else if (PetitionUiLaw.IsCharter(item.Entry, item.Flags))
+                operations.Add(PreparedItemTooltipColored(
+                    InventoryGlobalString("ITEM_SIGNABLE", "<Right Click for Details>"), green));
         }
 
         return new(operations.ToImmutable());
@@ -1878,6 +1893,19 @@ public sealed partial class GameLoop
             new Vector4(.09f, .09f, .19f, .4f), coins.ToImmutable(), moneyTexture);
     }
 
+    private static void DrawPreparedItemTooltipLines(ImDrawListPtr draw,
+        PreparedInventoryTooltipRenderer prepared, Vector2 offset)
+    {
+        foreach (PreparedInventoryTooltipLine line in prepared.Lines)
+        {
+            GameText.Draw(draw, line.FontObject, line.Text, line.Position + offset,
+                prepared.Scale, line.Color);
+            if (line.RightText is not null)
+                GameText.Draw(draw, line.FontObject, line.RightText, line.RightPosition + offset,
+                    prepared.Scale, line.RightColor);
+        }
+    }
+
     private static void DrawPreparedInventoryItemTooltip(
         PreparedInventoryTooltipRenderer prepared)
     {
@@ -1910,14 +1938,7 @@ public sealed partial class GameLoop
         }
         draw.AddRectFilled(prepared.ThickenMinimum, prepared.ThickenMaximum,
             ImGui.ColorConvertFloat4ToU32(prepared.ThickenTint));
-        foreach (PreparedInventoryTooltipLine line in prepared.Lines)
-        {
-            GameText.Draw(draw, line.FontObject, line.Text, line.Position,
-                prepared.Scale, line.Color);
-            if (line.RightText is not null)
-                GameText.Draw(draw, line.FontObject, line.RightText, line.RightPosition,
-                    prepared.Scale, line.RightColor);
-        }
+        DrawPreparedItemTooltipLines(draw, prepared, Vector2.Zero);
         foreach (PreparedSharedGameTooltipMoneyCoin coin in prepared.MoneyCoins)
             if (prepared.MoneyTexture != 0)
                 draw.AddImage((nint)prepared.MoneyTexture, coin.IconMinimum, coin.IconMaximum,
@@ -1940,8 +1961,15 @@ public sealed partial class GameLoop
         if (body.Operations.IsDefault)
             throw new ArgumentException("The prepared item tooltip body is uninitialized.",
                 nameof(body));
+        // Without a seat of its own the tooltip stands beside the button it was offered for.
         Vector2? preparedPosition = nextWindowPosition;
         Vector2 preparedPivot = nextWindowPivot ?? Vector2.Zero;
+        if (preparedPosition is null)
+        {
+            InventoryUiLaw.TooltipSeat ownerSeat = InventoryUiLaw.ItemTooltipSeat(
+                ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetIO().DisplaySize.X);
+            (preparedPosition, preparedPivot) = (ownerSeat.Position, ownerSeat.Pivot);
+        }
         Action? preparedFollowing = preparedFollowingRenderer;
         PreparedInventoryTooltipRenderer? inventoryRenderer = preparedPosition is { } at
             ? PrepareInventoryItemTooltipRenderer(body, at, preparedPivot)
@@ -2159,7 +2187,7 @@ public sealed partial class GameLoop
         // the strict CanAuthorSessionInventory below and stay blocked on a bot.
         bool interactive = CanAuthorControlledOrSelf;
         bool leftClicked = interactive && !_vendorRepairMode && ImGui.IsItemClicked(ImGuiMouseButton.Left);
-        bool rightClicked = interactive && !_vendorRepairMode && ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        bool rightClicked = interactive && !_vendorRepairMode && RightClickReleased();
         bool giftWrapClick = _giftWrap is not null && (leftClicked || rightClicked);
         if (giftWrapClick)
         {
@@ -2167,12 +2195,10 @@ public sealed partial class GameLoop
             else TryWrapGift(container, slot);
             leftClicked = rightClicked = false;
         }
-        bool dressUpClick = leftClicked && ImGui.GetIO().KeyCtrl && instance is not null;
-        if (dressUpClick)
-        {
-            TryOnDressUp(instance!.Entry);
-            leftClicked = rightClicked = false;
-        }
+        // A link needs no say over the bag, so it is offered even where the bag is read-only.
+        bool dressUpClick = !giftWrapClick && !_vendorRepairMode &&
+            LinkOrTryOnItem(item, instance, ImGui.IsItemClicked(ImGuiMouseButton.Left));
+        if (dressUpClick) leftClicked = rightClicked = false;
         if (repairReleased) TryRepairMerchantItem(instance?.Guid ?? 0);
         if (_itemCastSpell != 0)
         {
@@ -2190,11 +2216,12 @@ public sealed partial class GameLoop
             }
         }
         if (_enchantConfirmation is not null) leftClicked = rightClicked = false;
-        bool tradePlacement = _vendorPickup is null && _tradeOpen && _tradePlaceSlot >= 0 &&
+        bool itemLocked = IsItemLocked(guid);   // not the held item's own slot, which also greys
+        bool tradePlacement = _vendorPickup is null && _tradeOpen && _tradePlaceSlot >= 0 && !itemLocked &&
             InventoryUiLaw.ToWire(container, slot) is not null;
         InventoryUiLaw.SlotClickAction click = InventoryUiLaw.ClickAction(leftClicked, rightClicked,
             ImGui.GetIO().KeyShift, HasCarriedItem, instance is not null,
-            instance?.Fields.ItemStackCount ?? 0, locked, tradePlacement);
+            instance?.Fields.ItemStackCount ?? 0, itemLocked, tradePlacement);
         if (click == InventoryUiLaw.SlotClickAction.TradePlace &&
             InventoryUiLaw.ToWire(container, slot) is { } trade)
             PlaceTradeItem(trade.Bag, trade.Slot, instance);
@@ -2211,12 +2238,18 @@ public sealed partial class GameLoop
             CancelStackSplit();
             ClearCarriedItem();
         }
-        else if (click == InventoryUiLaw.SlotClickAction.ContextAction)
+        else if (click is InventoryUiLaw.SlotClickAction.ContextAction or
+                 InventoryUiLaw.SlotClickAction.ClearThenContext)
         {
             CancelStackSplit();
+            if (click == InventoryUiLaw.SlotClickAction.ClearThenContext) ClearCarriedItem();
             if (instance is not null && item is not null && InventoryUiLaw.ToWire(container, slot) is { } wire)
             {
-                if (_vendor is not null) SellToOpenVendor(instance.Guid);
+                if (_vendor is not null)
+                {
+                    if (SellToOpenVendor(instance.Guid))
+                        AddPendingBagLock(container, slot, ++_pendingBagOperation);
+                }
                 else if (_bankOpen)
                 {
                     // Direction follows the SOURCE: an item already in the bank (vault or a bank
@@ -2227,13 +2260,17 @@ public sealed partial class GameLoop
                     if (withdrawing)
                     {
                         if (!RefuseTacticalFreezeLiveCommand("withdrawing a bank item") &&
-                            !RefuseTacticalFrozenActor(_bankSource, "withdraw through it"))
-                            _net.AutostoreBankItem(wire.Bag, wire.Slot);
+                            !RefuseTacticalFrozenActor(_bankSource, "withdraw through it") &&
+                            _net.AutostoreBankItem(wire.Bag, wire.Slot))
+                            AddPendingBagLock(container, slot, ++_pendingBagOperation);
                     }
-                    else DepositBankItem(wire.Bag, wire.Slot, instance);
+                    else if (DepositBankItem(wire.Bag, wire.Slot, instance))
+                        AddPendingBagLock(container, slot, ++_pendingBagOperation);
                 }
                 else if (_mailOpen && _mailTab == 1) AttachMailItem(instance.Guid, instance.Entry);
                 else if (_auctionOpen && _auctionTab == 2) StageAuctionSellItem(container, slot, instance);
+                else if (PetitionUiLaw.IsCharter(item.Entry, item.Flags))
+                    OpenCharterItem(instance.Guid);
                 else if (instance.Fields.ItemTextId != 0)
                     OpenItemTextLetter(instance, item);
                 else if (item.PageText != 0)
@@ -2262,6 +2299,7 @@ public sealed partial class GameLoop
                     {
                         AddPendingBagLock(container, slot, ++_pendingBagOperation);
                         _lootPendingGuid = instance.Guid;
+                        _lootAutoAllArmed = (instance.Guid, AutoLootWanted);
                         _net.OpenItem(wire.Bag, wire.Slot);
                     }
                 }
@@ -2308,15 +2346,7 @@ public sealed partial class GameLoop
                     parityButton, new(@"Interface\Buttons\ButtonHilight-Square", 0xffffffff,
                         "OVERLAY", "CENTER", parityButton, "CENTER", 0, 0));
         }
-        if (item?.UseSpellId > 0 &&
-            ActionsFor(ControlledGuid).TryCooldownDisplay(item.UseSpellId, item.Entry, item.UseSpellCategory,
-                NowSeconds(), out CooldownDisplay cooldown))
-        {
-            Vector2 cdMin = min + new Vector2(.5f, .5f) * scale;
-            Vector2 cdMax = cdMin + new Vector2(36f) * scale;
-            if (cooldown.SweepFraction is float sweep) DrawCooldownSwipe(dl, cdMin, cdMax, sweep);
-            if (cooldown.FlashProgress is float flash) DrawCooldownFlash(dl, cdMin, cdMax, flash);
-        }
+        DrawItemCooldown(dl, min, scale, item, instance);
         uint count = instance?.Fields.ItemStackCount ?? 0;
         if (_splitContainer == container && _splitSlot == slot)
         {
@@ -2396,7 +2426,11 @@ public sealed partial class GameLoop
         {
             ImGui.AcceptDragDropPayload("MSUI_INVENTORY_ITEM", ImGuiDragDropFlags.AcceptNoDrawDefaultRect);
             if (ImGui.IsMouseReleased(ImGuiMouseButton.Left) && HasCarriedItem)
-                PickupOrPlaceItem(container, slot, guid, ignoreModifiers: true);
+            {
+                if (container == InventoryUiLaw.BankBagEquipmentContainer)
+                    DropCarriedOnBagButton(InventoryUiLaw.BankBagContainerFirst + slot);
+                else PickupOrPlaceItem(container, slot, guid, ignoreModifiers: true);
+            }
             ImGui.EndDragDropTarget();
         }
     }
@@ -2413,13 +2447,7 @@ public sealed partial class GameLoop
             ImGui.SetDragDropPayload("MSUI_INVENTORY_ITEM", IntPtr.Zero, 0);
             ImGui.EndDragDropSource();
         }
-        if (ImGui.BeginDragDropTarget())
-        {
-            ImGui.AcceptDragDropPayload("MSUI_INVENTORY_ITEM", ImGuiDragDropFlags.AcceptNoDrawDefaultRect);
-            if (ImGui.IsMouseReleased(ImGuiMouseButton.Left) && HasCarriedItem)
-                PickupOrPlaceItem(InventoryUiLaw.EquipmentContainer, equipmentSlot, guid, true);
-            ImGui.EndDragDropTarget();
-        }
+        HandleBagButtonDropTarget(container);
     }
 
     private void HandleKeyringDropTarget(WorldEntity player)
@@ -2516,18 +2544,19 @@ public sealed partial class GameLoop
 
     private bool IsInventorySlotLocked(int container, int slot) =>
         HasCarriedItem && _carriedContainer == container && _carriedSlot == slot ||
-        _pendingBagLocks.ContainsKey((container, slot));
+        ResolveInventoryItem(container, slot) is { } item && IsItemLocked(item.Guid);
 
     private void AddPendingBagLock(int container, int slot, long operation)
     {
-        WorldEntity? item = ResolveInventoryItem(container, slot);
-        _pendingBagLocks[(container, slot)] = new(item?.Guid ?? 0,
-            item?.Fields.ItemStackCount ?? 0, NowSeconds(), operation);
+        if (ResolveInventoryItem(container, slot) is not { } item) return;
+        _pendingBagLocks[item.Guid] = new(container, slot,
+            item.Fields.ItemStackCount, NowSeconds(), operation);
     }
 
     private void ResetPendingInventoryOps()
     {
         ClearEquipBinding();
+        ClearBindConfirm();
         if (DeleteItemUiLaw.Visible(_staticPopupSlots) is { } openDestroy)
             ExecuteStaticPopupPlan(StaticPopupCoordinatorLaw.HideByType(
                 _staticPopupSlots, openDestroy.Instance.Definition.Type));
@@ -2558,18 +2587,19 @@ public sealed partial class GameLoop
     private void ApplyInventoryChangeFailure(byte[] body)
     {
         InventoryChangeFailurePacket packet = InventoryFailurePackets.Parse(body);
-        if (packet.Reason == 0) return;
+        // Reason 0 names no item: the server had nothing to do and only lifts the grey.
+        if (packet.Reason == 0) { _pendingBagLocks.Clear(); return; }
 
         HashSet<long> matchedOperations = packet.ItemGuid == 0
             ? []
-            : _pendingBagLocks.Values
-                .Where(value => value.Guid == packet.ItemGuid)
-                .Select(value => value.Operation)
+            : _pendingBagLocks
+                .Where(pair => pair.Key == packet.ItemGuid)
+                .Select(pair => pair.Value.Operation)
                 .ToHashSet();
         if (matchedOperations.Count == 0)
             _pendingBagLocks.Clear();
         else
-            foreach ((int Container, int Slot) key in _pendingBagLocks
+            foreach (ulong key in _pendingBagLocks
                          .Where(pair => matchedOperations.Contains(pair.Value.Operation))
                          .Select(pair => pair.Key).ToArray())
                 _pendingBagLocks.Remove(key);
@@ -2598,7 +2628,7 @@ public sealed partial class GameLoop
             format = format.Replace("%d", level.ToString(), StringComparison.Ordinal);
         if (family is not null)
             format = format.Replace("%s", family, StringComparison.Ordinal);
-        return format;
+        return NoteRefusalKey(format, key);
     }
 
     private string? InventoryFailureBagFamily(byte bagSlot)
@@ -2611,7 +2641,10 @@ public sealed partial class GameLoop
         return InventoryErrorUiLaw.BagFamilyName(template.BagFamily);
     }
 
-    private string InventoryGlobalString(string key, string fallback = "That item can't be moved.")
+    private string InventoryGlobalString(string key, string fallback = "That item can't be moved.") =>
+        NoteRefusalKey(InventoryGlobalText(key, fallback), key);
+
+    private string InventoryGlobalText(string key, string fallback)
     {
         if (!_inventoryGlobalStringsLoaded)
         {
@@ -2660,12 +2693,12 @@ public sealed partial class GameLoop
     private void ObserveBagLocks()
     {
         double now = NowSeconds();
-        foreach (((int container, int slot) key, PendingBagLock pending) in _pendingBagLocks.ToArray())
+        foreach ((ulong guid, PendingBagLock pending) in _pendingBagLocks.ToArray())
         {
-            WorldEntity? item = ResolveInventoryItem(key.container, key.slot);
-            if (now - pending.SentAt > 5 || item?.Guid != pending.Guid ||
-                (item?.Fields.ItemStackCount ?? 0) != pending.Count)
-                _pendingBagLocks.Remove(key);
+            WorldEntity? item = ResolveInventoryItem(pending.Container, pending.Slot);
+            if (!ItemLockLaw.StillPending(guid, pending.Count, item?.Guid ?? 0,
+                    item?.Fields.ItemStackCount ?? 0, now - pending.SentAt))
+                _pendingBagLocks.Remove(guid);
         }
     }
 
@@ -2703,7 +2736,9 @@ public sealed partial class GameLoop
     private void DrawStackSplit()
     {
         if (_splitContainer == InventoryUiLaw.EmptyContainer) return;
-        if (!_splitOwnerVisible || _gameplayArt is null)
+        bool buying = _splitContainer == VendorSplitContainer;
+        bool coins = _splitContainer == CoinSplitContainer;
+        if (!(buying ? RefreshVendorSplit() : coins ? RefreshCoinSplit() : _splitOwnerVisible) || _gameplayArt is null)
         {
             CancelStackSplit();
             return;
@@ -2729,6 +2764,7 @@ public sealed partial class GameLoop
                 StackSplitUiLaw.PlateUvMax);
         GameText.DrawRightAligned(draw, "GameFontHighlight", _splitCount.ToString(),
             StackSplitUiLaw.Point(frame.Min, StackSplitUiLaw.CountRightEdge, scale), scale);
+        if (coins) DrawCoinSplitIcon(draw, frame.Min, scale);
 
         bool left = DrawStackSplitArrow(draw, left: true, frame.Min, scale,
             enabled: _splitCount > 1);
@@ -2755,7 +2791,17 @@ public sealed partial class GameLoop
                     _splitCount, _splitTyped, digit, _splitMaximum);
 
         ImGui.End();
-        if (okay || enter)
+        if ((okay || enter) && buying)
+        {
+            BuyVendorSplit(_splitCount);
+            CancelStackSplit();
+        }
+        else if ((okay || enter) && coins)
+        {
+            PickUpCoins(_splitCount);
+            CancelStackSplit();
+        }
+        else if (okay || enter)
         {
             _carriedContainer = _splitContainer;
             _carriedSlot = _splitSlot;
@@ -3062,6 +3108,7 @@ public sealed partial class GameLoop
         if (!ImGui.Begin("##keyring-window", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav))
         { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         // As with equipped bags, the keyring portrait sits below the frame artwork so its
         // square source texture is clipped by the authored circular opening.
@@ -3115,7 +3162,11 @@ public sealed partial class GameLoop
             float textTop = GameText.BoxCenteredTop("NumberFontNormal", top, 13f, scale);
             GameText.DrawRightAligned(dl, "NumberFontNormal", text,
                 new Vector2(iconMin.X, textTop), scale);
+            ImGui.SetCursorScreenPos(new Vector2(iconMin.X - numberWidth, top));
+            ImGui.InvisibleButton($"##purse-coin-{denomination.Index}", new Vector2(numberWidth + 13f * scale, 13f * scale));
+            if (ImGui.IsItemClicked()) ClickPurseCoin(denomination.Index, frameMin + new Vector2(177f, 216f) * scale);
             right = iconMin.X - numberWidth - 4f * scale;
         }
+        if (_splitContainer == CoinSplitContainer) _splitOwnerVisible = true;
     }
 }

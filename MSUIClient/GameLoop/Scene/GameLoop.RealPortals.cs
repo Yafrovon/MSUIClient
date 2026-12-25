@@ -1165,6 +1165,7 @@ public sealed partial class GameLoop
             // scene owns; later tuning work cannot create a double-owner gap.
             _terrain = prepared.Terrain;
             _wmo = prepared.Wmo;
+            _interiorUnitLight.Wmo = _wmo;
             _doodads = prepared.Doodads;
             _liquid = prepared.Liquid;
             _adts = prepared.Adts;
@@ -1258,6 +1259,7 @@ public sealed partial class GameLoop
             // exposes a partially configured scene.
             _terrain = prepared.Terrain;
             _wmo = prepared.Wmo;
+            _interiorUnitLight.Wmo = _wmo;
             _doodads = prepared.Doodads;
             _liquid = prepared.Liquid;
             _adts = prepared.Adts;
@@ -1772,14 +1774,17 @@ public sealed partial class GameLoop
         atmosphere.ParityDaylightIntensity = _atmosphere.ParityDaylightIntensity;
 
         var sample = _exteriorLight.Resolve(
-            descriptor.PreviewMapId, descriptor.PreviewPosition, atmosphere.TimeOfDayHours);
+            descriptor.PreviewMapId, descriptor.PreviewPosition, atmosphere.TimeOfDayHours,
+            liquid: _realPortalScene?.EyeLiquid ?? EyeLiquid.None);
         if (sample is { HasData: true })
         {
             atmosphere.SetAuthored(
                 sample.Ambient, sample.Diffuse, sample.FogColor,
                 sample.SkyTop, sample.SkyMiddle, sample.SkyBand1,
                 sample.SkyBand2, sample.SkySmog,
-                sample.FogStart, sample.FogEnd);
+                sample.FogStart, sample.FogEnd,
+                specialMedium: _realPortalScene is { EyeLiquid: not EyeLiquid.None });
+            atmosphere.SetAuthoredCelestial(sample.CelestialColor);
             var dominant = sample.Contributors.Count > 0
                 ? _exteriorLight.Params(sample.Contributors[^1].ParamsId)
                 : null;

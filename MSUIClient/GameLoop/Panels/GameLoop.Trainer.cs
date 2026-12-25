@@ -47,7 +47,9 @@ public sealed partial class GameLoop
         if (_trainerOwnerGuid != ControlledGuid || !TryGetInteractionBodyPose(out WorldBodyPose sessionBody))
         { CloseTrainerSession(playSound: true); return true; }
         ulong trainerGuid = _trainer.TrainerGuid;
-        bool sourceAvailable = _entities.TryGet(trainerGuid, out WorldEntity trainer);
+        bool sourceAvailable = _entities.TryGet(trainerGuid, out WorldEntity trainer) && !trainer.IsDead;
+        if (sourceAvailable && NpcSessionUiLaw.RoleLost(ref _trainerRoleSeen, (trainer.NpcFlags & NpcTrainer) != 0))
+            sourceAvailable = false;
         float distanceSquared = sourceAvailable
             ? Vector3.DistanceSquared(sessionBody.Position, trainer.Position)
             : float.PositiveInfinity;
@@ -57,7 +59,7 @@ public sealed partial class GameLoop
         EmitInterface("trainer", "lifecycle-close", "CLOSED", trainerGuid,
             sourceAvailable
                 ? $"distanceSquared={distanceSquared:R};limitSquared={NpcSessionUiLaw.ServiceRangeSquared:R}"
-                : "source-despawned");
+                : "source-unavailable");
         return true;
     }
 
@@ -70,7 +72,7 @@ public sealed partial class GameLoop
         _trainerOwnerGuid = ControlledGuid;
         if (freshSession)
         {
-            _trainerSelected = 0;
+            _trainerSelected = -1;
             _trainerScroll = 0;
             _trainerCollapsedGroups.Clear();
             _trainerFilterOpen = false;
@@ -89,6 +91,7 @@ public sealed partial class GameLoop
         ulong guid = _trainer.TrainerGuid;
         _trainer = null;
         _trainerOwnerGuid = 0;
+        _trainerRoleSeen = false;
         CancelTrainerConfirmation();
         _trainerKnownBefore = null;
         if (playSound)
@@ -205,12 +208,12 @@ public sealed partial class GameLoop
         EmitInterface("trainer", "buy", "FAILED", result.TrainerGuid,
             $"serviceSpell={result.ServiceSpellId};reason={reason}");
         // The refusal reaches the PLAYER, not just the dev log (it used to be a silent no-op).
-        // vmangos sends 0 unavailable / 1 money / 2 skill; the reference raises UI_ERROR_MESSAGE.
+        // vmangos sends 0 unavailable / 1 money / 2 skill. The archives have no sentence for 0 and 2.
         ShowUiError(result.Error switch
         {
             1 => InventoryGlobalString("ERR_NOT_ENOUGH_MONEY", "You don't have enough money."),
-            2 => InventoryGlobalString("ERR_CANT_EQUIP_SKILL", "You aren't skilled enough to learn that."),
-            _ => InventoryGlobalString("ERR_SPELL_UNLEARNED_S", "You can't learn that yet.").Replace("%s", "").Trim(),
+            2 => "Your skill is too low to learn that.",
+            _ => "You can't learn that yet.",
         });
     }
 
@@ -424,7 +427,8 @@ public sealed partial class GameLoop
         if(selected.ServiceSpellId!=0)
         {
             SpellInfo? info=_spellCatalog?.TryGet(selected.ServiceSpellId,out SpellInfo found)==true?found:null;
-            uint icon=_gameplayArt.Handle(info?.IconPath??@"Interface\Icons\INV_Misc_QuestionMark.blp");
+            string? iconPath=info is { } wire?TrainerDetailIcon(_trainer.TrainerType,wire):@"Interface\Icons\INV_Misc_QuestionMark.blp";
+            uint icon=iconPath is null?0:_gameplayArt.Handle(iconPath);
             Vector2 iconMin = origin + TrainerFrameUiLaw.DetailIcon.Min * scale;
             DrawArt(dl, @"Interface\Buttons\UI-EmptySlot",
                 origin + TrainerFrameUiLaw.DetailIconRing.Min * scale,
@@ -437,11 +441,8 @@ public sealed partial class GameLoop
             ImGui.SetCursorScreenPos(tooltipMinimum);
             ImGui.InvisibleButton("##trainer-detail-icon", tooltipMaximum - tooltipMinimum);
             if (ImGui.IsItemHovered())
-                hoveredTrainerServiceTooltip = PrepareSharedSpellTooltip(
-                    new("spell:trainer-service", selected.ServiceSpellId),
-                    selected.ServiceSpellId, scale, SpellTooltipPlacement.OwnerRight,
-                    tooltipMinimum, tooltipMaximum,
-                    TrainerRequirements(selected).Select(x => (x.Text, x.Color)).ToArray());
+                hoveredTrainerServiceTooltip = PrepareTrainerServiceTooltip(selected.ServiceSpellId,
+                    scale, tooltipMinimum, tooltipMaximum, TrainerRequirements(selected));
             DrawTrainerWrappedText(dl, TrainerFrameUiLaw.DetailNameFont,
                 info?.Name ?? $"Service {selected.ServiceSpellId}", origin,
                 TrainerFrameUiLaw.DetailNameBox, scale,
@@ -456,10 +457,8 @@ public sealed partial class GameLoop
                 Vector2 requirementMin = origin + TrainerFrameUiLaw.DetailRequirementBox.Min * scale;
                 Vector2 requirementMax = requirementMin + TrainerFrameUiLaw.DetailRequirementBox.Size * scale;
                 if (ImGui.IsMouseHoveringRect(requirementMin, requirementMax, false))
-                    hoveredTrainerServiceTooltip = PrepareSharedSpellTooltip(
-                        new("spell:trainer-service", selected.ServiceSpellId), selected.ServiceSpellId,
-                        scale, SpellTooltipPlacement.OwnerRight, requirementMin, requirementMax,
-                        requirements.Select(x => (x.Text, x.Color)).ToArray());
+                    hoveredTrainerServiceTooltip = PrepareTrainerServiceTooltip(selected.ServiceSpellId,
+                        scale, requirementMin, requirementMax, requirements);
             }
             if (selected.Cost > 0)
             {
@@ -473,7 +472,8 @@ public sealed partial class GameLoop
                     rightAligned: false);
             }
             DrawTrainerWrappedText(dl, TrainerFrameUiLaw.DetailDescriptionFont,
-                info?.Description ?? "", origin, TrainerFrameUiLaw.DetailDescriptionBox,
+                info is { } described ? TrainerDetailDescription(_trainer.TrainerType, selected.State, described) : "",
+                origin, TrainerFrameUiLaw.DetailDescriptionBox,
                 scale, TrainerFrameUiLaw.DetailDescriptionMaxLines);
         }
         bool canTrain=TrainerServiceUiLaw.CanPurchase(selected, money);

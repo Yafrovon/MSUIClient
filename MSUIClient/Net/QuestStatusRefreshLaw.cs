@@ -17,6 +17,10 @@ public static class QuestStatusRefreshLaw
         Op.SMSG_QUESTUPDATE_FAILED or
         Op.SMSG_QUESTUPDATE_FAILEDTIMER;
 
+    /// <summary>A giver that is hostile to the acting body neither wears a mark nor is asked.</summary>
+    public static bool MayAsk(MSUIClient.Formats.FactionReaction giverTowardActor) =>
+        giverTowardActor != MSUIClient.Formats.FactionReaction.Hostile;
+
     /// <summary>
     /// Fold the six self-player descriptor watches plus the packet epoch. A different
     /// value means the existing per-NPC asked set must be cleared once.

@@ -27,8 +27,14 @@ public struct MovementInput
     /// <summary>Swim travel pitch: positive aims upward, zero is level.</summary>
     public float Pitch;
 
+    /// <summary>+1 / -1 while a swimmer's Pitch Up / Pitch Down key is held. Reported, not simulated.</summary>
+    public int PitchKeys;
+
     public bool Jump;
     public bool Walking;
+
+    /// <summary>Rooted in place: an airborne body stops travelling and falls straight down.</summary>
+    public bool Anchored;
     public bool Boost;
 }
 
@@ -64,7 +70,7 @@ public struct MovementInput
 /// once vmap collision is confirmed working, not before, so a behaviour change
 /// never gets confused with a data problem.
 /// </summary>
-public sealed class CharacterController
+public sealed partial class CharacterController
 {
     private static readonly Vector3 Down = -Vector3.UnitZ;
 
@@ -177,6 +183,36 @@ public sealed class CharacterController
     public bool FallResetArc { get; private set; }
     private bool _fallResetPending, _fallResetBeganJump;
 
+    private AirborneArcLaw.Arc _arc;
+    private float _arcRestingSeconds;
+    private float _arcLaunchZ;
+
+    /// <summary>Upward speed this arc began with: 0 for a step off an edge.</summary>
+    public float LaunchSpeed { get; private set; }
+
+    /// <summary>This arc has become a long fall; held until landing.</summary>
+    public bool FallingFar { get; private set; }
+
+    /// <summary>The last update gave a standing jump its one drift.</summary>
+    public bool AirDriftStarted { get; private set; }
+
+    private void BeginArc(Vector3 horizontalVelocity, float launchSpeed, float launchZ)
+    {
+        _arc = AirborneArcLaw.Launch(horizontalVelocity);
+        _arcRestingSeconds = 0f;
+        _arcLaunchZ = launchZ;
+        LaunchSpeed = launchSpeed;
+        FallingFar = false;
+    }
+
+    private void EndArc()
+    {
+        _arc = AirborneArcLaw.Arc.None;
+        _arcRestingSeconds = 0f;
+        LaunchSpeed = 0f;
+        FallingFar = false;
+    }
+
     /// <summary>Consume a real upward collision once; never infer it from a frame-time gap.</summary>
     public bool ConsumeFallReset(out bool beganJump)
     {
@@ -195,6 +231,7 @@ public sealed class CharacterController
         Velocity.Z = -jump.ZSpeed;
         HorizontalVelocity = new Vector3(jump.CosAngle * jump.XySpeed,
             jump.SinAngle * jump.XySpeed, 0);
+        BeginArc(HorizontalVelocity, -jump.ZSpeed, Position.Z);
     }
 
     /// <summary>Magnitude of <see cref="HorizontalVelocity"/>, for convenience.</summary>
@@ -492,6 +529,7 @@ public sealed class CharacterController
     {
         FallResetArc = _fallResetPending = _fallResetBeganJump = false;
         ForcedJump = null;
+        EndArc();
         Position = new Vector3(x, y, z);
         Velocity = Vector3.Zero;
         HorizontalVelocity = Vector3.Zero;
@@ -535,7 +573,7 @@ public sealed class CharacterController
 
         if (!HasGeometryCollision) return;
 
-        var origin = Position + new Vector3(0, 0, _opts.Height * 0.5f);
+        var origin = Position + new Vector3(0, 0, BodyHeight * 0.5f);
         var push = Vector3.Zero;
 
         const int rays = 8;
@@ -544,11 +582,11 @@ public sealed class CharacterController
             float angle = i * MathF.PI * 2f / rays;
             var dir = new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0);
 
-            var hit = RaycastGeometry(origin, dir, _opts.Radius);
+            var hit = RaycastGeometry(origin, dir, BodyRadius);
             if (hit is null) continue;
             if (hit.Value.Normal.Z > _minGroundZ) continue;
 
-            float depth = _opts.Radius - hit.Value.Distance;
+            float depth = BodyRadius - hit.Value.Distance;
             if (depth <= 0) continue;
 
             var outward = new Vector3(hit.Value.Normal.X, hit.Value.Normal.Y, 0);
@@ -562,7 +600,7 @@ public sealed class CharacterController
         // Cap it. A corner hits several rays at once and would otherwise fire
         // the character across the room.
         float magnitude = push.Length();
-        float capped = MathF.Min(magnitude, _opts.Radius);
+        float capped = MathF.Min(magnitude, BodyRadius);
         push = push / magnitude * capped;
 
         Position += push;
@@ -575,6 +613,7 @@ public sealed class CharacterController
         // Retain ordinary elapsed movement during slow frames without enlarging
         // any collision sweep. Bound pauses/breakpoints to at most ten steps.
         float remaining = MathF.Min(dt, 0.5f);
+        AirDriftStarted = false;
         do
         {
             float step = MathF.Min(remaining, 0.05f);
@@ -598,6 +637,7 @@ public sealed class CharacterController
         {
             FallResetArc = _fallResetPending = _fallResetBeganJump = false;
             ForcedJump = null;
+            EndArc();
             Velocity = Vector3.Zero;
             Grounded = false;
             FallTimeMs = 0f;
@@ -612,6 +652,7 @@ public sealed class CharacterController
         if (Flying)
         {
             FallResetArc = _fallResetPending = _fallResetBeganJump = false;
+            EndArc();
             UpdateFlying(dt, input, forward, right);
             return;
         }
@@ -632,6 +673,8 @@ public sealed class CharacterController
             _swimBreachActive = true;
             breachedThisUpdate = true;
             Velocity.Z = SwimmingMovementLaw.JumpSpeed;
+            // HorizontalVelocity still holds the last stroke's level travel.
+            BeginArc(HorizontalVelocity, Velocity.Z, Position.Z);
         }
         else
         {
@@ -655,9 +698,11 @@ public sealed class CharacterController
                 impulse.SinAngle * impulse.XySpeed, 0);
             move = HorizontalVelocity * dt;
         }
-        else if (wish.LengthSquared() > 1e-6f)
+        else
         {
-            HorizontalVelocity = Vector3.Normalize(wish) * speed;
+            Vector3 steered = wish.LengthSquared() > 1e-6f
+                ? Vector3.Normalize(wish) * speed : Vector3.Zero;
+            HorizontalVelocity = Grounded ? steered : AirborneTravel(input.Anchored, wish, steered);
             move = HorizontalVelocity * dt;
         }
 
@@ -669,18 +714,22 @@ public sealed class CharacterController
             FallResetArc = _fallResetPending = _fallResetBeganJump = false;
             Velocity.Z = _opts.JumpVelocity * MathF.Max(0.05f, JumpMultiplier);
             Grounded = false;
+            BeginArc(HorizontalVelocity, Velocity.Z, Position.Z);
         }
 
-        Depenetrate();
+        if (VolumeBody) DepenetrateVolume(); else Depenetrate();
 
         var terrainMoveStart = new Vector2(Position.X, Position.Y);
-        MoveHorizontal(ref move);
+        if (VolumeBody) MoveHorizontalVolume(move, dt); else MoveHorizontal(ref move);
 
         Velocity.Z -= _opts.Gravity * dt;
         float terminalVelocity = FeatherFalling ? 7f : _opts.TerminalVelocity;
         if (Velocity.Z < -terminalVelocity) Velocity.Z = -terminalVelocity;
         float verticalStartZ = Position.Z;
-        if (!Grounded && Velocity.Z < 0f) MoveFallingGeometry(-Velocity.Z * dt);
+        if ((!Grounded || _wedged) && Velocity.Z < 0f)
+        {
+            if (VolumeBody) MoveFallingVolume(-Velocity.Z * dt); else MoveFallingGeometry(-Velocity.Z * dt);
+        }
         else Position.Z += Velocity.Z * dt;
         bool hitCeiling = ResolveRisingCeiling(verticalStartZ);
         if (hitCeiling) _fallResetBeganJump = jumped || breachedThisUpdate;
@@ -690,6 +739,7 @@ public sealed class CharacterController
         if (hitCeiling) Grounded = false;
         else ResolveGround(wasGrounded && !jumped,
             MathF.Max(0f, verticalStartZ - Position.Z), terrainMoveStart);
+        if (VolumeBody) SettleWedgedVolume(verticalStartZ, dt);
 
         LastBlockAgeSeconds += dt;
 
@@ -697,8 +747,35 @@ public sealed class CharacterController
         {
             ForcedJump = null;
             FallResetArc = _fallResetPending = _fallResetBeganJump = false;
+            EndArc();
         }
         FallTimeMs = Grounded || hitCeiling ? 0f : FallTimeMs + dt * 1000f;
+        if (Grounded) return;
+        // The ground went away under a body that did not jump: it keeps the travel it had.
+        if (wasGrounded && !jumped) BeginArc(HorizontalVelocity, 0f, verticalStartZ);
+        _arcRestingSeconds = AirborneArcLaw.RestingClock(
+            _arcRestingSeconds, Position.Z - verticalStartZ, dt);
+        FallingFar |= AirborneArcLaw.FallingFar(
+            FallResetArc ? 0f : LaunchSpeed, _arcLaunchZ, Position.Z, FallTimeMs);
+    }
+
+    /// <summary>Horizontal velocity of an airborne body under <see cref="AirborneArcLaw"/>.</summary>
+    private Vector3 AirborneTravel(bool anchored, Vector3 wish, Vector3 steered)
+    {
+        if (anchored)
+        {
+            _arc = AirborneArcLaw.Arc.None;
+            return Vector3.Zero;
+        }
+        // No arc yet (a teleport or the end of a root in mid-air), or a body resting on something
+        // that is not ground: the keys decide, and the arc starts from what they give.
+        if (!_arc.Latched || AirborneArcLaw.Resting(_arcRestingSeconds))
+            _arc = AirborneArcLaw.Launch(steered);
+        float scale = MathF.Max(0.05f, SpeedMultiplier);
+        bool directed = _arc.Directed;
+        _arc = AirborneArcLaw.Step(_arc, wish, EffectiveWalkSpeed * scale, EffectiveRunSpeed * scale);
+        if (_arc.Directed && !directed) AirDriftStarted = true;
+        return _arc.Velocity;
     }
 
     /// <summary>
@@ -719,7 +796,7 @@ public sealed class CharacterController
             foreach (Vector2 footprint in SupportProbeDirections)
             {
                 Vector3 origin = Position + new Vector3(
-                    footprint.X * _opts.Radius, footprint.Y * _opts.Radius,
+                    footprint.X * BodyRadius, footprint.Y * BodyRadius,
                     GroundContactEpsilon);
                 if (RaycastGeometry(origin, direction, distance + GroundContactEpsilon) is not { } hit)
                     continue;
@@ -749,11 +826,12 @@ public sealed class CharacterController
         float rise = Position.Z - startZ;
         if (Velocity.Z <= 0 || rise <= 0 || !HasGeometryCollision) return false;
         float allowed = rise;
-        bool blocked = false;
+        bool blocked = VolumeBody && ClipRiseVolume(startZ, ref allowed);
+        if (!VolumeBody)
         foreach (Vector2 direction in SupportProbeDirections)
         {
-            Vector3 origin = new(Position.X + direction.X * _opts.Radius,
-                Position.Y + direction.Y * _opts.Radius, startZ + _opts.Height - TerrainSkin);
+            Vector3 origin = new(Position.X + direction.X * BodyRadius,
+                Position.Y + direction.Y * BodyRadius, startZ + BodyHeight - TerrainSkin);
             if (RaycastGeometry(origin, Vector3.UnitZ, rise + TerrainSkin) is not { } hit ||
                 hit.Normal.Z >= -0.01f || hit.Distance > rise + TerrainSkin) continue;
             allowed = MathF.Min(allowed, MathF.Max(0, hit.Distance - TerrainSkin));
@@ -843,7 +921,7 @@ public sealed class CharacterController
         // Lift onto a WALKABLE surface within the radius, swept so a low deck
         // above the head still refuses it; steep faces never qualify - that
         // was the hull-wall lift of 2026-09-03.
-        SwimmingFloorHit support = FindSwimmingFloor(_opts.Radius, SwimGroundProbe);
+        SwimmingFloorHit support = FindSwimmingFloor(BodyRadius, SwimGroundProbe);
         if (support.Found && support.Walkable && support.Height > Position.Z + TerrainSkin)
             SwimSweep(new Vector3(0f, 0f, support.Height - Position.Z));
 
@@ -902,21 +980,21 @@ public sealed class CharacterController
     [
         GroundContactEpsilon,
         0.15f,
-        _opts.Radius,
-        _opts.Radius + 0.15f,
-        _opts.Radius * 2f,
-        _opts.Height * 0.5f,
-        _opts.Height - _opts.Radius * 2f,
-        _opts.Height - _opts.Radius - 0.15f,
-        _opts.Height - _opts.Radius,
-        _opts.Height - 0.15f,
-        _opts.Height - GroundContactEpsilon,
+        BodyRadius,
+        BodyRadius + 0.15f,
+        BodyRadius * 2f,
+        BodyHeight * 0.5f,
+        BodyHeight - BodyRadius * 2f,
+        BodyHeight - BodyRadius - 0.15f,
+        BodyHeight - BodyRadius,
+        BodyHeight - 0.15f,
+        BodyHeight - GroundContactEpsilon,
     ];
 
     private void SwimSweep(Vector3 move)
     {
         float[] bands = SwimBands();
-        float probeRadius = MathF.Max(0f, _opts.Radius * 0.85f);
+        float probeRadius = MathF.Max(0f, BodyRadius * 0.85f);
 
         for (int iter = 0; iter < 3; iter++)
         {
@@ -932,7 +1010,7 @@ public sealed class CharacterController
                 return;
             }
 
-            float sidePad = _opts.Radius * levelness + TerrainSkin;
+            float sidePad = BodyRadius * levelness + TerrainSkin;
             RayHit? nearest = null;
             float nearestPad = 0f;
 
@@ -958,7 +1036,7 @@ public sealed class CharacterController
 
             if (MathF.Abs(dir.Z) > 1e-3f)
             {
-                float endZ = dir.Z < 0f ? TerrainSkin : _opts.Height - TerrainSkin;
+                float endZ = dir.Z < 0f ? TerrainSkin : BodyHeight - TerrainSkin;
                 foreach (Vector2 direction in SupportProbeDirections)
                 {
                     Vector2 offset = direction * probeRadius;
@@ -1019,7 +1097,7 @@ public sealed class CharacterController
             return;
         }
 
-        float probeRadius = MathF.Max(0f, _opts.Radius * 0.85f);
+        float probeRadius = MathF.Max(0f, BodyRadius * 0.85f);
         bool overhead = terrain.Height - Position.Z > UndergroundSlack;
         if (overhead)
         {
@@ -1029,7 +1107,7 @@ public sealed class CharacterController
             // under the roof", never as a frame to refuse - or the edge is a
             // wall you can never swim out past.
             bool roofed = false;
-            float headZ = Position.Z + _opts.Height - TerrainSkin;
+            float headZ = Position.Z + BodyHeight - TerrainSkin;
             if (HasGeometryCollision && terrain.Height > headZ)
                 foreach (Vector2 direction in SupportProbeDirections)
                 {
@@ -1140,7 +1218,7 @@ public sealed class CharacterController
                                terrain.Height - Position.Z > UndergroundSlack;
         bool ignoreTerrain = inHole || TerrainAbsentByDesign ||
             (terrainOverhead && (_underTerrainShell || _landingAfterDiscontinuousMove));
-        float probeRadius = MathF.Max(0f, _opts.Radius * 0.85f);
+        float probeRadius = MathF.Max(0f, BodyRadius * 0.85f);
         foreach (Vector2 direction in SupportProbeDirections)
         {
             Vector2 offset = direction * probeRadius;
@@ -1274,13 +1352,13 @@ public sealed class CharacterController
             float dist = move.Length();
             if (dist < 1e-5f) return;
             var dir = move / dist;
-            var hit = RaycastGeometry(Position, dir, dist + _opts.Radius);
-            if (hit is null || hit.Value.Distance > dist + _opts.Radius)
+            var hit = RaycastGeometry(Position, dir, dist + BodyRadius);
+            if (hit is null || hit.Value.Distance > dist + BodyRadius)
             {
                 Position += move;
                 return;
             }
-            float advance = MathF.Max(0f, hit.Value.Distance - _opts.Radius);
+            float advance = MathF.Max(0f, hit.Value.Distance - BodyRadius);
             if (advance > 1e-5f) Position += dir * advance;
             // Slide: strip the component pushing into the surface.
             float into = Vector3.Dot(move, hit.Value.Normal);
@@ -1327,9 +1405,9 @@ public sealed class CharacterController
         Span<float> sampleHeights =
         [
             GroundContactEpsilon,
-            _opts.StepHeight + GroundContactEpsilon,
-            _opts.Height * 0.5f,
-            _opts.Height * 0.9f,
+            BodyStep + GroundContactEpsilon,
+            BodyHeight * 0.5f,
+            BodyHeight * 0.9f,
         ];
 
         for (int iter = 0; iter < 2; iter++)
@@ -1338,7 +1416,7 @@ public sealed class CharacterController
             if (dist < 1e-5f) return;
 
             var dir = move / dist;
-            float reach = dist + _opts.Radius;
+            float reach = dist + BodyRadius;
 
             RayHit? nearestWall = null;
             foreach (float height in sampleHeights)
@@ -1371,7 +1449,7 @@ public sealed class CharacterController
             LastBlockTriangle = wall.Triangle;
             LastBlockAgeSeconds = 0f;
 
-            float advance = MathF.Max(0f, wall.Distance - _opts.Radius);
+            float advance = MathF.Max(0f, wall.Distance - BodyRadius);
             if (advance > 1e-5f) Position += dir * advance;
 
             // Vanilla's steep-face response writes only the two horizontal
@@ -1417,7 +1495,7 @@ public sealed class CharacterController
             CollisionWalkwayDisplacesSteepTerrain(surface, point.X, point.Y);
         bool FenceActive(in TerrainSurfaceSample surface) =>
             !IsProvenOverheadShell(surface) && surface.Impassable &&
-            Position.Z + _opts.Height >= surface.ChunkMinimumHeight - TerrainSkin;
+            Position.Z + BodyHeight >= surface.ChunkMinimumHeight - TerrainSkin;
 
         // MCNK_IMPASSABLE is four outward-facing walls around each authored
         // chunk. Entry is blocked; starting inside and leaving remains legal.
@@ -1438,7 +1516,7 @@ public sealed class CharacterController
             }
 
             float distance = move.Length();
-            float allowed = MathF.Max(0f, distance * hi - _opts.Radius);
+            float allowed = MathF.Max(0f, distance * hi - BodyRadius);
             Vector3 direction = distance > 1e-6f ? move / distance : Vector3.Zero;
             move = direction * allowed;
             LastBlockPoint = new Vector3(
@@ -1502,7 +1580,7 @@ public sealed class CharacterController
         if (!HasGeometryCollision || terrain.Normal.Z >= _minGroundZ)
             return false;
 
-        float lift = MathF.Max(_opts.StepHeight, GroundContactEpsilon);
+        float lift = MathF.Max(BodyStep, GroundContactEpsilon);
         float depth = lift + _opts.GroundSnapDistance + GroundContactEpsilon;
         Vector3 origin = new(worldX, worldY, Position.Z + lift);
         if (RaycastGeometry(origin, Down, depth) is not { } hit ||
@@ -1511,7 +1589,7 @@ public sealed class CharacterController
 
         float floorZ = origin.Z - hit.Distance;
         return floorZ >= Position.Z - _opts.GroundSnapDistance - TerrainSkin &&
-               floorZ <= Position.Z + _opts.StepHeight + TerrainSkin &&
+               floorZ <= Position.Z + BodyStep + TerrainSkin &&
                terrain.Height > floorZ + TerrainSkin;
     }
 
@@ -1540,7 +1618,7 @@ public sealed class CharacterController
         // Just past the riser's edge: the tread begins at the face, so the target centre only
         // needs a small margin beyond it (the feet may overlap the edge; Position is then seated
         // on the tread).
-        float near = MathF.Max(travel, wallDistance + MathF.Min(0.15f, _opts.Radius * 0.5f));
+        float near = MathF.Max(travel, wallDistance + MathF.Min(0.15f, BodyRadius * 0.5f));
         bool nearOk = float.IsFinite(wallDistance) && near < far - 1e-3f && TryStepUpBy(move, near);
         if (!nearOk)
         {
@@ -1585,8 +1663,8 @@ public sealed class CharacterController
         Span<float> bodyBands =
         [
             GroundContactEpsilon,
-            _opts.Height * 0.5f,
-            _opts.Height * 0.9f,
+            BodyHeight * 0.5f,
+            BodyHeight * 0.9f,
         ];
         // The raised sweep CLIPS the advance instead of refusing it (benilla mover::step_up:
         // `fwd = cast(raised, dir * advance).map_or(advance, |h| h.distance)`). On a flight of
@@ -1598,18 +1676,18 @@ public sealed class CharacterController
         foreach (float height in bodyBands)
         {
             Vector3 origin = Position +
-                             new Vector3(0f, 0f, _opts.StepHeight + height);
-            if (RaycastGeometry(origin, direction, advance + _opts.Radius) is not { } hit)
+                             new Vector3(0f, 0f, BodyStep + height);
+            if (RaycastGeometry(origin, direction, advance + BodyRadius) is not { } hit)
                 continue;
             if (MathF.Abs(hit.Normal.Z) <= _minGroundZ)
-                clipped = MathF.Min(clipped, MathF.Max(0f, hit.Distance - _opts.Radius));
+                clipped = MathF.Min(clipped, MathF.Max(0f, hit.Distance - BodyRadius));
         }
         if (clipped < 0.05f) { _stepVerdict = $"no-run advance={advance:F2} clipped={clipped:F2}"; return false; }
         advance = clipped;
 
         Vector3 target = Position + direction * advance;
-        Vector3 probe = target + Vector3.UnitZ * (_opts.StepHeight + GroundContactEpsilon);
-        float settleReach = _opts.StepHeight +
+        Vector3 probe = target + Vector3.UnitZ * (BodyStep + GroundContactEpsilon);
+        float settleReach = BodyStep +
                             advance * StepSlopeRatio + StepSnapSlack +
                             GroundContactEpsilon;
         if (RaycastGeometry(probe, Down, settleReach) is not { } down)
@@ -1619,13 +1697,13 @@ public sealed class CharacterController
 
         float stepTop = probe.Z - down.Distance;
         float rise = stepTop - Position.Z;
-        if (rise <= GroundContactEpsilon || rise > _opts.StepHeight)
+        if (rise <= GroundContactEpsilon || rise > BodyStep)
         { _stepVerdict = $"rise advance={advance:F2} rise={rise:F2}"; return false; }
 
         // The top of the capsule must be able to make the same rise. Probe the
         // centre and a footprint cross so an overhang cannot accept the feet and
         // leave the body embedded.
-        float inset = _opts.Radius * 0.7f;
+        float inset = BodyRadius * 0.7f;
         Span<Vector2> footprint =
         [
             Vector2.Zero,
@@ -1645,7 +1723,7 @@ public sealed class CharacterController
             Vector3 head = new(
                 headroomBase.X + offset.X,
                 headroomBase.Y + offset.Y,
-                Position.Z + _opts.Height - GroundContactEpsilon);
+                Position.Z + BodyHeight - GroundContactEpsilon);
             if (RaycastGeometry(head, Vector3.UnitZ, rise + GroundContactEpsilon) is { } ceiling &&
                 ceiling.Distance < rise)
             { _stepVerdict = $"headroom advance={advance:F2} rise={rise:F2} ceiling={ceiling.Distance:F2}"; return false; }
@@ -1660,7 +1738,7 @@ public sealed class CharacterController
         // walk on. The front of the footprint sits over the tread edge and the ground resolver's
         // footprint support holds it there.
         float commit = MathF.Min(advance, MathF.Max(travel,
-            (float.IsFinite(_stepWallDistance) ? _stepWallDistance : advance) - _opts.Radius * 0.7f + 0.02f));
+            (float.IsFinite(_stepWallDistance) ? _stepWallDistance : advance) - BodyRadius * 0.7f + 0.02f));
         Vector3 landed = Position + direction * MathF.Max(0f, commit);
         Position = new Vector3(landed.X, landed.Y, stepTop);
         Velocity.Z = 0f;
@@ -1852,13 +1930,13 @@ public sealed class CharacterController
 
             // Stay slightly inside the capsule edge. Sampling exactly on the
             // radius makes a touching wall eligible as floor due to float noise.
-            float probeRadius = MathF.Max(0f, _opts.Radius * 0.85f);
+            float probeRadius = MathF.Max(0f, BodyRadius * 0.85f);
 
             // Include this frame's downward travel in the probe origin. At
             // terminal velocity a frame can cover more than StepHeight; a
             // fixed origin would then start below a floor crossed this frame
             // and let the character tunnel straight through it.
-            float probeLift = MathF.Max(_opts.StepHeight,
+            float probeLift = MathF.Max(BodyStep,
                 downwardTravel + GroundContactEpsilon);
 
             // AND NEVER LOSE SIGHT OF THE FLOOR YOU WERE JUST STANDING ON.
@@ -1881,7 +1959,7 @@ public sealed class CharacterController
             // so the fast-fall reach above is preserved.
             if (Grounded && heldSupportZ is float heldZ && heldZ > Position.Z)
             {
-                float reach = MathF.Min(_opts.Height,
+                float reach = MathF.Min(BodyHeight,
                     heldZ - Position.Z + GroundContactEpsilon);
                 probeLift = MathF.Max(probeLift, reach);
             }
@@ -1998,8 +2076,8 @@ public sealed class CharacterController
             float bestSurfaceZ = float.NegativeInfinity;
             MovingGroundHit bestHit = default;
             Vector2 bestOffset = Vector2.Zero;
-            float probeRadius = MathF.Max(0f, _opts.Radius * 0.85f);
-            float probeLift = MathF.Max(_opts.StepHeight,
+            float probeRadius = MathF.Max(0f, BodyRadius * 0.85f);
+            float probeLift = MathF.Max(BodyStep,
                 downwardTravel + GroundContactEpsilon);
             float probeDepth = probeLift + 5f;
 
@@ -2046,7 +2124,7 @@ public sealed class CharacterController
         }
 
         if (WaterWalking && ExternalWalkableSurfaceZ is float liquidZ &&
-            liquidZ - Position.Z <= _opts.StepHeight &&
+            liquidZ - Position.Z <= BodyStep &&
             (groundZ is null || liquidZ > groundZ.Value))
         {
             groundZ = liquidZ;
@@ -2065,7 +2143,7 @@ public sealed class CharacterController
         // building still streaming in) wins as soon as it is there.
         if (groundZ is null && inHole && !TerrainAbsentByDesign &&
             _terrain.SampleHeightThroughHoles(Position.X, Position.Y) is float holeShell &&
-            !WalkableBelow(Position + new Vector3(0f, 0f, _opts.StepHeight)))
+            !WalkableBelow(Position + new Vector3(0f, 0f, BodyStep)))
         {
             groundZ = MathF.Min(holeShell, Position.Z);
             GroundSource = "hole-void-guard";
@@ -2090,7 +2168,7 @@ public sealed class CharacterController
                  sampledTerrainZ is float shellTop &&
                  (_shellFallFromZ ??= Position.Z) - Position.Z > ShellVoidDrop &&
                  Collision is { IsEmpty: false } &&
-                 !WalkableBelow(Position + new Vector3(0f, 0f, _opts.StepHeight)))
+                 !WalkableBelow(Position + new Vector3(0f, 0f, BodyStep)))
         {
             groundZ = shellTop;
             _underTerrainShell = false;

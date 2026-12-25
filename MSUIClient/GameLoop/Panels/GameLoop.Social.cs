@@ -23,13 +23,14 @@ public sealed partial class GameLoop
     private int _friendScroll;
     private int _ignoreScroll;
     private int _whoScroll;
+    private readonly FriendsWhoSortChain _whoSort = new();
     private FriendsWhoVariable _whoVariable = FriendsFrameUiLaw.DefaultWhoVariable;
     private bool _whoVariableMenuOpen;
     private bool _showIgnore;
     private uint _whoTotal;
     private bool _socialPopupFocusRequested;
     private bool _socialPopupEditFocused;
-    private readonly bool[] _socialTabBindingWasDown = new bool[3];
+    private readonly bool[] _socialTabBindingWasDown = new bool[FriendsFrameUiLaw.OuterTabCount];
 
     private void OpenSocial()
     {
@@ -63,6 +64,7 @@ public sealed partial class GameLoop
             GameBinding.OpenSocialFriends,
             GameBinding.OpenSocialWho,
             GameBinding.OpenSocialGuild,
+            GameBinding.OpenSocialRaid,
         ];
         for (int index = 0; index < bindings.Length; index++)
         {
@@ -109,6 +111,12 @@ public sealed partial class GameLoop
             _whoVariable = FriendsFrameUiLaw.DefaultWhoVariable;
         }
         _whoVariableMenuOpen = false;
+        if (index == FriendsFrameUiLaw.RaidPage)
+        {
+            // The raid page draws the roster the client already holds; there is nothing to ask for.
+            PlayUiSound(FriendsFrameUiLaw.OpenSound, FriendsFrameUiLaw.SoundCategory);
+            return;
+        }
         if (index == 0) _net?.FriendList();
         else SendWhoFilter(ReadBuffer(_whoInput));
         PlayUiSound(FriendsFrameUiLaw.OpenSound, FriendsFrameUiLaw.SoundCategory);
@@ -155,7 +163,7 @@ public sealed partial class GameLoop
         if (update.Guid != 0 &&
             _playerNames.TryGetValue(update.Guid, out string? name) && name.Length > 0)
         {
-            AddChatMessage(FriendStatusUiLaw.Compose(template, name));
+            PostFriendStatus(update.Result, template, name);
             return;
         }
         _pendingFriendStatusLines.Add(update);
@@ -170,15 +178,18 @@ public sealed partial class GameLoop
             _pendingFriendStatusLines.RemoveAll(update => update.Guid == guid);
             return;
         }
-        for (int i = _pendingFriendStatusLines.Count - 1; i >= 0; i--)
-        {
-            SocialPackets.FriendStatus update = _pendingFriendStatusLines[i];
-            if (update.Guid != guid) continue;
-            _pendingFriendStatusLines.RemoveAt(i);
-            string? template = FriendStatusUiLaw.Template(update.Result);
-            if (template is not null)
-                AddChatMessage(FriendStatusUiLaw.Compose(template, name));
-        }
+        foreach (SocialPackets.FriendStatus update in
+                 _pendingFriendStatusLines.Where(update => update.Guid == guid).ToArray())
+            if (FriendStatusUiLaw.Template(update.Result) is { } template)
+                PostFriendStatus(update.Result, template, name);
+        _pendingFriendStatusLines.RemoveAll(update => update.Guid == guid);
+    }
+
+    private void PostFriendStatus(byte result, string template, string name)
+    {
+        AddChatMessage(FriendStatusUiLaw.Compose(template, name));
+        if (result == SocialPackets.FriendOnline)
+            PlayUiSound(FriendStatusUiLaw.OnlineSound, FriendsFrameUiLaw.SoundCategory);
     }
 
     private void ApplyIgnoreList(byte[] body)
@@ -204,7 +215,8 @@ public sealed partial class GameLoop
     private void ReorderFriendContacts(ulong selectedGuid)
     {
         IReadOnlyList<ulong> order = FriendsFrameUiLaw.ContactOrder(
-            _friends.Select(row => row.Guid), guid => _playerNames.GetValueOrDefault(guid));
+            _friends.Select(row => row.Guid), guid => _playerNames.GetValueOrDefault(guid),
+            guid => _friends.Exists(row => row.Guid == guid && row.Status != 0));
         Dictionary<ulong, SocialPackets.FriendEntry> byGuid =
             _friends.ToDictionary(row => row.Guid);
         _friends.Clear();
@@ -239,6 +251,8 @@ public sealed partial class GameLoop
                 r.ReadU32(), r.ReadU32()));
         _whoSelected = -1;
         _whoScroll = 0;
+        AnswerWho();
+        OrderWhoResults();
     }
 
     private string FriendInput()
@@ -266,7 +280,9 @@ public sealed partial class GameLoop
             FriendsFrameUiLaw.ScrollIcon.Size, s);
         // FriendsFrameTitleText: GameFontNormal (~12) at TOP centre; text switches to
         // IGNORE_LIST on the ignore subtab (FriendsFrame.xml:586-593, .lua:97).
+        string[] outerTabs = FriendsFrameUiLaw.OuterTabs;
         string title = _socialPage switch { 1 => "Who List", 2 => "Guild",
+            FriendsFrameUiLaw.RaidPage => InventoryGlobalString("RAID", outerTabs[_socialPage]),
             _ => _showIgnore ? "Ignore List" : "Friends List" };
         GameText.DrawCentered(dl, "GameFontNormal", title,
             origin + FriendsFrameUiLaw.TitleCenter * s, s);
@@ -275,9 +291,9 @@ public sealed partial class GameLoop
         // here, so the dispatch must not close the window from the render path (doing so every
         // frame made the window un-reopenable once the page got stuck on Guild).
         if (_socialPage == 1) DrawWhoPage(dl, origin, s);
+        else if (_socialPage == FriendsFrameUiLaw.RaidPage) DrawRaidPage(dl, origin, s);
         else DrawFriendsOrIgnore(dl, origin, s);
 
-        string[] outerTabs = FriendsFrameUiLaw.OuterTabs;
         float[] tabW = outerTabs.Select(text => VanillaCharacterTabWidth(text, s, 0)).ToArray();
         float tabX = FriendsFrameUiLaw.OuterTabFirst.X;
         for (int i = 0; i < outerTabs.Length; i++)
@@ -514,7 +530,8 @@ public sealed partial class GameLoop
     private void SubmitSocialNamePopup(string type)
     {
         string input = FriendInput();
-        if (type == FriendsFrameUiLaw.AddIgnorePopupType) _net?.AddIgnore(input);
+        if (type == FriendsFrameUiLaw.AddRaidMemberPopupType) InviteRaidMember(input);
+        else if (type == FriendsFrameUiLaw.AddIgnorePopupType) _net?.AddIgnore(input);
         else _net?.AddFriend(input);
     }
 
@@ -528,7 +545,9 @@ public sealed partial class GameLoop
 
         float s = GameplayUiScale();
         string type = visible.Instance.Definition.Type;
-        string text = FriendsFrameUiLaw.PopupText(type);
+        string text = type == FriendsFrameUiLaw.AddRaidMemberPopupType
+            ? InventoryGlobalString("ADD_RAIDMEMBER_LABEL", "Player to add to the raid:")
+            : FriendsFrameUiLaw.PopupText(type);
         float textHeight = GameText.LinePitch("GameFontHighlight", 1);
         StaticPopupCoordinatorLaw.NarrowEditBoxLayout layout =
             StaticPopupCoordinatorLaw.NarrowEditLayout(textHeight);
@@ -832,8 +851,17 @@ public sealed partial class GameLoop
 
     private void SortWhoResults(FriendsWhoSort sort)
     {
-        IReadOnlyList<FriendsFrameUiLaw.WhoEntry> sorted =
-            FriendsFrameUiLaw.SortWho(_who, sort);
+        _whoSort.Click(sort);
+        OrderWhoResults();
+    }
+
+    /// <summary>Orders the results by the columns clicked so far, comparing the names shown.</summary>
+    private void OrderWhoResults()
+    {
+        EnsureAreaTableForMinimap();
+        FriendsFrameUiLaw.WhoEntry[] sorted = _whoSort.Order(_who.Select(who =>
+            new FriendsWhoSortChain.Row(who, ClassName((byte)who.Class), RaceName((byte)who.Race),
+                _areas?.ZoneName(who.Area) ?? "")));
         _who.Clear();
         _who.AddRange(sorted);
     }
@@ -923,6 +951,10 @@ public sealed partial class GameLoop
         }
     }
 
-    private void SendWhoFilter(string filter) => _net?.Who(
-        SocialPackets.ParseWhoFilter(filter, name => _areas?.IdForName(name)));
+    private void SendWhoFilter(string filter)
+    {
+        _whoAnswersInChat = false;
+        EnsureAreaTableForMinimap();
+        _net?.Who(SocialPackets.ParseWhoFilter(filter, name => _areas?.ZonesContaining(name) ?? []));
+    }
 }

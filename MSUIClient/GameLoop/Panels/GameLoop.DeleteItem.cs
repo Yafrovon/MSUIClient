@@ -22,6 +22,8 @@ public sealed partial class GameLoop
 
     private void TryOpenDeleteItemConfirmation()
     {
+        // Only the world asks: a panel's empty area keeps the item on the cursor.
+        if (PointerOverAnyWindow()) return;
         if (_vendorPickup is not null && ImGui.IsMouseReleased(ImGuiMouseButton.Left) && !ImGui.IsAnyItemHovered())
         { _vendorPickup = null; return; }
         if (!CanAuthorControlledOrSelf || _deleteItemConfirmation is not null ||
@@ -30,10 +32,12 @@ public sealed partial class GameLoop
             ResolveCarriedItem() is not { } instance ||
             _items?.TryGet(instance.Entry, out ItemTemplate? item) != true || item is null)
             return;
+        // A drag let go over a friendly player offers the item to them instead.
+        if (TryTradeCarriedWith(PickUnit(_window.MousePosition, out _))) return;
 
         if (!DeleteItemUiLaw.CanDestroy(item.Flags))
         {
-            ShowUiError(InventoryGlobalString("ERR_DROP_BOUND_ITEM"));
+            ShowUiError(InventoryGlobalString("ERR_ITEM_CANT_BE_DESTROYED"));
             ClearCarriedItem();
             return;
         }
@@ -84,7 +88,7 @@ public sealed partial class GameLoop
         }
         if (!DeleteItemUiLaw.CanDestroy(item.Flags))
         {
-            ShowUiError(InventoryGlobalString("ERR_DROP_BOUND_ITEM"));
+            ShowUiError(InventoryGlobalString("ERR_ITEM_CANT_BE_DESTROYED"));
             CancelDeleteItem();
             return;
         }
@@ -113,6 +117,7 @@ public sealed partial class GameLoop
             PartyInvitePopupType => $"{first.DataToken ?? ""} invites you to a group.",
             DeleteItemUiLaw.PopupType => DeleteItemUiLaw.Text(first.DataToken ?? ""),
             EquipBindingUiLaw.EquipType or EquipBindingUiLaw.AutoEquipType => EquipBindingUiLaw.Text,
+            BindConfirmUiLaw.LootType or BindConfirmUiLaw.UseType => BindConfirmText(first.Definition.Type),
             DeleteItemUiLaw.ConfirmPopupType =>
                 DeleteItemUiLaw.ConfirmText(first.DataToken ?? ""),
             DuelFrameUiLaw.RequestedPopupType =>
@@ -130,8 +135,13 @@ public sealed partial class GameLoop
             ConfirmPopupUiLaw.PartyFlightPopupType => PartyFlightPromptText(),
             ConfirmPopupUiLaw.DeleteMacroPopupType =>
                 ConfirmPopupUiLaw.DeleteMacroText(first.DataToken ?? ""),
+            ConfirmPopupUiLaw.GuildDisbandPopupType => GuildDisbandPromptText(),
+            ConfirmPopupUiLaw.RaidLeaderPopupType =>
+                ConfirmPopupUiLaw.RaidLeaderText(first.DataToken ?? ""),
             FriendsFrameUiLaw.AddFriendPopupType => FriendsFrameUiLaw.AddFriendPopupText,
             FriendsFrameUiLaw.AddIgnorePopupType => FriendsFrameUiLaw.AddIgnorePopupText,
+            FriendsFrameUiLaw.AddRaidMemberPopupType =>
+                InventoryGlobalString("ADD_RAIDMEMBER_LABEL", "Player to add to the raid:"),
             CharacterBindingsUiLaw.PopupType => CharacterBindingsUiLaw.ConfirmText,
             GuildFrameUiLaw.AddMemberPopupType => GuildFrameUiLaw.AddMemberLabel,
             GuildFrameUiLaw.RemoveMemberPopupType =>
@@ -141,6 +151,7 @@ public sealed partial class GameLoop
             GuildFrameUiLaw.AddRankPopupType => GuildFrameUiLaw.AddRankLabel,
             PetMenuUiLaw.AbandonPopupType => PetMenuUiLaw.AbandonText,
             PetMenuUiLaw.RenamePopupType => PetMenuUiLaw.RenameLabel,
+            ChatWindowBook.NamePopupType => ChatNamePrompt,
             PetMenuUiLaw.RenameConfirmPopupType =>
                 PetMenuUiLaw.RenameConfirmation(first.DataToken ?? ""),
             _ => "",

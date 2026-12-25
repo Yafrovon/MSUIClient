@@ -81,10 +81,10 @@ public sealed partial class GameLoop
         EmitCombat(evt, cause, target, detail, opcode);
     }
 
-    private void ObserveCombatError(Op opcode, byte[] body)
+    private void ObserveCombatError(Op opcode, byte[] body, ulong actor)
     {
         string text = CombatAttackErrorText.ForOpcode(opcode);
-        ShowUiError(text);
+        ApplySwingRefusal(opcode, actor);
         EmitCombat("AttackErrorReceive", "server-law", _attackTargetGuid,
             $"opcode={opcode} value=0x{(ushort)opcode:X4} bytes={body.Length} text={text}", opcode);
     }

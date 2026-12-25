@@ -98,6 +98,7 @@ public class WmoReader
     // MLIQ = liquid inside the WMO group (Stormwind canals, Undercity slime, etc.).
     // Present only when MOGP.GroupFlags bit 0x1000 (SMOGroup::LIQUIDSURFACE) is set.
     private static readonly uint MAGIC_MLIQ = ChunkId("MLIQ");
+    private static readonly uint MAGIC_MFOG = ChunkId("MFOG");
 
     // MLIQ sub-structure sizes per wowdev WMO#MLIQ_chunk + Noggit wmo_liquid.cpp:
     //   WMOLiquidHeader = 30 bytes (0x1E):
@@ -288,6 +289,23 @@ public class WmoReader
                     });
                 }
             }
+            else if (chunkId == MAGIC_MFOG)
+            {
+                // Fog volumes, 48 bytes each. The second end/scale/colour triple is for a camera
+                // under water, which takes the zone's water light instead, so it is not kept.
+                int count = (int)(chunkSize / 48);
+                for (int i = 0; i < count; i++)
+                {
+                    int o = chunkData + i * 48;
+                    root.Fogs.Add(new WmoFog(
+                        BitConverter.ToUInt32(data, o),
+                        new System.Numerics.Vector3(BitConverter.ToSingle(data, o + 4),
+                            BitConverter.ToSingle(data, o + 8), BitConverter.ToSingle(data, o + 12)),
+                        BitConverter.ToSingle(data, o + 16), BitConverter.ToSingle(data, o + 20),
+                        BitConverter.ToSingle(data, o + 24), BitConverter.ToSingle(data, o + 28),
+                        new System.Numerics.Vector3(data[o + 34], data[o + 33], data[o + 32]) / 255f));
+                }
+            }
             else if (chunkId == MAGIC_MOPV)
             {
                 // Portal vertices — C3Vector (3 float) each, WMO local Z-up,
@@ -436,13 +454,16 @@ public class WmoReader
                 group.TransBatchCount = BitConverter.ToUInt16(data, chunkData + 0x28);
                 group.IntBatchCount = BitConverter.ToUInt16(data, chunkData + 0x2A);
                 group.ExtBatchCount = BitConverter.ToUInt16(data, chunkData + 0x2C);
+                // MOGP +0x30: up to four fog volumes (root MFOG indices) reaching this group.
+                group.FogIndices = data.AsSpan(chunkData + 0x30, 4).ToArray();
                 // MOGP +0x38 uniqueID: WMOAreaTable.WMOGroupID.
                 group.GroupWmoId = BitConverter.ToUInt32(data, chunkData + 0x38);
 
                 // Subchunks start at MOGP data + 68 (0x44)
                 int subPos = chunkData + 68;
-                int mogpEnd = (int)(chunkData + chunkSize);
-                if (mogpEnd > data.Length) mogpEnd = data.Length;
+                // MOGP is the last chunk and holds everything after it. Edited files state a size
+                // that is too short, which used to load the group empty; the file end is the limit.
+                int mogpEnd = data.Length;
 
                 while (subPos + 8 <= mogpEnd)
                 {
@@ -450,7 +471,7 @@ public class WmoReader
                     uint subSize = BitConverter.ToUInt32(data, subPos + 4);
                     int subData = subPos + 8;
                     int subEnd = (int)(subData + subSize);
-                    if (subEnd > mogpEnd) break;
+                    if (subEnd > mogpEnd || subEnd < subData) break;
 
                     if (subMagic == MAGIC_MOPY)
                     {
@@ -766,6 +787,7 @@ public class WmoReader
 
 public class WmoRootData
 {
+    public List<WmoFog> Fogs { get; } = new();
     public uint NTextures { get; set; }
     public uint NGroups { get; set; }
     public uint NPortals { get; set; }
@@ -933,8 +955,15 @@ public class WmoMaterial
     public System.Numerics.Vector3 SidnColor { get; set; }
 }
 
+/// <summary>One fog volume of a building (MFOG), in the building's own space. Full strength inside
+/// <paramref name="Inner"/>, gone past <paramref name="Outer"/>; fog starts at End x StartScale.</summary>
+public readonly record struct WmoFog(uint Flags, System.Numerics.Vector3 Position, float Inner, float Outer,
+    float End, float StartScale, System.Numerics.Vector3 Color);
+
 public class WmoGroupData
 {
+    /// <summary>MOGP +0x30: the root's fog volumes that reach this group.</summary>
+    public byte[] FogIndices { get; set; } = [];
     public string GroupName { get; set; } = "";
     public uint GroupFlags { get; set; }
     /// <summary>MOGP +0x38 uniqueID: WMOAreaTable.WMOGroupID.</summary>

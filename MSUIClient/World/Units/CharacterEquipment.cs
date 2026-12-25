@@ -195,6 +195,9 @@ public sealed class CharacterEquipment
         float sy = height / (float)AtlasSize;
 
         int painted = 0, missing = 0;
+        // A guild emblem REPLACES the tabard's own chest art, and only on the tabards made for one.
+        bool emblemPaints = GuildEmblem is not null &&
+            _pieces.Any(p => p.InventoryType == Slot.Tabard && p.Row?.TakesGuildEmblem == true);
 
         foreach (var piece in _pieces
                      .Select((piece, index) => (piece, index))
@@ -209,6 +212,7 @@ public sealed class CharacterEquipment
                 // ChrRaces bare-foot bodies retain the skin/hoof atlas region. Boot cuffs
                 // still paint LegLower (slot 6); only FootTexture (slot 7) is suppressed.
                 if (bareFeet && slot == 7) continue;
+                if (emblemPaints && piece.InventoryType == Slot.Tabard && slot is 3 or 4) continue;
                 string partial = piece.Row.BodyTextures[slot];
                 if (partial.Length == 0) continue;
 
@@ -228,7 +232,7 @@ public sealed class CharacterEquipment
             }
         }
 
-        if (GuildEmblem is { } emblem && _pieces.Any(p => p.InventoryType == Slot.Tabard))
+        if (emblemPaints && GuildEmblem is { } emblem)
             PaintGuildEmblem(canvas, width, height, emblem, load);
 
         Console.WriteLine($"[equip] atlas composite: {painted} region(s) painted, {missing} texture(s) not found");

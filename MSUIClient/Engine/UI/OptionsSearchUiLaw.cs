@@ -47,7 +47,7 @@ public static class OptionsSearchUiLaw
         "Ground clutter", "Water", "Lighting and sky",
         "Foam strength", "Water foam", "Water depth cutoff",
         "Alpha cutoff", "Ambient amount", "Ambient strength", "Animation FPS",
-        "Anisotropic filtering", "Authored water colours (Light.dbc)  [KNOWN BAD]",
+        "Anisotropic filtering", "Authored water colours (Light.dbc)",
         "Baked interior light - buildings (MOCV)", "Baked interior light - props (MODD)",
         "Baked terrain shadows", "Band dither", "Base brightness", "Brightness",
         "Building alpha cutoff", "Building detail", "Building distance", "Calm completes",
@@ -75,7 +75,7 @@ public static class OptionsSearchUiLaw
         "Stream only nearby doodads", "Sun amount", "Sun strength", "Sun/shade colour",
         "Swap distance-only city shells", "Texture brightness", "Texture contrast",
         "Texture scale (tiling)", "Textured frame (Blizzard UI art)", "Time-of-day lighting",
-        "Unit contact shadows", "Value flattening", "View distance", "VSync", "Walking wake",
+        "Unit contact shadows", "Value flattening", "View distance", "VSync", "Walking wake", "Screen brightness", "Full 1.12 sunlight on characters",
         "Water detail", "Wave amplitude", "Wave speed", "Wind speed", "Wind strength",
         "Resolution", "Mouse cursor scale", "World canvas height",
     ];
@@ -87,18 +87,28 @@ public static class OptionsSearchUiLaw
         "HUD layout", "Edit HUD layout", "Move chat", "Move frames", "Move minimap",
         "Mouse", "MSUI Options", "Nameplates", "Chat Bubbles", "Floating Text", "CRPG / RTS", "Camera", "Current keys",
         "Questing", "Automatic Quest Tracking", "Auto track quests", "Quest tracker",
-        "Camera collision", "Camera Following Style", "Collision clearance", "Cut buildings away in the free view",
+        "Camera collision", "Camera stops at water", "Camera follows slopes", "Head bob", "Smart pivot",
+        "Use the 1.12 field of view", "Camera Following Style", "Collision clearance", "Cut buildings away in the free view",
         "Eye height", "Free-view camera collides with the world", "Invert vertical look",
         "Lock ActionBars", "Max camera distance", "Mouse sensitivity", "NPC Names", "Party chat bubbles",
         "Player Names", "Raw cursor", "Restore speed", "RTS commands on party portraits",
-        "Show Cloak", "Show Helm", "Show Own Name", "Speech bubbles", "Sticky Targeting", "Turn speed",
+        "Show Cloak", "Show Helm", "Blood", "Go AFK when idle", "Show Own Name", "Speech bubbles", "Sticky Targeting", "Turn speed",
         "Loot messages", "Entering / leaving combat", "Right-click player models for menu",
+        "Show Bottom Left ActionBar", "Show Bottom Right ActionBar", "Show Right ActionBar", "Show Right ActionBar 2",
+        "Always Show ActionBars", "Status Bar Text", "Show Target of Target", "Show Party Members' Pets", "Block Trades",
+        "Low health and loss of control glow", "Show frame rate", "Absorbed, blocked and resisted amounts",
+        "Reputation changes", "Reactive spells",
+        "Click-to-Move", "Auto walk to target", "Full body collision",
+        "Guild Names", "Player Titles",
+        "Profanity Filter", "Disable Spam Filter", "Guild Member Alert", "Detailed Loot Information", "Auto Clear AFK",
+        "Attack on assist",
     ];
 
     private static readonly string[] SoundLabels =
     [
         "Sound", "Volume", "Ambience Volume", "Enable All Sound", "Enable Ambience",
-        "Enable Music", "Master Volume", "Music Volume", "Sound Effects Volume",
+        "Enable Error Speech", "Enable Music", "Master Volume", "Music Volume", "Sound Effects Volume",
+        "Sound in Background",
     ];
 
     private static readonly string[] AddOnLabels =

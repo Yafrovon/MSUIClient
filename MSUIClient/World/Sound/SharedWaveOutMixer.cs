@@ -592,6 +592,17 @@ internal sealed class SharedWaveOutMixer : IDisposable
         _submittedFrames += BufferFrames;
     }
 
+    private static float _outputGainTarget = 1f;
+    private float _outputGain = 1f;
+
+    /// <summary>Loudness of the finished mix. It moves over one buffer, so muting a window in the
+    /// background neither clicks nor touches a single voice.</summary>
+    public static float OutputGain
+    {
+        get => Volatile.Read(ref _outputGainTarget);
+        set => Volatile.Write(ref _outputGainTarget, float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 1f);
+    }
+
     private void MixPeriod(long bufferStartFrame)
     {
         Array.Clear(_mixLeft);
@@ -603,10 +614,13 @@ internal sealed class SharedWaveOutMixer : IDisposable
             _voices.RemoveAll(static voice => voice.Retired && voice.Finished);
         }
 
+        float gainFrom = _outputGain, gainTo = OutputGain;
+        _outputGain = gainTo;
         for (int i = 0; i < BufferFrames; i++)
         {
-            _interleaved[i * 2] = ToPcm16(SoftLimit(_mixLeft[i]));
-            _interleaved[i * 2 + 1] = ToPcm16(SoftLimit(_mixRight[i]));
+            float gain = gainFrom + (gainTo - gainFrom) * ((i + 1f) / BufferFrames);
+            _interleaved[i * 2] = ToPcm16(SoftLimit(_mixLeft[i]) * gain);
+            _interleaved[i * 2 + 1] = ToPcm16(SoftLimit(_mixRight[i]) * gain);
         }
     }
 
@@ -625,6 +639,33 @@ internal sealed class SharedWaveOutMixer : IDisposable
         for (int i = 0; i < together.Length; i++)
             maxError = Math.Max(maxError, Math.Abs((together[i] - cues[i]) - bed[i]));
         return maxError;
+    }
+
+    /// <summary>Peak of a steady tone with the output on, one period after muting it, and one
+    /// period after restoring it: the voice must still be there.</summary>
+    internal static (int On, int Muted, int Restored) OutputGainFixture()
+    {
+        float before = OutputGain;
+        PcmClip.TryRead(ToneWav(440, 1f), out PcmClip clip);
+        using var mixer = new SharedWaveOutMixer(nint.Zero);
+        try
+        {
+            mixer.Add(clip, looping: true, .5f, 0f, 0);
+            int on = Settle(1f), muted = Settle(0f), restored = Settle(1f);
+            return (on, muted, restored);
+        }
+        finally { OutputGain = before; }
+
+        int Settle(float gain)
+        {
+            OutputGain = gain;
+            for (int period = 0; period < 6; period++)
+            {
+                mixer.MixPeriod(mixer._submittedFrames);
+                mixer._submittedFrames += BufferFrames;
+            }
+            return mixer._interleaved.Max(static sample => Math.Abs((int)sample));
+        }
     }
 
     /// <summary>

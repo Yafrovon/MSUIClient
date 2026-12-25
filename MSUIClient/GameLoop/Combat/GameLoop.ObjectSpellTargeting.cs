@@ -33,6 +33,8 @@ public sealed partial class GameLoop
     private bool CommitArmedGameObjectCast(ulong guid)
     {
         uint spellId = _itemCastSpell;
+        if (_itemTargetUse is not null)
+            return ArmedSpellAcceptsGameObject(guid) && CommitItemTargetUse(spellId, guid, UseTargetGameObject);
         if (!CanAuthorControlledGameplay || _net is not { IsInWorld: true } ||
             !TryGetInteractionBodyPose(out _) || !ArmedSpellAcceptsGameObject(guid) ||
             _spellCatalog?.TryGet(spellId, out SpellInfo spell) != true ||

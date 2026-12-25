@@ -27,8 +27,7 @@ namespace MSUIClient.World;
 ///
 ///   3. IT DRAWS AFTER THE CHARACTER (see GameLoop.Render). Water tests depth but
 ///      does not write it, so submerged parts of the character are correctly
-///      covered by the surface in front of them, and a submerged camera gets the
-///      underwater overlay this class also draws.
+///      covered by the surface in front of them.
 ///
 /// Placement still mirrors TerrainTile.Prepare exactly, so water aligns with the
 /// ground:
@@ -47,7 +46,7 @@ public sealed class LiquidRenderer : IDisposable
 
     private readonly bool _diagnosticTrace = Environment.GetEnvironmentVariable("MSUI_LIQUID_PROBE") == "1";
     private float _nextDiagnosticTrace;
-    private const int FloatsPerVertex = 5;   // ADT path: position(3) + type(1) + depth(1)
+    private const int FloatsPerVertex = 6;   // ADT path: position(3) + type(1) + depth(1) + depth ramp(1)
 
     /// <summary>
     /// WMO (MLIQ) vertex format only: position(3) + type(1) + depth(1) + authored
@@ -95,6 +94,8 @@ public sealed class LiquidRenderer : IDisposable
     {
         public uint Vao, Vbo, Ebo;
         public int IndexCount;
+        /// <summary>The building and room a pool belongs to; 0 for terrain water.</summary>
+        public int WmoInstanceId, WmoGroup;
         public List<SurfaceLayer> Surfaces = [];
 
         /// <summary>
@@ -121,8 +122,6 @@ public sealed class LiquidRenderer : IDisposable
 
     private readonly GL _gl;
     private Shader? _shader;
-    private Shader? _underwater;
-    private uint _overlayVao;
     private readonly Dictionary<(int col, int row), TileMesh> _tiles = [];
 
     // ── WMO liquid (MLIQ) — a second, fully separate mesh set ───────────────
@@ -138,6 +137,11 @@ public sealed class LiquidRenderer : IDisposable
     private readonly List<TileMesh> _wmoMeshes = [];
     private readonly List<WmoLiquidSurface> _wmoSurfaces = [];
     private int _wmoLiquidVersionSeen = int.MinValue;
+
+    /// <summary>Whether a building pool's room is in view this frame (building, group).</summary>
+    public Func<int, int, bool>? PoolVisible { get; set; }
+    public RoomFog? RoomFog { get; set; }
+    public Func<int, int, bool>? PoolInRoomFog { get; set; }
 
     public bool Enabled { get; set; } = true;
 
@@ -641,6 +645,9 @@ public sealed class LiquidRenderer : IDisposable
     public float FogStart { get; set; } = 350f;
     public float FogEnd { get; set; } = 777f;
 
+    /// <summary>Water past this is not drawn, like the ground that would otherwise hide it.</summary>
+    public float VisibilityDistance { get; set; } = float.PositiveInfinity;
+
     /// <summary>Seconds, for the wave animation. GameLoop accumulates it.</summary>
     public float Time { get; set; }
 
@@ -660,10 +667,6 @@ public sealed class LiquidRenderer : IDisposable
         _shader = Shader.FromFiles(_gl,
             Path.Combine(shaderDir, "water.vert"),
             Path.Combine(shaderDir, "water.frag"));
-        _underwater = Shader.FromFiles(_gl,
-            Path.Combine(shaderDir, "underwater.vert"),
-            Path.Combine(shaderDir, "underwater.frag"));
-        _overlayVao = _gl.GenVertexArray();
     }
 
     /// <summary>
@@ -917,6 +920,9 @@ public sealed class LiquidRenderer : IDisposable
                     verts.Add(wz);
                     verts.Add(type);
                     verts.Add(depth);
+                    verts.Add(layer.VertexDepths.Length == 81
+                        ? LiquidDepthLaw.Ramp(layer.VertexDepths[r * 9 + c], layer.LiquidType == 1)
+                        : LiquidDepthLaw.NoByte);
                 }
 
                 bool any = false;
@@ -997,6 +1003,8 @@ public sealed class LiquidRenderer : IDisposable
         _gl.VertexAttribPointer(1, 1, VertexAttribPointerType.Float, false, stride, (void*)(3 * sizeof(float)));
         _gl.EnableVertexAttribArray(2);
         _gl.VertexAttribPointer(2, 1, VertexAttribPointerType.Float, false, stride, (void*)(4 * sizeof(float)));
+        _gl.EnableVertexAttribArray(4);
+        _gl.VertexAttribPointer(4, 1, VertexAttribPointerType.Float, false, stride, (void*)(5 * sizeof(float)));
         _gl.BindVertexArray(0);
 
         return mesh;
@@ -1024,7 +1032,12 @@ public sealed class LiquidRenderer : IDisposable
         {
             _wmoSurfaces.Add(surface);
             var mesh = BuildWmoSurface(surface);
-            if (mesh is not null) _wmoMeshes.Add(mesh);
+            if (mesh is not null)
+            {
+                mesh.WmoInstanceId = surface.InstanceId;
+                mesh.WmoGroup = surface.GroupIndex;
+                _wmoMeshes.Add(mesh);
+            }
             else hiddenOnly++;
         }
 
@@ -1245,8 +1258,7 @@ public sealed class LiquidRenderer : IDisposable
 
     /// <summary>
     /// Draw liquid with an optional absolute-world clip plane. The caller owns
-    /// GL_CLIP_DISTANCE0 state so full-screen underwater tint can remain outside
-    /// the clipped geometry scope.
+    /// GL_CLIP_DISTANCE0 state.
     /// </summary>
     public unsafe void Render(Camera camera, WorldClipPlane? worldClipPlane)
     {
@@ -1279,6 +1291,7 @@ public sealed class LiquidRenderer : IDisposable
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _shader.Set("uFogStart", FogStart);
         _shader.Set("uFogEnd", FogEnd);
+        _shader.Set("uVisibilityDistance", Tabletop is null ? MathF.Min(VisibilityDistance, 1e9f) : 1e9f);
         _shader.Set("uFogColor", FogColor);
         _shader.Set("uTime", Time);
 
@@ -1390,6 +1403,8 @@ public sealed class LiquidRenderer : IDisposable
             // attribute 3; WMO water/ocean/slime stay planar (the shader gates
             // on the vertex type as well as this uniform).
             _shader.Set("uWmoAuthoredUv", 1f);
+            // Building pools carry no depth byte, so their arrays leave attribute 4 to this value.
+            _gl.VertexAttrib1(4, LiquidDepthLaw.NoByte);
 
             foreach (var mesh in _wmoMeshes)
             {
@@ -1397,7 +1412,14 @@ public sealed class LiquidRenderer : IDisposable
                     !Camera.BoxInFrustum(viewProjection,
                         mesh.BoundsMin - cameraPosition,
                         mesh.BoundsMax - cameraPosition)) continue;
+                // A pool shows only with its room (WmoRenderer.IsPoolVisible).
+                if (PoolVisible is not null && !PoolVisible(mesh.WmoInstanceId, mesh.WmoGroup)) continue;
 
+                RoomFog? room = RoomFog is not null && PoolInRoomFog?.Invoke(mesh.WmoInstanceId, mesh.WmoGroup) == true
+                    ? RoomFog : null;
+                _shader.Set("uFogStart", room?.Start ?? FogStart);
+                _shader.Set("uFogEnd", room?.End ?? FogEnd);
+                _shader.Set("uFogColor", room?.Color ?? FogColor);
                 _gl.BindVertexArray(mesh.Vao);
                 _gl.DrawElements(PrimitiveType.Triangles, (uint)mesh.IndexCount,
                     DrawElementsType.UnsignedInt, (void*)0);
@@ -1592,47 +1614,6 @@ public sealed class LiquidRenderer : IDisposable
         return found;
     }
 
-    /// <summary>
-    /// Draw the full-screen underwater tint. Call only when the camera eye is
-    /// below a water surface. <paramref name="submersion"/> is how far below, in
-    /// yards; deeper means a denser tint.
-    /// </summary>
-    public void RenderUnderwater(float submersion, byte type)
-    {
-        if (_underwater is null) return;
-
-        _underwater.Use();
-        _underwater.Set("uTint", UnderwaterTint(type));
-        _underwater.Set("uSubmersion", MathF.Max(0f, submersion));
-        _underwater.Set("uTime", Time);
-
-        // Sits on top of everything: no depth test, no depth write, just blend.
-        _gl.Disable(EnableCap.DepthTest);
-        _gl.DepthMask(false);
-        _gl.Enable(EnableCap.Blend);
-        _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
-        _gl.Disable(EnableCap.CullFace);
-
-        _gl.BindVertexArray(_overlayVao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
-        _gl.BindVertexArray(0);
-
-        // Leave clean state for the debug/HUD passes that follow.
-        _gl.Disable(EnableCap.Blend);
-        _gl.Enable(EnableCap.CullFace);
-        _gl.DepthMask(true);
-        _gl.Enable(EnableCap.DepthTest);
-    }
-
-    /// <summary>Screen tint colour for being under a given liquid type.</summary>
-    private static Vector3 UnderwaterTint(byte type) => type switch
-    {
-        3 => new Vector3(0.10f, 0.24f, 0.06f),   // slime - murky green
-        6 => new Vector3(0.35f, 0.10f, 0.02f),   // magma - hot orange
-        1 => new Vector3(0.05f, 0.16f, 0.26f),   // ocean - deep blue
-        _ => new Vector3(0.09f, 0.20f, 0.28f),   // river/lake - blue-green
-    };
-
     public void Dispose()
     {
         foreach (var m in _tiles.Values) m.Dispose();
@@ -1643,8 +1624,6 @@ public sealed class LiquidRenderer : IDisposable
         _texWater?.Dispose(); _texOcean?.Dispose(); _texSlime?.Dispose(); _texMagma?.Dispose();
         _dummyTex?.Dispose();
         _texWakeMask?.Dispose(); _texRingMask?.Dispose(); _dummy2D?.Dispose();
-        if (_overlayVao != 0) { _gl.DeleteVertexArray(_overlayVao); _overlayVao = 0; }
         _shader?.Dispose(); _shader = null;
-        _underwater?.Dispose(); _underwater = null;
     }
 }

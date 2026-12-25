@@ -57,7 +57,7 @@ internal static class TradeFrameClinicalChecks
                   TradeFrameUiLaw.CancelAction.Unaccept &&
               TradeFrameUiLaw.CancelClick(accepted: false) ==
                   TradeFrameUiLaw.CancelAction.Close &&
-              TradeFrameUiLaw.StatusCloses(3) && TradeFrameUiLaw.StatusCloses(21) &&
+              TradeFrameUiLaw.StatusCloses(3) && !TradeFrameUiLaw.StatusCloses(21) &&
               !TradeFrameUiLaw.StatusCloses(4) && !TradeFrameUiLaw.StatusCloses(7) &&
               !TradeFrameUiLaw.StatusCloses(13),
             "trade accept/status state law drift");

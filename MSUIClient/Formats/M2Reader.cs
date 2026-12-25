@@ -308,9 +308,9 @@ public sealed class M2ColorAnimation
 /// One M2 texture transform (uvAnimation). 84-byte wire stride: three 28-byte
 /// AnimationBlockM2s — translation Vector3, rotation Quaternion, scale Vector3.
 ///
-/// Only TRANSLATION is parsed. Rotation and scale are unauthored (zero keys) on
-/// every Blackrock/Burning Steppes lavafall checked against the real bytes,
-/// and translation is the entire effect for scrolling lava/water.
+/// Rotation and scale turn and stretch the texture about its centre (spinning
+/// portals, turning glow rings). Rotation keys are raw quaternions; they are
+/// lerped per component and used unnormalised, as the 1.12 client does.
 ///
 /// Keys stay in RAW UV SPACE — no Z-up→Y-up axis swap, because these are
 /// texture coordinates, not positions. Only X/Y are meaningful; the Z float is
@@ -321,6 +321,11 @@ public sealed class M2ColorAnimation
 public sealed class M2TextureTransform
 {
     public M2AnimTrack<Vector3> Translation { get; set; } = new();
+    public M2AnimTrack<Vector4> Rotation { get; set; } = new();
+    public M2AnimTrack<Vector3> Scale { get; set; } = new();
+
+    /// <summary>Whether any of the three tracks is authored at all.</summary>
+    public bool HasKeys => Translation.Keys.Count > 0 || Rotation.Keys.Count > 0 || Scale.Keys.Count > 0;
 }
 
 public sealed class M2EventMarker
@@ -529,6 +534,16 @@ public class M2Sequence
     /// frame. Zero is authored on clips that genuinely want no fade.
     /// </summary>
     public uint BlendTimeMs { get; set; }
+
+    /// <summary>This variation's share of a 15-bit roll over its animation's chain (field +20).</summary>
+    public ushort Frequency { get; set; }
+
+    /// <summary>How many passes a loop plays before the next roll (fields +24 and +28).</summary>
+    public uint MinimumRepetitions { get; set; }
+    public uint MaximumRepetitions { get; set; }
+
+    /// <summary>File index of the next variation of the same animation, or -1 (field +64).</summary>
+    public short NextVariation { get; set; } = -1;
 
     /// <summary>The authored CAaBox in the MD20 header image, before model scale.</summary>
     public Vector3 BoundsMinimum { get; set; }
@@ -782,6 +797,10 @@ public static class M2TrackSampling
         float seconds, Vector3 fallback)
         => Sample(track, model, sequence, seconds, fallback, Vector3.Lerp);
 
+    public static Vector4 Raw4(M2AnimTrack<Vector4> track, M2Model model, int sequence,
+        float seconds, Vector4 fallback)
+        => Sample(track, model, sequence, seconds, fallback, Vector4.Lerp);
+
     public static float Fixed16(M2AnimTrack<short> track, M2Model model, int sequence,
         float seconds, float fallback = 1f)
         => Math.Clamp(Sample(track, model, sequence, seconds, (short)(fallback * 32767),
@@ -809,6 +828,10 @@ public static class M2TrackSampling
     public static Vector3 AbsoluteVector(M2AnimTrack<Vector3> track, M2Model model,
         float seconds, Vector3 fallback)
         => SampleAbsolute(track, model, seconds, fallback, Vector3.Lerp);
+
+    public static Vector4 AbsoluteRaw4(M2AnimTrack<Vector4> track, M2Model model,
+        float seconds, Vector4 fallback)
+        => SampleAbsolute(track, model, seconds, fallback, Vector4.Lerp);
 
     /// <summary>Rotation keys arrive as Vector4 (already axis-swapped by
     /// M2Reader); nlerp between brackets, normalized at the end.</summary>
@@ -1953,14 +1976,14 @@ public class M2Reader
     //   +8   uint32 endTimestamp
     //  +12   float  movespeed
     //  +16   uint32 flags           (bit 0 set = clamp; clear = loop)
-    //  +20   uint16 frequency       (skipped)
+    //  +20   uint16 frequency       (variation share of a 15-bit roll)
     //  +22   uint16 padding
-    //  +24   uint32 minimumRepetitions (skipped)
-    //  +28   uint32 maximumRepetitions (skipped)
+    //  +24   uint32 minimumRepetitions
+    //  +28   uint32 maximumRepetitions
     //  +32   uint32 blendTime       (ms; the cross-fade duration into this clip)
     //  +36   M2Box  bounds          (minimum xyz, maximum xyz)
     //  +60   float  boundsRadius
-    //  +64   int16  next variation index (skipped; all 6,885 mounted links keep animation ID)
+    //  +64   int16  next variation index (all 6,885 mounted links keep animation ID)
     //  +66   uint16 aliasNextId     (skipped)
     internal static void ParseSequences(byte[] data, uint count, uint offset, M2Model model)
     {
@@ -1984,6 +2007,10 @@ public class M2Reader
                 MoveSpeed = ReadFloat(data, off + 12),
                 Flags = ReadUInt32(data, off + 16),
                 BlendTimeMs = ReadUInt32(data, off + 32),
+                Frequency = ReadUInt16(data, off + 20),
+                MinimumRepetitions = ReadUInt32(data, off + 24),
+                MaximumRepetitions = ReadUInt32(data, off + 28),
+                NextVariation = (short)ReadUInt16(data, off + 64),
                 // Same WoW Z-up -> renderer Y-up conversion as the vertex stream. Swapping
                 // and negating an axis also swaps that axis' min/max endpoints.
                 BoundsMinimum = new Vector3(rawMinimum.X, rawMinimum.Z, -rawMaximum.Y),
@@ -2541,8 +2568,8 @@ public class M2Reader
     //
     // Wire stride 0x54 (84): three consecutive 28-byte AnimationBlockM2s —
     // translation Vector3 (+0), rotation Quaternion (+28), scale Vector3 (+56).
-    // Only translation is read; see the M2TextureTransform class doc for why,
-    // and for the uninitialised-Z caveat on real files.
+    // See the M2TextureTransform class doc for the uninitialised-Z caveat on
+    // real files.
     private static void ParseTextureTransforms(byte[] data, uint count, uint offset, M2Model model)
     {
         const int stride = 84;
@@ -2557,6 +2584,14 @@ public class M2Reader
                 // Raw UV-space keys — deliberately NO Z-up→Y-up swap here.
                 Translation = ParseAnimTrack<Vector3>(data,
                     (int)(offset + i * stride), model.Sequences.Count, 12,
+                    static (b, k) => new Vector3(
+                        ReadFloat(b, k), ReadFloat(b, k + 4), ReadFloat(b, k + 8))),
+                Rotation = ParseAnimTrack<Vector4>(data,
+                    (int)(offset + i * stride + 28), model.Sequences.Count, 16,
+                    static (b, k) => new Vector4(ReadFloat(b, k), ReadFloat(b, k + 4),
+                        ReadFloat(b, k + 8), ReadFloat(b, k + 12))),
+                Scale = ParseAnimTrack<Vector3>(data,
+                    (int)(offset + i * stride + 56), model.Sequences.Count, 12,
                     static (b, k) => new Vector3(
                         ReadFloat(b, k), ReadFloat(b, k + 4), ReadFloat(b, k + 8))),
             });

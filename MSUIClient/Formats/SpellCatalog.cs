@@ -31,11 +31,18 @@ public readonly record struct SpellInfo(
     uint CasterAuraState = 0, uint TargetAuraState = 0, uint ManaCostPerLevel = 0,
     uint ProcCharges = 0, uint StackAmount = 0, uint MaxTargetLevel = 0,
     uint MaxAffectedTargets = 0, float[]? EffectDamageMultipliers = null,
-    float[]? EffectPointsPerComboPoint = null, uint SpellFamily = 0, ulong SpellFamilyFlags = 0)
+    float[]? EffectPointsPerComboPoint = null, uint SpellFamily = 0, ulong SpellFamilyFlags = 0,
+    uint TargetCreatureType = 0, uint PreventionType = 0, uint AttributesEx4 = 0,
+    uint ManaPerSecond = 0, uint ManaPerSecondPerLevel = 0, uint ProcFlags = 0,
+    int CastTimePerLevelMs = 0, int CastTimeMinMs = 0, bool CastTimeNegative = false,
+    int DurationPerLevelMs = 0, int DurationMaxMs = 0)
 {
     public bool UsesAllPower => (AttributesEx & 0x2) != 0;
     public bool Passive => (Attributes & 0x40) != 0;
     public bool HiddenClientSide => (Attributes & 0x80) != 0;
+    /// <summary>Never drawn as a buff or debuff (0x4E42B6): the "do not display" bit or AttributesEx
+    /// 0x10000000, which the warrior stances carry. The aura itself stays active.</summary>
+    public bool HiddenFromAuraBar => HiddenClientSide || (AttributesEx & 0x10000000) != 0;
     public bool TradeSkill => (Attributes & 0x20) != 0;
     public bool InSpellbook => !HiddenClientSide && !TradeSkill && CastUi == 0;
     public bool Ranged => (Attributes & 0x2) != 0 || AutoRepeat;
@@ -87,10 +94,15 @@ public sealed class SpellCatalog
     /// </summary>
     public const float MissingTargetRadiusFallback = 8f;
     private readonly Dictionary<uint, SpellInfo> _spells = new();
+    private Dictionary<uint, uint>? _weaponSkillSpells;
     private readonly Dictionary<uint, SpellRangeRow> _ranges = new();
     private readonly Dictionary<uint, SpellRadiusRow> _radii = new();
     private readonly Dictionary<uint, int> _castTimes = new();
     private readonly Dictionary<uint, int> _durations = new();
+    // The per-level and limit columns of the two tables above, and the rows whose base is negative.
+    private readonly Dictionary<uint, (int PerLevel, int Min, bool Negative)> _castTimeScaling = new();
+    private readonly Dictionary<uint, (int PerLevel, int Max)> _durationScaling = new();
+    private readonly Dictionary<uint, string> _dispelLabels = new();
     private readonly Dictionary<uint, SpellReagent[]> _reagents = new();
     private readonly Dictionary<uint, uint> _createdItems = new();
     private readonly Dictionary<uint, uint[]> _tools = new();
@@ -155,6 +167,28 @@ public sealed class SpellCatalog
     public uint CreatedItem(uint spellId) => _createdItems.GetValueOrDefault(spellId);
     public IReadOnlyList<uint> Tools(uint spellId) =>
         _tools.TryGetValue(spellId, out uint[]? tools) ? tools : [];
+    /// <summary>The word an aura tooltip prints for a dispel class; empty for one the client never names.</summary>
+    public string DispelLabel(uint dispelType) => _dispelLabels.GetValueOrDefault(dispelType, "");
+    /// <summary>
+    /// The proficiency spell of a weapon subclass (One-Handed Swords for 7, Bows for 2), or 0:
+    /// the lowest passive spell that names exactly that one weapon kind.
+    /// </summary>
+    public uint WeaponSkillSpell(uint weaponSubclass)
+    {
+        if (_weaponSkillSpells is null)
+        {
+            var found = new Dictionary<uint, uint>();
+            foreach (SpellInfo spell in _spells.Values)
+            {
+                uint mask = spell.EquippedItemSubclassMask;
+                if (!spell.Passive || spell.EquippedItemClass != 2 || !System.Numerics.BitOperations.IsPow2(mask)) continue;
+                uint subclass = (uint)System.Numerics.BitOperations.TrailingZeroCount(mask);
+                if (!found.TryGetValue(subclass, out uint lowest) || spell.Id < lowest) found[subclass] = spell.Id;
+            }
+            _weaponSkillSpells = found;
+        }
+        return _weaponSkillSpells.GetValueOrDefault(weaponSubclass);
+    }
     public uint DeclaredLanguage(uint spellId) => _declaredLanguages.GetValueOrDefault(spellId);
 
     public static SpellCatalog? Load(MpqMount mpq)
@@ -194,11 +228,25 @@ public sealed class SpellCatalog
         DbcFile? castTimes = Parse(mpq, @"DBFilesClient\SpellCastTimes.dbc");
         if (castTimes is not null && castTimes.FieldCount >= 4)
             for (int row = 0; row < castTimes.RecordCount; row++)
+            {
                 result._castTimes[castTimes.GetUInt(row, 0)] = Math.Max(0, castTimes.GetInt(row, 1));
+                result._castTimeScaling[castTimes.GetUInt(row, 0)] =
+                    (castTimes.GetInt(row, 2), castTimes.GetInt(row, 3), castTimes.GetInt(row, 1) < 0);
+            }
         DbcFile? durations = Parse(mpq, @"DBFilesClient\SpellDuration.dbc");
         if (durations is not null && durations.FieldCount >= 4)
             for (int row = 0; row < durations.RecordCount; row++)
+            {
                 result._durations[durations.GetUInt(row, 0)] = durations.GetInt(row, 1);
+                result._durationScaling[durations.GetUInt(row, 0)] =
+                    (durations.GetInt(row, 2), durations.GetInt(row, 3));
+            }
+        // SpellDispelType.dbc names Stealth and Invisibility too; column 10 withholds those.
+        DbcFile? dispels = Parse(mpq, @"DBFilesClient\SpellDispelType.dbc");
+        if (dispels is not null && dispels.FieldCount >= 11)
+            for (int row = 0; row < dispels.RecordCount; row++)
+                if (dispels.GetUInt(row, 10) != 0)
+                    result._dispelLabels[dispels.GetUInt(row, 0)] = dispels.GetLocalizedString(row, 1);
 
         // SpellRange.dbc: [0]=id, [1]=min f32, [2]=max f32, [3]=flags (bit0 = melee row).
         byte[]? rangeBytes = mpq.ReadFile(RangePath);
@@ -244,15 +292,17 @@ public sealed class SpellCatalog
             iconMap.TryGetValue(activeIconId, out string? activeIcon);
             uint castTimeIndex = spells.GetUInt(row, 18), durationIndex = spells.GetUInt(row, 30);
             var classification = SpellClassificationColumns.Read(spells, row);
+            var castScaling = result._castTimeScaling.GetValueOrDefault(castTimeIndex);
+            var durationScaling = result._durationScaling.GetValueOrDefault(durationIndex);
             result._spells[id] = new SpellInfo(
-                id, spells.GetString(row, 120), spells.GetString(row, 129), icon ?? "",
+                id, spells.GetLocalizedString(row, 120), spells.GetLocalizedString(row, 129), icon ?? "",
                 spells.GetUInt(row, 6), spells.GetUInt(row, 8), spells.GetUInt(row, 9),
                 spells.GetUInt(row, 21), spells.GetUInt(row, 23),
                 spells.GetUInt(row, 13), spells.GetUInt(row, 82),
                 spells.GetUInt(row, 19), spells.GetUInt(row, 20),
                 spells.GetUInt(row, 31), spells.GetUInt(row, 32), spells.GetUInt(row, 156),
                 spells.GetUInt(row, 157), spells.GetUInt(row, 158), spells.GetUInt(row, 115),
-                spells.GetFloat(row, 37), spells.GetString(row, 138),
+                spells.GetFloat(row, 37), spells.GetLocalizedString(row, 138),
                 spells.GetUInt(row, 36), spells.GetUInt(row, 1), castTimeIndex,
                 result._castTimes.GetValueOrDefault(castTimeIndex), durationIndex,
                 result._durations.GetValueOrDefault(durationIndex),
@@ -265,7 +315,7 @@ public sealed class SpellCatalog
                 Enumerable.Range(0, 3).Select(i => spells.GetUInt(row, 103 + i)).ToArray(),
                 classification.RequiredFocus, classification.Category,
                 CastUi: spells.GetUInt(row, 3), ProcChance: spells.GetUInt(row, 25),
-                AuraDescription: spells.GetString(row, 147),
+                AuraDescription: spells.GetLocalizedString(row, 147),
                 EffectDieSides: Enumerable.Range(0, 3).Select(i => spells.GetInt(row, 64 + i)).ToArray(),
                 EffectBaseDice: Enumerable.Range(0, 3).Select(i => spells.GetInt(row, 67 + i)).ToArray(),
                 EffectBasePoints: Enumerable.Range(0, 3).Select(i => spells.GetInt(row, 76 + i)).ToArray(),
@@ -289,7 +339,7 @@ public sealed class SpellCatalog
                     .Select(i => spells.GetUInt(row, 109 + i)).ToArray(),
                 StanceBarOrder: spells.GetInt(row, 166),
                 CategoryWildcard: wildcardCategories.Contains(classification.Category),
-                AttributesEx: spells.GetUInt(row, 7),
+                AttributesEx: spells.GetUInt(row, 7), AttributesEx4: spells.GetUInt(row, 10),
                 Stances: spells.GetUInt(row, 11), StancesNot: spells.GetUInt(row, 12), DamageClass: spells.GetUInt(row, 164),
                 CasterAuraState: spells.GetUInt(row, 16), TargetAuraState: spells.GetUInt(row, 17), ManaCostPerLevel: spells.GetUInt(row, 33),
                 ProcCharges: spells.GetUInt(row, 26), StackAmount: spells.GetUInt(row, 39),
@@ -297,7 +347,13 @@ public sealed class SpellCatalog
                 EffectDamageMultipliers: Enumerable.Range(0, 3).Select(i => spells.GetFloat(row, 167 + i)).ToArray(),
                 EffectPointsPerComboPoint: Enumerable.Range(0, 3).Select(i => spells.GetFloat(row, 112 + i)).ToArray(),
                 SpellFamily: spells.GetUInt(row, 160),
-                SpellFamilyFlags: spells.GetUInt(row, 161) | ((ulong)spells.GetUInt(row, 162) << 32));
+                SpellFamilyFlags: spells.GetUInt(row, 161) | ((ulong)spells.GetUInt(row, 162) << 32),
+                TargetCreatureType: spells.GetUInt(row, 14), PreventionType: spells.GetUInt(row, 165),
+                ManaPerSecond: spells.GetUInt(row, 34), ManaPerSecondPerLevel: spells.GetUInt(row, 35),
+                ProcFlags: spells.GetUInt(row, 24),
+                CastTimePerLevelMs: castScaling.PerLevel, CastTimeMinMs: castScaling.Min,
+                CastTimeNegative: castScaling.Negative,
+                DurationPerLevelMs: durationScaling.PerLevel, DurationMaxMs: durationScaling.Max);
             var requirements = SpellRequirementColumns.Read(spells, row);
             if (requirements.Tools.Length > 0) result._tools[id] = requirements.Tools;
             if (requirements.Reagents.Length > 0) result._reagents[id] = requirements.Reagents;

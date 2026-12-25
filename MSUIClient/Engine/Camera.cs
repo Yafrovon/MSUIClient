@@ -61,7 +61,40 @@ public sealed class Camera
     public float OrbitYaw;
 
     /// <summary>Where the camera actually sits and looks. Facing plus the orbit offset.</summary>
-    public float ViewYaw => Yaw + OrbitYaw;
+    public float ViewYaw => Yaw + OrbitYaw + ViewFlip;
+
+    // ── the 1.12 camera options ──────────────────────────────────────────────
+    // Offsets on the player's own choices above, written by GameLoop.CameraOptions.cs for the
+    // ordinary body camera only. All zero is the plain orbit camera.
+
+    /// <summary>The look-behind key: half a turn on top of the orbit, or nothing.</summary>
+    public float ViewFlip;
+    /// <summary>Yards the looked-at point is raised to stay clear of a waterline.</summary>
+    public float PivotLift;
+    /// <summary>Radians the view leans up a hill.</summary>
+    public float TerrainLean;
+    /// <summary>Radians the view is tilted up where the camera stands, without moving it.</summary>
+    public float ViewTilt;
+    /// <summary>The camera is stuck low, so an upward drag tilts it (CameraTiltLaw).</summary>
+    public bool TiltHolds;
+    /// <summary>The first-person sway, on the view only, like <see cref="ShakeOffset"/>.</summary>
+    public Vector3 BobOffset;
+
+    /// <summary>The pitch the camera arm really has: the chosen one with the hill's lean.</summary>
+    public float ViewPitch => TerrainLean == 0f
+        ? Pitch
+        : Math.Clamp(Pitch - TerrainLean, -PitchLimit, PitchLimit);
+
+    /// <summary>Where the view points, up positive. A swimmer steered by the mouse aims along it.</summary>
+    public float LookPitch => ViewTilt - ViewPitch;
+
+    /// <summary>Give the mouse's vertical step to the tilt where it belongs; returns the rest.</summary>
+    public float RouteLookPitch(float pitchDelta, float yawDelta)
+    {
+        (ViewTilt, float rest) = CameraTiltLaw.Route(
+            ViewTilt, ViewPitch, pitchDelta, yawDelta, TiltHolds, PitchLimit);
+        return rest;
+    }
 
     /// <summary>
     /// Radians of camera ELEVATION ABOVE the target. Positive puts the camera
@@ -113,7 +146,7 @@ public sealed class Camera
 
     public const float PitchLimit = 1.45f;   // ~83 degrees, short of gimbal lock
 
-    public Vector3 EyeTarget => AuthoredTarget ?? (Target + new Vector3(0, 0, EyeHeight));
+    public Vector3 EyeTarget => AuthoredTarget ?? (Target + new Vector3(0, 0, EyeHeight + PivotLift));
 
     /// <summary>
     /// Unit vector from <see cref="EyeTarget"/> toward the camera, in WoW space.
@@ -124,18 +157,21 @@ public sealed class Camera
     {
         get
         {
-            float cp = MathF.Cos(Pitch);
+            float pitch = ViewPitch;
+            float cp = MathF.Cos(pitch);
             float yaw = ViewYaw;
             // Behind the target: negate the facing direction.
             return new Vector3(
                 -MathF.Cos(yaw) * cp,
                 -MathF.Sin(yaw) * cp,
-                MathF.Sin(Pitch));
+                MathF.Sin(pitch));
         }
     }
 
-    /// <summary>Camera position in WoW space, derived from yaw/pitch/distance.</summary>
-    public Vector3 Position => AuthoredPosition ?? (EyeTarget + OrbitDirection * EffectiveDistance);
+    /// <summary>Camera position in WoW space, derived from yaw/pitch/distance. The zoom may be 0,
+    /// but the view needs its two points apart.</summary>
+    public Vector3 Position => AuthoredPosition ??
+        (EyeTarget + OrbitDirection * MathF.Max(EffectiveDistance, .01f));
 
     /// <summary>Unit vector the camera looks along, in WoW space.</summary>
     public Vector3 Forward
@@ -150,12 +186,13 @@ public sealed class Camera
                     return Vector3.Normalize(authoredForward);
             }
 
-            float cp = MathF.Cos(Pitch);
+            float pitch = -LookPitch;
+            float cp = MathF.Cos(pitch);
             float yaw = ViewYaw;
             return Vector3.Normalize(new Vector3(
                 MathF.Cos(yaw) * cp,
                 MathF.Sin(yaw) * cp,
-                -MathF.Sin(Pitch)));
+                -MathF.Sin(pitch)));
         }
     }
 
@@ -211,7 +248,7 @@ public sealed class Camera
     /// </summary>
     public void SetFacingKeepingView(float facing)
     {
-        float viewYaw = ViewYaw;
+        float viewYaw = Yaw + OrbitYaw;
         const float tau = MathF.PI * 2f;
         Yaw = ((facing % tau) + tau) % tau;
         OrbitYaw = Wrap(viewYaw - Yaw);
@@ -223,7 +260,7 @@ public sealed class Camera
     /// </summary>
     public void AdvanceFollow(in CameraFollowInput input, float dt, bool lookHeld)
     {
-        if (_follow.Advance(input, ViewYaw, dt, lookHeld) is not float viewYaw) return;
+        if (_follow.Advance(input, Yaw + OrbitYaw, dt, lookHeld) is not float viewYaw) return;
         OrbitYaw = CameraFollowLaw.Wrap(viewYaw - Yaw);
         if (MathF.Abs(OrbitYaw) < CameraFollowLaw.Epsilon) OrbitYaw = 0f;
     }
@@ -265,7 +302,9 @@ public sealed class Camera
     public Vector3 ShakeOffset { get; set; }
 
     public Matrix4x4 View
-        => Matrix4x4.CreateLookAt(Position + ShakeOffset, EyeTarget + ShakeOffset, AuthoredUp ?? Vector3.UnitZ);
+        => Matrix4x4.CreateLookAt(Position + ShakeOffset + BobOffset,
+            (ViewTilt == 0f ? EyeTarget : Position + Forward) + ShakeOffset + BobOffset,
+            AuthoredUp ?? Vector3.UnitZ);
 
     /// <summary>
     /// View matrix for camera-relative rendering. Geometry using this matrix
@@ -274,7 +313,9 @@ public sealed class Camera
     /// loss at large map coordinates.
     /// </summary>
     public Matrix4x4 RelativeView
-        => Matrix4x4.CreateLookAt(ShakeOffset, EyeTarget - Position + ShakeOffset, AuthoredUp ?? Vector3.UnitZ);
+        => Matrix4x4.CreateLookAt(ShakeOffset + BobOffset,
+            (ViewTilt == 0f ? EyeTarget - Position : Forward) + ShakeOffset + BobOffset,
+            AuthoredUp ?? Vector3.UnitZ);
 
     public Matrix4x4 Projection
         => Matrix4x4.CreatePerspectiveFieldOfView(

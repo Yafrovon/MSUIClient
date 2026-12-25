@@ -66,6 +66,20 @@ public sealed class WorldClock
         HasServerTime = true;
     }
 
+    /// <summary>SMSG_GAMETIME_SET / _UPDATE: a new time of day at the speed already running.</summary>
+    public void SetGameTime(uint packed, long receivedStamp) =>
+        SetServerTime(packed, _timescale, receivedStamp);
+
+    /// <summary>SMSG_GAMESPEED_SET: a new speed from the time of day already reached.</summary>
+    public void SetGameSpeed(float timescale, long receivedStamp)
+    {
+        if (!HasServerTime || !float.IsFinite(timescale) || timescale <= 0f) return;
+        float elapsed = (float)Stopwatch.GetElapsedTime(_receivedStamp, receivedStamp).TotalSeconds;
+        _baseMinutes = (_baseMinutes + elapsed * _timescale) % 1440f;
+        _receivedStamp = receivedStamp;
+        _timescale = timescale;
+    }
+
     /// <summary>
     /// Fractional hours 0..24: the decoded server time advanced by elapsed real
     /// seconds x timescale, or the local wall clock when no server time exists.

@@ -27,7 +27,7 @@ public sealed partial class GameLoop
         {
             Camera camera = _window.Camera;
             CameraPoseLaw.Pose pose = CameraPoseLaw.Parse(File.ReadAllText(_cameraPosePath),
-                camera.MinDistance, camera.MaxDistance, Camera.PitchLimit);
+                CameraZoomLaw.NearestOnBody, camera.MaxDistance, Camera.PitchLimit);
             if (pose.Distance is float distance)
                 camera.Distance = camera.EffectiveDistance = distance;
             if (pose.PitchRadians is float pitch) camera.Pitch = pitch;

@@ -62,6 +62,16 @@ public sealed class FfxGlow : IDisposable
     /// </summary>
     public float Gain { get; set; } = 0.5f;
 
+    /// <summary>The driven body is a ghost: the finished picture takes death's grade. Works with
+    /// the glow itself switched off.</summary>
+    public bool Death { get; set; }
+
+    /// <summary>The camera eye is inside a liquid: the picture wavers and hazes. A ghost's does not.</summary>
+    public bool Submerged { get; set; }
+
+    /// <summary>Seconds on any steady clock, for the wave.</summary>
+    public double Seconds { get; set; }
+
     public FfxGlow(GL gl)
     {
         _gl = gl;
@@ -83,7 +93,8 @@ public sealed class FfxGlow : IDisposable
     /// </summary>
     public unsafe void Apply()
     {
-        if (!Enabled || Gain <= 0f) return;
+        float gain = Enabled ? MathF.Max(Gain, 0f) : 0f;
+        if (gain <= 0f && !Death && !Submerged) return;
 
         // Live viewport in pixels (GLEnum + pointer form, matching ClientWindow's
         // GetInteger idiom) - robust to resize and any window/framebuffer DPI split.
@@ -148,7 +159,20 @@ public sealed class FfxGlow : IDisposable
         Bind(_quarterTexA, TextureUnit.Texture1);
         _combine.Set("uScene", 0);
         _combine.Set("uBlur", 1);
-        _combine.Set("uGain", Gain);
+        _combine.Set("uGain", gain);
+        bool wave = Submerged && !Death;
+        _combine.Set("uDeath", Death ? 1f : 0f);
+        _combine.Set("uHaze", wave ? ScreenMediumLaw.LiquidHaze : 0f);
+        _combine.Set("uWave", wave ? 1f : 0f);
+        if (wave)
+        {
+            (float sin, float cos) = MathF.SinCos(ScreenMediumLaw.WaveRotation);
+            _combine.Set("uWaveRotation", new Vector2(cos, sin));
+            _combine.Set("uWaveScale", new Vector2(w, h * ScreenMediumLaw.WaveVerticalScale) /
+                                       ScreenMediumLaw.WaveCells);
+            _combine.Set("uWavePhase", ScreenMediumLaw.WavePhase(Seconds));
+            _combine.Set("uWaveReach", new Vector2(1f / w, 1f / h) * ScreenMediumLaw.WavePixels);
+        }
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
         // Restore the opaque defaults the next frame's first pass expects.
@@ -295,12 +319,34 @@ in vec2 vUv;
 uniform sampler2D uScene;
 uniform sampler2D uBlur;
 uniform float uGain; // per-zone glow weight w
+uniform float uDeath;         // 1 while the driven body is a ghost
+uniform float uHaze;          // how much of the blur veils the scene (in a liquid)
+uniform float uWave;          // 1 while the eye is in a liquid
+uniform vec2  uWaveRotation;  // cos, sin
+uniform vec2  uWaveScale;
+uniform vec2  uWavePhase;
+uniform vec2  uWaveReach;     // the wobble's reach in uv
 out vec4 frag;
 void main()
 {
-    vec4 scene = texture(uScene, vUv);
+    vec2 uv = vUv;
+    if (uWave > 0.5)
+    {
+        vec2 cell = vec2(uWaveRotation.x * uv.x - uWaveRotation.y * uv.y,
+                         uWaveRotation.y * uv.x + uWaveRotation.x * uv.y) * uWaveScale + uWavePhase;
+        uv += sin(cell * 6.28318531) * uWaveReach;
+    }
+    vec4 scene = texture(uScene, uv);
     vec3 sg = max(scene.rgb, vec3(0.0));
-    vec3 bg = max(texture(uBlur, vUv).rgb, vec3(0.0));
-    frag = vec4(min(sg + uGain * bg * bg, vec3(1.0)), scene.a);
+    vec3 bg = max(texture(uBlur, uv).rgb, vec3(0.0));
+    if (uDeath > 0.5)
+    {
+        // ScreenMediumLaw.Death: the picture's own brightness, tinted in the middle greys.
+        float luma = clamp(dot(sg + uGain * bg * bg, vec3(0.299, 0.587, 0.144)), 0.0, 1.0);
+        float tint = clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0);
+        frag = vec4(min(vec3(luma) + vec3(83.0, 147.0, 168.0) / 255.0 * tint, vec3(1.0)), scene.a);
+        return;
+    }
+    frag = vec4(min(mix(sg, min(bg, vec3(1.0)), uHaze) + uGain * bg * bg, vec3(1.0)), scene.a);
 }";
 }

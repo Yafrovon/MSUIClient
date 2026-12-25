@@ -103,7 +103,7 @@ public sealed class WorldAtmosphere
     private Vector3 _authoredAmbient, _authoredDiffuse, _authoredFog;
     private Vector3 _authoredSkyTop, _authoredSkyMiddle, _authoredSkyBand1;
     private Vector3 _authoredSkyBand2, _authoredSkySmog;
-    private float _authoredFogStart, _authoredFogEnd;
+    private float _authoredFogStart, _authoredFogEnd, _ordinaryFogEnd;
 
     /// <summary>
     /// Hand over what the data says here and now. Called once per frame from the
@@ -114,7 +114,7 @@ public sealed class WorldAtmosphere
         Vector3 ambient, Vector3 diffuse, Vector3 fog,
         Vector3 skyTop, Vector3 skyMiddle, Vector3 skyBand1,
         Vector3 skyBand2, Vector3 skySmog,
-        float fogStart, float fogEnd)
+        float fogStart, float fogEnd, bool specialMedium = false)
     {
         _authoredAmbient = ambient;
         _authoredDiffuse = diffuse;
@@ -132,7 +132,12 @@ public sealed class WorldAtmosphere
         if (fogEnd > 10f)
         {
             _authoredFogEnd = fogEnd;
-            _authoredFogStart = Math.Clamp(fogStart, 0f, fogEnd - 1f);
+            // Under water and in death the fog is authored to start behind the eye, so that
+            // even the nearest things are veiled.
+            _authoredFogStart = specialMedium
+                ? MathF.Min(fogStart, fogEnd - 1f)
+                : Math.Clamp(fogStart, 0f, fogEnd - 1f);
+            if (!specialMedium) _ordinaryFogEnd = fogEnd;
         }
 
         HasAuthored = true;
@@ -143,9 +148,9 @@ public sealed class WorldAtmosphere
 
     // ── Authored water colours (PLAN_12) ────────────────────────────────────
     //
-    // LightIntBand 13-16 are ocean close/far and river close/far; LightParams
+    // LightIntBand 14-17 are ocean close/far and river close/far; LightParams
     // carries the matching shallow/deep alphas. Both were resolved, blended and
-    // printed by the light probe from 2026-07-25 and consumed by nothing, while
+    // printed by the light probe from 2026-07-25 (one band too low until 2026-12) and consumed by nothing, while
     // water.frag held six invented numbers for exactly the same quantities.
     //
     // They ride SetAuthored's gate deliberately (PLAN_12 H1): one switch decides
@@ -254,6 +259,16 @@ public sealed class WorldAtmosphere
         _hasAuthoredClouds = true;
     }
 
+    /// <summary>The colour the drawn sun and moon are tinted with here and now.</summary>
+    public Vector3 CelestialColor { get; private set; } = Vector3.One;
+    private bool _hasCelestial;
+    public bool AuthoredCelestialReady => Authored && _hasCelestial;
+    public void SetAuthoredCelestial(Vector3 color)
+    {
+        CelestialColor = color;
+        _hasCelestial = true;
+    }
+
     // The five sky bands the SkyRenderer draws. Fall back to the flat
     // fog-coloured sky when there is no data, which is exactly the old
     // behaviour - so a missing DBC degrades to what shipped before, not to
@@ -278,6 +293,10 @@ public sealed class WorldAtmosphere
     /// </summary>
     public float NightFraction { get; private set; }
 
+    /// <summary>Props and building exteriors take their daylight per vertex, saturated once, as 1.12
+    /// does. The older lighting mode keeps its per-pixel light.</summary>
+    public bool VertexLighting => Mode == LightingMode.Parity112;
+
     public static float NightFractionAt(float hours)
     {
         float h = ((hours % 24f) + 24f) % 24f;
@@ -291,6 +310,13 @@ public sealed class WorldAtmosphere
     public float ShaderFogStart => FogEnabled ? MathF.Min(FogStart, FogEnd - 1f) : 100_000f;
     public float ShaderFogEnd => FogEnabled ? MathF.Max(FogEnd, FogStart + 1f) : 100_001f;
     public float VisibilityDistance => CullAtFogEnd ? MathF.Max(100f, FogEnd) : float.PositiveInfinity;
+
+    /// <summary>
+    /// How far to keep models loaded. The short fog under water or in death is a passing state:
+    /// surfacing must not have to load the shore again.
+    /// </summary>
+    public float ResidencyDistance => !CullAtFogEnd ? float.PositiveInfinity
+        : MathF.Max(100f, Authored && _ordinaryFogEnd > 0f ? MathF.Max(_ordinaryFogEnd, FogEnd) : FogEnd);
 
     public void Evaluate()
     {

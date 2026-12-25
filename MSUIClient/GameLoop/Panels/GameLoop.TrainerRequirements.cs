@@ -14,7 +14,7 @@ public sealed partial class GameLoop
         WorldEntity? actor = _entities.TryGet(ControlledGuid, out WorldEntity found) && found.IsPlayer ? found : null;
         var requirements = TrainerServiceUiLaw.Requirements(row, actor?.Level,
             id => actor?.Fields.PlayerSkillValueBase(id),
-            id => actor is null ? null : ActionsFor(ControlledGuid).KnownSpells.Contains(id),
+            id => actor is null ? null : KnowsSpellOrLaterRank(id),
             id => _skillLines?.TryGet(id, out SkillLineInfo skill) == true ? skill.Name : null,
             id => _spellCatalog?.TryGet(id, out SpellInfo spell) == true
                 ? string.IsNullOrWhiteSpace(spell.Rank) ? spell.Name : $"{spell.Name} ({spell.Rank})" : null);

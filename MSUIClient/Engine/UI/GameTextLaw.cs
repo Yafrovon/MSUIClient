@@ -75,7 +75,8 @@ public static class GameTextLaw
     /// extra-tracking law.</summary>
     private readonly record struct BakeKey(string Face, int Em, bool Thick);
 
-    private readonly record struct FaceInfo(string ExtractedPath, float EmFactor);
+    private readonly record struct FaceInfo(string ExtractedPath, float EmFactor,
+        string? CyrillicPath = null);
 
     private static readonly Dictionary<string, FaceInfo> _faces = [];
     private static (string Face, float Height, bool Thick)[] _bakePairs = [];
@@ -104,6 +105,20 @@ public static class GameTextLaw
         0,
     ];
     private static System.Runtime.InteropServices.GCHandle _glyphRangesHandle;
+    private static System.Runtime.InteropServices.GCHandle _chatGlyphRangesHandle;
+
+    /// <summary>Pinned like <see cref="GlyphRangesPtr"/>; only the chat face is baked with these.</summary>
+    private static nint ChatGlyphRangesPtr
+    {
+        get
+        {
+            if (!_chatGlyphRangesHandle.IsAllocated)
+                _chatGlyphRangesHandle = System.Runtime.InteropServices.GCHandle.Alloc(
+                    ChatGlyphLaw.ChatRanges(GlyphRanges),
+                    System.Runtime.InteropServices.GCHandleType.Pinned);
+            return _chatGlyphRangesHandle.AddrOfPinnedObject();
+        }
+    }
 
     /// <summary>Pinned pointer to <see cref="GlyphRanges"/>, allocated once on first use.</summary>
     public static nint GlyphRangesPtr
@@ -130,9 +145,24 @@ public static class GameTextLaw
         foreach ((string face, string path) in faces)
         {
             float factor = ReadEmFactor(path) ?? FallbackEmFactor;
-            _faces[face] = new FaceInfo(path, factor);
+            _faces[face] = new FaceInfo(path, factor,
+                face == FontFace.ArialN ? CyrillicLender(path) : null);
             Console.WriteLine($"[game-text] {Path.GetFileName(path)} em factor {factor:F4}");
         }
+    }
+
+    private static string? CyrillicLender(string path)
+    {
+        try
+        {
+            string? lender = ChatGlyphLaw.Lender(File.ReadAllBytes(path),
+                Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
+                candidate => File.Exists(candidate) ? File.ReadAllBytes(candidate) : null);
+            if (lender is not null)
+                Console.WriteLine($"[game-text] chat face has no Cyrillic; using {Path.GetFileName(lender)}");
+            return lender;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>The logical (face, height, thick) set to keep rasterised - from
@@ -201,13 +231,19 @@ public static class GameTextLaw
         {
             cfg.OversampleH = 1;
             cfg.OversampleV = 1;
-            cfg.GlyphRanges = GlyphRangesPtr;   // same punctuation coverage as the UI atlas
             foreach (BakeKey key in _requested)
             {
                 if (!_faces.TryGetValue(key.Face, out FaceInfo face) ||
                     !File.Exists(face.ExtractedPath)) continue;
+                // Same punctuation coverage as the UI atlas; the chat face adds Cyrillic.
+                cfg.GlyphRanges = key.Face == FontFace.ArialN ? ChatGlyphRangesPtr : GlyphRangesPtr;
+                cfg.MergeMode = false;
                 _fonts[key] = io.Fonts.AddFontFromFileTTF(
                     face.ExtractedPath, key.Em * face.EmFactor, cfg);
+                if (face.CyrillicPath is not { } lender || !File.Exists(lender)) continue;
+                cfg.MergeMode = true;   // fills only the characters the face above lacks
+                io.Fonts.AddFontFromFileTTF(
+                    lender, key.Em * (ReadEmFactor(lender) ?? FallbackEmFactor), cfg);
             }
         }
         catch (Exception ex)
@@ -237,6 +273,9 @@ public static class GameTextLaw
                 Console.WriteLine("[game-text] native glyph layout mismatch - advance law skipped");
                 return;
             }
+            // A character the face lacks draws nothing in 1.12, not a question mark.
+            ImFontGlyph* blank = ImGuiNative.ImFont_FindGlyphNoFallback(font.NativePtr, ' ');
+            if (blank is not null) font.NativePtr->FallbackGlyph = blank;
             byte* data = (byte*)glyphs.Data;
             var original = new float[glyphs.Size];
             for (int i = 0; i < glyphs.Size; i++)
@@ -410,7 +449,7 @@ public static class GameTextLaw
             for (int dy = -outline; dy <= outline; dy++)
                 for (int dx = -outline; dx <= outline; dx++)
                     if (dx != 0 || dy != 0)
-                        dl.AddText(font, drawSize, pos + new Vector2(dx, dy), 0xff000000, text);
+                        dl.AddText(font, drawSize, pos + new Vector2(dx, dy), FadeWith(0xff000000, color), text);
         }
         if (shadowColor is uint shadow)
         {
@@ -418,10 +457,15 @@ public static class GameTextLaw
             // scaled it to 2px at typical gameplay scales, reading as a heavy shadow. floor keeps
             // it a 1px hairline until the UI is genuinely 2x+, matching 1.12's subtle drop shadow.
             float offset = MathF.Max(1f, MathF.Floor(uiScale));
-            dl.AddText(font, drawSize, pos + new Vector2(offset, offset), shadow, text);
+            dl.AddText(font, drawSize, pos + new Vector2(offset, offset), FadeWith(shadow, color), text);
         }
         dl.AddText(font, drawSize, pos, color, text);
     }
+
+    /// <summary>A shadow or outline is never more opaque than its text (0x5cd650 writes the smaller of
+    /// the two), so a line that fades out does not leave its black copy behind.</summary>
+    public static uint FadeWith(uint backing, uint text) =>
+        (backing & 0x00ff_ffffu) | (Math.Min(backing >> 24, text >> 24) << 24);
 
     /// <summary>
     /// (hhea.ascender - hhea.descender) / head.unitsPerEm from the TTF's own tables - the exact

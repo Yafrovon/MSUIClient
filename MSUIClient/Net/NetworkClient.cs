@@ -26,7 +26,8 @@ public enum NetState
     InWorld,
     Failed,
     Disconnected,
-    RealmSelect,      // authenticated auth list, no world socket yet
+    RealmSelect,      // authenticated auth list; no world socket yet, or the current one still parked
+    PinEntry,         // the login server wants a PIN before it takes the proof
 }
 
 /// <summary>The server-authoritative pose to snap to on entering (or changing) world.</summary>
@@ -42,7 +43,8 @@ public sealed record NetSettings(
     string? RealmName = null,
     string? CharacterName = null,
     int TimeoutMs = 10000,
-    bool WorldUsesRealmdHost = true);
+    bool WorldUsesRealmdHost = true,
+    int EnterWorldTimeoutMs = 120_000);
 
 public sealed partial class NetworkClient : IDisposable
 {
@@ -83,6 +85,8 @@ public sealed partial class NetworkClient : IDisposable
     /// <summary>The human realm NAME from the realmlist (e.g. "Barrens Local (PVP)"), set once a realm is
     /// picked at logon. Empty before the first connection. The glue chrome shows this instead of host:port.</summary>
     public string RealmName { get; private set; } = "";
+    /// <summary>The picked realm's type from the realm list; null before one is picked.</summary>
+    public uint? RealmType { get; private set; }
     public string AccountStorageKey { get; private set; }
 
     /// <summary>The account roster, published when we reach CharacterSelect. Read by the select screen.</summary>
@@ -240,6 +244,7 @@ public sealed partial class NetworkClient : IDisposable
         PlayerName = "";
         RealmName = "";
         ResetRealmSelection();
+        ResetSessionLink();
         _pickGuid = 0;
         _parkReq = ParkReq.None;
         _pick.Reset();
@@ -281,6 +286,7 @@ public sealed partial class NetworkClient : IDisposable
     }
 
     public void CompleteCinematic() { try { _session?.CompleteCinematic(); } catch { } }
+    public void NextCinematicCamera() => InWorld(s => s.NextCinematicCamera());
     /// <summary>Request the raid/dungeon lockout list (spec P1).</summary>
     public bool RequestRaidInfo() => InWorld(s => s.RequestRaidInfo());
 
@@ -315,6 +321,8 @@ public sealed partial class NetworkClient : IDisposable
         if (State != NetState.InWorld || _session is null) return;
         try { _session.TeleportAck(guid, counter); } catch { }
     }
+
+    public bool MoveTimeSkipped(ulong guid, uint milliseconds) => InWorld(s => s.MoveTimeSkipped(guid, milliseconds));
 
     public void SetSelection(ulong guid) { try { _session?.SetSelection(guid); } catch { } }
     public bool FarSight(bool engage) => InWorld(s => s.FarSight(engage));
@@ -388,6 +396,9 @@ public sealed partial class NetworkClient : IDisposable
     public bool QueueAreaSpiritHealer(ulong guide) => InWorld(s => s.QueueAreaSpiritHealer(guide));
     public bool RequestBattlefieldPositions() => InWorld(s => s.RequestBattlefieldPositions());
     public bool RequestBattlefieldScores() => InWorld(s => s.RequestBattlefieldScores());
+    public bool MeetingStoneJoin(ulong stone) => InWorld(s => s.MeetingStoneJoin(stone));
+    public bool MeetingStoneLeave() => InWorld(s => s.MeetingStoneLeave());
+    public bool MeetingStoneStatus() => InWorld(s => s.MeetingStoneStatus());
     public bool RequestBattlefieldStatus() => InWorld(s => s.RequestBattlefieldStatus());
     public bool JoinBattlefield(ulong source, uint map, uint instance, bool asGroup) => InWorld(s => s.JoinBattlefield(source, map, instance, asGroup));
     public bool BattlefieldPort(uint map, bool enter) => InWorld(s => s.BattlefieldPort(map, enter));
@@ -416,6 +427,7 @@ public sealed partial class NetworkClient : IDisposable
         InWorld(s => s.SetFactionInactive(reputationSlot, inactive));
     public bool SetWatchedFaction(int reputationSlot) =>
         InWorld(s => s.SetWatchedFaction(reputationSlot));
+    public bool SetActionBarToggles(byte bars) => InWorld(s => s.SetActionBarToggles(bars));
     public bool AreaTrigger(uint triggerId) => InWorld(s => s.AreaTrigger(triggerId));
     public bool WorldTeleport(uint mapId, Vector3 position, float orientation) =>
         InWorld(s => s.WorldTeleport(mapId, position, orientation));
@@ -537,6 +549,9 @@ public sealed partial class NetworkClient : IDisposable
         if (State != NetState.InWorld || _session is null) return false;
         try { _session.CastSpell(spellId, targetGuid); return true; } catch { return false; }
     }
+    public bool CastSpellOnCorpse(uint spellId, ulong corpseGuid, ushort corpseMask) =>
+        InWorld(s => s.CastSpellOnCorpse(spellId, corpseGuid, corpseMask));
+
     public bool CastSpellAtLocation(uint spellId, System.Numerics.Vector3 dest)
     {
         if (State != NetState.InWorld || _session is null) return false;
@@ -548,10 +563,10 @@ public sealed partial class NetworkClient : IDisposable
         try { _session.CastSpellOnGameObject(spellId, gameObjectGuid); return true; }
         catch { return false; }
     }
-    public bool CastSpellOnItem(uint spellId, ulong itemGuid)
+    public bool CastSpellOnItem(uint spellId, ulong itemGuid, ushort targetFlag = 0x0010)
     {
         if (State != NetState.InWorld || _session is null) return false;
-        try { _session.CastSpellOnItem(spellId, itemGuid); return true; } catch { return false; }
+        try { _session.CastSpellOnItem(spellId, itemGuid, targetFlag); return true; } catch { return false; }
     }
     public void CancelCast(uint spellId) { try { _session?.CancelCast(spellId); } catch { } }
     public void CancelChannelling(uint spellId) { try { _session?.CancelChannelling(spellId); } catch { } }
@@ -637,7 +652,8 @@ public sealed partial class NetworkClient : IDisposable
     public bool MailMarkAsRead(ulong guid, uint id) => InWorld(s => s.MailMarkAsRead(guid, id));
     public bool MailReturn(ulong guid, uint id) => InWorld(s => s.MailReturn(guid, id));
     public bool MailDelete(ulong guid, uint id) => InWorld(s => s.MailDelete(guid, id));
-    public bool MailCreateTextItem(ulong guid, uint id) => InWorld(s => s.MailCreateTextItem(guid, id));
+    public bool MailCreateTextItem(ulong guid, uint id, uint templateId = 0) =>
+        InWorld(s => s.MailCreateTextItem(guid, id, templateId));
     public bool ItemTextQuery(uint textId, uint mailId) => InWorld(s => s.ItemTextQuery(textId, mailId));
     public bool QueryNextMailTime() => InWorld(s => s.QueryNextMailTime());
     public bool AuctionHello(ulong guid) => InWorld(s => s.AuctionHello(guid));
@@ -671,6 +687,7 @@ public sealed partial class NetworkClient : IDisposable
     public bool GuildLeader(string name) => InWorld(s => s.GuildLeader(name));
     public bool GuildLeave() => InWorld(s => s.GuildLeave());
     public bool GuildDisband() => InWorld(s => s.GuildDisband());
+    public bool Petition(Op opcode, byte[] body) => InWorld(s => s.Petition(opcode, body));
     public bool SaveGuildEmblem(ulong vendorGuid, uint emblemStyle, uint emblemColor,
         uint borderStyle, uint borderColor, uint backgroundColor)
         => InWorld(s => s.SaveGuildEmblem(vendorGuid, emblemStyle, emblemColor,
@@ -705,8 +722,8 @@ public sealed partial class NetworkClient : IDisposable
     public bool BuybackItem(ulong vendor, uint slot) { if (State!=NetState.InWorld||_session is null) return false; try { _session.BuybackItem(vendor,slot); return true; } catch { return false; } }
     public bool RepairItem(ulong vendor, ulong item) => InWorld(s => s.RepairItem(vendor, item));
     public bool UseItem(byte bag, byte slot, byte spellSlot, ulong targetGuid = 0,
-        Vector3? destination = null) =>
-        InWorld(s => s.UseItem(bag, slot, spellSlot, targetGuid, destination));
+        Vector3? destination = null, ushort targetFlag = WorldSession.UseTargetUnit) =>
+        InWorld(s => s.UseItem(bag, slot, spellSlot, targetGuid, destination, targetFlag));
     public bool AutoEquipItem(byte bag, byte slot) => InWorld(s => s.AutoEquipItem(bag, slot));
     public bool AutostoreBagItem(byte sourceBag, byte sourceSlot, byte destinationBag) =>
         InWorld(s => s.AutostoreBagItem(sourceBag, sourceSlot, destinationBag));
@@ -786,15 +803,28 @@ public sealed partial class NetworkClient : IDisposable
         try
         {
             bool forceRealmSelection = false;
+            (LogonResult Logon, RealmInfo Realm)? otherRealm = null;
             while (_running)
             {
-                // 1. realmd logon.
-                SetState(NetState.ConnectingRealm, $"connecting to realmd {_cfg.RealmdHost}:{_cfg.RealmdPort}");
-                var logon = RealmClient.Logon(_cfg.RealmdHost, _cfg.RealmdPort, _account, _password, timeout);
+                LogonResult logon;
+                RealmInfo? realm;
+                if (otherRealm is { } chosen) { (logon, realm) = chosen; otherRealm = null; }
+                else
+                {
+                    // 1. realmd logon.
+                    SetState(NetState.ConnectingRealm, $"connecting to realmd {_cfg.RealmdHost}:{_cfg.RealmdPort}");
+                    logon = LogOn(timeout);
 
-                if (logon.Realms.Count == 0) { Fail("realm list is empty"); return; }
-                RealmInfo? realm = WaitForRealm(logon.Realms, forceRealmSelection);
+                    if (logon.Realms.Count == 0)
+                    {
+                        lock (_linkLock) _failure = LoginFailureLaw.RealmListEmpty;
+                        Fail("realm list is empty");
+                        return;
+                    }
+                    realm = WaitForRealm(logon.Realms, forceRealmSelection);
+                }
                 if (realm is null || !_running) return;
+                RealmType = realm.RealmType;
                 RealmName = realm.Name;                 // published for the glue chrome (name, not host:port)
                 var (worldHost, worldPort) = HostPort(realm.Address, _cfg.WorldPortFallback);
                 // Private servers usually run mangosd on the same box as realmd, and the realmlist DB
@@ -810,13 +840,14 @@ public sealed partial class NetworkClient : IDisposable
                 // 2. world connect + auth handshake.
                 SetState(NetState.ConnectingWorld, $"connecting to world {worldHost}:{worldPort} ({realm.Name})");
                 _session = WorldSession.Connect(worldHost, worldPort, _account, logon.SessionKey,
-                    timeout, _wireObserver, _socketWriteObserver);
+                    timeout, _wireObserver, _socketWriteObserver,
+                    socket => TrackSocket(ref _worldSocket, socket), OnQueued);
+                ResetQueue();
 
                 // 3-5 repeat on the same authenticated world socket. SMSG_LOGOUT_COMPLETE ends one
                 // character session, not the account session: refresh the roster, park again, and let
                 // the player choose another character without inventing a reconnect.
                 bool allowConfiguredFastPath = !forceRealmSelection;
-                bool changeRealmRequested = false;
                 while (_running)
                 {
                     SetState(NetState.Authenticating, "requesting character list");
@@ -839,13 +870,18 @@ public sealed partial class NetworkClient : IDisposable
                         {
                             SetState(NetState.CharacterSelect,
                                 chars.Count == 0 ? "no characters on this account" : $"character select - {chars.Count} character(s)");
-                            _pick.Wait();
+                            WaitForPick();
                             _pick.Reset();
                             if (!_running) return;
 
                             ParkReq req = _parkReq;
                             _parkReq = ParkReq.None;
-                            if (req == ParkReq.ChangeRealm) { changeRealmRequested = true; break; }
+                            if (req == ParkReq.ChangeRealm)
+                            {
+                                otherRealm = ChooseOtherRealm(logon, timeout);
+                                if (otherRealm is null) continue;
+                                break;
+                            }
                             if (req == ParkReq.Create)
                             {
                                 CharCreateParams create;
@@ -886,7 +922,7 @@ public sealed partial class NetworkClient : IDisposable
                         }
                     }
 
-                    if (changeRealmRequested) break;
+                    if (otherRealm is not null) break;
 
                     Character? pick = chars.FirstOrDefault(c => c.Guid == wanted);
                     if (pick is null) { Fail("selected character not found in roster"); return; }
@@ -896,6 +932,7 @@ public sealed partial class NetworkClient : IDisposable
                     AccountData.Reset(pick.Guid);
 
                     SetState(NetState.EnteringWorld, $"entering world as {pick.Name} (L{pick.Level})");
+                    CloseRealmSockets();
                     _session.PlayerLogin(pick.Guid);
                     _session.SetActiveMover(pick.Guid);
 
@@ -908,9 +945,9 @@ public sealed partial class NetworkClient : IDisposable
                     _pickGuid = 0;
                     _parkReq = ParkReq.None;
                 }
-                if (!changeRealmRequested) return;
-                // Close only the local world connection, on its owning worker. Refresh
-                // auth to avoid retaining a stale realm list across a deliberate switch.
+                if (otherRealm is null) return;
+                // Close only the local world connection, on its owning worker. The realm list
+                // was refreshed before the player chose from it.
                 _pingTimer?.Dispose();
                 _pingTimer = null;
                 _session?.Dispose();
@@ -929,7 +966,7 @@ public sealed partial class NetworkClient : IDisposable
         catch (Exception ex) when (_running)
         {
             Console.WriteLine($"[net] worker exception: {ex}");
-            Fail(ex.Message);
+            Fail(ex);
         }
         catch (Exception)
         {
@@ -942,6 +979,7 @@ public sealed partial class NetworkClient : IDisposable
             // Ordering is safe: the `when (_running)` filters above are evaluated before this runs,
             // so a genuine error still reports through Fail() and a Stop() still reads as shutdown.
             AccountData.Reset();
+            CloseSockets();
             _running = false;
         }
     }
@@ -950,21 +988,21 @@ public sealed partial class NetworkClient : IDisposable
     private bool ReadLoop()
     {
         var session = _session!;
+        long entryDeadline = Environment.TickCount64 + _cfg.EnterWorldTimeoutMs;
+        bool entering = true;
         while (_running)
         {
+            if (entering) entering = LimitWorldEntry(session, entryDeadline);
             (ushort opcode, byte[] body) = session.ReceivePacket();
             bool logoutComplete = false;
             switch ((Op)opcode)
             {
                 case Op.SMSG_ACCOUNT_DATA_MD5:
-                    foreach (uint type in AccountData.ApplyDigests(body)) session.RequestAccountData(type);
-                    continue;
                 case Op.SMSG_UPDATE_ACCOUNT_DATA:
-                    if (!AccountData.ApplyUpdate(body))
-                        Console.WriteLine("[net] account cache response was unrequested or did not match its digest");
+                    ReadAccountData(session, (Op)opcode, body);
                     continue;
                 case Op.SMSG_CHARACTER_LOGIN_FAILED:
-                    if (RecordCharacterLoginFailure(body)) { AccountData.Reset(); return true; }
+                    if (RecordCharacterLoginFailure(body)) { AccountData.Reset(); session.ReadTimeoutMs = 0; return true; }
                     break;
                 case Op.SMSG_LOGIN_VERIFY_WORLD:
                     {
@@ -1074,6 +1112,7 @@ public sealed partial class NetworkClient : IDisposable
         _pingSentAt.Clear();
         try { _session?.Dispose(); } catch { } // unblocks the read loop with an IOException
         _session = null;
+        CloseSockets();
         try { _worker?.Join(1000); } catch { }
         _worker = null;
         while (_inbound.TryDequeue(out _)) { }

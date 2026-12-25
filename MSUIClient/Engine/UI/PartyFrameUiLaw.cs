@@ -44,7 +44,12 @@ public readonly record struct PartyMemberStatsSnapshot(
     ushort? PetPower = null,
     ushort? PetMaxPower = null,
     ushort[]? PetAuras = null,
-    ushort[]? PetNegativeAuras = null);
+    ushort[]? PetNegativeAuras = null,
+    // Which aura slots each list above names, lowest first. The server sends the changed ones only.
+    uint? AuraSlots = null,
+    uint? NegativeAuraSlots = null,
+    uint? PetAuraSlots = null,
+    uint? PetNegativeAuraSlots = null);
 
 public readonly record struct PartyTooltipView(
     string Name,
@@ -159,6 +164,7 @@ public static class PartyFramePacketLaw
         ushort? petPower = null, petMaxPower = null;
         byte? petPowerType = null;
         ushort[]? petAuras = null, petNegativeAuras = null;
+        uint? auraSlots = null, negativeSlots = null, petAuraSlots = null, petNegativeSlots = null;
         byte? powerType = null;
         if ((mask & 0x000001) != 0) status = reader.ReadU8();
         if ((mask & 0x000002) != 0) health = reader.ReadU16();
@@ -173,9 +179,9 @@ public static class PartyFramePacketLaw
             positionX = unchecked((short)reader.ReadU16());
             positionY = unchecked((short)reader.ReadU16());
         }
-        if ((mask & 0x000200) != 0) auras = ReadAuraList(reader, reader.ReadU32(), 32);
+        if ((mask & 0x000200) != 0) auras = ReadAuraList(reader, reader.ReadU32(), 32, out auraSlots);
         if ((mask & 0x000400) != 0)
-            negativeAuras = ReadAuraList(reader, reader.ReadU16(), 16);
+            negativeAuras = ReadAuraList(reader, reader.ReadU16(), 16, out negativeSlots);
         if ((mask & 0x000800) != 0) petGuid = reader.ReadU64();
         if ((mask & 0x001000) != 0)
             petName = ReadCStringTerminated(reader, body, "pet name");
@@ -185,15 +191,15 @@ public static class PartyFramePacketLaw
         if ((mask & 0x010000) != 0) petPowerType = reader.ReadU8();
         if ((mask & 0x020000) != 0) petPower = reader.ReadU16();
         if ((mask & 0x040000) != 0) petMaxPower = reader.ReadU16();
-        if ((mask & 0x080000) != 0) petAuras = ReadAuraList(reader, reader.ReadU32(), 32);
+        if ((mask & 0x080000) != 0) petAuras = ReadAuraList(reader, reader.ReadU32(), 32, out petAuraSlots);
         if ((mask & 0x100000) != 0)
-            petNegativeAuras = ReadAuraList(reader, reader.ReadU16(), 16);
+            petNegativeAuras = ReadAuraList(reader, reader.ReadU16(), 16, out petNegativeSlots);
         if (reader.Remaining != 0)
             throw new InvalidDataException($"party member stats trailing bytes {reader.Remaining}");
         return new(guid, new(status, health, maxHealth, powerType, power, maxPower, level,
             zone, positionX, positionY, auras, negativeAuras, petGuid, petName, petModelId,
             petHealth, petMaxHealth, petPowerType, petPower, petMaxPower, petAuras,
-            petNegativeAuras));
+            petNegativeAuras, auraSlots, negativeSlots, petAuraSlots, petNegativeSlots));
     }
 
     public static string ParseInvite(byte[] body)
@@ -277,8 +283,9 @@ public static class PartyFramePacketLaw
         return value;
     }
 
-    private static ushort[] ReadAuraList(PacketReader reader, uint slots, int bits)
+    private static ushort[] ReadAuraList(PacketReader reader, uint slots, int bits, out uint? named)
     {
+        named = slots;
         var spells = new List<ushort>();
         for (int i = 0; i < bits; i++)
             if ((slots & (1u << i)) != 0) spells.Add(reader.ReadU16());
@@ -370,7 +377,19 @@ public static class PartyFrameUiLaw
     public static PartyMemberStatsSnapshot MergeStats(
         PartyMemberStatsSnapshot previous,
         PartyMemberStatsSnapshot incoming,
-        bool fullSnapshot) => fullSnapshot ? incoming : new(
+        bool fullSnapshot)
+    {
+        if (fullSnapshot) return incoming;
+        var auras = PartyAuraLaw.Merge(previous.Auras, previous.AuraSlots, incoming.Auras, incoming.AuraSlots);
+        var harmful = PartyAuraLaw.Merge(previous.NegativeAuras, previous.NegativeAuraSlots,
+            incoming.NegativeAuras, incoming.NegativeAuraSlots);
+        // Another pet starts without the last one's auras.
+        bool samePet = incoming.PetGuid is null || incoming.PetGuid == previous.PetGuid;
+        var petAuras = PartyAuraLaw.Merge(samePet ? previous.PetAuras : null,
+            samePet ? previous.PetAuraSlots : null, incoming.PetAuras, incoming.PetAuraSlots);
+        var petHarmful = PartyAuraLaw.Merge(samePet ? previous.PetNegativeAuras : null,
+            samePet ? previous.PetNegativeAuraSlots : null, incoming.PetNegativeAuras, incoming.PetNegativeAuraSlots);
+        return new(
             incoming.Status ?? previous.Status,
             incoming.Health ?? previous.Health,
             incoming.MaxHealth ?? previous.MaxHealth,
@@ -381,8 +400,8 @@ public static class PartyFrameUiLaw
             incoming.Zone ?? previous.Zone,
             incoming.PositionX ?? previous.PositionX,
             incoming.PositionY ?? previous.PositionY,
-            incoming.Auras ?? previous.Auras,
-            incoming.NegativeAuras ?? previous.NegativeAuras,
+            auras.Spells,
+            harmful.Spells,
             incoming.PetGuid ?? previous.PetGuid,
             incoming.PetName ?? previous.PetName,
             incoming.PetModelId ?? previous.PetModelId,
@@ -391,8 +410,13 @@ public static class PartyFrameUiLaw
             incoming.PetPowerType ?? previous.PetPowerType,
             incoming.PetPower ?? previous.PetPower,
             incoming.PetMaxPower ?? previous.PetMaxPower,
-            incoming.PetAuras ?? previous.PetAuras,
-            incoming.PetNegativeAuras ?? previous.PetNegativeAuras);
+            petAuras.Spells,
+            petHarmful.Spells,
+            auras.Slots,
+            harmful.Slots,
+            petAuras.Slots,
+            petHarmful.Slots);
+    }
 
     // GROUP_LIST owns connection/dead/ghost/PvP status. A delayed stats reply must not make a
     // roster-offline member look online again.
@@ -499,6 +523,10 @@ public static class PartyFrameUiLaw
             ? $"{levelText} (Player)"
             : $"{levelText} {string.Join(' ', parts)} (Player)";
     }
+
+    /// <summary>The line under a member's level: Offline, else the zone of one out of sight, else PvP.</summary>
+    public static string? TooltipStatusLine(bool online, bool inSight, string? zone, bool pvp, string offline) =>
+        !online ? offline : !inSight && !string.IsNullOrEmpty(zone) ? zone : pvp ? "PvP" : null;
 
     public static PartyTooltipView Tooltip(string name, uint level, string? race, string? @class,
         bool dead, bool pvp, uint health, uint maxHealth) => new(

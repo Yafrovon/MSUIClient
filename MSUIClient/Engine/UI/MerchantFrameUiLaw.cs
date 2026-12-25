@@ -374,8 +374,9 @@ public static class MerchantFrameUiLaw
             _ => null,
         };
 
+    /// <summary>The second row of each quality's pair: what the server charges by.</summary>
     public static uint DurabilityQualityRowKey(uint quality) =>
-        checked(quality * 2 + 1);
+        checked(quality * 2 + 2);
 
     public static RepairTableLookup? RepairLookup(in RepairItem item)
     {

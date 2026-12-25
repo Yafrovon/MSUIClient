@@ -164,15 +164,34 @@ public static class ConfirmPopupUiLaw
     public static readonly StaticPopupCoordinatorLaw.Definition DeleteMacroDefinition = new(
         DeleteMacroPopupType, HideOnEscape: true, HasAccept: true, HasCancel: true);
 
+    /// <summary>GlobalStrings CONFIRM_GUILD_DISBAND, asked by /gdisband.</summary>
+    public const string GuildDisbandPopupType = "CONFIRM_GUILD_DISBAND";
+
+    public static readonly StaticPopupCoordinatorLaw.Definition GuildDisbandDefinition = new(
+        GuildDisbandPopupType, HideOnEscape: true, HasAccept: true, HasCancel: true);
+
+    /// <summary>Handing the raid to someone else. 1.12 does it on one click; here the player's lead
+    /// runs his bots, so it is asked first. The data token is the new leader's name.</summary>
+    public const string RaidLeaderPopupType = "SUI_RAID_LEADER";
+
+    public static string RaidLeaderText(string name) =>
+        $"Make {name} the raid leader?\nYou will no longer lead this raid.";
+
+    public static readonly StaticPopupCoordinatorLaw.Definition RaidLeaderDefinition = new(
+        RaidLeaderPopupType, WhileDead: true, HideOnEscape: true, HasAccept: true, HasCancel: true);
+
     public static bool IsConfirmPopup(string type) =>
         type is SummonPopupType or QuestAcceptPopupType or ReadyCheckPopupType or GiverChoicePopupType
-            or DisableControlGuidePopupType or DeleteMacroPopupType;
+            or DisableControlGuidePopupType or DeleteMacroPopupType or GuildDisbandPopupType
+            or MeetingStoneLaw.PopupType or RaidLeaderPopupType;
 
     public static (string Accept, string Decline) Captions(string type) =>
         type == ReadyCheckPopupType ? (ReadyText, NotReadyText)
         : type == DisableControlGuidePopupType ? (DisableText, CancelText)
         : type == DeleteMacroPopupType ? (DeleteText, CancelText)
         : type == PartyFlightPopupType ? (FlyText, CancelText)
+        : type is GuildDisbandPopupType or RaidLeaderPopupType ? (AcceptText, CancelText)
+        : type == MeetingStoneLaw.PopupType ? (AcceptText, CancelText)
         : (AcceptText, DeclineText);
 
     /// <summary>GlobalStrings READY_CHECK_MESSAGE with the starter filled.</summary>

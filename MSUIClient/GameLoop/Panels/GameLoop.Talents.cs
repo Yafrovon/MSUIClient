@@ -376,14 +376,15 @@ public sealed partial class GameLoop
                     TalentFrameUiLaw.TalentTooltipSeat(min, buttonRect.Size * s);
                 uint casterLevel = entity?.Level ?? 0;
                 SpellTooltipView displayTooltip = spell is SpellInfo displaySpell
-                    ? SpellTooltipLaw.Build(displaySpell, _spellCatalog!, casterLevel,
-                        entity?.Fields.CastSpeedMultiplier ?? 1f)
+                    ? entity is not null ? BuildActorSpellTooltip(displaySpell, casterLevel, entity.Guid)
+                        : SpellTooltipLaw.Build(displaySpell, _spellCatalog!, casterLevel)
                     : new(name, "", null, null, null, null, "");
                 string? nextRankDescription = null;
                 if (rank > 0 && rank < talent.RankSpells.Length &&
                     _spellCatalog?.TryGet(talent.RankSpells[rank], out SpellInfo nextSpell) == true)
-                    nextRankDescription = SpellTooltipLaw.Build(nextSpell,
-                        _spellCatalog, casterLevel).Description;
+                    nextRankDescription = (entity is not null
+                        ? BuildActorSpellTooltip(nextSpell, casterLevel, entity.Guid)
+                        : SpellTooltipLaw.Build(nextSpell, _spellCatalog, casterLevel)).Description;
 
                 bool requiredSpellMet = talent.RequiredSpell == 0 ||
                     _actions.KnownSpells.Contains(talent.RequiredSpell);

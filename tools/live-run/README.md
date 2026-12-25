@@ -98,6 +98,11 @@ Additional regression commands:
 - `pet-gesture` exercises the real book/bar handlers; see the pet regression scenario.
 - `unit-state actor|selected|0xGUID` records the client's received position, health,
   NPC flags, ownership and pet fields without requesting or changing any state.
+- `walk-to selected SECONDS [RADIUS]` walks to where the selected unit stands now.
+- `board ENTRY YARDS SECONDS DZ` waits until that ship, zeppelin or lift stands still within YARDS, then
+  GM-places the body DZ above its origin so it lands on the deck and rides along.
+- `chat-type LINE` submits a chat line or slash command as if typed; `chat-log TAB COUNT` prints
+  that chat tab's newest lines to the console (0 General, 1 Combat Log).
 - `combat-text inspect` records the displayed center messages, ages and scroll offsets
   without injecting messages or changing combat state.
 - `face selected` uses the selected entity's received position with the existing

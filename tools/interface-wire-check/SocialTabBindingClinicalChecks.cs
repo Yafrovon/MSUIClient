@@ -20,8 +20,11 @@ internal static class SocialTabBindingClinicalChecks
                   StringComparison.Ordinal) &&
               bindings.Contains(
                   "GameBinding.OpenSocialGuild, \"Toggle Guild Pane\", Key.Unknown",
+                  StringComparison.Ordinal) &&
+              bindings.Contains(
+                  "GameBinding.OpenSocialRaid, \"Toggle Raid Pane\", Key.Unknown",
                   StringComparison.Ordinal),
-            "Benilla's three unbound direct social-pane commands drifted");
+            "the four unbound direct social-pane commands drifted");
         Check(actionBars.Contains("UpdateSocialTabBindings(typing);", StringComparison.Ordinal) &&
               social.Contains("down && !_socialTabBindingWasDown[index] && !typing",
                   StringComparison.Ordinal) &&

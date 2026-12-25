@@ -150,9 +150,17 @@ public sealed partial class GameLoop
                 _creatures = new CreatureRenderer(
                     gl, _mpq, _config, _creatureLifecycle, _assetWorkers, _uploads);
                 _creatures.AnimationResolved = CaptureAnimationChoice;
+                _entities.Departed = gone =>
+                {
+                    PartyMemberLeftSight(gone);
+                    _creatures.BeginDeparture(gone);
+                };
                 _creatures.InteriorLightFor = _interiorUnitLight.For;
+                _creatures.GroundShadeFor = GroundShadeFor;
+                _creatures.InRoomFog = InRoomFog;
                 _creatures.TuningFor = MountTuningFor;
                 _creatures.EmoteAnimResolver = ResolveEmoteAnim;
+                WireUnitActions(_creatures);
                 _creatures.TypeFlagsFor = entry =>
                     _creatureQueryRecords.TryGetValue(entry, out CreatureQueryInfo? info)
                         ? info?.TypeFlags : null;
@@ -287,6 +295,7 @@ public sealed partial class GameLoop
             _net = new NetworkClient(netSettings, CaptureWirePacket,
                 _config.DevTools ? ObserveSocketWrite : null);
             _net.CombatSendObserved = ObserveCombatSend;
+            _net.RememberedRealm = Settings.LastRealm;
             // A World Builder script run (MSUI_WB_SCRIPT) is offline + web app only: logging the account
             // in would kick any live session on it (a live protocol run died this way, 2026-09-27).
             if (!suppressAutoLogin && WbScriptPath is null && _config.Server.AutoConnect &&
@@ -351,12 +360,16 @@ public sealed partial class GameLoop
             ResetBattlefieldSession();
             ResetReputationSession();
             UpdatePartyInviteLifecycle();
+            LeaveLostSession();
             return;
         }
+        _sessionLossHandled = false;
+        ReleaseHeldServerLines();
         // StaticPopup's monotonic two-slot Advance runs even when WorldMap or another full-screen
         // owner suppresses DrawCombatHud. Keep slot time in the always-pumped lifecycle;
         // DrawPartyInvite only presents the current PARTY_INVITE instance.
         UpdatePartyInviteLifecycle();
+        UpdateChatRuntime();
 
         // Surface any character-create result (the create request runs while parked at select).
         if (_net.TryTakeCreateResult(out byte ccCode)) OnCreateResult(ccCode);
@@ -368,6 +381,7 @@ public sealed partial class GameLoop
         if (_queuedWorldEntry is { } enter && _controller is not null)
         {
             _queuedWorldEntry = null;
+            _worldSessionHeld = true;
             LoadCameraPoseForWorldEntry();
             TransferPendingPacket? announcedTransfer = _pendingTransfer;
             _pendingTransfer = null;
@@ -397,7 +411,7 @@ public sealed partial class GameLoop
                         _travelStatus = $"world entry blocked: {reason}";
                         Console.WriteLine($"[net] FATAL: {reason}; disconnecting");
                         CancelPendingWorldCurtain();
-                        _net?.Stop();
+                        _net?.StopBecause("This client has no files for the map the character is on.");
                     }
                     return;
                 }
@@ -493,6 +507,7 @@ public sealed partial class GameLoop
             ResetZoneChannels();
             ResetGuild();
             ResetTabard();
+            ResetPetitions();
             _creaturesLogged = 0;
             _pendingObjectParse = null;
             _pendingObjectUpdates = null;
@@ -580,6 +595,7 @@ public sealed partial class GameLoop
                 Console.WriteLine($"[net] entering world: map {enter.Map} at " +
                                   $"({enter.Position.X:F0}, {enter.Position.Y:F0}, {enter.Position.Z:F0}) - loading");
                 _worldLoadStarted = true;
+                if (_gameTip is null) PickGameTip(net.Player?.Level ?? 0, save: false);
                 _preWorldHudPrimed = false;
                 _worldEntryTransitionStage = 1;
             }
@@ -629,17 +645,12 @@ public sealed partial class GameLoop
             }
             _pendingObjectParse = null;
             _pendingObjectUpdateIndex = 0;
+            if (_pendingObjectUpdates is not null) NoteObjectUpdateFault(_pendingObjectUpdates);
         }
 
-        if (_pendingObjectUpdates is { } pending)
+        if (_pendingObjectUpdates is not null)
         {
-            while (_pendingObjectUpdateIndex < pending.Count &&
-                   Stopwatch.GetElapsedTime(drainStarted).TotalMilliseconds < timeBudgetMs)
-                ApplyUpdate(pending[_pendingObjectUpdateIndex++], _pendingObjectReceivedStamp);
-            if (_pendingObjectUpdateIndex < pending.Count) goto FinishNetPump;
-            pending.Clear();
-            _pendingObjectUpdates = null;
-            _pendingObjectUpdateIndex = 0;
+            if (!ApplyPendingObjectUpdates(drainStarted, timeBudgetMs)) goto FinishNetPump;
             updates++;
         }
 
@@ -686,7 +697,7 @@ public sealed partial class GameLoop
                             _pendingTransfer = null;
                             CancelPendingWorldCurtain();
                             _travelStatus = $"server refused the portal transfer (reason {reason})";
-                            ShowUiError("Transfer aborted.");
+                            ApplyTransferAborted(reason);
                             Console.WriteLine($"[portal] server aborted the world transfer (reason {reason})");
                         }
                         break;
@@ -695,7 +706,7 @@ public sealed partial class GameLoop
                             string text = AreaTriggerPackets.ParseMessage(body);
                             _lastPortalMessage = text;
                             _travelStatus = text;
-                            ShowUiError(text);
+                            ShowServerLine(text);
                             Console.WriteLine($"[area-trigger] server message: {text}");
                         }
                         break;
@@ -763,6 +774,13 @@ public sealed partial class GameLoop
                                 _questTimeAskedStamp = Stopwatch.GetTimestamp();
                         }
                         break;
+                    case Op.SMSG_GAMETIME_SET:
+                    case Op.SMSG_GAMETIME_UPDATE:
+                        _worldClock.SetGameTime(SessionTransferPackets.ParseGameTime(body), receivedStamp);
+                        break;
+                    case Op.SMSG_GAMESPEED_SET:
+                        _worldClock.SetGameSpeed(SessionTransferPackets.ParseGameSpeed(body), receivedStamp);
+                        break;
                     case Op.SMSG_LOGIN_SETTIMESPEED:
                         {
                             // The server's game clock: a bit-packed game time (minute:6,
@@ -814,6 +832,9 @@ public sealed partial class GameLoop
                         break;
                     case Op.SMSG_GROUP_INVITE:
                         ApplyPartyInvite(body);
+                        break;
+                    case Op.SMSG_GROUP_CANCEL:
+                        HidePartyInvite();
                         break;
                     case Op.SMSG_GROUP_DECLINE:
                         ApplyPartyDecline(body);
@@ -901,6 +922,13 @@ public sealed partial class GameLoop
                         break;
                     case Op.SMSG_COOLDOWN_CHEAT:
                         ApplyCooldownCheat(body);
+                        break;
+                    case Op.SMSG_MEETINGSTONE_SETQUEUE:
+                    case Op.SMSG_MEETINGSTONE_COMPLETE:
+                    case Op.SMSG_MEETINGSTONE_IN_PROGRESS:
+                    case Op.SMSG_MEETINGSTONE_MEMBER_ADDED:
+                    case Op.SMSG_MEETINGSTONE_JOINFAILED:
+                        ApplyMeetingStone(packetOpcode, body);
                         break;
                     case Op.SMSG_AREA_SPIRIT_HEALER_TIME:
                         ApplyAreaSpiritHealerTime(body);
@@ -1019,6 +1047,8 @@ public sealed partial class GameLoop
                     case Op.SMSG_SPLINE_MOVE_LAND_WALK:
                     case Op.SMSG_SPLINE_MOVE_SET_RUN_MODE:
                     case Op.SMSG_SPLINE_MOVE_SET_WALK_MODE:
+                    case Op.SMSG_SPLINE_MOVE_START_SWIM:
+                    case Op.SMSG_SPLINE_MOVE_STOP_SWIM:
                         _entities.ApplySplineMovementMode(SplineMovementModePackets.Parse((Op)opcode, body));
                         break;
                     case Op.SMSG_MOVE_KNOCK_BACK:
@@ -1098,18 +1128,9 @@ public sealed partial class GameLoop
                         ApplyMovementModeChange(net, (Op)opcode, body);
                         break;
                     case Op.SMSG_UPDATE_OBJECT:
-                        _pendingObjectReceivedStamp = receivedStamp;
-                        ObjectUpdateBuffer updateBuffer = _objectUpdateBuffer;
-                        _pendingObjectParse = Task.Run(
-                            () => UpdateObjectParser.Parse(body, updateBuffer));
-                        parseStarted = true;
-                        break;
                     case Op.SMSG_COMPRESSED_UPDATE_OBJECT:
-                        _pendingObjectReceivedStamp = receivedStamp;
-                        ObjectUpdateBuffer compressedBuffer = _objectUpdateBuffer;
-                        _pendingObjectParse = Task.Run(
-                            () => UpdateObjectParser.ParseCompressed(body, compressedBuffer));
-                        parseStarted = true;
+                        parseStarted = BeginObjectUpdate(body, packetOpcode == Op.SMSG_COMPRESSED_UPDATE_OBJECT,
+                            receivedStamp, drainStarted, timeBudgetMs, ref updates);
                         break;
                     case Op.SMSG_COMPRESSED_MOVES:
                         foreach (CompressedMovementRecord compressed in
@@ -1144,13 +1165,7 @@ public sealed partial class GameLoop
                         ApplyDestroyObject(body);
                         break;
                     case Op.SMSG_TRIGGER_CINEMATIC:
-                        {
-                            uint cinematicId = body.Length >= 4
-                                ? new PacketReader(body).ReadU32()
-                                : 0;
-                            net.CompleteCinematic();
-                            Console.WriteLine($"[net] cinematic {cinematicId} triggered - acked (skip)");
-                        }
+                        ReceiveCinematic(body.Length >= 4 ? new PacketReader(body).ReadU32() : 0);
                         break;
                     case Op.SMSG_MONSTER_MOVE:
                     case Op.SMSG_MONSTER_MOVE_TRANSPORT:
@@ -1164,6 +1179,7 @@ public sealed partial class GameLoop
                         // Un-proxied wire feeds always describe the logged-in character; a
                         // possessed bot's arrive wrapped in SMSG_SUI_PROXY and land in its store.
                         OwnActions.ApplyButtons(body);
+                        CorrectOwnBarRanks();
                         break;
                     case Op.SMSG_SUI_CONTROL_ACK:
                         ApplySuiControlAck(body);
@@ -1251,12 +1267,14 @@ public sealed partial class GameLoop
                         break;
                     case Op.SMSG_INITIAL_SPELLS:
                         OwnActions.ApplyInitialSpells(body, MovementInfo.ClientUptimeMs() / 1000.0);
+                        CorrectOwnBarRanks();
                         break;
                     case Op.SMSG_LEARNED_SPELL:
                         {
                             var spellReader = new PacketReader(body);
                             uint learned = spellReader.ReadU16();
                             OwnActions.Learn(learned);
+                            PostSpellLearned(learned, LocalPlayerGuid);
                             ObserveTrainerLearned(learned);
                             ObserveProfessionLearned(learned);
                         }
@@ -1264,14 +1282,17 @@ public sealed partial class GameLoop
                     case Op.SMSG_SUPERCEDED_SPELL:
                         {
                             var spellReader = new PacketReader(body);
-                            OwnActions.Supercede(spellReader.ReadU16(), spellReader.ReadU16());
+                            uint outranked = spellReader.ReadU16(), learned = spellReader.ReadU16();
+                            SaveOwnBarSlots(OwnActions.Supercede(outranked, learned));
+                            PostSpellLearned(learned, LocalPlayerGuid);
                         }
                         break;
                     case Op.SMSG_REMOVED_SPELL:
                         {
                             var spellReader = new PacketReader(body);
                             uint removed = spellReader.ReadU16();
-                            OwnActions.Remove(removed);
+                            SaveOwnBarSlots(OwnActions.Remove(removed));
+                            PostSpellUnlearned(removed, LocalPlayerGuid);
                             EmitInterface("talent", "spell-removed", "APPLIED", removed, "source=SMSG_REMOVED_SPELL");
                         }
                         break;
@@ -1301,6 +1322,9 @@ public sealed partial class GameLoop
                         break;
                     case Op.SMSG_GAMEOBJECT_CUSTOM_ANIM:
                         ApplyGameObjectCustomAnim(body);
+                        break;
+                    case Op.SMSG_GAMEOBJECT_RESET_STATE:
+                        ApplyGameObjectResetState(body);
                         break;
                     case Op.SMSG_GAMEOBJECT_DESPAWN_ANIM:
                         ApplyGameObjectDespawnAnim(body);
@@ -1412,6 +1436,13 @@ public sealed partial class GameLoop
                     case Op.SMSG_GUILD_COMMAND_RESULT:
                         ApplyGuildCommandResult(body);
                         break;
+                    case Op.SMSG_PETITION_SHOWLIST: ApplyPetitionShowList(body); break;
+                    case Op.SMSG_PETITION_SHOW_SIGNATURES: ApplyPetitionSignatures(body); break;
+                    case Op.SMSG_PETITION_QUERY_RESPONSE: ApplyPetitionQuery(body); break;
+                    case Op.SMSG_PETITION_SIGN_RESULTS: ApplyPetitionSignResult(body); break;
+                    case Op.MSG_PETITION_DECLINE: ApplyPetitionDecline(body); break;
+                    case Op.MSG_PETITION_RENAME: ApplyPetitionRename(body); break;
+                    case Op.SMSG_TURN_IN_PETITION_RESULTS: ApplyTurnInPetitionResult(body); break;
                     case Op.SMSG_TABARDVENDOR_ACTIVATE:
                         ApplyTabardVendorActivate(body);
                         break;
@@ -1487,9 +1518,8 @@ public sealed partial class GameLoop
                             else
                                 _playerTraits.Remove(response.Guid);
                             ReorderSocialContactsAfterNameResolution();
-                            FlushPendingChatMacros(response.Guid);
+                            _pendingChat.Flush(NowSeconds());
                             FlushPendingChatXp(response.Guid);
-                            FlushPendingChatChannelNotices(response.Guid);
                             FlushPendingFriendStatus(response.Guid);
                         }
                         break;
@@ -1501,7 +1531,7 @@ public sealed partial class GameLoop
                             if (response.Info is { Name.Length: > 0 } info)
                             {
                                 _creatureNames[response.Entry] = info.Name;
-                                FlushPendingChatMacros();
+                                _pendingChat.Flush(NowSeconds());
                             }
                             else
                                 _creatureNames.Remove(response.Entry);
@@ -1586,7 +1616,8 @@ public sealed partial class GameLoop
                         ApplyLootReleaseResponse(body);
                         break;
                     case Op.SMSG_LOOT_MONEY_NOTIFY:
-                        break; // the purse rides PLAYER_FIELD_COINAGE; nothing to do
+                        ApplyLootMoneyNotify(body, net.PlayerGuid); // the purse itself rides PLAYER_FIELD_COINAGE
+                        break;
                     case Op.SMSG_LOOT_START_ROLL:
                         ApplyLootStartRoll(body);
                         break;
@@ -1646,6 +1677,7 @@ public sealed partial class GameLoop
                             CombatPacketParser.Parse((Op)opcode, body), _entities);
                         ObserveCombatReceive((Op)opcode, combatEvent);
                         ObserveChannelCombat(combatEvent);
+                        ObserveControlledSwing(combatEvent);
                         ObserveDeferredImpact(combatEvent);
                         ApplyCombatAnimation(combatEvent);
                         break;
@@ -1693,7 +1725,7 @@ public sealed partial class GameLoop
                     case Op.SMSG_ATTACKSWING_NOTSTANDING:
                     case Op.SMSG_ATTACKSWING_DEADTARGET:
                     case Op.SMSG_ATTACKSWING_CANT_ATTACK:
-                        ObserveCombatError((Op)opcode, body);
+                        ObserveCombatError((Op)opcode, body, net.PlayerGuid);
                         break;
                     case Op.SMSG_MESSAGECHAT:
                         HandleMessageChat(body);       // typed+coloured display
@@ -1745,7 +1777,7 @@ public sealed partial class GameLoop
                         // The reference routes this to the red UIErrorsFrame (handler 0x401800 →
                         // UI_ERROR_MESSAGE), not the chat frame; vmangos SetGameMaster sends BOTH a
                         // SysMessage and a Notification, so a chat sink printed "GM mode is ON" twice.
-                        ShowUiError(new PacketReader(body).ReadCString());
+                        ShowServerLine(new PacketReader(body).ReadCString());
                         ObserveGmChatResponse(body);   // devtools GM-mode probe (no display)
                         break;
                     case Op.SMSG_SUMMON_REQUEST:
@@ -1802,11 +1834,12 @@ public sealed partial class GameLoop
                         _worldEntryTransitionStage = 0;
                         _travelStatus = $"world entry blocked: {reason}";
                         CancelPendingWorldCurtain();
-                        _net?.Stop();
+                        _net?.StopBecause("The server sent a damaged world entry. Please log in again.");
                     }
                 }
             }
-            if (parseStarted || worldBoundaryReached) break;
+            // Blocks still waiting were sent before the next packet, so they are applied before it.
+            if (parseStarted || worldBoundaryReached || _pendingObjectUpdates is not null) break;
         }
 
     FinishNetPump:
@@ -1817,6 +1850,7 @@ public sealed partial class GameLoop
         DrainSpellPresentationEvents();
 
         // Advance every in-progress creature spline so NPCs actually move between packets.
+        PrepareUnitMotion();
         _entities.TickSplines(MovementInfo.ClientUptimeMs());
         if (TryGetWorldBodyPose(net.PlayerGuid, out WorldBodyPose sessionBody))
             _entities.FaceIdleTargets(dt, net.PlayerGuid, sessionBody.Position);
@@ -1924,6 +1958,7 @@ public sealed partial class GameLoop
                             // A teleport supersedes a server ride. In particular, a taxi landing
                             // teleport is the hand-back and must not also emit SPLINE_DONE.
                             AbortServerRideForTeleport();
+                            EndFollowAndLootForForcedMove();
 
                             // Apply on the game thread before acknowledging. Camera yaw is the
                             // next frame's MovementInput yaw, so updating it is what makes the
@@ -1990,6 +2025,8 @@ public sealed partial class GameLoop
         uint? playerFlagsBefore = auraUnitBefore?.IsPlayer == true
             ? auraUnitBefore.Fields.PlayerFlags : null;
         Dictionary<byte, AuraSnapshot> aurasBefore = SnapshotAuras(auraUnitBefore);
+        CombatLogBefore logBefore = CaptureCombatLog(u, auraUnitBefore);
+        byte? drunkBefore = DrunkByteOf(u, auraUnitBefore);
         if ((u.Kind is UpdateKind.CreateObject or UpdateKind.CreateObject2) &&
             u.Type == ObjectTypeId.Unit)
             _creatureLifecycle.NoteSpawnPacket(
@@ -2001,6 +2038,7 @@ public sealed partial class GameLoop
                     guid, CreatureLifecycleTracker.ReasonCode.NOT_IN_WORLD);
             ForgetCreatureVoiceState(u.Guids);
         }
+        _entities.SessionGuid = _net?.PlayerGuid ?? 0;
         _entities.Apply(u, MovementInfo.ClientUptimeMs());
         if ((u.Kind is UpdateKind.CreateObject or UpdateKind.CreateObject2) &&
             (u.Type is ObjectTypeId.Unit or ObjectTypeId.Player))
@@ -2052,6 +2090,8 @@ public sealed partial class GameLoop
         ObserveProfessionProductTransition();
         if (u.Type == ObjectTypeId.Corpse || (u.Guid != 0 && _entities.TryGet(u.Guid, out WorldEntity corpse) && corpse.Type == ObjectTypeId.Corpse)) ObserveCorpseStore();
         ObserveAuraObjectUpdate(u.Guid, aurasBefore);
+        PostCombatLogUpdate(u, logBefore, aurasBefore);
+        PostDrunkMessage(u.Guid, drunkBefore);
         if ((u.Kind is UpdateKind.CreateObject or UpdateKind.CreateObject2) &&
             u.Type == ObjectTypeId.Unit && _creaturesLogged < 50)
         {
@@ -2200,6 +2240,7 @@ public sealed partial class GameLoop
         if (_net?.WorldportAck() == true)
         {
             Console.WriteLine($"[net] acknowledged adopted world map {destinationMapId}");
+            RequestUnseenPartyStats();
             return true;
         }
         else
@@ -2209,7 +2250,7 @@ public sealed partial class GameLoop
             // session and require a clean login instead.
             Console.WriteLine(
                 $"[net] FATAL: could not acknowledge adopted world map {destinationMapId}; disconnecting");
-            _net?.Stop();
+            _net?.StopBecause("The world transfer could not be finished. Please log in again.");
             return false;
         }
     }
@@ -2231,7 +2272,7 @@ public sealed partial class GameLoop
         Console.WriteLine(
             $"[net] FATAL: refused worldport map {destinationMapId}: {reason}; disconnecting without ACK");
         CancelPendingWorldCurtain();
-        _net?.Stop();
+        _net?.StopBecause("The world transfer could not be finished. Please log in again.");
     }
 
     private void DiscardPendingNetApplicationState()
@@ -2330,7 +2371,7 @@ public sealed partial class GameLoop
     /// </summary>
     private CharacterEquipment BuildVisibleItemKit(WorldEntity unit, Character? rosterFallback)
     {
-        var kit = new CharacterEquipment();
+        var kit = new CharacterEquipment { GuildEmblem = WornGuildEmblem(unit) };
         uint flags = unit.Fields.PlayerFlags;
         for (int slot = 0; slot < 19; slot++)
         {
@@ -2699,6 +2740,11 @@ public sealed partial class GameLoop
 
         // Character select is full-bleed skinned chrome (its own window), like the login. The create
         // screen (Program.CharCreate.cs) is a client-side overlay on the same parked net state.
+        if (st == NetState.PinEntry)
+        {
+            DrawPinEntry();
+            return;
+        }
         if (st == NetState.RealmSelect)
         {
             DrawRealmSelection();
@@ -2707,6 +2753,7 @@ public sealed partial class GameLoop
         }
         if (st == NetState.CharacterSelect)
         {
+            RememberRealm();
             if (_charCreateOpen) { DrawCharacterCreate(); DrawCreateTuning(); } else DrawCharacterSelect();
             DrawBoothTuning();
             DrawScreenshotStatus();
@@ -2746,7 +2793,7 @@ public sealed partial class GameLoop
             _loginInit = true;
         }
         bool loginFailureOpen = _net is { State: NetState.Failed } &&
-            !_loginFailureDismissed && !string.IsNullOrWhiteSpace(_net.Status);
+            !_loginFailureDismissed && !string.IsNullOrWhiteSpace(LoginFailureMessage());
 
         // Full-screen, transparent, input-catching window kept at the back (NoBringToFrontOnFocus)
         // so the dev HUD / settings modal sit over it. The glue widgets hit-test inside it.
@@ -2894,9 +2941,12 @@ public sealed partial class GameLoop
         var connectionMenuSize = new Vector2(176f * s, small.Y);
         float gap = small.Y + 6f * s;
         float rightX = disp.X - 24f * s - small.X;
-        GlueMenuButton("Cinematics", new Vector2(rightX, 300f * s), small);
-        GlueMenuButton("Credits", new Vector2(rightX, 300f * s + gap), small);
-        GlueMenuButton("Terms of Use", new Vector2(rightX, 300f * s + 2f * gap), small);
+        if (GlueMenuButton("Cinematics", new Vector2(rightX, 300f * s), small))
+            OpenGlueMedia(GlueMedia.Movie);
+        if (GlueMenuButton("Credits", new Vector2(rightX, 300f * s + gap), small))
+            OpenGlueMedia(GlueMedia.Credits);
+        if (GlueMenuButton("Terms of Use", new Vector2(rightX, 300f * s + 2f * gap), small))
+            OpenGlueMedia(GlueMedia.Terms);
         float leftX = 17f * s;
         float menuH = connectionMenuSize.Y;
         float menuPitch = menuH + 5f * s;
@@ -2991,7 +3041,7 @@ public sealed partial class GameLoop
         if (loginFailureOpen)
         {
             ImGui.EndDisabled();
-            DrawLoginFailureDialog(dl, disp, s, _net!.Status);
+            DrawLoginFailureDialog(dl, disp, s, LoginFailureMessage());
         }
 
         if (_skin is not null) _skin.Scale = savedScale;
@@ -3139,13 +3189,13 @@ public sealed partial class GameLoop
         ImGui.SetWindowFontScale(1f);
     }
 
-    /// <summary>A cosmetic main-menu glue button placed at an absolute screen pos. Draws + hovers; click
-    /// is a no-op for now (Cinematics / Credits / URLs get wired later). No-op with no glue art.</summary>
-    private void GlueMenuButton(string label, Vector2 pos, Vector2 size)
+    /// <summary>A main-menu glue button at an absolute screen position; true when it is clicked. Nothing
+    /// with no glue art.</summary>
+    private bool GlueMenuButton(string label, Vector2 pos, Vector2 size)
     {
-        if (_skin is null) return;
+        if (_skin is null) return false;
         ImGui.SetCursorScreenPos(pos);
-        _skin.GlueButton(label, size);
+        return _skin.GlueButton(label, size);
     }
 
     /// <summary>
@@ -3179,8 +3229,11 @@ public sealed partial class GameLoop
         if (_skin is not null) _skin.Scale = s;
 
         string caption = LogonCaption(_net!.State);
+        if (_net.TryGetQueue(out uint place, out double? wait))
+            caption = WorldQueueLaw.Text(_net.RealmName, place, wait, GlueString);
+        string[] lines = caption.Split('\n');
         float linePitch = LoginUiLaw.MessageFontSize * 1.25f;
-        LoginUiLaw.DialogLayout dialog = LoginUiLaw.Dialog(disp, s, linePitch);
+        LoginUiLaw.DialogLayout dialog = LoginUiLaw.Dialog(disp, s, lines.Length * linePitch);
 
         if (_skin is not null)
             _skin.DrawBackdrop(dl, dialog.Frame.Min, dialog.Frame.Max, WowSkin.Dialog);
@@ -3188,13 +3241,14 @@ public sealed partial class GameLoop
             dl.AddRectFilled(dialog.Frame.Min, dialog.Frame.Max,
                 ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.85f)));
 
-        GlueText(dl, caption, dialog.Frame.Min.X + dialog.Frame.Size.X * .5f,
-            dialog.Message.Min.Y, LoginUiLaw.MessageFontSize * s, WowSkin.GlueGold, 1);
+        for (int i = 0; i < lines.Length; i++)
+            GlueText(dl, lines[i], dialog.Frame.Min.X + dialog.Frame.Size.X * .5f,
+                dialog.Message.Min.Y + i * linePitch * s, LoginUiLaw.MessageFontSize * s, WowSkin.GlueGold, 1);
 
         ImGui.SetCursorScreenPos(dialog.Button.Min);
         bool cancel = _skin?.GlueButton("Cancel", dialog.Button.Size) ??
             ImGui.Button("Cancel", dialog.Button.Size);
-        if (cancel) { _net.Stop(); Array.Clear(_passBuf); }
+        if (cancel) LeaveConnecting();
 
         if (_skin is not null) _skin.Scale = savedScale;
         ImGui.End();
@@ -3705,6 +3759,7 @@ public sealed partial class GameLoop
             {
                 Character? entering = chars.FirstOrDefault(c => c.Guid == enterGuid);
                 ArmEnterWorldCurtain(_gl, entering is null ? _config.Start.Map : (int)entering.Map);
+                PickGameTip(entering?.Level ?? 0, save: true);
 
                 // An automated Enter action can land on the first character-select frame,
                 // before DrawCharacterSelectScene has built the selected booth avatar. Build it

@@ -12,7 +12,7 @@ public sealed partial class GameLoop
 
     private readonly record struct PendingGroupLootLine(
         GroupLootLineKind Kind, uint ItemId, ulong Player, byte RollNumber,
-        byte RollType, GroupLootVote? Vote, int TriesLeft);
+        byte RollType, GroupLootVote? Vote, uint RandomPropertyId);
 
     private readonly GroupLootRollState _groupLootRolls = new();
     private readonly List<PendingGroupLootLine> _pendingGroupLootLines = [];
@@ -36,7 +36,7 @@ public sealed partial class GameLoop
         if (_items is not null && _net is not null)
             _items.Require(packet.ItemId, packet.LootedTarget, _net);
         _pendingGroupLootLines.Add(new(GroupLootLineKind.Announce, packet.ItemId,
-            packet.Roller, packet.RollNumber, packet.RollType, packet.Vote, 120));
+            packet.Roller, packet.RollNumber, packet.RollType, packet.Vote, packet.RandomPropertyId));
         EmitInterface("group-loot", packet.IsDice ? "dice" : "vote", "ANNOUNCED",
             packet.LootedTarget,
             $"slot={packet.ItemSlot};item={packet.ItemId};roller={packet.Roller:X16};" +
@@ -52,7 +52,7 @@ public sealed partial class GameLoop
         if (_items is not null && _net is not null)
             _items.Require(packet.ItemId, packet.LootedTarget, _net);
         _pendingGroupLootLines.Add(new(GroupLootLineKind.Won, packet.ItemId,
-            packet.Winner, packet.RollNumber, packet.RollType, null, 120));
+            packet.Winner, packet.RollNumber, packet.RollType, null, packet.RandomPropertyId));
         EmitInterface("group-loot", "resolution", "WON", packet.LootedTarget,
             $"slot={packet.ItemSlot};item={packet.ItemId};winner={packet.Winner:X16};" +
             $"number={packet.RollNumber};type={packet.RollType}");
@@ -67,7 +67,7 @@ public sealed partial class GameLoop
         if (_items is not null && _net is not null)
             _items.Require(packet.ItemId, packet.LootedTarget, _net);
         _pendingGroupLootLines.Add(new(GroupLootLineKind.AllPassed, packet.ItemId,
-            0, 0, 0, null, 120));
+            0, 0, 0, null, packet.RandomPropertyId));
         EmitInterface("group-loot", "resolution", "ALL_PASSED", packet.LootedTarget,
             $"slot={packet.ItemSlot};item={packet.ItemId};property={packet.RandomPropertyId}");
     }
@@ -106,14 +106,20 @@ public sealed partial class GameLoop
         for (int i = 0; i < _pendingGroupLootLines.Count;)
         {
             PendingGroupLootLine pending = _pendingGroupLootLines[i];
+            if (!LootRollChatLaw.Shows(GroupLootEvent(pending), Settings.Controls.DetailedLootRolls))
+            {
+                _pendingGroupLootLines.RemoveAt(i);
+                continue;
+            }
+            // Wait for the item record and the name for as long as they take.
             if (_items?.TryGet(pending.ItemId, out ItemTemplate? item) != true || item is null)
             {
-                if (pending.TriesLeft <= 1) _pendingGroupLootLines.RemoveAt(i);
-                else { _pendingGroupLootLines[i] = pending with { TriesLeft = pending.TriesLeft - 1 }; i++; }
+                i++;
                 continue;
             }
 
-            bool isSelf = pending.Player != 0 && pending.Player == LocalPlayerGuid;
+            // Rolls belong to the logged-in character; while another body is driven he goes by name.
+            bool isSelf = pending.Player != 0 && pending.Player == LocalPlayerGuid && ControlledGuid == LocalPlayerGuid;
             bool needsName = pending.Kind switch
             {
                 GroupLootLineKind.Announce => pending.RollNumber is >= 1 and <= 100 || !isSelf,
@@ -123,12 +129,11 @@ public sealed partial class GameLoop
             string? name = needsName ? TryResolveGroupLootName(pending.Player) : null;
             if (needsName && name is null)
             {
-                if (pending.TriesLeft <= 1) _pendingGroupLootLines.RemoveAt(i);
-                else { _pendingGroupLootLines[i] = pending with { TriesLeft = pending.TriesLeft - 1 }; i++; }
+                i++;
                 continue;
             }
 
-            string link = $"[{item.Name}]";
+            string link = LootLink(item, pending.RandomPropertyId);
             string text = FormatGroupLootLine(pending, name, isSelf, link);
             AddChatMessage(text, ChatFrameLaw.MsgType.Loot);
             _pendingGroupLootLines.RemoveAt(i);
@@ -144,28 +149,25 @@ public sealed partial class GameLoop
         return null;
     }
 
-    private static string FormatGroupLootLine(in PendingGroupLootLine line, string? name,
-        bool isSelf, string link)
+    private static LootRollChatLaw.Event GroupLootEvent(in PendingGroupLootLine line) => line.Kind switch
     {
-        if (line.Kind == GroupLootLineKind.AllPassed) return $"Everyone passed on: {link}";
-        if (line.Kind == GroupLootLineKind.Won)
-            return isSelf ? $"You won: {link}" : $"{name} won: {link}";
-        if (line.RollNumber is >= 1 and <= 100)
-            return $"{(line.RollType == (byte)GroupLootVote.Need ? "Need" : "Greed")} Roll - " +
-                   $"{line.RollNumber} for {link} by {name}";
-        if (isSelf)
-            return line.Vote switch
-            {
-                GroupLootVote.Need => $"You have selected Need for: {link}",
-                GroupLootVote.Greed => $"You have selected Greed for: {link}",
-                _ => $"You passed on: {link}",
-            };
-        return line.Vote switch
+        GroupLootLineKind.AllPassed => LootRollChatLaw.Event.AllPassed,
+        GroupLootLineKind.Won => LootRollChatLaw.Event.Won,
+        _ when line.RollNumber is >= 1 and <= 100 => LootRollChatLaw.Event.Dice,
+        _ => line.Vote switch
         {
-            GroupLootVote.Need => $"{name} has selected Need for: {link}",
-            GroupLootVote.Greed => $"{name} has selected Greed for: {link}",
-            _ => $"{name} passed on: {link}",
-        };
+            GroupLootVote.Need => LootRollChatLaw.Event.Need,
+            GroupLootVote.Greed => LootRollChatLaw.Event.Greed,
+            _ => LootRollChatLaw.Event.Pass,
+        },
+    };
+
+    private string FormatGroupLootLine(in PendingGroupLootLine line, string? name, bool isSelf, string link)
+    {
+        LootRollChatLaw.Event what = GroupLootEvent(line);
+        bool detailed = Settings.Controls.DetailedLootRolls, need = line.RollType == (byte)GroupLootVote.Need;
+        return LootRollChatLaw.Line(InventoryGlobalString(LootRollChatLaw.Key(what, detailed, isSelf, need),
+            LootRollChatLaw.Fallback(what, detailed, isSelf, need)), what, detailed, isSelf, name ?? "", line.RollNumber, link);
     }
 
     private void DrawGroupLootFrames()
@@ -176,7 +178,7 @@ public sealed partial class GameLoop
             BottomLeftShown: true, BottomRightShown: true,
             RightLeftShown: Enumerable.Range(36, 12).Any(slot => _actions[slot] is not null),
             RightRightShown: Enumerable.Range(24, 12).Any(slot => _actions[slot] is not null),
-            PetOrStanceShown: PetOrStanceActionBarVisible, ReputationShown: false, MaxLevelShown: false);
+            PetOrStanceShown: PetOrStanceActionBarVisible, ReputationShown: ReputationRailStacked, MaxLevelShown: false);
         float scale = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize;
         _skin.Scale = scale;
@@ -239,7 +241,7 @@ public sealed partial class GameLoop
         string itemName = item is null ? "" : _itemRandomProperties?.ItemName(item.Name,
             unchecked((int)roll.RandomPropertyId)) ?? item.Name;
         string itemLink = item is null ? "" :
-            GroupLootFrameUiLaw.ItemLink(roll.ItemId, itemName, item.Quality);
+            GroupLootFrameUiLaw.ItemLink(roll.ItemId, itemName, item.Quality, roll.RandomPropertyId);
         switch (GroupLootFrameUiLaw.IconAction(
                     ImGui.IsItemClicked(ImGuiMouseButton.Left), ImGui.GetIO().KeyCtrl,
                     ImGui.GetIO().KeyShift, _chatEditOpen, itemLink.Length > 0))

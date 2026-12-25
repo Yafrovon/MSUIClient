@@ -50,7 +50,12 @@ public sealed partial class GameLoop
                 continue;
             }
             _dressUpPending.RemoveAt(i);
-            int slot = DressUpFrameUiLaw.EquipmentSlot(item.InventoryType);
+            if (DressUpFrameUiLaw.NotEquippable(item.InventoryType))
+            {
+                ShowUiError(InventoryGlobalString("ERR_NOT_EQUIPPABLE", "Nobody can wear that item."));
+                continue;
+            }
+            int slot = DressUpFrameUiLaw.TryOnSlot(item.InventoryType, DressUpMainHandType(), KnowsDualWield());
             if (slot < 0) continue;
             _dressUpSubstitutions[slot] = item;
             if (DressUpFrameUiLaw.HeldSlot(slot))
@@ -61,6 +66,15 @@ public sealed partial class GameLoop
             changed = true;
         }
         if (changed) RebuildDressUpLook();
+    }
+
+    private uint DressUpMainHandType()
+    {
+        if (_dressUpSubstitutions.TryGetValue(15, out ItemTemplate? tried)) return tried.InventoryType;
+        foreach (CharacterEquipment.Piece piece in _character?.Equipment.Pieces ?? [])
+            if (piece.EquipmentSlot == 15 || piece.EquipmentSlot < 0 &&
+                DressUpFrameUiLaw.EquipmentSlot((uint)piece.InventoryType) == 15) return (uint)piece.InventoryType;
+        return 0;
     }
 
     private void ResetDressUpPreview(bool playSound = true)
@@ -130,7 +144,7 @@ public sealed partial class GameLoop
         _dressUpRenderer.HairColorId = _character.HairColorId;
         _dressUpRenderer.FacialHairId = _character.FacialHairId;
 
-        var kit = new CharacterEquipment { GuildEmblem = _character.Equipment.GuildEmblem };
+        var kit = new CharacterEquipment { GuildEmblem = _tabardDesign ?? GuildEmblemOf(ShownBodyGuildId()) };
         uint playerFlags = _net is not null &&
             _entities.TryGet(_net.PlayerGuid, out WorldEntity ownPlayer) && ownPlayer.IsPlayer
                 ? ownPlayer.Fields.PlayerFlags : _net?.Player?.Flags ?? 0;
@@ -157,6 +171,7 @@ public sealed partial class GameLoop
             AddDressUpPiece(kit, FromDressUpItem(item, slot));
         }
 
+        bool dualWield = KnowsDualWield();
         DressUpPiece? main = baseMain;
         DressUpPiece? off = baseOff;
         foreach (int slot in _dressUpHeldOrder)
@@ -168,14 +183,14 @@ public sealed partial class GameLoop
             if (toOff)
             {
                 if (main is { } other && !DressUpFrameUiLaw.HeldLanesCoexist(
-                        other.InventoryType, incoming.InventoryType))
+                        other.InventoryType, incoming.InventoryType, dualWield))
                     main = null;
                 off = incoming;
             }
             else
             {
                 if (off is { } other && !DressUpFrameUiLaw.HeldLanesCoexist(
-                        incoming.InventoryType, other.InventoryType))
+                        incoming.InventoryType, other.InventoryType, dualWield))
                     off = null;
                 main = incoming;
             }

@@ -92,6 +92,18 @@ public sealed class DbcFile
     }
 
     /// <summary>
+    /// Read one of the eight-language text blocks, <paramref name="firstField"/> being its English
+    /// column. A client in another language fills only its own column, so when English is empty the
+    /// one that has text is this install's language.
+    /// </summary>
+    public string GetLocalizedString(int row, int firstField)
+    {
+        for (int language = 0; language < 8; language++)
+            if (GetString(row, firstField + language) is { Length: > 0 } text) return text;
+        return "";
+    }
+
+    /// <summary>
     /// Like <see cref="GetString"/>, but only when the stored value points at the
     /// START of a string in the block - offset 0 (the empty string), or a byte
     /// immediately preceded by a null. An INTEGER column misread as a stringref
@@ -161,6 +173,9 @@ public sealed class ItemDisplayRow
 
     public uint ItemVisualId;
     public uint GroupSoundIndex;
+    /// <summary>ItemDisplayInfo field 9. Bit 0 marks the tabards that carry the wearer's guild emblem.</summary>
+    public uint Flags;
+    public bool TakesGuildEmblem => (Flags & 1) != 0;
     /// <summary>Ranged fallback SpellVisual (vanilla ItemDisplayInfo field 10).</summary>
     public uint SpellVisualId;
 
@@ -373,6 +388,12 @@ public sealed class ItemDisplayTable
     public ItemDisplayRow? Find(uint displayId)
         => _rows.TryGetValue(displayId, out var row) ? row : null;
 
+    /// <summary>A display id that shows a guild emblem on the tabard geoset, for a preview on a body that
+    /// may be wearing no tabard; 0 when the table has none.</summary>
+    public uint GuildTabardDisplay() => _rows.Values
+        .Where(row => row.TakesGuildEmblem && row.GeosetGroup[0] != 0)
+        .Select(row => row.Id).DefaultIfEmpty(0u).Max();
+
     /// <summary>Vanilla path. Patched tables override it through the normal MPQ load order.</summary>
     public const string MpqPath = @"DBFilesClient\ItemDisplayInfo.dbc";
 
@@ -409,6 +430,7 @@ public sealed class ItemDisplayTable
                 HelmetGeosetVis1 = dbc.GetUInt(r, 12),
                 HelmetGeosetVis2 = dbc.GetUInt(r, 13),
                 GroupSoundIndex = dbc.GetUInt(r, 11),
+                Flags = dbc.GetUInt(r, 9),
                 ItemVisualId = dbc.GetUInt(r, 22),
                 SpellVisualId = dbc.GetUInt(r, 10),
             };
@@ -710,12 +732,14 @@ public sealed class LightParamsTable
                 Id = id,
                 HighlightSky = dbc.GetUInt(r, 1) != 0,
                 SkyboxId = dbc.GetUInt(r, 2),
-                Glow = dbc.GetFloat(r, 3),
-                WaterShallowAlpha = dbc.GetFloat(r, 4),
-                WaterDeepAlpha = dbc.GetFloat(r, 5),
-                OceanShallowAlpha = dbc.GetFloat(r, 6),
-                OceanDeepAlpha = dbc.GetFloat(r, 7),
-                Flags = dbc.GetUInt(r, 8),
+                // Field 3 is an integer that is 0 in every shipped row. The floats start at 4:
+                // the glow weight (0.2 to 1.0), then the four water alphas (0.5/1.0, 0.75/1.0).
+                Flags = dbc.GetUInt(r, 3),
+                Glow = dbc.GetFloat(r, 4),
+                WaterShallowAlpha = dbc.GetFloat(r, 5),
+                WaterDeepAlpha = dbc.GetFloat(r, 6),
+                OceanShallowAlpha = dbc.GetFloat(r, 7),
+                OceanDeepAlpha = dbc.GetFloat(r, 8),
             };
         }
 
@@ -792,31 +816,9 @@ public sealed class LightBand
         if (n == 0) return 0f;
         if (n == 1) return Values[0];
 
-        hours %= 24f;
-        if (hours < 0f) hours += 24f;
-
-        // Before the first key or after the last: we are inside the wrap
-        // segment that spans midnight.
-        if (hours < Hours[0] || hours >= Hours[n - 1])
-        {
-            float from = Hours[n - 1];
-            float to = Hours[0] + 24f;
-            float at = hours < Hours[0] ? hours + 24f : hours;
-            float span = to - from;
-            float t = span <= 0f ? 0f : (at - from) / span;
-            return Values[n - 1] + (Values[0] - Values[n - 1]) * t;
-        }
-
-        for (int i = 0; i < n - 1; i++)
-        {
-            if (hours >= Hours[i] && hours < Hours[i + 1])
-            {
-                float span = Hours[i + 1] - Hours[i];
-                float t = span <= 0f ? 0f : (hours - Hours[i]) / span;
-                return Values[i] + (Values[i + 1] - Values[i]) * t;
-            }
-        }
-        return Values[n - 1];
+        // The keys are a cycle in file order; some rows ship unsorted (LightKeyLaw).
+        var (from, to, t) = LightKeyLaw.Segment(Hours, hours);
+        return Values[from] + (Values[to] - Values[from]) * t;
     }
 }
 
@@ -849,35 +851,8 @@ public sealed class LightColorBand
         if (n == 0) return System.Numerics.Vector3.Zero;
         if (n == 1) return LightIntBandTable.Decode(Packed[0]);
 
-        hours %= 24f;
-        if (hours < 0f) hours += 24f;
-
-        int i0, i1;
-        float t;
-
-        if (hours < Hours[0] || hours >= Hours[n - 1])
-        {
-            // The wrap segment: last key -> first key, across midnight.
-            i0 = n - 1;
-            i1 = 0;
-            float from = Hours[n - 1];
-            float to = Hours[0] + 24f;
-            float at = hours < Hours[0] ? hours + 24f : hours;
-            float span = to - from;
-            t = span <= 0f ? 0f : (at - from) / span;
-        }
-        else
-        {
-            i0 = 0;
-            for (int i = 0; i < n - 1; i++)
-            {
-                if (hours >= Hours[i] && hours < Hours[i + 1]) { i0 = i; break; }
-                i0 = i + 1;
-            }
-            i1 = Math.Min(i0 + 1, n - 1);
-            float span = Hours[i1] - Hours[i0];
-            t = span <= 0f ? 0f : (hours - Hours[i0]) / span;
-        }
+        // The keys are a cycle in file order; some rows ship unsorted (LightKeyLaw).
+        var (i0, i1, t) = LightKeyLaw.Segment(Hours, hours);
 
         var a = LightIntBandTable.Decode(Packed[i0]);
         var b = LightIntBandTable.Decode(Packed[i1]);
@@ -929,10 +904,9 @@ public sealed class LightIntBandTable
     [
         "global diffuse", "global ambient",
         "sky top", "sky middle", "sky band 1", "sky band 2", "sky smog",
-        "fog", "sun", "cloud sun", "cloud emissive",
-        "cloud L1 ambient", "cloud L2 ambient",
+        "fog", "shadow opacity", "sun and moon", "cloud sun glow",
+        "cloud slope", "cloud base", "cloud (unread)",
         "ocean close", "ocean far", "river close", "river far",
-        "shadow opacity",
     ];
 
     public const int BandsPerParams = 18;
@@ -940,16 +914,21 @@ public sealed class LightIntBandTable
     // Named indices for the bands other systems consume, so a call site reads
     // as intent instead of as a magic number. LightFloatBandTable already does
     // this for fog; these four are PLAN_12's (SYSTEM_WATER.md section 5).
-    public const int OceanCloseBand = 13;
-    public const int OceanFarBand   = 14;
-    public const int RiverCloseBand = 15;
-    public const int RiverFarBand   = 16;
+    //
+    // They are the LAST four of the 18. They were read one lower until 2026-12, which put the
+    // ocean's near-black far colour (0, 0.114, 0.161) on the rivers' shallows.
+    public const int OceanCloseBand = 14;
+    public const int OceanFarBand   = 15;
+    public const int RiverCloseBand = 16;
+    public const int RiverFarBand   = 17;
+
+    /// <summary>What the drawn sun and moon discs are tinted with.</summary>
+    public const int CelestialBand  = 9;
 
     // The cloud palette (PLAN_18). benilla's byte-exact cloud kernel reads these
     // three: sub-10 is the sun-GLOW palette, sub-11 the gradient SLOPE, sub-12 the
-    // gradient BASE (benilla-app/src/lighting/mod.rs cloud_colors[0..2]). Note the
-    // DbcReader band NAMES ("cloud emissive"/"cloud L1/L2 ambient") predate that
-    // finding; the roles above are the ones WoW.exe's 0x6cfb00 colour pass uses.
+    // gradient BASE (benilla-app/src/lighting/mod.rs cloud_colors[0..2]), the roles
+    // WoW.exe's 0x6cfb00 colour pass uses.
     public const int CloudSunGlowBand = 10;
     public const int CloudSlopeBand   = 11;
     public const int CloudBaseBand    = 12;
@@ -1241,7 +1220,7 @@ public sealed class MapTable
             {
                 Id = dbc.GetInt(r, FieldId),
                 Directory = dir,
-                Name = dbc.GetString(r, FieldNameEnUs),
+                Name = dbc.GetLocalizedString(r, FieldNameEnUs),
                 InstanceType = type <= 3 ? (MapInstanceType)type : MapInstanceType.World,
                 LoadingScreenId = dbc.FieldCount > FieldLoadingScreen
                     ? dbc.GetInt(r, FieldLoadingScreen) : 0,

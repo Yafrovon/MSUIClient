@@ -49,6 +49,31 @@ public static class ChatFrameLaw
         TextEmote = 0x09, System = 0x0A, MonsterSay = 0x0B, MonsterYell = 0x0C,
         MonsterEmote = 0x0D, Channel = 0x0E, Afk = 0x14, Dnd = 0x15, Ignored = 0x16,
         MonsterWhisper = 0x1A,
+        // The combat log's lines. The client composes them (CombatLogLaw); no server sends these
+        // bytes. The order is 1.12's own, and CombatLogLaw counts on it.
+        CombatMiscInfo = 0x19,
+        CombatSelfHits = 0x1B, CombatSelfMisses, CombatPetHits, CombatPetMisses,
+        CombatPartyHits, CombatPartyMisses, CombatFriendlyPlayerHits, CombatFriendlyPlayerMisses,
+        CombatHostilePlayerHits, CombatHostilePlayerMisses,
+        CombatCreatureVsSelfHits, CombatCreatureVsSelfMisses,
+        CombatCreatureVsPartyHits, CombatCreatureVsPartyMisses,
+        CombatCreatureVsCreatureHits, CombatCreatureVsCreatureMisses,
+        CombatFriendlyDeath = 0x2B, CombatHostileDeath = 0x2C,
+        SpellSelfDamage = 0x2E, SpellSelfBuff, SpellPetDamage, SpellPetBuff,
+        SpellPartyDamage, SpellPartyBuff, SpellFriendlyPlayerDamage, SpellFriendlyPlayerBuff,
+        SpellHostilePlayerDamage, SpellHostilePlayerBuff,
+        SpellCreatureVsSelfDamage, SpellCreatureVsSelfBuff,
+        SpellCreatureVsPartyDamage, SpellCreatureVsPartyBuff,
+        SpellCreatureVsCreatureDamage, SpellCreatureVsCreatureBuff,
+        SpellTradeskills = 0x3E, SpellDamageShieldsOnSelf, SpellDamageShieldsOnOthers,
+        SpellAuraGoneSelf, SpellAuraGoneParty, SpellAuraGoneOther,
+        SpellItemEnchantments, SpellBreakAura,
+        SpellPeriodicSelfDamage = 0x46, SpellPeriodicSelfBuffs,
+        SpellPeriodicPartyDamage, SpellPeriodicPartyBuffs,
+        SpellPeriodicFriendlyPlayerDamage, SpellPeriodicFriendlyPlayerBuffs,
+        SpellPeriodicHostilePlayerDamage, SpellPeriodicHostilePlayerBuffs,
+        SpellPeriodicCreatureDamage, SpellPeriodicCreatureBuffs,
+        SpellFailedLocalPlayer = 0x50, CombatHonorGain = 0x51,
         BgSystemNeutral = 0x52, BgSystemAlliance = 0x53, BgSystemHorde = 0x54,
         RaidLeader = 0x57, RaidWarning = 0x58,
         RaidBossWhisper = 0x59, RaidBossEmote = 0x5A,
@@ -58,7 +83,8 @@ public static class ChatFrameLaw
         // Private values above the wire range so a raw wire byte never casts onto one.
         Loot = 0xF0, Skill = 0xF1, Money = 0xF2, CombatXpGain = 0xF3,
         ChannelJoin = 0xF4, ChannelLeave = 0xF5, ChannelList = 0xF6,
-        ChannelNotice = 0xF7, ChannelNoticeUser = 0xF8, CombatNotice = 0xF9,
+        ChannelNotice = 0xF7, ChannelNoticeUser = 0xF8,
+        CombatFactionChange = 0xFA,
     }
 
     /// <summary>
@@ -92,6 +118,7 @@ public static class ChatFrameLaw
         MsgType.Loot                                  => Rgb(  0, 170,   0),
         MsgType.Money                                 => Rgb(255, 255,   0),
         MsgType.CombatXpGain                          => Rgb(111, 111, 255),
+        MsgType.CombatFactionChange                   => Rgb(128, 128, 255),
         MsgType.RaidLeader or MsgType.RaidWarning
             or MsgType.RaidBossEmote or MsgType.BattlegroundLeader
                                                       => Rgb(255, 219, 183),
@@ -99,6 +126,7 @@ public static class ChatFrameLaw
         MsgType.BgSystemNeutral                       => Rgb(255, 120,  10),
         MsgType.BgSystemAlliance                      => Rgb(  0, 174, 239),
         MsgType.BgSystemHorde                         => Rgb(255,   0,   0),
+        _ when CombatLogLaw.Owns(type) => Rgb(CombatLogLaw.Color(type)),
         _                                             => Rgb(255, 255,   0),
     };
 
@@ -119,26 +147,36 @@ public static class ChatFrameLaw
     /// <summary>
     /// Build-5875's receive-side ignore gate. Every line from an ignored GUID is dropped;
     /// only an ordinary WHISPER earns CMSG_CHAT_IGNORED. LANG_ADDON (-1 on the wire) is
-    /// filtered before that response gate and therefore never sends the notification.
+    /// filtered before that response gate and therefore never sends the notification. A game
+    /// master's line (chat tag 3) passes: he cannot be silenced by an ignore list.
     /// </summary>
-    public static IgnoredSenderAction IgnoredSender(bool ignored, MsgType type, uint language)
+    public static IgnoredSenderAction IgnoredSender(bool ignored, MsgType type, uint language,
+        byte chatTag = 0)
     {
         if (language == uint.MaxValue) return IgnoredSenderAction.Drop;
-        if (!ignored) return IgnoredSenderAction.Continue;
+        if (!ignored || chatTag == 3) return IgnoredSenderAction.Continue;
         return type == MsgType.Whisper
             ? IgnoredSenderAction.DropAndNotify
             : IgnoredSenderAction.Drop;
     }
+
+    /// <summary>Lines printed as they came, with no sender in them.</summary>
+    public static bool IsVerbatim(MsgType type) => type is
+        MsgType.System or MsgType.TextEmote or MsgType.Skill or MsgType.Loot or
+        MsgType.Money or MsgType.CombatXpGain or MsgType.CombatFactionChange or
+        MsgType.BgSystemNeutral or MsgType.BgSystemAlliance or MsgType.BgSystemHorde;
+
+    /// <summary>A view scrolled up stays on what is being read: it moves up by the lines that
+    /// arrived below. At the bottom it follows.</summary>
+    public static int HoldScroll(int scroll, int addedLines) =>
+        scroll > 0 ? scroll + Math.Max(0, addedLines) : 0;
 
     /// <summary>FrameXML's CHAT_*_GET composition, with player hyperlinks represented by their
     /// visible bracketed text because MSUI's scrolling-message renderer is not a hyperlink VM.</summary>
     public static string FormatLine(MsgType type, string sender, string channel, string message,
         byte chatTag = 0, uint effectiveLanguage = 0, uint defaultLanguage = 0)
     {
-        if (type is MsgType.System or MsgType.TextEmote or MsgType.Skill or MsgType.Loot or
-            MsgType.Money or MsgType.CombatXpGain or MsgType.BgSystemNeutral or
-            MsgType.BgSystemAlliance or MsgType.BgSystemHorde)
-            return message;
+        if (IsVerbatim(type)) return message;
         if (type == MsgType.Ignored) return $"{sender} is ignoring you.";
 
         string flag = ChatFlag(chatTag);
@@ -193,22 +231,52 @@ public static class ChatFrameLaw
 
     /// <summary>
     /// The two default 1.12 chat windows do not share a feed. General owns the
-    /// ordinary system/social/loot/skill groups; Combat Log currently owns the
-    /// MONEY, COMBAT_XP_GAIN and decoded combat notice groups.
+    /// ordinary system/social/loot/skill groups; Combat Log owns the MONEY, COMBAT_XP_GAIN
+    /// and COMBAT_FACTION_CHANGE groups and the rows CombatLogLaw shows by default.
     /// </summary>
     public static bool VisibleInTab(MsgType type, int tab) => tab switch
     {
-        1 => type is MsgType.Money or MsgType.CombatXpGain or MsgType.CombatNotice,
-        _ => type is not MsgType.Money and not MsgType.CombatXpGain and not MsgType.CombatNotice,
+        1 => type is MsgType.Money or MsgType.CombatXpGain or MsgType.CombatFactionChange ||
+            CombatLogLaw.ShownByDefault(type),
+        > 1 => ChatWindowBook.NewWindowShows(type),
+        _ => type is not MsgType.Money and not MsgType.CombatXpGain and
+            not MsgType.CombatFactionChange && !CombatLogLaw.Owns(type),
     };
 
-    /// <summary>GlobalStrings COMBATLOG_XPGAIN_FIRSTPERSON and its rested/unnamed forms.</summary>
-    public static string FormatXpGain(string? victim, uint total, uint bonus)
+    /// <summary>Whether /combatlog, and not /chatlog, writes this type.</summary>
+    public static bool IsCombatType(MsgType type) => VisibleInTab(type, tab: 1) ||
+        CombatLogLaw.Owns(type);
+
+    /// <summary>GlobalStrings COMBATLOG_XPGAIN_FIRSTPERSON and its rested, unnamed, group and raid
+    /// forms. A group rate above 1 is a bonus already in the total, one below 1 a penalty.</summary>
+    public static string FormatXpGain(string? victim, uint total, uint bonus, float group = 1f,
+        Func<string, string, string>? strings = null)
     {
-        if (string.IsNullOrEmpty(victim)) return $"You gain {total} experience.";
-        return bonus > 0
-            ? $"{victim} dies, you gain {total} experience. (+{bonus} exp Rested bonus)"
-            : $"{victim} dies, you gain {total} experience.";
+        string key = "COMBATLOG_XPGAIN_FIRSTPERSON", fallback = "%s dies, you gain %d experience.",
+            rested = "";
+        var values = new List<object>(5);
+        if (string.IsNullOrEmpty(victim))
+            (key, fallback) = ("COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED", "You gain %d experience.");
+        else values.Add(victim);
+        values.Add(total);
+        if (values.Count == 2 && bonus > 0)
+        {
+            key = "COMBATLOG_XPGAIN_EXHAUSTION1";
+            rested = "%s exp %s bonus";
+            values.Add($"+{bonus}");
+            values.Add("Rested");
+        }
+        long shared = group > 0f && float.IsFinite(group) ? total - (long)(total / group) : 0;
+        string note = rested;
+        if (shared != 0)
+        {
+            key += shared > 0 ? "_GROUP" : "_RAID";
+            note += (rested.Length > 0 ? ", " : "") +
+                (shared > 0 ? "+%d group bonus" : "-%d raid penalty");
+            values.Add(Math.Abs(shared));
+        }
+        if (note.Length > 0) fallback += $" ({note})";
+        return ChatNoticeLaw.Printf(strings?.Invoke(key, fallback) ?? fallback, [.. values]);
     }
 
     public static (string Total, string Level) FormatPlayedTime(uint total, uint level) =>
@@ -236,6 +304,8 @@ public static class ChatFrameLaw
         MsgType.Officer => "Officer: ",
         MsgType.Battleground => "Battleground: ",
         MsgType.Channel => "Channel: ",
+        MsgType.Emote => "Emote: ",
+        MsgType.Whisper => "Whisper: ",
         _ => "Say: ",
     };
 
@@ -438,4 +508,6 @@ public static class ChatFrameLaw
 
     private static uint Rgb(int r, int g, int b) =>
         0xFF000000u | ((uint)b << 16) | ((uint)g << 8) | (uint)r;
+
+    private static uint Rgb((int R, int G, int B) color) => Rgb(color.R, color.G, color.B);
 }

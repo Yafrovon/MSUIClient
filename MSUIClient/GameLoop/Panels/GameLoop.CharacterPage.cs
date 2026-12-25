@@ -676,7 +676,8 @@ public sealed partial class GameLoop
         }
 
         PaperDollUiLaw.LogicalRect ammo = PaperDollUiLaw.AmmoHitRect;
-        DrawAmmoSlot(dl, p + new Vector2(ammo.X, ammo.Y) * s, s, player, panelClip);
+        if (!CharacterSheetLaw.HasRelicSlot(player.Fields.Bytes0.Class))
+            DrawAmmoSlot(dl, p + new Vector2(ammo.X, ammo.Y) * s, s, player, panelClip);
 
         DrawCharacterStats(dl, p, s, player);
         DrawResistances(dl, p, s, player.Fields);
@@ -744,7 +745,8 @@ public sealed partial class GameLoop
             _items.TryGet(instance.Entry, out item);
         }
 
-        string art = item?.IconPath ?? $@"Interface\Paperdoll\UI-PaperDoll-Slot-{emptySuffix}";
+        (string emptyArt, string slotLabel) = EmptySlotFace(player.Fields.Bytes0.Class, slot, emptySuffix);
+        string art = item?.IconPath ?? $@"Interface\Paperdoll\UI-PaperDoll-Slot-{emptyArt}";
         uint icon = _gameplayArt?.Handle(art) ?? 0;
         bool locked = IsInventorySlotLocked(InventoryUiLaw.EquipmentContainer, slot);
         bool broken = instance is not null && PaperDollUiLaw.IsBroken(instance.Fields.ItemFlags,
@@ -769,7 +771,7 @@ public sealed partial class GameLoop
         bool repairReleased = _vendorRepairMode && hovered &&
             ImGui.IsMouseReleased(ImGuiMouseButton.Left) && ImGui.IsItemDeactivated();
         bool leftClicked = !_vendorRepairMode && ImGui.IsItemClicked(ImGuiMouseButton.Left);
-        bool rightClicked = !_vendorRepairMode && ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        bool rightClicked = !_vendorRepairMode && RightClickReleased();
         bool giftWrapClick = _giftWrap is not null && (leftClicked || rightClicked);
         if (giftWrapClick)
         {
@@ -777,12 +779,8 @@ public sealed partial class GameLoop
             else TryWrapGift(InventoryUiLaw.EquipmentContainer, slot);
             leftClicked = rightClicked = false;
         }
-        bool dressUpClick = leftClicked && ImGui.GetIO().KeyCtrl && instance is not null;
-        if (dressUpClick)
-        {
-            TryOnDressUp(instance!.Entry);
-            leftClicked = rightClicked = false;
-        }
+        bool dressUpClick = LinkOrTryOnItem(item, instance, leftClicked);
+        if (dressUpClick) leftClicked = rightClicked = false;
         if (repairReleased) TryRepairMerchantItem(instance?.Guid ?? 0);
         if (_itemCastSpell != 0)
         {
@@ -805,8 +803,12 @@ public sealed partial class GameLoop
             PickupOrPlaceItem(InventoryUiLaw.EquipmentContainer, slot, guid);
             _paperDollDirty = true;
         }
-        else if (action == PaperDollUiLaw.SlotClickAction.Use && instance is not null && item is not null)
-            SendItemUse(InventoryUiLaw.PlayerInventoryBag, (byte)slot, instance, item);
+        else if (action == PaperDollUiLaw.SlotClickAction.Use)
+        {
+            if (HasCarriedItem) ClearCarriedItem();
+            if (instance is not null && item is not null)
+                SendItemUse(InventoryUiLaw.PlayerInventoryBag, (byte)slot, instance, item);
+        }
         if (!giftWrapClick && _giftWrap is null && !dressUpClick && !_vendorRepairMode && _itemCastSpell == 0 && _enchantConfirmation is null)
             HandleInventoryDrag(InventoryUiLaw.EquipmentContainer, slot, guid, item);
 
@@ -840,7 +842,7 @@ public sealed partial class GameLoop
             }
             else
             {
-                string tooltipText = PaperDollUiLaw.EquipmentSlotLabel(slot);
+                string tooltipText = slotLabel;
                 OfferPreservedSharedGameTooltipRenderer(tooltipOwner, () =>
                 {
                     ImGui.BeginTooltip();
@@ -895,6 +897,7 @@ public sealed partial class GameLoop
                 dl.AddImage((nint)highlight, min, max);
             }
         }
+        DrawItemCooldown(dl, min, s, item, instance);
         uint count = instance?.Fields.ItemStackCount ?? 0;
         if (count > 1)
         {
@@ -1021,7 +1024,11 @@ public sealed partial class GameLoop
                 new("", 0, "IMGUI_HIT_TARGET", "TOPLEFT", "PaperDollFrame", "TOPLEFT", 258,
                     -390, ClipRect: panelClip, Enabled: true, InteractionState: ammoState,
                     HitMin: min, HitMax: max, Strata: "MEDIUM"));
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Left)) AutoEquipCarriedPaperDollItem(ammoOnly: true);
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+        {
+            if (HasCarriedItem) AutoEquipCarriedPaperDollItem(ammoOnly: true);
+            else if (entry != 0) SelectAmmo(0);   // an empty hand takes the ammunition off
+        }
         if (ImGui.BeginDragDropTarget())
         {
             ImGui.AcceptDragDropPayload("MSUI_INVENTORY_ITEM", ImGuiDragDropFlags.AcceptNoDrawDefaultRect);
@@ -1160,7 +1167,10 @@ public sealed partial class GameLoop
         float speed = f.MainAttackTime > 0 ? f.MainAttackTime / 1000f : 0;
         string damage = f.MaxDamage > 0 ? $"{f.MinDamage:0.#}-{f.MaxDamage:0.#}" : "0-0";
         Vector2 attackMin = basePos + new Vector2(122, 2) * s;
-        DrawStatRow(dl, attackMin, "Attack", speed > 0 ? speed.ToString("0.00") : "—", s);
+        ItemTemplate? mainHand = CharacterEquippedTemplate(f, 15);
+        uint meleeSkill = mainHand is null ? 0 : CharacterSheetLaw.WeaponSkillLine(mainHand.Class, mainHand.Subclass);
+        (string attack, uint? attackColor) = WeaponSkillText(f, meleeSkill != 0 ? meleeSkill : CharacterSheetLaw.Unarmed);
+        DrawStatRow(dl, attackMin, "Attack", attack, s, valueColor: attackColor);
         DrawCharacterStatTooltipHit("CharacterAttackFrame", attackMin, new Vector2(104, 13) * s,
             panelClip, "Attack Rating",
             "Your attack rating affects your chance to hit a target, and is based on the weapon " +
@@ -1192,8 +1202,13 @@ public sealed partial class GameLoop
         string rangedDamage = f.MaxRangedDamage > 0
             ? $"{f.MinRangedDamage:0.#}-{f.MaxRangedDamage:0.#}" : "—";
         Vector2 rangedMin = basePos + new Vector2(122, 47) * s;
-        DrawStatRow(dl, rangedMin, "Ranged", rangedSpeed > 0 ? rangedSpeed.ToString("0.00") : "—", s);
-        ItemTemplate? ranged = CharacterEquippedTemplate(f, 17);
+        ItemTemplate? ranged = CharacterEquippedTemplate(f, CharacterSheetLaw.RangedSlot);
+        bool hasRanged = CharacterSheetLaw.ShowsRangedStats(f.Bytes0.Class, ranged is not null);
+        string notApplicable = InventoryGlobalString("NOT_APPLICABLE", "N/A");
+        (string rangedAttack, uint? rangedColor) = hasRanged
+            ? WeaponSkillText(f, CharacterSheetLaw.WeaponSkillLine(ranged!.Class, ranged.Subclass))
+            : (notApplicable, null);
+        DrawStatRow(dl, rangedMin, "Ranged", rangedAttack, s, valueColor: rangedColor);
         // This OnEnter is static in the frozen XML and remains active even while the displayed
         // ranged value is N/A. Only the AP and damage handlers are gated by an equipped weapon.
         DrawCharacterStatTooltipHit("CharacterRangedAttackFrame", rangedMin,
@@ -1202,18 +1217,19 @@ public sealed partial class GameLoop
             "skill of the weapon you are currently wielding.");
         Vector2 rangedPowerMin = basePos + new Vector2(127, 60) * s;
         DrawStatRow(dl, rangedPowerMin, "Ranged Power",
-            f.RangedAttackPower.ToString(), s, 99,
-            PaperDollUiLaw.ModifierTextColor(f.RangedAttackPowerPositive,
+            !hasRanged ? notApplicable : ranged is { Class: 2, Subclass: 19 } ? "--" :
+                f.RangedAttackPower.ToString(), s, 99,
+            !hasRanged ? null : PaperDollUiLaw.ModifierTextColor(f.RangedAttackPowerPositive,
                 f.RangedAttackPowerNegative));
-        if (ranged is { Class: 2, Subclass: not 19 })
+        if (hasRanged && ranged is { Class: 2, Subclass: not 19 })
             DrawCharacterStatTooltipHit("CharacterRangedAttackPowerFrame", rangedPowerMin,
                 new Vector2(99, 13) * s, panelClip,
                 PaperDollUiLaw.ModifierTooltip("Ranged Attack Power", f.RangedAttackPower,
                     f.RangedAttackPowerPositive, f.RangedAttackPowerNegative),
                 $"Increases damage with ranged weapons by {Math.Max(f.RangedAttackPower, 0) / 14f:0.0} damage per second.");
         Vector2 rangedDamageMin = basePos + new Vector2(127, 73) * s;
-        DrawStatRow(dl, rangedDamageMin, "Damage", rangedDamage, s, 99);
-        if (ranged is not null)
+        DrawStatRow(dl, rangedDamageMin, "Damage", hasRanged ? rangedDamage : notApplicable, s, 99);
+        if (hasRanged)
         {
             PaperDollUiLaw.DamageTooltipData rangedBreakdown = PaperDollUiLaw.DamageTooltip(
                 f.MinRangedDamage, f.MaxRangedDamage, f.DamageDonePositive(0),
@@ -1715,19 +1731,20 @@ public sealed partial class GameLoop
     }
 
     private void DrawHonorPage(ImDrawListPtr dl, Vector2 p, float s, WorldEntity player)
-        => DrawHonorStatisticsPage(dl, p, s, HonorStatistics.FromFields(player.Fields));
+        => DrawHonorStatisticsPage(dl, p, s, HonorStatistics.FromFields(player.Fields),
+            HonorRankView.Of(player.Fields));
 
-    private void DrawHonorStatisticsPage(ImDrawListPtr dl, Vector2 p, float s, HonorStatistics f)
+    private void DrawHonorStatisticsPage(ImDrawListPtr dl, Vector2 p, float s, HonorStatistics f,
+        HonorRankView rank)
     {
+        DrawHonorRankBar(dl, p, s, rank);
         DrawArt(dl, @"Interface\PaperDollInfoFrame\UI-Character-Honor-TopLeft", p + new Vector2(22, 69) * s, new(256), s);
         DrawArt(dl, @"Interface\PaperDollInfoFrame\UI-Character-Honor-TopRight", p + new Vector2(275, 69) * s, new(128, 256), s);
         DrawArt(dl, @"Interface\PaperDollInfoFrame\UI-Character-Honor-BottomLeft", p + new Vector2(22, 325) * s, new(256, 128), s);
         DrawArt(dl, @"Interface\PaperDollInfoFrame\UI-Character-Honor-BottomRight", p + new Vector2(275, 325) * s, new(128), s);
         var session = f.SessionKills; var yesterday = f.YesterdayKills;
         var week = f.ThisWeekKills; var last = f.LastWeekKills;
-        // HonorFrameCurrentPVPTitle: GameFontNormal, TOP anchor (0,-87) - the centered rank
-        // title box. MSUI has no PVP-rank data, so this stands in for it.
-        GameText.DrawCentered(dl, "GameFontNormal", "Honor", p + new Vector2(192, 93) * s, s);
+        DrawHonorRankTitle(dl, p, s, rank);
         // Section title tops are the FrameXML anchors (Today 112, then BOTTOMLEFT chains at
         // -41/-43/-42/-64 → 165/220/274/350); MSUI previously used a flat 64px pitch, which
         // drifted the text off the art boxes. HK green, DK red, Contribution gold - value
@@ -1744,10 +1761,12 @@ public sealed partial class GameLoop
             ("Honor", f.ThisWeekContribution.ToString(), gold));
         DrawHonorSection(dl, p, s, 274, "Last Week",
             ("Honorable Kills", last.Honorable.ToString(), green),
-            ("Honor", f.LastWeekContribution.ToString(), gold));
+            ("Honor", f.LastWeekContribution.ToString(), gold),
+            (InventoryGlobalString("HONOR_STANDING", "Standing"), f.LastWeekStanding.ToString(), gold));
         DrawHonorSection(dl, p, s, 350, "Lifetime",
             ("Honorable Kills", f.LifetimeHonorableKills.ToString(), green),
-            ("Dishonorable Kills", f.LifetimeDishonorableKills.ToString(), red));
+            ("Dishonorable Kills", f.LifetimeDishonorableKills.ToString(), red),
+            (InventoryGlobalString("HONOR_HIGHEST_RANK", "Highest Rank"), HonorRankName(rank.Highest, rank.Race), gold));
     }
 
     private static void DrawHonorSection(ImDrawListPtr dl, Vector2 p, float s, float titleY,

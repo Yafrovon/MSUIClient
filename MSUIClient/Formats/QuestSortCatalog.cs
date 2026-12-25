@@ -14,7 +14,7 @@ public sealed class QuestSortCatalog
         for (int row = 0; row < dbc.RecordCount; row++)
         {
             uint id = dbc.GetUInt(row, 0);
-            string name = dbc.GetString(row, 1);
+            string name = dbc.GetLocalizedString(row, 1);
             if (id != 0 && name.Length != 0) result._names[id] = name;
         }
         Console.WriteLine($"[dbc] QuestSort: {result._names.Count} sort(s)");

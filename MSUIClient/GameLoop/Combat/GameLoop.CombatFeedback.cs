@@ -43,8 +43,8 @@ public sealed partial class GameLoop
         _tradeOpen || _bankOpen || _trainer is not null || _taxiOpen || _vendor is not null ||
         _gossipMenu is not null || _questList is not null || _questDetails is not null ||
         _questRequestItems is not null || _questOffer is not null || _backpackOpen ||
-        _deathRezOpen || _tabardOpen || _loot.IsOpen || _itemTextRead is not null ||
-        _itemRefEntry != 0;
+        _deathRezOpen || _tabardOpen || _registrar is not null || _petition is not null || _loot.IsOpen || _itemTextRead is not null ||
+        _itemRefEntry != 0 || _itemRefEnchantSpell != 0;
 
     private void ResetCombatFeedback()
     {
@@ -89,7 +89,7 @@ public sealed partial class GameLoop
         if (_net is null) return;
 
         if (combatEvent is CombatXpGain xp) PostCombatXpGain(xp);
-        PostCombatNotice(combatEvent);
+        else CombatLog?.Post(combatEvent);
 
         foreach (ulong victim in CombatFeedbackLaw.FeedbackVictims(combatEvent))
         {
@@ -100,7 +100,8 @@ public sealed partial class GameLoop
         foreach (WorldCombatTextCue cue in CombatFeedbackLaw.WorldText(combatEvent, ControlledGuid,
                      IsOwnedCombatTextSource, IsMeleeStyledCombatSpell)) QueueWorldCombatText(cue);
 
-        foreach (CenterCombatTextCue cue in CombatFeedbackLaw.CenterText(combatEvent, ControlledGuid))
+        foreach (CenterCombatTextCue cue in CombatFeedbackLaw.CenterText(combatEvent, ControlledGuid,
+                     InventoryGlobalString, Settings.Controls.ShowPartialDamageText))
             QueueCenterCombatText(cue.Text, cue.Style, cue.Critical);
     }
 
@@ -137,6 +138,9 @@ public sealed partial class GameLoop
     private void ApplyPvpCredit(byte[] body)
     {
         PvpCreditPacket credit = PvpCreditPackets.Parse(body);
+        CombatLog?.Honor(credit.VictimGuid, credit.Honor, ItemHonorRankName(credit.VictimRank,
+            _entities.TryGet(credit.VictimGuid, out WorldEntity honored) && honored.IsPlayer
+                ? honored : null));
         // The shipped COMBAT_TEXT_SHOW_HONOR_GAINED default is on. Dishonor and
         // zero-credit notices have their own combat-log treatment, not this row.
         if (credit.Honor <= 0 || LocalPlayerGuid == 0) return;
@@ -210,6 +214,8 @@ public sealed partial class GameLoop
             // unit to a gameobject the GO claim must be the one that lands,
             // and the two hovers are exclusive (Program.Targeting.cs).
             UpdateAndQueueWorldGameObjectGameTooltip(NowSeconds());
+            DrawScreenFlash();
+            ObserveReactiveSpells();
             DrawFloatingCombatText();
             DrawWorldUnitNames();
             DrawZoneTextSplash();
@@ -231,6 +237,7 @@ public sealed partial class GameLoop
             DrawPartyInventoryPanel();
             DrawPartyQuestLogPanel();
             DrawRaidInfoPanel();
+            DrawRaidPullouts();
             DrawStablePanel();
             DrawCompanionsPanel();
             DrawGiverQuestsWindow();
@@ -251,6 +258,7 @@ public sealed partial class GameLoop
             DrawCastingBar();
             DrawMirrorTimerFrames();
             DrawActionBars();
+            DrawFramerate();
             DrawLootFrame();
             DrawGameObjectFrame();
             DrawRestXpFrame();
@@ -276,8 +284,10 @@ public sealed partial class GameLoop
             DrawMacroFrame();
             DrawTooltipParityFrame();
             DrawUiErrorsParityFrame();
+            DrawRaidNotices();
             DrawStaticPopupParityFrame();
             DrawTabardFrame();
+            DrawPetitionFrames();
             DrawTalentFrame();
             DrawInventory();
             DrawCharacterPage();
@@ -304,6 +314,7 @@ public sealed partial class GameLoop
             DrawConfirmPopups();
             DrawDeleteItemConfirmation();
             DrawEquipBinding();
+            DrawBindConfirm();
             DrawCharacterBindingsConfirmation();
             DrawSocialNamePopup();
             DrawGuildAddMemberPopup();

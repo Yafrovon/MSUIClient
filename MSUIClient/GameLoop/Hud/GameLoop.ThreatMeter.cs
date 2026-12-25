@@ -119,6 +119,7 @@ public sealed partial class GameLoop
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoFocusOnAppearing;
         if (!cfg.Unlocked) flags |= ImGuiWindowFlags.NoInputs;
         if (!ImGui.Begin("##threat-meter", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         Vector2 min = origin * s, max = (origin + size) * s;
 

@@ -15,9 +15,12 @@ public sealed partial class GameLoop
         ack.FallTime = 0;
         ack.Jump = command.Jump; // echo all four values, never recompute from the camera/input
         if (ControllerOwnsMovementPose(command.Guid))
+        {
+            EndFollowAndLootForForcedMove();
             _controller!.ApplyKnockback(command.Jump);
+        }
         else
-            _entities.ApplyRemotePlayerMove(command.Guid, ack, MovementInfo.ClientUptimeMs());
+            _entities.ApplyRemoteMoveNow(command.Guid, ack, MovementInfo.ClientUptimeMs());
         net.KnockbackAck(command.Guid, command.Counter, ack);
     }
 
@@ -27,6 +30,6 @@ public sealed partial class GameLoop
         if (ControllerOwnsMovementPose(relay.Guid)) return;
         relay.Movement.Flags |= (uint)MovementFlags.Falling;
         relay.Movement.Jump = relay.Jump;
-        _entities.ApplyRemotePlayerMove(relay.Guid, relay.Movement, MovementInfo.ClientUptimeMs());
+        _entities.ApplyRemoteMoveNow(relay.Guid, relay.Movement, MovementInfo.ClientUptimeMs());
     }
 }

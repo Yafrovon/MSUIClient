@@ -61,12 +61,11 @@ public sealed partial class GameLoop
         float scale = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector2 mainBar = GameplayBarMin(display, scale);
-        // MSUI's two bottom reference bars are currently always shown. The managed law still
-        // owns this decision so a future bar toggle moves the stance row without renderer edits.
-        bool bottomLeftShown = true;
-        var managedState = new UiParentManagedState(bottomLeftShown, BottomRightShown: true,
+        bool bottomLeftShown = ExtraBarVisible((int)BottomMultiActionBar.Left);
+        var managedState = new UiParentManagedState(bottomLeftShown,
+            BottomRightShown: ExtraBarVisible((int)BottomMultiActionBar.Right),
             RightLeftShown: false, RightRightShown: false,
-            PetOrStanceShown: true, ReputationShown: false, MaxLevelShown: false);
+            PetOrStanceShown: true, ReputationShown: ReputationRailStacked, MaxLevelShown: false);
         Vector2 origin = StanceBarUiLaw.FrameOrigin(mainBar, scale, managedState);
         bool raised = bottomLeftShown;
         float frameWidth = StanceBarUiLaw.FrameWidth(forms.Count);
@@ -91,6 +90,7 @@ public sealed partial class GameLoop
             ImGui.SetNextWindowBgAlpha(0);
             if (ImGui.Begin($"##stance-hit-{i}", inputFlags))
             {
+                PassWheelToWorld();
                 ImGui.SetCursorScreenPos(min);
                 clicked[i] = ImGui.InvisibleButton($"##stance-{i}", size);
                 hovered[i] = ImGui.IsItemHovered();
@@ -114,6 +114,7 @@ public sealed partial class GameLoop
             ImGui.PopStyleVar(3);
             return;
         }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         dl.PushClipRectFullScreen();
         DrawStanceShelf(dl, origin, scale, raised, forms.Count);

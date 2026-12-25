@@ -48,19 +48,20 @@ public static partial class MacroLintLaw
     /// verb missing here that 1.12 had is a verb this client does not arm yet - the linter is
     /// honest about that rather than hopeful.</summary>
     public static readonly IReadOnlySet<string> ClientVerbs = new HashSet<string>(
-        StringComparer.OrdinalIgnoreCase)
+        ClientSlashCommandLaw.Aliases.Keys, StringComparer.OrdinalIgnoreCase)
     {
-        "/addfriend", "/addignore", "/afk", "/away", "/battleground", "/bg", "/busy", "/camp",
-        "/cast", "/chan", "/channel", "/chatexit", "/chatinfo", "/chatleave", "/chatlist",
-        "/chatwho", "/comp", "/companions", "/convertraid", "/dance", "/dnd", "/duel", "/e",
-        "/edithud", "/editui", "/em", "/emote", "/exit", "/f", "/fol", "/follow", "/friend",
-        "/g", "/ginfo", "/guild", "/hudlayout", "/ignore", "/inspect", "/join", "/kneel", "/lay",
-        "/laydown", "/leave", "/lie", "/liedown", "/logout", "/me", "/o", "/officer", "/p",
-        "/party", "/partytest", "/played", "/pvp", "/quit", "/r", "/ra", "/raid", "/raidconvert",
-        "/raidinfo", "/raidwarning", "/rand", "/random", "/rc", "/readycheck", "/reply", "/rnd",
-        "/roll", "/rw", "/s", "/saved", "/say", "/sit", "/sleep", "/spell", "/stable",
-        "/stables", "/stand", "/startattack", "/stopattack", "/t", "/tell", "/trade", "/use",
-        "/w", "/wave", "/whisper", "/who", "/y", "/yell",
+        "/afk", "/away", "/battleground", "/bg", "/busy", "/camp", "/cast", "/chan", "/channel",
+        "/chat", "/chatexit", "/chathelp", "/chatinfo", "/chatinvite", "/chatleave",
+        "/chatlist", "/chatwho", "/comp", "/companions", "/convertraid", "/dance", "/dnd",
+        "/duel", "/e", "/edithud", "/editui", "/em", "/emote", "/exit", "/f", "/fol", "/follow",
+        "/g", "/gc", "/gu", "/guild", "/hudlayout", "/ins", "/inspect", "/join", "/kneel",
+        "/lay", "/laydown", "/leave", "/lie", "/liedown", "/logout", "/macrohelp", "/me", "/o",
+        "/officer", "/osay", "/p", "/party", "/partytest", "/played", "/pvp", "/quit", "/r",
+        "/ra", "/raid", "/raidconvert", "/raidinfo", "/raidwarning", "/rand", "/random", "/rc",
+        "/readycheck", "/reply", "/rnd", "/roll", "/rsay", "/rw", "/s", "/saved", "/say",
+        "/send", "/sh", "/shout", "/sit", "/sleep", "/spell", "/squelch", "/stable", "/stables",
+        "/stand", "/startattack", "/stopattack", "/t", "/tell", "/tr", "/trade", "/unvoice",
+        "/use", "/voice", "/w", "/wave", "/whisper", "/who", "/y", "/yell",
     };
 
     internal sealed class Node

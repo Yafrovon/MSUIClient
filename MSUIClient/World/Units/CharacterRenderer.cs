@@ -126,6 +126,16 @@ public sealed partial class CharacterRenderer : IDisposable
         /// ObjectFields.UNIT_NPC_EMOTESTATE's doc comment.</summary>
         public uint EmoteState;
 
+        /// <summary>AnimationData id an aura's state kit holds the body in (stun, sleep), or 0.</summary>
+        public int StatePose;
+
+        /// <summary>UNIT_FLAG_DISARMED: the drawn weapon is out of the hand.</summary>
+        public bool Disarmed;
+
+        /// <summary>Play only the first authored variation of every animation: the workshop needs the
+        /// same take every time.</summary>
+        public bool HeadClipsOnly;
+
         /// <summary>Hold the already-evaluated body pose and all of its animation clocks.</summary>
         public bool FreezePose;
         public bool ApplyBodyVisual;
@@ -356,6 +366,13 @@ public sealed partial class CharacterRenderer : IDisposable
     private float _globalTime;
     private float _clipRate = 1f;
     private M2Animator.Clip? _combatAction;
+    // The pose is held (Ice Block, Tactical Freeze), the unit is disarmed or fighting, as last
+    // updated: triggers arrive between updates and have to know.
+    private bool _poseHeld, _disarmed, _engaged, _headClipsOnly;
+    private readonly VariationCursor _variation = new((ulong)Environment.TickCount64);
+
+    /// <summary>A one-shot that belongs to the steed while riding.</summary>
+    public Action<int>? MountOneShot { get; set; }
     // A landed-hit wound is a secondary blend, not an action-track replacement. Keeping its
     // clip and clock separate lets an in-flight swing continue to its authored $CAH impact key.
     private M2Animator.Clip? _combatReaction;
@@ -376,6 +393,7 @@ public sealed partial class CharacterRenderer : IDisposable
     // The route for the CURRENT play, decided once when the action is armed and never
     // re-evaluated - see CharacterPoseLaw.CommittedLower on why per-frame routing pops the legs.
     private bool _combatActionMasked;
+    private readonly RangedPropPoses _rangedProps = new();
     private HandGrip _closedHands;
     private byte _gripSheath;
     private AttachedItemRenderer.MountSet? _gripMounts;
@@ -2409,7 +2427,7 @@ public sealed partial class CharacterRenderer : IDisposable
             visibleGeosets.Add(3201);
             foreach (Piece piece in _pieces)
             {
-                bool show = visibleGeosets.Contains(piece.GeosetId);
+                bool show = CharacterGeosets.Shows(visibleGeosets, piece.GeosetId);
                 if (HideHair && piece.Category == 0 && piece.Variant > 0) show = false;
                 if (HiddenCategories.Contains(piece.Category)) show = false;
                 piece.Visible = show;
@@ -2731,6 +2749,10 @@ public sealed partial class CharacterRenderer : IDisposable
 
         // Ice Block is not a locomotion root or a stun animation. It preserves the exact pose
         // reached by the cast and stops every character animation clock until the aura ends.
+        _poseHeld = state.FreezePose;
+        _disarmed = state.Disarmed;
+        _engaged = state.Engaged;
+        _headClipsOnly = state.HeadClipsOnly;
         if (state.FreezePose) return;
 
         if (state.Guid != _deathPoseGuid)
@@ -2775,6 +2797,7 @@ public sealed partial class CharacterRenderer : IDisposable
         _wasAirborne = airborne;
 
         DriveBodyHeading(dt, state, airborne);
+        _swimTilt = Player.SwimAimLaw.BodyTilt(state.Swimming, MathF.Abs(state.Forward) > 0.01f, state.SwimPitch);
 
         // Benilla's byte-reconstructed wound slot is independent of the base/action clock:
         // it decays over one wound-clip span and releases without ever stopping the swing below.
@@ -2806,8 +2829,16 @@ public sealed partial class CharacterRenderer : IDisposable
         {
             _actionOverlayArmedRef = _combatAction;
             _actionOverlayTime = 0f;
-            _combatActionMasked = _combatAction is not null && CommittedLowerState(state);
+            _combatActionMasked = _combatAction is not null &&
+                RouteOneShot(state, _combatAction.AnimationId) == OneShotRoute.UpperBody;
+            if (_combatAction is not null && RefusedOnArrival(state, _combatAction))
+            {
+                _combatAction = _actionOverlayArmedRef = null;
+                _combatActionMasked = false;
+            }
         }
+        // Mounting ends a whole-body play, a knockdown included: the seat owns the body.
+        if (_combatAction is not null && Mounted && !_combatActionMasked) _combatAction = null;
 
         // ...with ONE clause re-checked every frame: the stand-state.
         //
@@ -2821,7 +2852,9 @@ public sealed partial class CharacterRenderer : IDisposable
         // action OFF the base and lets the seated pose show through underneath; a masked ->
         // full-body downgrade mid-clip would drag the legs onto the action's own keys, which
         // is the pop the arm-time latch exists to prevent. So the route only ever tightens.
-        if (_combatAction is not null && !_combatActionMasked && SeatedNow(state))
+        if (_combatAction is not null && !_combatActionMasked && SeatedNow(state) &&
+            ActionAnimationLaw.CanMask(_combatAction.AnimationId) &&
+            !ActionAnimationLaw.ForcesFullBody(_combatAction.AnimationId))
         {
             // Carry the elapsed full-body time onto the overlay clock so the bite continues
             // from where it got to rather than snapping back to frame 0 as the character sits.
@@ -2860,7 +2893,7 @@ public sealed partial class CharacterRenderer : IDisposable
         // compromise about. CastHold (_spellHold) is deliberately NOT touched - that one is
         // a live server-cast pose, released by the real cast-cancel path
         // (ReleaseSpellVisual/CancelSpellVisual), not a local movement heuristic.
-        if (_combatAction is not null && !_combatActionMasked &&
+        if (_combatAction is not null && !_combatActionMasked && !ActionLocked &&
             state.Moving != _wasMovingLastFrame)
         {
             _combatAction = null;
@@ -2875,7 +2908,7 @@ public sealed partial class CharacterRenderer : IDisposable
         bool masked = _combatAction is not null && _combatActionMasked;
         // Creator's conjuration uses the attack clip's forward stroke. Only stretch
         // that action with the preview, leaving locomotion and other clips alone.
-        float swingRate = previewSwingSeconds > 0 && _combatAction is { AnimationId: 17 or 18 } swing
+        float swingRate = previewSwingSeconds > 0 && _combatAction is { AnimationId: 17 or 18 or 19 or 85 } swing
             ? Math.Clamp(.68f * swing.DurationSeconds / previewSwingSeconds, .05f, 5f) : 1f;
         if (masked)
         {
@@ -2889,6 +2922,15 @@ public sealed partial class CharacterRenderer : IDisposable
         _torsoOverlayForRender = masked ? _combatAction : null;
 
         var next = ChooseClip(state, out float rate);
+        if (!ReferenceEquals(next, _combatAction) && !ReferenceEquals(next, _spellHold) && _animator is not null)
+        {
+            // An idle loop that has run its passes rolls the next authored variation. SwitchClip starts
+            // the new one at zero and fades into it.
+            float shown = _variation.Held(next) is { } on && ReferenceEquals(on, _clip) ? _clipTime : 0f;
+            next = _variation.Advance(_animator, next, shown,
+                next is not null && !state.HeadClipsOnly && !state.ReadsDead && SequenceVariationLaw.Relaxed(next.AnimationId,
+                    state.Engaged, _spellHold is not null), out _);
+        }
         if (!masked && ReferenceEquals(next, _combatAction)) rate *= swingRate;
 
         // ORDER MATTERS. SwitchClip snapshots _clipRate as the rate the OUTGOING
@@ -2906,6 +2948,8 @@ public sealed partial class CharacterRenderer : IDisposable
         _previousClipTime += dt * _previousClipRate;
 
         EmitFootstepEvents();
+        _rangedProps.Observe(state.Guid, _m2, _torsoOverlayForRender ?? _clip,
+            _torsoOverlayForRender is null ? _clipTime : _actionOverlayTime, _gripSheath == 2, dt);
 
         _globalTime += dt;
 
@@ -2958,60 +3002,48 @@ public sealed partial class CharacterRenderer : IDisposable
     /// <summary>Restart the packet-driven melee one-shot on the local player.</summary>
     public void TriggerCombatSwing(bool offHand)
     {
-        if (_animator is null) return;
+        if (_animator is null || ActionLocked) return;
         // A fresh primary play on the same bones evicts the vanilla secondary wound slot. This
         // keeps a prior flinch from bleeding into the next attack while still allowing a wound
         // received during this swing to blend over it.
         _combatReaction = null;
         _combatReactionTime = 0f;
-        bool twoHand = Equipment.Pieces.Any(p => p.InventoryType == CharacterEquipment.Slot.TwoHand);
-        bool mainWeapon = Equipment.Pieces.Any(p => p.InventoryType is
-            CharacterEquipment.Slot.Weapon or CharacterEquipment.Slot.MainHand);
-        bool offWeapon = Equipment.Pieces.Any(p => p.InventoryType == CharacterEquipment.Slot.OffHand);
-        int requested = offHand ? (offWeapon ? 87 : 117) : twoHand ? 18 : mainWeapon ? 17 : 16;
-        _combatAction = offHand
-            ? _animator.Resolve("player", ActionAnimationTrack, requested, false, 87, 117, 16)
-            : _animator.Resolve("player", ActionAnimationTrack, requested, false, 16, 17, 18, 19, 85);
+        int requested = WeaponAnimationLaw.Swing(HeldWeaponsNow, offHand);
+        _combatAction = RollVariation(_animator.Resolve("player", ActionAnimationTrack, requested, true,
+            WeaponAnimationLaw.Fallbacks(requested)));
         CombatActionsTriggered++;
         RestartCombatAction();
     }
 
-    public void TriggerCombatReaction(uint victimState, bool landedHit)
+    public void TriggerCombatReaction(uint victimState, bool landedHit, bool critical = false)
     {
-        if (_animator is null) return;
-        int requested = victimState switch
-        {
-            2 or 8 => 30,
-            3 => 20,
-            5 => 24,
-            _ when landedHit => 9,
-            _ => -1,
-        };
-        M2Animator.Clip? reaction = requested switch
-        {
-            30 => _animator.Resolve("player", ActionAnimationTrack, 30, false, 9),
-            20 => _animator.Resolve("player", ActionAnimationTrack, 20, false, 21, 22, 23, 9),
-            24 => _animator.Resolve("player", ActionAnimationTrack, 24, false, 9),
-            9 => _animator.Resolve("player", ActionAnimationTrack, 9, false),
-            _ => null,
-        };
+        if (_animator is null || _poseHeld || _deathPoseActive || ActionLocked) return;
+        bool wound = victimState is not (2 or 3 or 5 or 8) && landedHit;
+        int requested = wound ? ActionAnimationLaw.WoundAnimation(critical, _engaged)
+            : WeaponAnimationLaw.Defense(victimState, HeldWeaponsNow);
+        if (requested < 0) return;
+        M2Animator.Clip? reaction = _animator.Resolve("player", ActionAnimationTrack, requested, true,
+            wound ? [9, 8, 10] : WeaponAnimationLaw.Fallbacks(requested));
         if (reaction is null) return;
 
-        if (requested == 9)
+        if (wound)
         {
             // CombatWound uses the reference client's secondary slot. Mid-swing the current
             // bone-0 clip is not a Ready stance, so the wound is SpineLow-masked and the attack
             // continues underneath. Between swings, Ready1H/2H (25-29) flinches full-body.
             _combatReaction = reaction;
             _combatReactionTime = 0f;
-            _combatReactionMasked = _clip?.AnimationId is not (>= 25 and <= 29);
+            _combatReactionMasked = ActionAnimationLaw.WoundMasked(_clip?.AnimationId ?? -1,
+                requested, _wasMovingLastFrame, Mounted);
             CombatActionsTriggered++;
             return;
         }
 
         // Dodge/parry/block are primary defense animations in the reference client, not wound
         // blends, so retain their existing action-track replacement behaviour.
-        _combatAction = reaction;
+        _combatReaction = null;
+        _combatReactionTime = 0f;
+        _combatAction = RollVariation(reaction);
         CombatActionsTriggered++;
         RestartCombatAction();
     }
@@ -3034,8 +3066,9 @@ public sealed partial class CharacterRenderer : IDisposable
     public void ReleaseSpellVisual(ushort? animationId)
     {
         _spellHold = null;
-        if (_animator is null || animationId is not { } id || id == 0) return;
-        _combatAction = _animator.Resolve("player", ActionAnimationTrack, id, true);
+        if (_animator is null || animationId is not { } authored || authored == 0 || ActionLocked) return;
+        int id = WeaponAnimationLaw.Special(authored, HeldWeaponsNow);
+        _combatAction = RollVariation(_animator.Resolve("player", ActionAnimationTrack, id, true));
         if (_combatAction is not null)
         {
             CombatActionsTriggered++;
@@ -3047,7 +3080,9 @@ public sealed partial class CharacterRenderer : IDisposable
 
     public float TriggerOneShot(int animationId)
     {
-        if (_animator is null) return 0f;
+        if (_animator is null || ActionLocked) return 0f;
+        // The same one-shot again while it is still running keeps running; it is not snapped back.
+        if (_combatAction is { } running && running.AnimationId == animationId) return running.DurationSeconds;
         // bakeOnDemand: true - unlike the combat ids in BakedAnimations, callers
         // here (text-emote playback, the loot kneel) pass arbitrary
         // AnimationData.dbc ids never pre-baked at load. Without on-demand
@@ -3056,11 +3091,45 @@ public sealed partial class CharacterRenderer : IDisposable
         // playing - just snapped _clipTime back to 0 (a visible idle "reset")
         // while the requested animation never played. Mirrors the bakeOnDemand
         // already used by BeginSpellVisual/ReleaseSpellVisual below.
-        _combatAction = _animator.Resolve("player", ActionAnimationTrack, animationId, true, 0);
+        _combatAction = RollVariation(
+            _animator.Resolve("player", ActionAnimationTrack, animationId, true, 0));
         if (_combatAction is null) return 0f;
         CombatActionsTriggered++;
         RestartCombatAction();
         return _combatAction.DurationSeconds;
+    }
+
+    /// <summary>A knockdown, take-off or landing is still running: nothing may replace it.</summary>
+    private bool ActionLocked => _combatAction is { } action && ActionAnimationLaw.Locks(action.AnimationId);
+
+    private M2Animator.Clip? RollVariation(M2Animator.Clip? head) =>
+        head is null || _animator is null || _headClipsOnly ? head : _animator.Variation(head, _variation.Roll());
+
+    private HeldWeapons HeldWeaponsNow => HeldWeaponsFrom(Equipment, _disarmed);
+
+    /// <summary>The weapons a dressed body holds. A piece from a tool may name only its inventory type;
+    /// that is enough to tell a one-hander from a two-hander.</summary>
+    public static HeldWeapons HeldWeaponsFrom(CharacterEquipment equipment, bool disarmed)
+    {
+        HeldItem main = default, off = default, ranged = default;
+        foreach (CharacterEquipment.Piece piece in equipment.Pieces)
+        {
+            int type = piece.InventoryType;
+            bool named = piece.EquipmentSlot >= 0;
+            bool untyped = piece.ItemClass == 0 && piece.ItemSubclass == 0 && type is
+                CharacterEquipment.Slot.Weapon or CharacterEquipment.Slot.TwoHand or
+                CharacterEquipment.Slot.MainHand or CharacterEquipment.Slot.OffHand;
+            var item = new HeldItem(untyped ? WeaponAnimationLaw.WeaponClass : piece.ItemClass,
+                untyped ? (byte)(type == CharacterEquipment.Slot.TwoHand ? 8 : 7) : piece.ItemSubclass,
+                piece.Material, type, piece.DisplayId);
+            if (named ? piece.EquipmentSlot == 15 : type is CharacterEquipment.Slot.Weapon or
+                    CharacterEquipment.Slot.TwoHand or CharacterEquipment.Slot.MainHand) main = item;
+            else if (named ? piece.EquipmentSlot == 16 : type is CharacterEquipment.Slot.Shield or
+                    CharacterEquipment.Slot.OffHand or 23) off = item;
+            else if (named ? piece.EquipmentSlot == 17 : type is CharacterEquipment.Slot.Ranged or
+                    25 or 26) ranged = item;
+        }
+        return new HeldWeapons(main, off, ranged, disarmed);
     }
 
     private void RestartCombatActionFor(M2Animator.Clip clip)
@@ -3465,7 +3534,7 @@ public sealed partial class CharacterRenderer : IDisposable
     /// fed from this frame's UnitState. Decides whether a one-shot masks to the SpineLow subtree or
     /// replaces the whole body, and is evaluated once per play (see the arm-time capture in Update).
     ///
-    /// Two clauses of the reference rule are deliberately passed as false, and both are narrower
+    /// One clause of the reference rule is deliberately passed as false, and it is narrower
     /// than the moving case this exists to fix:
     ///
     /// TURNING - Benilla's ROUTE_COMMITTED_MOVE includes the turn keys. UnitState carries only
@@ -3474,11 +3543,10 @@ public sealed partial class CharacterRenderer : IDisposable
     /// the turn bits on UnitState in their own right. Until then a stationary turning cast stays
     /// full-body, which is what it already did.
     ///
-    /// COMBAT-WHILE-FALLING - the reference gates this on is_combat(animation id), and _combatAction
-    /// is a resolved Clip that no longer carries the id it came from. Airborne casts stay full-body.
+    /// Whether an id can be masked at all, and what the steed plays, is ActionAnimationLaw.Route's.
     /// </summary>
-    private bool CommittedLowerState(in UnitState state) =>
-        CharacterPoseLaw.CommittedLower(
+    private OneShotRoute RouteOneShot(in UnitState state, int animationId) =>
+        ActionAnimationLaw.Route(animationId,
             moving: state.Moving,
             turning: false,
             swimming: state.Swimming,
@@ -3487,8 +3555,24 @@ public sealed partial class CharacterRenderer : IDisposable
             // rendered as seated poses here (see ChooseClip), so they stay excluded.
             seated: SeatedNow(state),
             mounted: Mounted,
-            combatAnimation: false,
-            falling: !state.Grounded);
+            falling: !state.Grounded && !state.Flying);
+
+    /// <summary>
+    /// A freshly armed play that may not start: one the steed plays instead, one a rider
+    /// has no body for, and any but a locked clip on a body its aura holds in a pose.
+    /// </summary>
+    private bool RefusedOnArrival(in UnitState state, M2Animator.Clip action)
+    {
+        OneShotRoute route = RouteOneShot(state, action.AnimationId);
+        if (route == OneShotRoute.Mount) MountOneShot?.Invoke(action.AnimationId);
+        return route is OneShotRoute.Mount or OneShotRoute.Refused ||
+            !ActionAnimationLaw.Locks(action.AnimationId) && StatePoseClip(state) is not null;
+    }
+
+    private M2Animator.Clip? StatePoseClip(in UnitState state) =>
+        !Mounted && !state.ReadsDead && ActionAnimationLaw.StatePoseHolds(state.StatePose,
+            state.Swimming ? (uint)Net.MovementFlags.Swimming : 0u, state.Moving)
+            ? _animator?.FindOrBake(state.StatePose) : null;
 
     private M2Animator.Clip? ChooseClip(in UnitState state, out float rate)
     {
@@ -3524,6 +3608,9 @@ public sealed partial class CharacterRenderer : IDisposable
         // - see SubmitStandStateChange's gate in GameLoop.Chat.cs, which is what keeps them from
         // reaching this path at all while moving.
         if (_combatAction is not null && !_combatActionMasked) return _combatAction;
+        // The pose of an aura's state kit (stun, sleep) stands in for every base animation until the
+        // aura goes or the body travels.
+        if (StatePoseClip(state) is { } statePose) return statePose;
         if (_spellHold is not null) return _spellHold;
 
         if (state.Swimming)
@@ -3548,7 +3635,7 @@ public sealed partial class CharacterRenderer : IDisposable
         // whether VMaNGOS itself clears UNIT_NPC_EMOTESTATE on movement is
         // unconfirmed, and waiting on that round trip either way would reintroduce
         // the same too-slow-to-break feel just fixed for _combatAction above.
-        if (state.EmoteState != 0 && !state.Moving &&
+        if (state.EmoteState != 0 && !state.Moving && !state.Engaged &&
             EmoteAnimResolver?.Invoke(state.EmoteState) is int stateAnimId && stateAnimId > 0)
             return _animator.Resolve("player", BaseAnimationTrack, stateAnimId, true, 0);
 
@@ -3739,11 +3826,9 @@ public sealed partial class CharacterRenderer : IDisposable
 
             if (state.Engaged)
             {
-                bool twoHand = Equipment.Pieces.Any(p => p.InventoryType == CharacterEquipment.Slot.TwoHand);
-                bool armed = Equipment.Pieces.Any(p => p.InventoryType is
-                    CharacterEquipment.Slot.Weapon or CharacterEquipment.Slot.MainHand);
-                int ready = twoHand ? 27 : armed ? 26 : 25;
-                return _animator.Resolve("player", BaseAnimationTrack, ready, false, 25, 0);
+                int ready = WeaponAnimationLaw.Ready(HeldWeaponsNow.LiveMain);
+                return _animator.Resolve("player", BaseAnimationTrack, ready, true,
+                    WeaponAnimationLaw.Fallbacks(ready));
             }
 
             return state.Stealthed
@@ -3858,6 +3943,8 @@ public sealed partial class CharacterRenderer : IDisposable
 
     // â”€â”€ drawing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+    private float _swimTilt;   // set by Update, so a frozen body keeps the lean it had
+
     public Matrix4x4 BuildTransform(in UnitState state)
     {
         // The strafe angle goes into the model's own heading in WholeBody mode,
@@ -3883,8 +3970,11 @@ public sealed partial class CharacterRenderer : IDisposable
 
         float heading = state.Yaw + HeadingOffsetDegrees * MathF.PI / 180f + bodyYaw;
         var position = state.Position + new Vector3(0f, 0f, ZOffset);
+        // A portrait or a pose preview of a swimmer stands level.
+        float tilt = state.Swimming && !BindPose && !FrozenStandPose && StandPreviewTime is null ? _swimTilt : 0f;
 
         return Matrix4x4.CreateScale(ModelScale)
+             * Player.SwimAimLaw.BodyLean(tilt)
              * Matrix4x4.CreateRotationY(heading)
              * ModelToWorld
              * Matrix4x4.CreateTranslation(position);
@@ -3907,6 +3997,10 @@ public sealed partial class CharacterRenderer : IDisposable
                 _combatAction?.AnimationId ?? -1, _spellHold?.AnimationId ?? -1);
             _gripMounts = _attached?.SnapshotMountSet();
             if (StudioStowWeapons) _gripMounts = _gripMounts?.StowStudioProps();
+            // A disarmed body's drawn weapon is gone from the hand; a stowed one stays in place.
+            if (state.Disarmed && _gripSheath == 1 &&
+                HeldWeaponsFrom(Equipment, disarmed: true).DisarmedSlot is >= 0 and int disarmedSlot)
+                _gripMounts = _gripMounts?.WithoutHeldSlot(disarmedSlot);
             _closedHands = _attached?.Enabled == true
                 ? AttachedItemRenderer.ResolveHandGrip(_m2, _gripMounts, _gripSheath)
                 : HandGrip.None;
@@ -3996,6 +4090,7 @@ public sealed partial class CharacterRenderer : IDisposable
         _shader.Set("uAmbientColor", AmbientColor);
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _shader.Set("uInteriorLight", InteriorLight);
+        _shader.Set("uGroundShade", GroundShade);
         _shader.Set("uBakedLightScale", BakedLightScale);
         _shader.Set("uShadowWrap", ShadowSoftness);
         _shader.Set("uFogStart", FogStart);
@@ -4074,12 +4169,14 @@ public sealed partial class CharacterRenderer : IDisposable
             _attached.AmbientColor = AmbientColor;
             _attached.AmbientIntensity = AmbientIntensity;
             _attached.InteriorLight = InteriorLight;
+            _attached.GroundShade = GroundShade;
             _attached.BakedLightScale = BakedLightScale;
             _attached.ShadowSoftness = ShadowSoftness;
             _attached.FogColor = FogColor;
             _attached.FogStart = FogStart;
             _attached.FogEnd = FogEnd;
             _attached.SheathState = _gripSheath;
+            _attached.RangedProp = InspectionPose is null && StandPreviewTime is null ? _rangedProps.Of(state.Guid) : default;
             _attached.InfusionPalette = InfusionPalette;
             _attached.InfusionTrail = InfusionTrail;
             _attached.ArmourPalette = bodyTranslucent ? null : state.ArmourPalette;
@@ -4098,9 +4195,7 @@ public sealed partial class CharacterRenderer : IDisposable
     private float CombatReactionWeight()
     {
         if (_combatReaction is null || _combatReaction.DurationSeconds <= 0f) return 0f;
-        float remaining = Math.Clamp(
-            1f - _combatReactionTime / _combatReaction.DurationSeconds, 0f, 1f);
-        return (3f - 2f * remaining) * remaining * remaining * 0.75f;
+        return ActionAnimationLaw.WoundWeight(_combatReactionTime, _combatReaction.DurationSeconds);
     }
 
     public IReadOnlyList<ItemGlowPlacement> ItemGlowPlacements =>
@@ -4180,6 +4275,7 @@ public sealed partial class CharacterRenderer : IDisposable
                     _ => 0f,
                 };
                 _shader.Set("uAlphaCutoff", cutoff);
+                _shader.Set("uOpaque", piece.BlendMode == 0 ? 1 : 0);
 
                 if (transparentPass) ApplyBlendMode(piece.BlendMode);
             }
@@ -4207,6 +4303,8 @@ public sealed partial class CharacterRenderer : IDisposable
     /// for the local body; the booth and portraits leave it zero.
     /// </summary>
     public Vector4 InteriorLight { get; set; }
+    /// <summary>The body's own sun strength (UnitGroundShadeLaw.Shader); zero = the scene's sun as is.</summary>
+    public Vector2 GroundShade { get; set; }
     public float BakedLightScale { get; set; } = 2f;
     public float ShadowSoftness { get; set; } = 0f;   // zero selects in-world Model2 lighting; the glue booth uses its nonzero wrap preset
     public Vector3 FogColor { get; set; } = new(0.56f, 0.71f, 0.85f);

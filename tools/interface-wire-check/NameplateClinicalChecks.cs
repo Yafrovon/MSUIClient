@@ -72,15 +72,22 @@ internal static class NameplateClinicalChecks
         string renderer = SourceText.Read(Path.Combine(root, "MSUIClient", "World", "Units",
             "WorldNameRenderer.cs"));
         string program = SourceText.Read(Path.Combine(root, "MSUIClient", "Program.cs"));
+        string bodyDisplay = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
+            "GameLoop.BodyDisplay.cs"));
         string scene = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
             "GameLoop.Net.cs"));
         string creatures = SourceText.Read(Path.Combine(root, "MSUIClient", "World", "Units",
             "CreatureRenderer.cs"));
         string doodads = SourceText.Read(Path.Combine(root, "MSUIClient", "World", "Doodads",
             "DoodadRenderer.cs"));
-        Check(names.Contains("NameplateUiLaw.NameLine", StringComparison.Ordinal) &&
-              names.Contains("creatureInfo?.Subname", StringComparison.Ordinal) &&
-              names.Contains("_attackTargetGuid == unit.Guid", StringComparison.Ordinal),
+        // The lines and colours moved to GameLoop.UnitNames.cs and UnitNameLaw.cs.
+        string identity = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Hud",
+            "GameLoop.UnitNames.cs"));
+        string identityLaw = SourceText.Read(Path.Combine(root, "MSUIClient", "Engine", "UI", "UnitNameLaw.cs"));
+        Check(identityLaw.Contains("NameplateUiLaw.NameLine", StringComparison.Ordinal) &&
+              identity.Contains("creatureInfo?.Subname", StringComparison.Ordinal) &&
+              identity.Contains("_attackTargetGuid == unit.Guid", StringComparison.Ordinal) &&
+              names.Contains("NameCardOf(unit)", StringComparison.Ordinal),
             "overhead identity render wiring drift");
         Check(names.Contains("BindingDown(GameBinding.ToggleEnemyNameplates)",
                   StringComparison.Ordinal) &&
@@ -121,8 +128,15 @@ internal static class NameplateClinicalChecks
         Check(names.Split("foreach (WorldEntity unit in _visibleWorldUnits)",
                   StringSplitOptions.None).Length - 1 == 2 &&
               scene.Contains("private void BuildVisibleWorldUnits()", StringComparison.Ordinal) &&
-              scene.Contains("_creatures.Render(_window.Camera, _visibleWorldUnits, _visibleWorldCorpses);",
+              // The creature pass takes the admitted list through DisplayModelRenderUnits, which may
+              // only pass it on or re-pose the driven body inside it, never widen it.
+              scene.Contains("_creatures.Render(_window.Camera, DisplayModelRenderUnits(), _visibleWorldCorpses);",
                   StringComparison.Ordinal) &&
+              bodyDisplay.Contains("|| _controller is null) return _visibleWorldUnits;",
+                  StringComparison.Ordinal) &&
+              bodyDisplay.Contains("foreach (WorldEntity unit in _visibleWorldUnits)",
+                  StringComparison.Ordinal) &&
+              !bodyDisplay.Contains("_entities.Units", StringComparison.Ordinal) &&
               creatures.Contains("IReadOnlyList<WorldEntity> visibleUnits",
                   StringComparison.Ordinal) &&
               program.Contains("BuildVisibleWorldUnits();", StringComparison.Ordinal) &&

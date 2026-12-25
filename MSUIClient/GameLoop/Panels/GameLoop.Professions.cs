@@ -59,6 +59,9 @@ public sealed partial class GameLoop
         if (_skillLines is null) return true;
         uint line = _skillLines.SpellLine(spellId);
         if (!IsCraftProfessionLine(line) || _spellCatalog.CreatedItem(spellId) != 0) return true;
+        // The same profession's button closes the window it opened.
+        if (_professionOpen && _professionLine == line && _professionPanelKind == provenance.PanelKind &&
+            CloseProfessionFrame()) return true;
         _ = OpenProfession(line, spellId, provenance.PanelKind, provenance.CraftType);
         return true;
     }
@@ -235,11 +238,12 @@ public sealed partial class GameLoop
     {
         if (!_professionOpen || index < 0 || index >= _professionRecipes.Count) return false;
         ProfessionRecipe recipe = _professionRecipes[index];
+        // A missing tool or station goes on to the cast, which names it.
         bool ready = recipe.Reagents.All(r => BackpackCount(r.ItemId) >= r.Count) &&
-            recipe.Tools.All(t => CarriedCount(t) > 0) && HasNearbySpellFocus(recipe.RequiredFocus) &&
             (!IsBeastTraining || PetTraining(recipe).Ready);
         if (!ready)
         {
+            _professionBatchRemaining = 0;
             EmitInterface("profession", "craft-send", "REFUSED", recipe.SpellId,
                 IsBeastTraining ? "reason=pet-training-requirements" : "reason=missing-reagents");
             return false;
@@ -254,6 +258,7 @@ public sealed partial class GameLoop
         }
         if (_pendingCastSpell != recipe.SpellId)
         {
+            _professionBatchRemaining = 0;
             EmitInterface("profession", "craft-send", "REFUSED", recipe.SpellId,
                 "reason=cast-not-accepted");
             return false;
@@ -614,7 +619,8 @@ public sealed partial class GameLoop
                     rowMin, logicalRow.Size, s,
                     "",
                     _professionSelected == i, color, selectedColor: color,
-                    hoverHighlight: ProfessionFrameUiLaw.RowHoverHighlight(tradeSkill)))
+                    hoverHighlight: ProfessionFrameUiLaw.RowHoverHighlight(tradeSkill)) &&
+                !LinkOrTryOnRecipe(recipe, tradeSkill, true))
             {
                 _professionSelected = i;
                 _professionCreateCount = 1;
@@ -712,6 +718,7 @@ public sealed partial class GameLoop
             Vector2 productHit = origin + ProfessionFrameUiLaw.DetailProduct.Min * s;
             ImGui.SetCursorScreenPos(productHit);
             ImGui.InvisibleButton("##profession-product", ProfessionFrameUiLaw.DetailProduct.Size * s);
+            LinkOrTryOnRecipe(recipe, tradeSkill, ImGui.IsItemClicked(ImGuiMouseButton.Left));
             if (ImGui.IsItemHovered())
             {
                 if (tradeSkill && product is not null)
@@ -880,6 +887,7 @@ public sealed partial class GameLoop
                     row + ProfessionFrameUiLaw.ReagentCountOffset * s, s, VanillaGold);
                 ImGui.SetCursorScreenPos(row);
                 ImGui.InvisibleButton($"##profession-reagent-{i}", reagentRect.Size * s);
+                LinkOrTryOnItem(item, null, ImGui.IsItemClicked(ImGuiMouseButton.Left));
                 if (ImGui.IsItemHovered() && item is not null)
                 {
                     ProfessionFrameUiLaw.TooltipSeat tooltipSeat =
@@ -919,8 +927,9 @@ public sealed partial class GameLoop
         }
         // CraftCreateButton also remains present in an empty book; HideDetails disables it. Keep
         // that stable action-row geometry instead of making the button appear with the first row.
+        (string craftKey, string craftWord) = ProfessionFrameUiLaw.CraftButton(_professionCraftType);
         if (!tradeSkill && VanillaButton(dl, "##profession-create",
-                IsBeastTraining ? InventoryGlobalString("TRAIN", "Train") : "Create",
+                InventoryGlobalString(craftKey, craftWord),
                 origin + ProfessionFrameUiLaw.Create.Min * s,
                 ProfessionFrameUiLaw.Create.Size, s, selectedRecipeReady))
             CraftProfessionRecipe(_professionSelected);

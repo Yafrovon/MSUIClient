@@ -28,8 +28,8 @@ internal static class ChatTabClinicalChecks
             "GameLoop.Chat.cs"));
         string combat = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Combat",
             "GameLoop.CombatFeedback.cs"));
-        Check(chat.Contains("ChatTypeVisible(type, _chatSelectedTab)",
-                  StringComparison.Ordinal) &&
+        Check(chat.Contains("ChatTypeVisible(type, tab)", StringComparison.Ordinal) &&
+              chat.Contains("DrawChatMessages(dl, root, s, _chatSelectedTab)", StringComparison.Ordinal) &&
               chat.Contains("ChatFrameLaw.VisibleInTab(type, tab)", StringComparison.Ordinal) &&
               chat.Contains("private void PostCombatXpGain(CombatXpGain xp)",
                   StringComparison.Ordinal) &&

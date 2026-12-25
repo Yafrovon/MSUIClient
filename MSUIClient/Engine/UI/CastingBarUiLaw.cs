@@ -39,6 +39,13 @@ public static class CastingBarUiLaw
     public static float BottomOffsetForMsui(bool petOrStance, bool reputation)
         => BottomOffset(bottomLeftShown: true, bottomRightShown: true, petOrStance, reputation);
 
+    /// <summary>AttributesEx bit 29: the channel bar carries the spell's own name (Fishing and the
+    /// like). Every other channel reads the generic word.</summary>
+    public const uint ChannelShowsSpellName = 1u << 29;
+
+    public static string ChannelText(uint attributesEx, string spellName, string channeling)
+        => (attributesEx & ChannelShowsSpellName) != 0 ? spellName : channeling;
+
     public static bool AcceptCastTerminal(bool casting, uint activeSpell, uint eventSpell)
         => casting && activeSpell == eventSpell;
 

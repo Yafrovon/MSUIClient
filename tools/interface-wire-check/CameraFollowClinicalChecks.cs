@@ -126,7 +126,7 @@ internal static class CameraFollowClinicalChecks
             "GameLoop.Settings.cs"));
         string search = SourceText.Read(Path.Combine(root, "MSUIClient", "Engine", "UI",
             "OptionsSearchUiLaw.cs"));
-        Check(camera.Contains("_follow.Advance(input, ViewYaw, dt, lookHeld)",
+        Check(camera.Contains("_follow.Advance(input, Yaw + OrbitYaw, dt, lookHeld)",
                   StringComparison.Ordinal) &&
               !camera.Contains("EaseOrbitBehind", StringComparison.Ordinal) &&
               host.Contains("CameraFollowCommand.Track", StringComparison.Ordinal) &&

@@ -57,13 +57,14 @@ internal static class ChatChannelClinicalChecks
         Check(list.Channel == "World" && list.Flags == 1 && list.Members.Count == 2 &&
               list.Members[1] == (0x22ul, (byte)4), "SMSG_CHANNEL_LIST shape drift");
 
-        var channels = new List<string?>();
-        Check(ChatChannelLaw.ClaimSlot(channels, "General - Elwynn Forest") == 1 &&
-              ChatChannelLaw.ClaimSlot(channels, "Trade - Stormwind City") == 2 &&
-              ChatChannelLaw.ClaimSlot(channels, "LocalDefense - Elwynn Forest") == 3 &&
-              ChatChannelLaw.FreeSlot(channels, "Trade - Stormwind City") == 2 &&
-              ChatChannelLaw.ClaimSlot(channels, "World") == 2 &&
-              ChatChannelLaw.NameOf(channels, 3) == "LocalDefense - Elwynn Forest" &&
+        var book = new ChannelSlotBook();
+        book.Confirm("General - Elwynn Forest");
+        book.Confirm("Extra");
+        book.Confirm("LocalDefense - Elwynn Forest");
+        Check(book.Leave("Extra") == "2. Extra" && book.Names[1] is null && !book.Confirm("World"),
+            "a left custom channel did not free its number");
+        List<string?> channels = book.Names;
+        Check(ChatChannelLaw.NameOf(channels, 3) == "LocalDefense - Elwynn Forest" &&
               ChatChannelLaw.DisplayName(channels, "World") == "2. World",
             "stable channel slot/hole allocator drift");
         Check(ChatChannelLaw.TryResolveSend(channels, "/2", "hello", out string channel,

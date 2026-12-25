@@ -8,7 +8,7 @@ using Texture = MSUIClient.Engine.Texture;
 namespace MSUIClient.World.Units;
 
 public readonly record struct ItemGlowPlacement(string Key, string Path, Matrix4x4 Transform,
-    bool RenderMesh = true);
+    bool RenderMesh = true, int Sequence = -1, float Seconds = 0f);
 
 /// <summary>
 /// A drawn unit whose OWN body M2 authors particle/ribbon emitters (an elemental's flames,
@@ -147,6 +147,19 @@ public sealed class AttachedItemRenderer : IDisposable
         internal readonly List<string> Errors = [];
         public IReadOnlyList<string> ResolutionErrors => Errors;
 
+        // A disarmed unit's set without the weapon it lost; at most one per held slot.
+        private readonly MountSet?[] _withoutHeld = new MountSet?[2];
+        internal MountSet WithoutHeldSlot(int slot)
+        {
+            if (slot is not (0 or 1)) return this;
+            if (_withoutHeld[slot] is { } cached) return cached;
+            var remaining = new MountSet();
+            foreach (Mount item in Items)
+                if (item.HeldSlot != slot) remaining.Items.Add(item);
+            remaining.Errors.AddRange(Errors);
+            return _withoutHeld[slot] = remaining;
+        }
+
         private MountSet? _stowed;
         // Offline actors can carry fixed hand props with no inventory slot
         // or sheath metadata. Keep this presentation local to the preview.
@@ -263,6 +276,8 @@ public sealed class AttachedItemRenderer : IDisposable
     private readonly List<(float Time, Matrix4x4 World)> _trail = new();
     public int? ArmourPalette { get; set; }
     public byte SheathState { get; set; }
+    /// <summary>The owner's bow or gun in motion; the item in any other slot never moves.</summary>
+    public RangedPropPose RangedProp { get; set; }
 
     public HandGrip ResolveHandGrip(M2Model? character)
         => Enabled ? ResolveHandGrip(character, _mounts, SheathState) : HandGrip.None;
@@ -295,6 +310,13 @@ public sealed class AttachedItemRenderer : IDisposable
     public float AmbientIntensity { get; set; } = 0.85f;
     /// <summary>The owner's room light (rgb MOCV/255, a interior weight); zero = sky.</summary>
     public Vector4 InteriorLight { get; set; }
+    public Vector2 GroundShade { get; set; }
+
+    /// <summary>The hover and target lift the wearer is drawn with; zero when it has none.</summary>
+    public Vector3 Highlight { get; set; }
+
+    /// <summary>The wearer is easing in or out: its solid parts keep writing depth.</summary>
+    public bool BodyFading { get; set; }
     public float BakedLightScale { get; set; } = 2f;
     public float ShadowSoftness { get; set; } = 0f;   // zero selects CharacterRenderer's in-world Model2 response
     public Vector3 FogColor { get; set; } = new(0.56f, 0.71f, 0.85f);
@@ -664,10 +686,11 @@ public sealed class AttachedItemRenderer : IDisposable
         // Preserve every authored visible pass. Weapon models commonly overlay an additive
         // specular/environment layer on the same submesh as the opaque base. Depth writes are
         // disabled for that blended layer in the draw path, so the passes do not z-fight.
+        int[] drawOrder = ModelMaterialLaw.DrawOrder(m2);
         var visibleBatches = m2.Batches
             .Select((batch, index) => (batch, index))
             .Where(x => !m2.IsBatchConstantInvisible(x.batch))
-            .OrderBy(x => x.index)
+            .OrderBy(x => Array.IndexOf(drawOrder, x.index))
             .ToList();
 
         foreach (var entry in visibleBatches)
@@ -823,6 +846,7 @@ public sealed class AttachedItemRenderer : IDisposable
         shader.Set("uAmbientColor", AmbientColor);
         shader.Set("uAmbientIntensity", AmbientIntensity);
         shader.Set("uInteriorLight", InteriorLight);
+        shader.Set("uGroundShade", GroundShade);
         shader.Set("uBakedLightScale", BakedLightScale);
         shader.Set("uShadowWrap", ShadowSoftness);
         shader.Set("uFogStart", FogStart);
@@ -833,6 +857,7 @@ public sealed class AttachedItemRenderer : IDisposable
         float bodyAlpha = Math.Clamp(BodyAlpha, 0f, 1f);
         shader.Set("uBodyAlpha", bodyAlpha);
         shader.Set("uBodyTint", BodyTint);
+        shader.Set("uHighlight", Highlight);
         CarriedLightFrame.Upload(shader, camera.Position);
         bool bodyTranslucent = bodyAlpha < 1f - AuraVisualLaw.AlphaSettledEpsilon;
 
@@ -908,7 +933,9 @@ public sealed class AttachedItemRenderer : IDisposable
                 shader.Set("uModelViewProjection", model * camera.RelativeViewProjection);
                 Matrix4x4 worldModel = Matrix4x4.CreateTranslation(attachment.Position) *
                     boneMatrix * worldInstance;
-                int itemBoneCount = AttachedItemBillboardLaw.PreparePalette(
+                int itemBoneCount = mount.HeldSlot == 2
+                    ? RangedPropRig.Palette(mount.Model.Source, RangedProp, _itemSkin) : 0;
+                if (itemBoneCount == 0) itemBoneCount = AttachedItemBillboardLaw.PreparePalette(
                     mount.Model.Source, mount.Model.UsesCameraFacingPalette, worldModel,
                     camera.Position, camera.Forward, _itemSkin);
                 if (itemBoneCount > 0)
@@ -964,15 +991,22 @@ public sealed class AttachedItemRenderer : IDisposable
                     }
                     shader.Set("uSteadyModulatedGlow", batch.SteadyModulatedGlow ? 1 : 0);
 
-                    if (transparentPass) ApplyBlendMode(batch.BlendMode);
+                    if (transparentPass)
+                    {
+                        ApplyBlendMode(batch.BlendMode);
+                        _gl.DepthMask(BodyFading && !batch.Transparent && !material.Translucent);
+                    }
+                    shader.Set("uOpaque", batch.BlendMode == 0 ? 1 : 0);
+                    shader.Set("uModulate", ModelMaterialLaw.ModulateClass(batch.BlendMode));
 
                     shader.Set("uBodyTint", BodyTint * material.Tint);
                     shader.Set("uBodyAlpha", bodyAlpha * material.Alpha);
                     shader.Set("uUvOffset", material.UvOffset);
-                    shader.Set("uUvOffset2", batch.Source is null
-                        ? Vector2.Zero
-                        : AttachedItemMaterialLaw.UvOffsetAt(
-                            mount.Model.Source, batch.Source, 1, modelTime));
+                    shader.Set("uUvLinear", material.Uv.Linear);
+                    ModelMaterialLaw.UvTransform secondUv = batch.Source is null ? default
+                        : AttachedItemMaterialLaw.UvAt(mount.Model.Source, batch.Source, 1, modelTime);
+                    shader.Set("uUvOffset2", secondUv.Offset);
+                    shader.Set("uUvLinear2", secondUv.Linear);
                     shader.Set("uUvSet", batch.FirstUsesUv1 ? 1 : 0);
                     shader.Set("uUvSet2", batch.SecondUsesUv1 ? 1 : 0);
                     shader.Set("uEnvironmentMap", batch.EnvironmentMapped ? 1 : 0);
@@ -999,6 +1033,7 @@ public sealed class AttachedItemRenderer : IDisposable
                         CharacterEquipment.Slot.Weapon or CharacterEquipment.Slot.MainHand or CharacterEquipment.Slot.TwoHand);
                 if (transparentPass && (armour || weapon))
                 {
+                    _gl.DepthMask(false);
                     if (!depthTestOn) { _gl.Enable(EnableCap.DepthTest); depthTestOn = true; }
                     if (cullingOn) { _gl.Disable(EnableCap.CullFace); cullingOn = false; }
                     _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.One);
@@ -1008,6 +1043,7 @@ public sealed class AttachedItemRenderer : IDisposable
                     shader.Set("uHasTexture2", 0);
                     shader.Set("uEnvironmentMap", 0);
                     shader.Set("uUvOffset", Vector2.Zero);
+                    shader.Set("uUvLinear", Vector4.Zero);
                     shader.Set("uUvSet", 0);
                     float pulse = .91f + .09f * MathF.Sin(5 * modelTime);
                     foreach (var batch in mount.Model.Batches)
@@ -1111,8 +1147,10 @@ public sealed class AttachedItemRenderer : IDisposable
         if (source.ParticleEmitters.Count == 0 && source.RibbonEmitters.Count == 0) return;
         string key = $"{GlowOwnerKey}:{mount.EquipmentSlot}:{mount.DisplayId}:" +
             $"item-effects:{mount.Model.Path}";
-        _glowPlacements.Add(new ItemGlowPlacement(
-            key, mount.Model.Path, itemRoot, RenderMesh: false));
+        bool moving = RangedPropRig.TrySample(source, mount.HeldSlot == 2 ? RangedProp : default,
+            out M2Animator.Clip clip, out float seconds);
+        _glowPlacements.Add(new ItemGlowPlacement(key, mount.Model.Path, itemRoot, RenderMesh: false,
+            moving ? clip.SequenceIndex : -1, seconds));
     }
 
     private void AppendFishingPoleTip(ulong ownerGuid, Mount mount, Matrix4x4 itemRoot)

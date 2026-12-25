@@ -16,6 +16,8 @@ public static class StackSplitUiLaw
     public static readonly Vector2 LeftArrow = new(11f, 22f);
     public static readonly Vector2 RightArrow = new(150f, 22f);
     public static readonly Vector2 CountRightEdge = new(122f, 24f);
+    /// <summary>The coin beside the number when the frame counts money (CoinPickupFrame).</summary>
+    public static readonly Vector2 CoinIcon = new(124f, 21f);
     public static readonly Vector2 ButtonSize = new(64f, 24f);
     public static readonly Vector2 OkayButton = new(19f, 52f);
     public static readonly Vector2 CancelButton = new(91f, 52f);

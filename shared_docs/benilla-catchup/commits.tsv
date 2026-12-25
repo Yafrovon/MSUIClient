@@ -1,0 +1,1055 @@
+hash	disposition	note
+0492e349	NOT_FOR_US	generated code map
+798edfe3	NOT_FOR_US	generated code map
+7e4cf3a0	NOT_FOR_US	comments or docs only
+23c14aae	NOT_FOR_US	tests, CI or repository housekeeping
+b484fe0d	NOT_FOR_US	comments or docs only
+af8c9f5e	NOT_FOR_US	comments or docs only
+746254ba	NOT_FOR_US	tests, CI or repository housekeeping
+b9502dec	NOT_FOR_US	comments or docs only
+6a7a6a47	NOT_FOR_US	comments or docs only
+a32300fa	NOT_FOR_US	comments or docs only
+7c179216	NOT_FOR_US	comments or docs only
+1828e4d5	NOT_FOR_US	comments or docs only
+989e5917	NOT_FOR_US	tests, CI or repository housekeeping
+7c012bd3	NOT_FOR_US	comments or docs only
+8f522a84	NOT_FOR_US	comments or docs only
+63705dcc	NOT_FOR_US	tests, CI or repository housekeeping
+70358a2b	NOT_FOR_US	tests, CI or repository housekeeping
+e6484675	NOT_FOR_US	comments or docs only
+3fccac93	NOT_FOR_US	comments or docs only
+2a668322	NOT_FOR_US	comments or docs only
+3e56cddb	NOT_FOR_US	comments or docs only
+b304a6e8	NOT_FOR_US	comments or docs only
+ba161210	NOT_FOR_US	comments or docs only
+28db7f0f	NOT_FOR_US	comments or docs only
+e8af9e88	NOT_FOR_US	comments or docs only
+fc95eec1	NOT_FOR_US	comments or docs only
+8d9f0074	NOT_FOR_US	comments or docs only
+018af495	NOT_FOR_US	comments or docs only
+cb7576e2	NOT_FOR_US	comments or docs only
+4c2f3cd1	NOT_FOR_US	comments or docs only
+972cfc06	NOT_FOR_US	comments or docs only
+6e1e06f4	NOT_FOR_US	comments or docs only
+e27e6804	NOT_FOR_US	comments or docs only
+751e1ed1	NOT_FOR_US	comments or docs only
+88eca028	NOT_FOR_US	generated code map
+ace26247	NOT_FOR_US	tests, CI or repository housekeeping
+ec899b54	NOT_FOR_US	comment only; the server never sends a group bonus
+3b3b185b	NOT_FOR_US	tests, CI or repository housekeeping
+59d32c7e	ALREADY_OK	terrain layers sampled with clamped edges, Engine/Texture.cs:151-187
+b2f02b06	NOT_FOR_US	comments or docs only
+64cca13a	NOT_FOR_US	comments or docs only
+27ad9893	NOT_FOR_US	comments or docs only
+4a52b006	NOT_FOR_US	tests, CI or repository housekeeping
+b410ff20	NOT_FOR_US	tests, CI or repository housekeeping
+9649ef9a	NOT_FOR_US	comments or docs only
+8952d590	NOT_FOR_US	comments or docs only
+5b94c3eb	NOT_FOR_US	comments or docs only
+d9368576	NOT_FOR_US	comments or docs only
+d69d09df	NOT_FOR_US	comments or docs only
+fdfd8d39	NOT_FOR_US	comments or docs only
+85051876	NOT_FOR_US	comments or docs only
+fd386e75	NOT_FOR_US	comments or docs only
+eba558a5	NOT_FOR_US	comments or docs only
+a2629b62	NOT_FOR_US	comments or docs only
+2f323ff0	NOT_FOR_US	comments or docs only
+c04d74f4	NOT_FOR_US	comments or docs only
+715d6d91	NOT_FOR_US	tests, CI or repository housekeeping
+9c32e512	NOT_FOR_US	tests, CI or repository housekeeping
+05ab92ce	NOT_FOR_US	comments or docs only
+d8f4f31e	NOT_FOR_US	comments or docs only
+2accb248	NOT_FOR_US	comments or docs only
+1d1f0a2c	NOT_FOR_US	comments or docs only
+4f8350c9	NOT_FOR_US	tests, CI or repository housekeeping
+4dc33b4a	NOT_FOR_US	comments or docs only
+7a1d799c	NOT_FOR_US	comments or docs only
+2306892c	NOT_FOR_US	tests, CI or repository housekeeping
+98b07330	NOT_FOR_US	comments or docs only
+cc14233a	NOT_FOR_US	comments or docs only
+79702e89	NOT_FOR_US	comments or docs only
+d45847c5	NOT_FOR_US	comments or docs only
+ba7fe6e2	NOT_FOR_US	release or build bookkeeping
+7362a87f	NOT_FOR_US	tests, CI or repository housekeeping
+ca7111ed	NOT_FOR_US	tests, CI or repository housekeeping
+2b700e6b	NOT_FOR_US	tests, CI or repository housekeeping
+710eb8f5	NOT_FOR_US	tests, CI or repository housekeeping
+c0630f3d	NOT_FOR_US	tests, CI or repository housekeeping
+5a93d1a4	NOT_FOR_US	tests, CI or repository housekeeping
+537defc7	NOT_FOR_US	tests, CI or repository housekeeping
+77b05e34	NOT_FOR_US	comments or docs only
+b7bc7a7e	NOT_FOR_US	comments or docs only
+f5dd4c79	NOT_FOR_US	comments or docs only
+5c198446	FINDING:00-02	README: any 1.12.1 client locale reads its own text (#1387)
+7da1f7e7	FINDING:00-01	README: any 1.12.1 server runs benilla; Warden is the server's policy (#1733)
+9a5f2a56	NOT_FOR_US	release or build bookkeeping
+b305e6af	NOT_FOR_US	tests, CI or repository housekeeping
+17d8b0e5	NOT_FOR_US	tests, CI or repository housekeeping
+851a349d	NOT_FOR_US	tests, CI or repository housekeeping
+adbfedc3	NOT_FOR_US	tests, CI or repository housekeeping
+927f0117	NOT_FOR_US	tests, CI or repository housekeeping
+77cc954e	NOT_FOR_US	tests, CI or repository housekeeping
+92c8d2d4	NOT_FOR_US	comments or docs only
+07ed1e27	NOT_FOR_US	tests, CI or repository housekeeping
+e3097df6	NOT_FOR_US	comments or docs only
+af852d03	NOT_FOR_US	comments or docs only
+3409dacf	NOT_FOR_US	comments or docs only
+e0edf717	NOT_FOR_US	comments or docs only
+68734926	NOT_FOR_US	release or build bookkeeping
+d9c64230	NOT_FOR_US	comments or docs only
+bd9235f9	NOT_FOR_US	release or build bookkeeping
+5fb852dd	NOT_FOR_US	release or build bookkeeping
+69dc0fa6	NOT_FOR_US	comments or docs only
+84022ba9	NOT_FOR_US	comments or docs only
+59a0e00c	NOT_FOR_US	comments or docs only
+9bf1d7b6	NOT_FOR_US	comments or docs only
+fc44d372	NOT_FOR_US	comments or docs only
+52793b13	NOT_FOR_US	comments or docs only
+c8a961cc	NOT_FOR_US	comments or docs only
+12bd5e42	NOT_FOR_US	comments or docs only
+77d91083	NOT_FOR_US	comments or docs only
+ca6438e6	NOT_FOR_US	Rust allocator choice
+8db0c266	NOT_FOR_US	comments or docs only
+1646addd	FINDING:01-17	also skinning 01-02, blood 01-18, looting while mounted 01-21
+6de042d5	FINDING:01-28	melee range text is in the spell tooltip finding
+37e55168	FINDING:01-26	nameplate clicks already work: Targeting.cs:713 plate rects feed the press pick
+d3a4a0df	FINDING:01-24	cache merge is internal
+c2d6f7c8	ALREADY_OK	Formats/DbcReader.cs:35 bounds counts, sizes and reads; MPQ, M2 and WDT readers were not checked, so those are unsettled
+6d532899	NOT_FOR_US	moves the cast ladder between modules; platform checks
+693b313b	FINDING:01-25	see finding
+1f770079	FINDING:01-16	see finding
+622f8ce5	FINDING:01-13	see finding
+7c967eaf	FINDING:01-20	see finding
+2bea05ec	FINDING:01-03	see finding
+5f05465c	FINDING:01-27	no Exalted-specific colour in ours; the rank cap itself is not a problem, FactionReaction has three values
+1ef11b5b	FINDING:01-03	corpse pick and bind
+05a9be68	FINDING:01-08	see finding
+03b10722	NOT_FOR_US	ordering of Lua calls inside one script
+78862ff2	FINDING:01-08	raid tokens
+65a5e44d	FINDING:01-08	token resolution itself is addon API
+bacbb791	FINDING:01-11	see finding
+b8cb8862	ALREADY_OK	GameLoop.ActionBars.cs:272 NearestAutoAcquirableEnemy used by TryCast at :430
+4f86560b	ALREADY_OK	Net/SpellModifierStore.cs and GameLoop.SpellModifiers.cs feed cost, cast time, range, radius, cooldown and text
+084354c2	NOT_FOR_US	documents a Benilla deviation
+91cd43c8	FINDING:01-19	see finding
+8ef62da6	FINDING:01-12	see finding
+ec5083f4	FINDING:01-03	pick filtered by the armed word
+3b3ae850	ALREADY_OK	SpellTooltipLaw.cs prints the row range without reach; reach is added only in CastRangeRefusal
+840719fc	FINDING:01-12	party and raid bits already handled in CastTargetLaw.cs:148 and CastPartyTargetLaw; raid needs no group membership there
+3a0728cd	FINDING:01-10	the range modifier is already applied to the ground cursor, GameLoop.GroundFx.cs:14; caster reach is not relevant to a point
+6a36d8c3	FINDING:01-23	own driven body is excluded at Targeting.cs:735
+602c3038	FINDING:01-10	see finding
+2b162193	ALREADY_OK	Engine/UI/SpellTooltipLaw.cs:156 resolves b, f, i, q, u, v
+e620a0d0	NOT_FOR_US	crate extension hook
+c627483a	NOT_FOR_US	addon API return type
+4a389add	FINDING:01-21	see finding
+ab909df6	NOT_FOR_US	TargetUnit("npc") addon API
+208b1e0b	FINDING:01-27	see finding
+a7f331ef	FINDING:01-01	bar equip and bag use order already in UseItemAction, Inventory.cs:971
+8537ce7c	ALREADY_OK	GameLoop.ForcedReactions.cs applies both directions
+5b12d4f2	ALREADY_OK	same-spell re-press is silent and other presses refuse, GameLoop.ActionBars.cs:352-372; slot timing differs only internally
+14ae7226	FINDING:01-29	lost-control greying is in the caster-state finding
+4332bcb9	FINDING:01-03	select while the spell cursor is up
+87f3b24f	ALREADY_OK	no chain on result: ours starts Auto Shot before the shot, GameLoop.ActionBars.cs:486, behind the AbilitiesStartAttack setting
+ec971695	NOT_FOR_US	Lua event timing; our cast bar ends from its own packets
+71321043	FINDING:01-13	object cursor and use
+4dc5f1c1	FINDING:01-06	see finding
+cda0affa	NOT_FOR_US	addon API return value
+7dfd17e5	FINDING:01-27	relation model; our attack test is GameLoop.PlayerCombat.cs:22
+85feb2c8	FINDING:01-02	event placement is internal; skin leg judged
+c958f22c	FINDING:01-09	combat text part in the floating text finding
+a66dc2d9	FINDING:01-16	see finding
+b3fbaa86	FINDING:01-11	/target miss text in the /target finding; charmed click not traced
+e568853a	FINDING:01-14	see finding
+47db337f	FINDING:01-29	see finding
+9f683d74	FINDING:01-05	see finding
+ef3d591b	FINDING:01-04	see finding
+521e9f22	FINDING:01-15	see finding
+de40cb1b	NOT_FOR_US	Lua event placement
+2019beb7	NOT_FOR_US	signal placement in the Lua VM
+5050ba7e	FINDING:01-07	see finding
+32b4d437	FINDING:01-19	also reflect 01-30, gates, ranged range
+e94ef2f7	FINDING:01-22	page text opcode handled at GameLoop.ItemText.cs:108
+96356c79	FINDING:01-08	getter timing is addon API; the missing display is ours
+b584e833	NOT_FOR_US	Lua event timing
+aadbf882	FINDING:01-22	see finding
+a49ed515	ALREADY_OK	aura timers are computed from the stored expiry each frame
+a1f2f36c	NOT_FOR_US	records a Benilla deviation for /reload
+721c408d	FINDING:01-04	see finding
+807067ba	ALREADY_OK	GameLoop.Talents.cs:41 takes the highest known rank
+18a99340	ALREADY_OK	GameLoop.MirrorTimer.cs:20 cleared on world teardown and pet/control reset
+9692f493	FINDING:01-31	see finding
+40b6613f	FINDING:01-05	see finding
+fcc83ee9	NOT_FOR_US	moves the click pick into the binding handler; ours latches the pick at the press, Targeting.cs:132
+d9039e6d	NOT_FOR_US	write timing inside a frame
+15cf220d	NOT_FOR_US	runs click steps inside Lua calls
+91dbe066	NOT_FOR_US	runs the pick inside Lua calls
+6e361552	NOT_FOR_US	removes internal recording
+db8a28ec	NOT_FOR_US	Lua verb timing
+d12054da	NOT_FOR_US	live getters and event placement
+3d730699	NOT_FOR_US	internal: packet select and swing validation order
+24cd215b	ALREADY_OK	missing reagent is refused locally with the item name, GameLoop.ActionBars.cs:394
+d9736a98	NOT_FOR_US	live addon getters
+6028b6ce	ALREADY_OK	plate rects share the world click router, Targeting.cs:713
+fc4b59b7	NOT_FOR_US	signal placement
+213f8e66	NOT_FOR_US	Lua listener order
+0fb932f9	NOT_FOR_US	Lua listener order
+f55684b8	NOT_FOR_US	Lua listener order
+d882f21d	FINDING:01-09	book rank order already done, GameLoop.Spellbook.cs:121
+6a3f89fa	NOT_FOR_US	internal event steps
+134f0376	FINDING:01-31	SMSG_GROUP_CANCEL; corpse masks in the targeting cursor finding; the looking-for-group list has no window in the 1.12 stock UI
+8df5ff22	NOT_FOR_US	pointer flag and status line plumbing
+383cf93c	NOT_FOR_US	Bevy system order
+9136e8aa	FINDING:01-28	combat log gates belong to the combat log finding
+570ccf4f	FINDING:01-01	broken and unworn item refusals; minimap arrow already follows the driven body, GameLoop.Minimap.cs:126
+63167449	NOT_FOR_US	Benilla input-claim bug; whether our world drop ends mouse-look was not checked
+58fabe69	FINDING:01-23	see finding
+d307061e	FINDING:01-27	see finding
+112d6332	FINDING:01-23	see finding
+222a52b5	FINDING:01-23	see finding
+0a67d685	FINDING:01-22	trap highlight
+46673c3f	FINDING:02-07	W through chat; food greying is 02-03; loot row art belongs to our own loot window
+06bc451b	FINDING:02-08	the Lua verbs are not for us, the missing commands behind them are
+34b7c30a	FINDING:02-08	Bindings.xml loader is not for us, the missing stock commands are
+0e04e54f	FINDING:02-02	
+4573596e	ALREADY_OK	GameLoop/Panels/GameLoop.Pet.cs draws pet power from the unit fields, with no connected test
+79dc262e	FINDING:02-02	
+9d4b3420	FINDING:02-06	
+47794e48	ALREADY_OK	Net/PlayerActions.cs prunes finished cooldown records
+7623cbae	FINDING:02-06	
+5b3c2a98	FINDING:02-06	
+be9e3d8a	FINDING:02-10	
+740bd27a	FINDING:02-09	
+86c71919	FINDING:02-14	
+b39d928f	FINDING:02-12	range gates; usability half is 02-03
+275feba8	FINDING:02-11	sorting and ids are Macro Book design; bound spell on the button is 02-04
+66b73cd6	ALREADY_OK	SpellCastResultNames, ApplyPetCastFailed (GameLoop.Pet.cs:217) and UpdateCastMovementInput (GameLoop.Casting.cs:503) cover it; exact wording not compared
+6115f6bb	FINDING:02-02	stable works (GameLoop.StablePanel.cs)
+419f9c2e	FINDING:02-13	
+4c2cce97	FINDING:02-04	also 02-01 and 02-12
+fbc4711d	NOT_FOR_US	Lua token timing and a Rust shift panic
+8f137c07	ALREADY_OK	GameLoop.PetOwnerState.cs:39 asks for pet info; the rest is addon event order
+965fda84	ALREADY_OK	far sight cancel follows the field in GameLoop.ViewSubject.cs; other items are Lua or sound picks; pet trainer row level not checked
+c4236fb4	FINDING:02-03	
+d814179f	FINDING:02-02	
+0d1cef52	ALREADY_OK	ClientWindow captures key taps with modifiers and click positions at the event
+d3b5a4a5	FINDING:02-06	live reads are already how our bar draws
+beb1e124	ALREADY_OK	ClientWindow applies mouse and wheel before the frame's update
+745a3980	NOT_FOR_US	addon signal order around the equip send
+2f9bd96f	FINDING:02-01	
+5d1f7ad3	NOT_FOR_US	Lua getters; our bar reads state at draw
+b52f2bf1	NOT_FOR_US	Lua verb timing
+4efe834b	NOT_FOR_US	addon event timing; our error lines are pushed in the handler
+3d7383b7	FINDING:02-03	
+e8e9969f	FINDING:02-05	
+7e66ef52	FINDING:02-04	
+ef2f445f	NOT_FOR_US	addon settings load order
+fe7148b0	NOT_FOR_US	Mac key comments
+6a5f0f10	NOT_FOR_US	Linux trackpad scrolling
+9105fa72	FINDING:03-19	vendor refusal table; the flight-map, widget and logout parts belong to other groups or are script only
+887a4db5	ALREADY_OK	GameLoop.Trainer.cs asks the server for the list again after a purchase and reads money live
+c5575d04	NOT_FOR_US	internal item object index and architecture walls
+3df3303d	FINDING:03-04	see finding
+36b1c93f	FINDING:03-20	repair click order
+12bba153	FINDING:03-20	our Repair All total is computed live each frame, so the greying itself is fine
+b17be271	FINDING:03-20	purse check
+3ed9c0b1	FINDING:03-20	repair price in the tooltip exists but lacks the discount
+476da9b2	ALREADY_OK	GameLoop.Auction.cs resolves the high bidder's name on own auctions
+5757ab23	ALREADY_OK	GameLoop.Vendor.Repair.cs:76 RepairAllVendorItems tests VendorCanRepair
+98217654	FINDING:03-04	loot opening selects the unit
+cf891dc3	FINDING:03-05	see finding
+80b08486	FINDING:03-31	see finding
+0b4b3ddc	FINDING:03-13	see finding
+d3ac9f75	NOT_FOR_US	script event timing; auction post gates are in 03-23
+c77386c4	ALREADY_OK	GameLoop.Net.cs:463-493 resets every window on a map change; order is script only
+dd3983a4	FINDING:03-28	mail result handling; the rest is script argument checks
+7b608671	FINDING:03-24	trade part; the action bar part is 03-37
+407aeed5	FINDING:03-37	count part; trade state part is 03-25
+8a545a66	FINDING:03-16	Locked colour, Cooldown remaining
+ff3dbc94	FINDING:03-36	see finding
+bc52e8a7	FINDING:03-16	key or skill line, gift giver
+a9c2672b	FINDING:03-07	see finding
+b3bfae15	ALREADY_OK	Net/Items.cs:174-178 asks once per entry and never on a timer; it also remembers a refusal for the session
+fdbb4bb0	NOT_FOR_US	script return value
+9950c469	FINDING:03-17	also the source for 03-11, 03-15, 03-16 and 03-18
+86ef431d	FINDING:03-02	also 03-01 and 03-12
+591358af	FINDING:03-30	sell refusals are 03-23
+aa25486d	FINDING:03-03	also 03-02 and 03-06
+98e0a934	FINDING:03-29	result text is 03-30
+0689a074	FINDING:03-26	also 03-27 and 03-28
+2766b03b	FINDING:03-22	also 03-10, 03-24 and 03-25
+0367a2c2	FINDING:03-25	offered gold cut when the purse drops; the rest is event order
+b493903e	FINDING:03-32	taxi with no route and quest-item progress are already handled (GameLoop.Taxi.cs:173-189, GameLoop.QuestNotices.cs:11-43)
+ff69fb08	FINDING:03-05	guard to keep when changing the close rule
+7d1c4f5e	FINDING:03-01	see finding
+533d3ce5	FINDING:03-09	also 03-14
+14d11531	NOT_FOR_US	script event order; our windows read fields live
+1fc327ef	FINDING:03-32	window closes when the NPC loses the service
+09c44a47	FINDING:03-10	also 03-11
+8c944122	FINDING:03-26	invoice parsing; the rest is script reads
+11663c27	FINDING:03-34	recipe requirement state; index order is script only
+38cdd640	FINDING:03-21	also 03-09, 03-12, 03-14 and 03-19
+9195a4d0	FINDING:03-33	see finding
+614827d2	FINDING:03-35	ticket and talent text parts not in this group's windows
+83cd8e7b	NOT_FOR_US	script call timing
+84d7bd7c	FINDING:03-35	try-on order
+c23d0163	NOT_FOR_US	Bevy change ticks
+39f6ba86	NOT_FOR_US	query timing inside script calls
+bc8413b4	NOT_FOR_US	script getters; our windows read the live item, except the bank tooltip (03-18)
+edd08324	NOT_FOR_US	addon load order
+41c3b356	FINDING:03-29	outbid list upkeep
+fe4b12bc	NOT_FOR_US	script getters and event order
+15dd7b52	NOT_FOR_US	event-time reads; missing lock and recipe lines are 03-15 and 03-16
+ad0fd897	NOT_FOR_US	script return values
+09c276fe	NOT_FOR_US	script event-time reads
+c1507a28	FINDING:03-25	status lines
+1a78118f	NOT_FOR_US	script getters and event order
+62399b7a	NOT_FOR_US	script getters and event order
+07ba2b0e	NOT_FOR_US	script getters for the send item and stationery
+53bc8245	NOT_FOR_US	send versus event order inside a script call
+b4d0987a	NOT_FOR_US	script getters and event order
+68176302	ALREADY_OK	GameLoop.Net.cs:463 ResetActionStores frees cooldowns; GameLoop.Loot.cs:30-35 ResetLoot clears rolls
+cdebda36	FINDING:03-08	waits for names and records; a fifth roll is 03-07
+eee9d144	NOT_FOR_US	callback order
+76874a15	FINDING:03-33	Create All already repeats (GameLoop.Professions.cs:480-520)
+4b6ef4b2	NOT_FOR_US	script getters and event order
+b686ad25	ALREADY_OK	GameLoop.Professions.cs:698 already falls back to the taught spell's text; the rest is event order
+5899c984	FINDING:03-13	see finding
+c137bdd5	FINDING:03-25	see finding
+52936104	NOT_FOR_US	query and callback order
+99239623	FINDING:03-05	see finding
+c7c868a4	NOT_FOR_US	unlock and event order before the release
+7df7e418	NOT_FOR_US	event order and its census
+d69afa81	FINDING:03-12	item use in a form; the helm prefix is 03-38
+0a043328	NOT_FOR_US	frame lookup cost in the script UI
+ef7140c2	FINDING:04-09	also 04-04 (log order) and 04-08 (hostile givers); animation sounds at a bone not judged
+e7ac8b94	FINDING:04-02	also 04-03 meeting stone; battlefield status is asked at world entry: GameLoop.Battlefields.cs:51
+a9b613c8	ALREADY_OK	gossip shows 'Loading text' in place and never closes for a pending text: GameLoop.Gossip.cs; rest is chat menu and UI batching
+f2377ec8	ALREADY_OK	kill and collect objectives on the same row are both listed: GameLoop.Quest.cs:1679
+fd8ba04f	FINDING:04-13	battleground probes are Benilla tooling
+dd196298	FINDING:04-11	rest ok: selection clears next frame Targeting.cs:170, 4-bit alpha x17 AdtTerrainReader.cs:1829, resurrect offer replaced per packet DeathRez.cs:175, TAB off-screen tier TargetCycleLaw
+4510a9b2	FINDING:04-01	see finding
+6e9e5e99	NOT_FOR_US	Rust Instant underflow panic; our clock is a double
+2e82d34c	FINDING:04-03	status query at world entry
+e5321bed	FINDING:04-17	the 13-window event order is Lua only; re-click case is 04-09
+d1fa9bde	ALREADY_OK	every streamed giver is re-asked: GameLoop.Quest.cs:317
+f438c19f	FINDING:04-06	see finding
+9eed3d5b	NOT_FOR_US	Lua getter and event timing of the quest log
+b2473e60	FINDING:04-15	its tutorial trigger belongs to 04-02
+84adc39a	FINDING:04-10	see finding
+601438a7	FINDING:04-05	also 04-04; max-level money and coded gossip are ok (QuestRewardUiLaw.cs, GossipCode.cs); reward click has no double-send latch (Quest.cs:214), not filed
+47025970	NOT_FOR_US	event order for addons; page text of a game object opens on SMSG_GAMEOBJECT_PAGETEXT in GameLoop.ItemText.cs
+57984482	NOT_FOR_US	profanity mask; our client has no filter at all, for the owner to want or not
+e8c5b606	NOT_FOR_US	Lua live reads and event order
+5de4942f	FINDING:04-03	party colour part is an addon getter
+af5bfa58	NOT_FOR_US	dialog getters for Lua; duel ignore check exists in GameLoop.Duel.cs:20
+f060e0e1	NOT_FOR_US	Lua live reads; our gossip closes by range every frame in GameLoop.Gossip.cs
+8d4ef580	FINDING:04-16	see finding
+c5fc904f	FINDING:04-12	also 04-07 guide arrow; read-item packets ok in GameLoop.ItemRead.cs, spellbook sounds ok ActionBars.cs:1541
+05075f09	FINDING:04-14	nameless failure line is 04-15
+3242ef72	FINDING:04-01	waiting for uncached records; quest text macros are ok in QuestTextMacroLaw.cs
+e23368a7	NOT_FOR_US	Lua event timing of the page reader
+77cea16e	NOT_FOR_US	Lua close-event order
+02596681	FINDING:04-02	see finding
+2fed2492	FINDING:05-03	sticky chat type; spellbook and mesh parking are renderer/FrameXML work
+7a03f5d2	NOT_FOR_US	string-key refactor, tile parking and Bevy pane work
+8584b892	ALREADY_OK	guild event and command lines: Engine/UI/GuildFrameUiLaw.cs GuildFramePacketLaw; stationery is fixed in Net/WorldSession.cs:1403; shadow fade-in not checked live
+fb52a2a9	FINDING:05-15	sounds; duel request sound is OK in Engine/UI/DuelFrameUiLaw.cs:29
+99b5600e	FINDING:05-17	idle; knockdown pose wedge not settled; rest is Lua
+c343d236	FINDING:05-22	channels; login cooldowns OK in Net/PlayerActions.cs:77-90
+de9f5edb	FINDING:05-21	see finding
+26fb54b4	FINDING:05-13	/assist; /leave persistence is 05-22; CVars not for us
+aa281aaf	FINDING:05-01	custom channels are 05-22; zeppelin hearth and lockbox not settled
+bd346db2	NOT_FOR_US	Benilla's own file headers
+73ec78c4	ALREADY_OK	Engine/UI/ChatChannelLaw.cs TryResolveSend sends the channel name
+632ab885	FINDING:05-08	see finding
+ab897f76	FINDING:05-18	see finding
+bd074c3f	FINDING:05-17	see finding
+a6cbb932	ALREADY_OK	GameLoop.Chat.cs TryPostChannelNotice numbers through DisplayName
+829194ac	ALREADY_OK	GameLoop.Chat.cs SubmitChatLine sends empty text only for AFK/DND
+45825b06	ALREADY_OK	Net/BattlefieldPackets.cs ElapsedMilliseconds counts forward
+57f33aa6	FINDING:05-34	see finding
+e071b8de	FINDING:05-30	see finding
+8f6d337a	NOT_FOR_US	UnitIsConnected token rule; our frame shows a linkdead member as offline from the roster
+79cb3b67	NOT_FOR_US	addon event count; every roster packet is applied in GameLoop.PartyFrames.cs ApplyPartyRoster
+4ae99c06	NOT_FOR_US	addon event; no raid window yet, see 05-04
+29c1ec6f	ALREADY_OK	Engine/UI/PartyFrameUiLaw.cs:399 online comes from the roster
+87f65faf	NOT_FOR_US	log file timestamps
+2dc7d8a9	FINDING:05-14	see finding
+aa103d5a	FINDING:05-35	see finding
+eec1804d	NOT_FOR_US	WorldFrame child frames; bubbles exist in GameLoop.ChatBubbles.cs
+0c58d85c	NOT_FOR_US	layout file and frame sorting internals
+e3eade8e	FINDING:05-19	see finding
+eb6bb9d9	NOT_FOR_US	addon unit events
+f24320c3	NOT_FOR_US	regex classes of a filter; we have no profanity filter, which this commit does not add
+b14793c2	FINDING:05-02	German templates; our combat log lines do not exist
+eaf93054	FINDING:05-08	see finding
+914b44b4	FINDING:05-10	loot lines; subgroups are 05-04
+44e4032a	FINDING:05-02	see finding
+fcb42ab4	NOT_FOR_US	Lua call ordering
+f6d2d44d	FINDING:05-26	%t and %n; possessed-unit casts use our own possession wire
+802ecec6	FINDING:05-08	subgroup verbs are 05-04; raid icons are requested on every list
+784715dc	FINDING:05-21	chat list is 05-23
+b8886743	FINDING:05-15	ignored emotes are 05-20
+85ba44b4	FINDING:05-09	member death is 05-11
+1958f4fe	FINDING:05-25	see finding
+c18315fd	FINDING:05-12	see finding
+716ffdd1	FINDING:05-06	tabard emblem 05-07, designer 05-29
+dfbcd156	FINDING:05-23	slur 05-26, saved channels 05-22, emotes 05-14
+e8f5a473	FINDING:05-02	monster line macros OK in GameLoop.Chat.cs TryResolveChatMacroSubject
+53e088b6	NOT_FOR_US	Lua verbs inside their call; follow exists in GameLoop.Chat.cs /follow
+2d367f41	ALREADY_OK	GameLoop.BattlefieldScores.cs resets when the battlefield scope changes
+cef40a82	FINDING:05-05	read our roster handler for this one; the commit itself is getter timing
+42db0b49	NOT_FOR_US	getter timing
+016b18a9	FINDING:05-28	group gates and raid rows belong to 05-04
+f304e3a1	ALREADY_OK	GameLoop.ItemRequirements.cs and CharacterPage.cs do not read the drunk byte for a title
+6354cd98	FINDING:05-31	see finding
+19b67fee	FINDING:05-15	getter timing; order and sound are the player-visible part
+1f75ed73	ALREADY_OK	GameLoop.InspectHonor.cs requests and shows inspected honor
+b7eb1203	FINDING:05-06	designer is 05-29; trainer and stable are getter timing
+eca3152f	FINDING:05-24	see finding
+403f9998	FINDING:05-27	plate flash is 05-33
+cbd8e0fa	NOT_FOR_US	CVar/GetText work; sorted particle emitters (flag 0x2) not settled, one for the effects group
+f65f4bf1	FINDING:05-06	offer guards; world states OK in GameLoop.WorldStateUi.cs
+4cbd96a3	NOT_FOR_US	same-frame script close order
+12ec14d6	NOT_FOR_US	world entry event order for addons
+e0329532	NOT_FOR_US	event timing; played, ping and broadcast handled in GameLoop.Chat.cs and GameLoop.Confirms.cs
+e41ddb36	NOT_FOR_US	token read timing; pet frames are 05-30
+cee8a999	FINDING:05-09	see finding
+03b99f49	FINDING:05-09	see finding
+2731b7a1	NOT_FOR_US	log file open timing; we have no /chatlog or /combatlog
+6ee575b0	NOT_FOR_US	read timing; readout OK in GameLoop.WorldStateUi.cs
+b90ab800	FINDING:05-21	see finding
+01ef631a	FINDING:05-16	far swing 05-32, ignored GMs 05-20
+36e41ecf	ALREADY_OK	Net/WorldSession.cs:1395 sends mail id + 0; high dword differs but the server reads only the first (Benilla's note)
+36ffde56	ALREADY_OK	Engine/UI/ChatLanguageLaw.cs compares language ids; English names are cosmetic on other locales
+019bf19c	FINDING:05-12	our reverse flush order
+c92ca1b8	FINDING:06-14	autocast sparkle already drawn (GameLoop.Pet.cs:641); grass fade belongs to the world group
+c94c4511	ALREADY_OK	GameLoop.Net.cs:531-557 re-arms the ship on the new map and composes the rider
+afc0731c	FINDING:06-17	camera half is 06-11
+0a3c0692	FINDING:06-11	nameplate and Lua parts are not for us
+70a8ad9d	FINDING:06-11	the stat getters are addon API
+6d663299	FINDING:06-11	video options verbs are addon API
+fcb159c1	FINDING:06-19	camera rows are 06-11, guild name option is 06-17
+2376fff9	FINDING:06-15	
+a2c3b006	FINDING:06-11	applies only once follow terrain exists
+655854c1	FINDING:06-12	max distance setting is 06-11
+ae6d9f35	NOT_FOR_US	addon mouselook verbs; focus loss clears held keys in ClientWindow.cs:723
+2ce6a3e8	FINDING:06-13	too-far message is 06-18
+b396bbf6	FINDING:06-13	
+f199fbd3	FINDING:06-07	
+33067c38	NOT_FOR_US	console commands and setting defaults
+f7ed694f	FINDING:06-06	pitch keys are 06-10
+36fa91a4	ALREADY_OK	GameLoop.Net.cs:1845 covers a non-resident teleport with the loading screen, a resident one is instant; the picture differs from Benilla's held frame
+d3b5df3f	ALREADY_OK	ClientWindow.HandleUpdate polls input before the update runs
+a2208c2c	FINDING:06-09	press edge for jump; the tick order is internal
+13226190	FINDING:06-10	
+3664771b	FINDING:06-01	
+03a90574	FINDING:06-04	regression case for the body port; our stairs climb by the step maneuver
+6ee671bc	NOT_FOR_US	engine write order inside a packet
+65c83b18	FINDING:06-16	
+9cd691f6	NOT_FOR_US	engine read timing and tooling; whether far sight should lock movement is unsettled
+745e8d67	FINDING:06-14	verbs are Lua; the interface/world button split is the player-visible part
+dabb331b	FINDING:06-11	
+29d0132d	FINDING:06-04	regression case for the body port
+641f188a	FINDING:06-04	regression case for the body port
+482023a8	FINDING:06-10	
+30b604a0	ALREADY_OK	Player/SwimmingMovementLaw.cs RedirectAtRestLine keeps the stroke direction
+ef84b999	FINDING:06-04	regression case for the body port
+55966098	ALREADY_OK	Engine/Camera.cs:236 wraps the yaw
+19361c1d	FINDING:06-04	
+5beab4d1	FINDING:06-04	jump lock is 06-01, fall reports are 06-05
+4c0833b9	FINDING:06-02	creature grounding is 06-03
+fd3bb680	FINDING:06-08	
+76639511	FINDING:07-06	also 07-01 weapon swings and 07-08 quest tags; death thud indoors not compared
+cf3189e4	FINDING:07-13	also 07-12; login refusal ok NetworkClient.cs:966, weapon trail exists in GameLoop.WeaponTrail.cs
+d0f5d62a	FINDING:07-10	stray Stun one-shot is 07-02; destroy prompt exists GameLoop.Inventory.cs:2531
+17836604	FINDING:07-04	also 07-09 loot close; glue box and addon shine are UI
+321bcbb3	NOT_FOR_US	addon frames and cooldown model after a UI reload
+9caacad1	NOT_FOR_US	addon and stock options-window fixes; our settings are our own
+7eea9dcb	FINDING:07-05	glue material animation exists Engine/GlueScene.cs:106; channel end is Success at Casting.cs:707
+5d25ac92	NOT_FOR_US	Bevy despawn order panic
+4772489a	ALREADY_OK	appearance prepared by a worker, unit skipped until ready: CharacterRenderer.cs:1105, CreatureRenderer.cs:649; upload cost not measured
+fbea2d9f	FINDING:07-15	see finding
+56d8011a	FINDING:07-11	see finding
+4fd0c643	FINDING:07-03	restart part is 07-15; local play before the echo is latency only
+5c7eb5fc	NOT_FOR_US	stock GlueXML scenes
+d106c124	NOT_FOR_US	glue booth model lifetime behind stock Lua calls
+9c6c03de	ALREADY_OK	item emitters ride animated bones: SpellEffectSource.cs:918
+b727e30f	FINDING:07-17	SetUnit booths are addon API
+1c6d4a71	FINDING:07-02	see finding
+a64b6b8a	FINDING:07-15	kits naming Stand change nothing a player sees apart from restarts
+30f2955e	NOT_FOR_US	Model:SetCamera for addons
+9e55f481	NOT_FOR_US	blend slot of addon model panes
+cc16abfa	NOT_FOR_US	custom glue files and model name rule
+1c0b8dad	NOT_FOR_US	SimpleHTML fonts and Lua panes
+e550df4b	NOT_FOR_US	Benilla regression in its model key
+fa835364	FINDING:07-09	found 07-16 next to it; precast refusals for sit and Z are left to the server and were not compared one by one
+082506e8	NOT_FOR_US	portrait events for addons; ours falls back to the live rig while baking: GameLoop.Portraits.cs:160
+ce5503ca	NOT_FOR_US	Bevy command panic on dismount
+1a11ef83	ALREADY_OK	effects follow the unit's current pose and model each frame: SpellEffectSource.cs:1151; sound fade is 07-18
+da8d1f4c	FINDING:07-18	see finding
+f2efc34a	NOT_FOR_US	Benilla asset streaming at character select
+851a6f99	NOT_FOR_US	Benilla asset streaming at character create
+50342dd6	NOT_FOR_US	CVar registry; no player-visible fault in ours
+a3530a64	FINDING:07-07	Stand replay at select is 07-05
+e2aeaecf	NOT_FOR_US	custom select scenes only, no stock scene is affected
+474c81ea	FINDING:07-14	see finding
+58dc46db	NOT_FOR_US	Bevy render layer limit
+19de55f2	NOT_FOR_US	no stock race has such a card
+1c901596	ALREADY_OK	ribbons take the instance's playing sequence: SpellEffectSource.cs:1067
+559453ec	ALREADY_OK	hovering or flying at rest asks for 193 first: CreatureRenderer.cs:1626
+d961d0bc	FINDING:08-21	building fog; street lamp sound is 08-24
+24fbb706	FINDING:08-21	units in far rooms take the room's fog; the waterline half was judged fine in LiquidRenderer
+9d2ffd71	FINDING:08-31	skill split on the Attack row; foam at the waterline is fine in ours
+7e3a67a0	FINDING:08-19	motes; unit frames are XML work
+7308046d	FINDING:08-18	underwater light profile and ocean depth; screen warp is 08-19
+46c7cf2b	FINDING:08-22	group visibility; background sound is 08-38; spell camera shake already in GameLoop/Combat/GameLoop.CameraShake.cs
+dd7de2aa	FINDING:08-22	Darnassus doorways; corpse is not a shop: ours tests IsDead before services, GameLoop/Combat/GameLoop.Targeting.cs right-click branch
+0535fe90	FINDING:08-25	also 08-26 (doubled object sounds) and 08-11 (geosets); list scrolling is Lua UI
+72e78ebc	NOT_FOR_US	Bevy material and wgpu cost work, money frame XML; the 'Can't do that while' refusal wording was not traced in ours
+e8009748	ALREADY_OK	tabard designer: GameLoop/Panels/GameLoop.Tabard.cs with preview and save; the rest is Bevy frame cost
+c3555b4e	FINDING:08-30	texture rotation and scale is 08-09; early-Z and scroll work is internal; the +0.25 grass mip bias is absent in FoliageRenderer.cs, trivial with our own fade
+44803419	FINDING:08-32	who sort and chat route; the model pane is addon API
+38e9daf6	FINDING:08-05	fire sound is 08-24; relayed heartbeats already glide in Net/Entities.cs:396-447; particle birth age (ours 0, ParticleRenderer.cs:846,960) is trivial
+a8d0ee80	ALREADY_OK	translucent bodies write no depth in CreatureRenderer.cs:437 so they cut no hole in the water; whole body is then under the surface layer, minor
+d41ebdd6	NOT_FOR_US	Bevy change-detection writes
+a255b935	FINDING:08-06	repeat click on an object is 08-29; keys after alt-tab are handled in Engine/ClientWindow.cs:723-736,911-925
+b0082b66	NOT_FOR_US	Bevy pass merge and addon data
+66388278	NOT_FOR_US	wgpu crash on world entry
+fd3cab86	FINDING:08-28	gun flash and bow bend is 08-08; weapon trail exists in ours
+5f622e6f	ALREADY_OK	texture scroll on units and objects runs: CreatureRenderer.cs:415-420, DoodadRenderer UvTranslation
+17228166	NOT_FOR_US	crate metadata
+35ed6752	FINDING:08-01	wrong GL blend on units and players, tinted texel on items
+1445bfdd	NOT_FOR_US	build line
+0237dbd1	FINDING:08-11	geosets above 1700, asset packs only
+8d31e9e9	NOT_FOR_US	Bevy plugin API
+6633a11d	NOT_FOR_US	dev build paths
+d4c280d2	NOT_FOR_US	Linux X11 key remap
+b26f7c1f	ALREADY_OK	a failed load cannot hold the curtain; phases force-advance, GameLoop/Scene/GameLoop.Loading.cs:460-588
+06f9cc93	ALREADY_OK	extra CharBaseInfo pairs never stop the load, Formats/CharCreateCatalog.cs; pairs outside our list are not offered
+666300c6	ALREADY_OK	doodad animation runs only for instances past distance, frustum and portal tests, DoodadRenderer.cs:3250-3275
+15e83f24	FINDING:08-27	ghost bed missing; underwater bed has a fixed id with the same file
+6c25640a	FINDING:08-17	35 rows in stock data are out of order
+13b7bb50	FINDING:08-37	only behaviour difference found; the rest is addon API
+4ab54ad3	NOT_FOR_US	loose install files; ours reads MPQs plus explicit overrides, a mod-support choice
+831e4d3a	NOT_FOR_US	Wow.ini locale; ours is enUS only (Formats/AreaTable.cs:8 reads the enUS column)
+330b2976	NOT_FOR_US	index of the loose-file feature we do not have
+cda3a91f	ALREADY_OK	Formats/AreaTable.cs:36-64 SingleZoneForMap supplies the instance zone
+5f96e65d	FINDING:08-02	second stage and reflection
+251364db	FINDING:08-07	units and players; doodads already right
+8731395b	FINDING:08-33	missing near tiles neither stall nor hold the body
+94fb1185	NOT_FOR_US	Bevy UI clock
+01157149	NOT_FOR_US	macro icon list; ours is built from the archives by prefix in Formats/MacroIconCatalog.cs, owner's Macro Book, not compared entry by entry
+70432f05	ALREADY_OK	MCNR layout and size right (AdtTerrainReader.cs:1505-1522); no TGA use; DBC reader does not refuse a wrong record size, low risk; spell text not traced here
+b63b2bb1	NOT_FOR_US	console, CVars, Lua date
+bc59b5d1	FINDING:08-34	clock and riders exist; ship removed at the map border
+12f4ba34	NOT_FOR_US	audit tooling
+10685032	NOT_FOR_US	solid green for a refused UI texture is addon-only
+f9489c65	ALREADY_OK	Formats/BlpDecoder.cs asks only for the 148-byte header
+39de572f	FINDING:08-34	props and engine sound
+d5e37dd9	NOT_FOR_US	docs gate
+ad44a720	NOT_FOR_US	Bevy clock
+3bee60cb	FINDING:08-14	per-vertex light and single clamp
+4cc50bc5	FINDING:08-02	UV set 1 on stage 1; no stock model changes
+fa11bd66	ALREADY_OK	spell models sample UV tracks by playing sequence and age, SpellEffectMeshRenderer.cs:366-374
+7043c1f4	FINDING:08-36	missing base archive is only logged
+e6ed2a2a	FINDING:08-15	missing model cube is 08-16
+dddc6447	FINDING:08-13	2.5 / 0.5 / 1.0 with ramp
+ed4ca02a	FINDING:08-23	pool visibility and type
+a041009f	NOT_FOR_US	Linux X11 key remap
+e63ff908	FINDING:08-35	stock tiles fine
+a1079ce6	FINDING:08-03	units, items and doodads in file order
+6585c77c	FINDING:08-10	flag 0x08 ignored in both pick meshes
+95e845af	FINDING:08-36	palettised level size
+cf50bcd1	FINDING:08-04	no variations at all in ours
+198fc141	FINDING:08-33	no readiness test
+f4106933	NOT_FOR_US	engine upgrade
+cb7291ff	NOT_FOR_US	engine upgrade
+010f9e49	NOT_FOR_US	engine downgrade
+86533c62	NOT_FOR_US	Bevy material ticking; two-texture batches are 08-02
+b0d246c6	ALREADY_OK	UV tracks are sampled at the unit's own clip time, CreatureRenderer.cs:415-420
+e3cc8305	ALREADY_OK	zero-length spans return the last key, Units/M2Animator.cs:1158-1189
+b93b0218	NOT_FOR_US	Bevy parking counter
+97fd16fd	FINDING:08-12	fallback axis is parallel
+acb178fe	ALREADY_OK	undrawn doodads are not animated, DoodadRenderer.cs:3250-3275
+41a0d32b	NOT_FOR_US	Bevy light pass
+7640e727	NOT_FOR_US	wgpu texture pool
+5c44a525	NOT_FOR_US	Bevy parking path
+4fd2520a	FINDING:08-20	no stars, sun disc or moon
+92961375	FINDING:08-36	MOGP size
+db5e968b	NOT_FOR_US	Bevy material handle
+0f883246	FINDING:09-20	creature swim marks; the other spline modes are handled (Net/SplineMovementModePackets.cs)
+0e83531e	ALREADY_OK	ping is measured on the read thread, first one 30 s after entry (Net/NetworkClient.cs); the shadow-under-water order was not traced here
+cac6e881	FINDING:09-46	coin icons; setting defaults differ on purpose or by taste and names show without templates (GameLoop.Loot.cs:496)
+9f204d89	FINDING:09-19	ground clamp for streamed units; stunned casts are 09-21
+2f7cfcab	FINDING:09-18	time skipped; also 09-21 for the stun text; gift wrap and item duration already exist (GameLoop.GiftWrapping.cs, Net/ItemTimePackets.cs)
+f4951470	FINDING:09-27	trade enchant slot; also 09-29 meeting stones
+bc1a2428	FINDING:09-39	ready-check timeout; the curtain hides the whole HUD already (Program.cs:3529)
+6cab3e93	FINDING:09-43	seated turning; rain mips are generated by us from level 0 (Engine/Texture.cs:74), so the black-rain bug cannot occur
+28489a0b	FINDING:09-06	loot refusal texts; pet tame/feedback texts and demon barks exist (Net/PetNoticePackets.cs, GameLoop.PetSounds.cs)
+41dc45a9	FINDING:09-22	swing refusal repeat; trade status texts exist (Engine/UI/TradeFrameUiLaw)
+eacf343a	FINDING:09-23	harmful-spell flinch; also 09-24 effect replace and 09-36 realm list; relayed roots and teleports are handled (GameLoop.Net.cs:1000, :1061)
+1d7252ae	FINDING:09-25	grunt roll; also 09-26 unselectable units and 09-37 realm-list cancel
+d5692615	FINDING:09-31	loading tip; weapon-trail light indoors not traced
+99b55f58	NOT_FOR_US	macro and script errors in the Lua VM
+ef9af66d	ALREADY_OK	plates take the mouse (GameLoop.Targeting.cs:712 reads last frame's plate rects); the rest is addon loading
+0cc11b66	ALREADY_OK	ground-target item spells arm the cursor and cast (GameLoop.Inventory.cs:1075-1086, ActionBars.cs:557); names are session-only
+16abf643	ALREADY_OK	trainer selection falls to the next learnable row (GameLoop.Trainer.cs:287); plate press goes to the pick; the rest is Lua state
+b91ad0a1	FINDING:09-05	learned-spell chat line; trainer filter itself already repaints
+8562fb0e	FINDING:09-13	allocation caps and lost blocks; also crash report 09-38
+e436a4e7	ALREADY_OK	wrong-form refusal names the form (GameLoop.SpellForms.cs:33)
+edec5b22	NOT_FOR_US	internal registry and test structure
+c79e2e7c	FINDING:09-28	petition windows
+baf4e370	ALREADY_OK	the reported faults were in the stock windows and addon enables; our create and auction windows are our own and were not traced here
+43b282a0	NOT_FOR_US	internal registry and test structure
+ac108478	NOT_FOR_US	internal registry and test structure
+3e12fa1d	NOT_FOR_US	repository, docs, citations or build tooling
+f48f32e7	NOT_FOR_US	repository, docs, citations or build tooling
+0fe1ea87	NOT_FOR_US	repository, docs, citations or build tooling
+f8e0e6c7	ALREADY_OK	our own trainer window draws its tooltip each frame
+3be64967	ALREADY_OK	an empty roster parks at character select and creates nothing (Net/NetworkClient.cs:840)
+db3be641	FINDING:09-36	realm list content
+36b359f0	NOT_FOR_US	addon list and per-character enables; we have no addons
+c6767d6a	ALREADY_OK	chat sends the character's faction language (Net/NetworkClient.cs:444)
+a21fb275	NOT_FOR_US	stock options window and its CVars; ours is our own
+459e0e90	NOT_FOR_US	stock options window and its CVars; ours is our own
+b065554f	ALREADY_OK	settings are saved when changed in the menu, not only at exit (GameLoop.Settings.cs:2920)
+ffdc206a	ALREADY_OK	active mover and queries go out right after login; the order differs from 1.12.1 but vmangos keeps them and no symptom was found
+f8493feb	NOT_FOR_US	tracing or probes
+ea7e0d08	FINDING:09-40	zone colour on PvE realms
+1c5a5681	FINDING:09-37	Escape on the realm list
+45b7914c	FINDING:09-12	login result codes and stage texts
+a329f19e	FINDING:09-03	reputation chat lines
+b2926edf	FINDING:09-36	realm list content
+24c7cab9	NOT_FOR_US	stock glue screens run from FrameXML; ours are our own
+d7590081	ALREADY_OK	logout re-enumerates on the same connection (Net/NetworkClient.cs ReadLoop, GameLoop.Logout.cs:126)
+7547081a	FINDING:09-32	same-map teleport curtain
+0127b869	NOT_FOR_US	addon list and per-character enables; we have no addons
+71d65a48	ALREADY_OK	delete and rename are handled with their result codes (Net/NetworkClient.cs:860-878, GameLoop.CharacterRename.cs); the server does the name check
+e175209f	ALREADY_OK	rename-required and refused logins return to select (GameLoop.CharacterLoginFailure.cs:12); the locked-for-transfer flag is left to the server
+994f9f96	NOT_FOR_US	repository, docs, citations or build tooling
+8f6162e5	NOT_FOR_US	UI text engine and addon file order
+c49c2011	NOT_FOR_US	stock options window and its CVars; ours is our own
+cf1aa41e	FINDING:09-44	close on shapeshift; greetings and close on death exist (GameLoop.NpcGreetings.cs, GameLoop.DeathRez.cs:192)
+b816ff2f	FINDING:09-15	spline facing order
+623c149f	NOT_FOR_US	repository, docs, citations or build tooling
+e6f9d93d	FINDING:09-10	Warden request ends our login
+8c358747	NOT_FOR_US	connection preference: ours tries every address, so it connects at worst after a short wait
+83bbf55d	FINDING:09-41	signed aura span; objects are already keyed by the descriptor entry (Net/Entities.cs:257)
+03e4ba5e	ALREADY_OK	guid entry bits 24-47 are used as a fallback only (Net/Entities.cs:257)
+5d19a7be	FINDING:09-09	queue position and countdown
+951f9fc4	NOT_FOR_US	internal registry and test structure
+902e170a	NOT_FOR_US	internal registry and test structure
+9ff8f6af	NOT_FOR_US	internal registry and test structure
+247ae3e6	NOT_FOR_US	stock glue screens run from FrameXML; ours are our own
+d404e4e9	NOT_FOR_US	stock glue screens run from FrameXML; ours are our own
+c0fa6561	NOT_FOR_US	stock glue screens run from FrameXML; ours are our own
+c50db9bf	NOT_FOR_US	repository, docs, citations or build tooling
+70635496	FINDING:09-01	session end must leave the world; also 09-02 and 09-08
+9e1b3e9a	ALREADY_OK	camera follow speed is our own setting, applied as stored
+a8ad08a3	FINDING:09-45	refused query answers
+52cc825e	FINDING:09-10	Warden request ends our login
+65a9016d	ALREADY_OK	play-time warnings from the server are shown (GameLoop.Net.cs:1715); the billing countdown is for paid servers only
+0d7c4f06	NOT_FOR_US	repository, docs, citations or build tooling
+1764e9b0	FINDING:09-09	queue position and countdown
+b817db8d	NOT_FOR_US	tests or test fixtures only
+560d7ff6	FINDING:09-42	fall height on a lift
+ba96e0cc	NOT_FOR_US	stock options window and its CVars; ours is our own
+a5cb73a8	NOT_FOR_US	stock options window and its CVars; ours is our own
+0ab3a3b5	FINDING:09-13	allocation caps and lost blocks; also crash report 09-38
+76bff74b	FINDING:09-07	transfer-abort reason; the 3-byte size part needs no change: the core always writes a 2-byte size and ours reads it as unsigned
+58f3b05b	FINDING:09-36	realm list content
+374556ae	FINDING:09-34	game clock packets
+3575b123	FINDING:09-16	own body and update blocks
+e95a29b8	FINDING:09-04	at-war follows standing
+017dbf4e	ALREADY_OK	logout cancel, tutorials and closes act at once in our code (GameLoop.Logout.cs:87)
+81615822	NOT_FOR_US	tests or test fixtures only
+359eff41	NOT_FOR_US	disk cache of templates saves queries only; no visible fault
+7a403d05	FINDING:09-11	PIN login
+2c81c479	FINDING:09-12	login result codes and stage texts
+19af9500	FINDING:09-11	PIN login
+b4f1eb72	FINDING:09-30	cinematics and movies
+a1a28e45	FINDING:09-30	cinematics and movies
+f81dfe0a	FINDING:09-03	reputation chat lines
+fa947ea2	FINDING:09-14	account data; helm and cloak toggles exist (Engine/UI/EquipmentDisplayPreferenceLaw.cs)
+395974a2	NOT_FOR_US	Lua event timing or internal guard
+f40fc60c	FINDING:09-47	packet drain per frame
+1343fbbd	FINDING:09-14	account data; helm and cloak toggles exist (Engine/UI/EquipmentDisplayPreferenceLaw.cs)
+194b7ee7	ALREADY_OK	final facing is resolved at the path end (Net/Entities.cs ResolveSplineFacing)
+78e360a2	ALREADY_OK	asked-once sets are cleared on session reset (GameLoop.Targeting.cs:73, :84-96); item and text caches not traced
+a483e755	ALREADY_OK	ghost loss drops the healer context (GameLoop.AreaSpiritHealer.cs:25, :63)
+32b2682c	NOT_FOR_US	Lua event timing or internal guard
+6b50b9dd	ALREADY_OK	worldport teardown runs on the next frame, before any destination packet (GameLoop.Net.cs:750-762)
+4b322073	NOT_FOR_US	stock options window and its CVars; ours is our own
+593a4cce	NOT_FOR_US	tests or test fixtures only
+c2f65546	FINDING:09-17	remote player movement
+4d6ecd59	NOT_FOR_US	tests or test fixtures only
+e93c2e21	FINDING:09-17	remote player movement
+9f5d8c44	FINDING:09-17	remote player movement
+91d92a27	FINDING:09-35	object reset; a short AUTH_OK tail is already accepted (Net/WorldSession.cs reads one byte)
+7361ddac	NOT_FOR_US	tests or test fixtures only
+afda4539	ALREADY_OK	C# readers throw on a bad file instead of corrupting memory; not every caller was traced. A character list over 10 is accepted, which is harmless
+5947e700	NOT_FOR_US	repository, docs, citations or build tooling
+3f777291	FINDING:09-33	loading screen wait; our create is normally in by the end of the one-second hold
+1b61c377	FINDING:09-02	world-entry wait has no end; also 09-33
+49efb233	ALREADY_OK	destroyed objects are plain dictionary removals (Net/Entities.cs:590)
+2c734358	ALREADY_OK	vmangos always sends the full loot tail; ours would refuse a shorter one (Engine/UI/PartyFrameUiLaw.cs:120-141), only other servers could hit it
+2ec32392	NOT_FOR_US	tests or test fixtures only
+e2bad3c4	FINDING:09-16	own body and update blocks
+cf9de047	FINDING:09-19	ground clamp for idle units and its cost
+58886132	ALREADY_OK	despawned units leave the entity dictionary before drawing
+e2c940af	ALREADY_OK	the whole HUD and cursor work is skipped under the curtain (Program.cs:3529)
+1b8067d5	FINDING:09-19	ground clamp for idle units and its cost
+540615af	ALREADY_OK	leaf and building go into one identity each frame (GameLoop.Minimap.cs:1523); the far-teleport-into-a-building case itself was not reproduced
+6bafea09	FINDING:10-01	error speech; hit order and decal settle are renderer/FrameXML internals
+a8c9bc37	FINDING:10-23	trainer click; the crackle was Benilla's own stall sampler
+b41acbf9	FINDING:10-17	emote refusal; the device layer is Benilla's
+73ead4e4	FINDING:10-29	grass fade plane; model panes and FPS journal are internal
+ecbdf2f7	FINDING:10-20	also 10-24 (tips, tutorials, filters); our weapon trail is a generated ribbon model, its lighting not checked
+a753a8b5	NOT_FOR_US	addon fonts and profiles
+3e92b4f0	ALREADY_OK	GameLoop.WorldMap.cs:68 opens on the current zone and :121 falls back to the continent; the empty tooltip came from addons
+5c9d919a	FINDING:10-26	spellbook tab flash; the log skips uncached quests per row (GameLoop.Quest.cs:1230)
+a1355ea0	ALREADY_OK	talent modifiers GameLoop.SpellModifiers.cs:25, battleground markers GameLoop.BattlefieldMap.cs:15, spirit healer accept GameLoop.DeathRez.cs:344
+9489d8c9	NOT_FOR_US	addon PlayMusic API; the server music slot exists in WorldSoundscape.cs
+1a37909c	NOT_FOR_US	Lua UnitIsUnit token
+0e39273f	NOT_FOR_US	Lua mouseover token
+db94ea03	ALREADY_OK	tooltips are built whole at hover, GameLoop.Spellbook.cs:658
+0a1f6946	FINDING:10-14	plate switches are not saved
+f000aa01	FINDING:10-06	pet spell tooltips
+cd441385	FINDING:10-15	zone music retry; missing tracks confirmed in the local MPQs
+66340800	NOT_FOR_US	Lua unit tokens
+44fb6e5e	NOT_FOR_US	Benilla's tooltip feed cache; ours is built on hover
+3a613971	ALREADY_OK	form before template before race, GameLoop.Minimap.cs:837; the unit tooltip shows a type for creatures only, as 1.12
+0a920b52	NOT_FOR_US	Lua unit tokens
+010e41e6	NOT_FOR_US	Lua unit tokens
+c03ca1e4	ALREADY_OK	Engine/UI/SpellResourceLaw.cs:32 uses base health and base mana
+4c18c23c	ALREADY_OK	decoding runs off the main thread and bad WAV headers are repaired, AudioMixer.cs:1158
+4f36c843	FINDING:10-16	emote voices
+9bc7276d	FINDING:10-07	$g token
+622e1c3e	FINDING:10-13	PvP rank and guild in overhead names
+63e91796	FINDING:10-21	member count
+d0d1b5de	FINDING:10-19	the event order is Lua only, but the commit's landmark list has no counterpart on our world map
+f0dfa861	NOT_FOR_US	Lua PLAYER_LOGIN timing
+ff49eb5b	ALREADY_OK	the reaction is read from the live faction template every frame, GameLoop.Targeting.cs:495
+6fff0fa7	ALREADY_OK	same gate, GameLoop.Targeting.cs:185; the leave order itself is Lua
+75edfd7c	NOT_FOR_US	Lua SetFont
+108c354f	NOT_FOR_US	text measuring detail, nothing visibly wrong in ours
+11f6fe97	NOT_FOR_US	we have no credits or movie screen; the rest is glue Lua
+94eb6a8b	NOT_FOR_US	Lua verbs' timing
+358731f9	NOT_FOR_US	FontString line wrapping kernel
+93e50421	NOT_FOR_US	Lua event arguments
+7b5cfef2	NOT_FOR_US	Lua event timing
+4e84da43	NOT_FOR_US	other client locales; the owner's data is English
+c7b4898b	NOT_FOR_US	FrameXML load order
+fd642f79	ALREADY_OK	GameLoop.ScreenshotStatus.cs:32 UpdateGlueScreenshotInput
+112601c2	ALREADY_OK	Engine/LoadingScreen.cs:80 fits the 4:3 picture both ways
+f5992d00	FINDING:10-30	missing glyphs
+d93c231d	NOT_FOR_US	Linux audio
+1e28153a	NOT_FOR_US	Linux audio
+8a6c7403	NOT_FOR_US	Linux audio
+0117b595	FINDING:10-24	we draw no tip at all
+f55bb79b	NOT_FOR_US	monochrome font raster detail
+f6d8b162	NOT_FOR_US	glyph raster detail
+cff056c3	NOT_FOR_US	glyph raster detail
+ecb49a5f	FINDING:10-12	unselectable units
+d463c0f0	FINDING:10-18	zoom persistence; our ping and arrows work, a 2D player arrow is our own look
+e0031ab9	NOT_FOR_US	FrameXML tooltip sizing past 20 rows
+05e7cf4b	FINDING:10-02	XP bar at 60
+a6dbffd8	NOT_FOR_US	cpal/COM detail; ours is waveOut
+c678c196	FINDING:10-09	unit part; also the findings on own buffs, spell cells, requirement lines, lock lines, unit tooltip lines and the driven bot's name
+33d49c34	NOT_FOR_US	wgpu/Vulkan
+c6ecbcb0	NOT_FOR_US	comments only
+3387c822	FINDING:10-25	drunk messages; our getters are not Lua
+4a1d1fc7	FINDING:10-22	reputation folds; the skill-up line exists in GameLoop.SkillGains.cs:39
+42b532dc	NOT_FOR_US	Lua event timing
+3aaaa505	NOT_FOR_US	Lua event timing
+de3487e8	FINDING:10-18	pet dot; also totem plates, 'Unknown' names, interior map, tutorials
+308ca91d	FINDING:10-31	doodad pick; also minimap names. SMSG_CLEAR_FAR_SIGHT_IMMEDIATE has no handler but the PLAYER_FARSIGHT field ends the view (GameLoop.ViewSubject.cs:20)
+35edbb7c	FINDING:10-18	one minimap tooltip at a time; the loading pause is Lua OnUpdate
+55bde850	NOT_FOR_US	Lua getters
+fbc90b9b	NOT_FOR_US	test builds
+19437881	NOT_FOR_US	Lua getters
+0bd7d053	NOT_FOR_US	Vulkan
+92c701c9	NOT_FOR_US	text pixel seating detail
+24327a02	NOT_FOR_US	Lua video lists
+f57549d5	NOT_FOR_US	outline raster detail
+9e4d2408	FINDING:10-27	cursor and ammo; the control gate while feared was not proven to matter
+40e64e94	NOT_FOR_US	Lua getters
+9f492e98	NOT_FOR_US	Lua getters
+19c4bb99	NOT_FOR_US	tests
+289b0ec5	NOT_FOR_US	Lua getters read live; ours already read live state
+cb949ba1	NOT_FOR_US	Lua getters
+26655c88	ALREADY_OK	explored overlays are read live every frame, GameLoop.WorldMap.cs DrawWorldMapExploredOverlays
+bf8c54b1	NOT_FOR_US	event timing; the gossip marker works, landmarks are counted under d0d1b5de
+6bc2e31b	NOT_FOR_US	Benilla feed refactor
+b4aad195	FINDING:10-08	lock lines; rebuild timing is internal
+bf1ea25f	NOT_FOR_US	Benilla callback order
+701d52c3	NOT_FOR_US	Bevy accessibility adapter
+841024dc	NOT_FOR_US	build detail
+e5651f0d	NOT_FOR_US	zhCN font choice through a Lua global
+dbc37d62	NOT_FOR_US	tests
+53fbf8dc	NOT_FOR_US	Benilla watcher order
+fad90ae4	ALREADY_OK	hover is cleared while the pointer is over a window, GameLoop.Targeting.cs:185
+f7b65c78	ALREADY_OK	the map reads the live area on open, GameLoop.WorldMap.cs:110
+7589b85b	NOT_FOR_US	Linux audio
+be3dc48f	NOT_FOR_US	tests
+0202516e	FINDING:10-28	indoor minimap claim
+3cce6f5a	NOT_FOR_US	stock window files; ours are our own
+149a1beb	NOT_FOR_US	stock window files; ours are our own
+c5df478c	ALREADY_OK	GameLoop.Gossip.cs:332 shows quest level
+f01a964e	FINDING:11-22	druids get their relic slot, and the loot window is the reference's own
+112e82d2	ALREADY_OK	vendor pickup and coded gossip exist (GameLoop.Vendor*.cs, GameLoop.GossipCode.cs)
+feca23de	NOT_FOR_US	number fonts and chat link widgets of their UI
+c34ea85c	FINDING:11-22	the character sheet is the reference's own file
+2bebb944	ALREADY_OK	marks cleared on leaving and drawn live, GameLoop.PartyFrames.cs:206, GameLoop.UnitFrames.cs:182
+b45bce81	FINDING:11-03	bindings answer the reference's shapes, and the panel kit goes stock
+7e682673	ALREADY_OK	quest status asked of creatures only, GameLoop.Quest.cs:350; no '!' over posters
+f0d1bacf	ALREADY_OK	help categories GameLoop.Help.cs:100; Failed bar text CastingBarUiLaw.cs:27
+fd595b71	ALREADY_OK	reward button disabled until a choice is made, GameLoop.Quest.cs:2233
+43efac0a	ALREADY_OK	pet menu rows and skill unlearn, UnitPopupUiLaw.cs, GameLoop.SkillFrame.cs:542
+058ca4b6	NOT_FOR_US	dialogs moved to stock files; ours are our own windows
+c965b542	FINDING:11-05	the tooltip and five windows go stock, and the battleground keeps score
+7a825111	FINDING:11-14	the world map's arrow shows on zone sheets, and UIParent goes stock
+6b812913	ALREADY_OK	unknown names print Unknown, GameLoop.CombatNotices.cs:16
+7bb52f78	NOT_FOR_US	their engine or build internals
+94945e83	NOT_FOR_US	script host or addon API
+5432a8bf	ALREADY_OK	mail body and ticket use multiline inputs that scroll, GameLoop.Mail.cs:1404, GameLoop.Help.cs:127
+31371641	ALREADY_OK	mail fields are ImGui inputs and reset after send, GameLoop.Mail.cs:1172
+5af3a15d	NOT_FOR_US	their plate text and Lua changes; streaming ground clamp belongs to movement groups
+eebbcc05	ALREADY_OK	cursor anchor for world objects, GameTooltipUiLaw.cs GameObjectContent
+1116efbb	NOT_FOR_US	script host or addon API
+f958f800	ALREADY_OK	our bags do show compare tooltips; extra information, not a defect
+b44c3923	ALREADY_OK	guild MOTD line on the event, GameLoop.Guild.cs:164-167
+60bb2e3d	ALREADY_OK	plate hits feed the shared click, GameLoop.Targeting.cs:715
+8f8fb1e0	NOT_FOR_US	their engine or build internals
+84cd2336	NOT_FOR_US	their frame engine internals
+b05d5d18	NOT_FOR_US	their engine or build internals
+449324b7	NOT_FOR_US	their engine or build internals
+5b85c2ad	NOT_FOR_US	their engine or build internals
+256e3315	NOT_FOR_US	their tests or tooling
+409feeaf	NOT_FOR_US	their tests or tooling
+36fc2870	NOT_FOR_US	comments or docs only
+de0fa568	NOT_FOR_US	comments or docs only
+d8bafacc	NOT_FOR_US	comments or docs only
+a7e0bba9	NOT_FOR_US	comments or docs only
+e26e234d	FINDING:11-13	Right-clicking a bag or worn item puts a held item back first, as 1.12.1 clears the cursor
+24a8fb27	NOT_FOR_US	their engine or build internals
+208ab10c	NOT_FOR_US	script host or addon API
+44fa1813	NOT_FOR_US	script host or addon API
+22634279	NOT_FOR_US	script host or addon API
+6e869eea	NOT_FOR_US	their frame engine internals
+0f363744	FINDING:11-01	The core loads the player's own FrameXML.toc in its order, and the boot VM loads no Fonts.
+05e204de	FINDING:11-05	benilla's layer speaks the 1.12 API alone: handlers take this and no arguments, GetBinding
+78a983b0	NOT_FOR_US	their tests or tooling
+48afcbce	NOT_FOR_US	script host or addon API
+33c2c5aa	FINDING:11-12	The fourteen missing 1.12.1 functions are defined, the keyring hover runs the stock path, 
+c574e200	NOT_FOR_US	talent tooltip builder of their script layer; ours not compared
+e4b06c5c	NOT_FOR_US	their frame engine internals
+61f17d46	ALREADY_OK	SortWho uses a LINQ order, GameLoop.Social.cs:833; cannot fail as theirs did
+f768cf3e	FINDING:11-20	CastSpellByName's onSelf and CastSpell's third argument cast the spell at the player, the 
+cd34ab77	NOT_FOR_US	their engine or build internals
+f2e71cce	NOT_FOR_US	script host or addon API
+7e117809	NOT_FOR_US	their engine or build internals
+e9f0e89a	NOT_FOR_US	their frame engine internals
+f22ec001	FINDING:11-07	EditBox caret keys, selection and focus blink follow 1.12.1 (#750)
+cfd5fd2c	FINDING:11-11	fix: stop shift-click opening the stack splitter on vendor bundles (#751)
+bb84f1f1	FINDING:11-08	Unit tooltips title the unit with its PvP name, as 1.12.1 does (#802)
+85980939	NOT_FOR_US	their engine or build internals
+87706792	NOT_FOR_US	their frame engine internals
+dc63a061	NOT_FOR_US	their engine or build internals
+c2fc3cf3	NOT_FOR_US	their engine or build internals
+45da0a08	NOT_FOR_US	their engine or build internals
+f356e90f	NOT_FOR_US	script host or addon API
+c9ddd803	NOT_FOR_US	script host or addon API
+16affa8d	NOT_FOR_US	their frame engine internals
+481cc887	NOT_FOR_US	their tests or tooling
+de17e482	NOT_FOR_US	their frame engine internals
+46512dc5	NOT_FOR_US	their frame engine internals
+07d8c8d4	NOT_FOR_US	their frame engine internals
+a1130c69	NOT_FOR_US	their frame engine internals
+9be2802f	NOT_FOR_US	their tests or tooling
+4e0011bd	NOT_FOR_US	their frame engine internals
+b63d6e36	NOT_FOR_US	their engine or build internals
+0df67639	FINDING:11-15	GameTooltip's fade, owner and health bar follow the 1.12.1 lifecycle (#907)
+016f08b5	NOT_FOR_US	script host or addon API
+55729baf	NOT_FOR_US	their tests or tooling
+fa5568dc	NOT_FOR_US	their frame engine internals
+935b465c	NOT_FOR_US	script host or addon API
+ff3d15b1	NOT_FOR_US	their tests or tooling
+d65fd190	ALREADY_OK	release click law, ButtonInteractionLaw.cs; bag slots are 11-13
+b0ad656a	NOT_FOR_US	their frame engine internals
+56f7fa00	NOT_FOR_US	their engine or build internals
+a2825a18	NOT_FOR_US	their frame engine internals
+af281a05	FINDING:11-04	A drag starts at 1% of the screen diagonal, as in 1.12.1 (#931)
+377542da	NOT_FOR_US	their frame engine internals
+3bfec890	NOT_FOR_US	their engine or build internals
+0fc40d3f	NOT_FOR_US	their frame engine internals
+73623e31	ALREADY_OK	hover comes from the live pick, GameLoop.Targeting.cs:188
+87bf5904	NOT_FOR_US	their engine or build internals
+aff59fd5	NOT_FOR_US	their engine or build internals
+5af22799	ALREADY_OK	no comparable frame anchors; windows place directly
+985dabff	NOT_FOR_US	their frame engine internals
+a9dd325b	NOT_FOR_US	script host or addon API
+51a2ce55	NOT_FOR_US	their frame engine internals
+133414f5	NOT_FOR_US	their frame engine internals
+7158c585	NOT_FOR_US	their frame engine internals
+8ccaa7b4	NOT_FOR_US	their engine or build internals
+1efd9a71	NOT_FOR_US	script host or addon API
+1b335717	NOT_FOR_US	script host or addon API
+720dcf81	NOT_FOR_US	script host or addon API
+0f505a2e	NOT_FOR_US	their frame engine internals
+aba120cd	NOT_FOR_US	script host or addon API
+781bf36a	NOT_FOR_US	their engine or build internals
+bb82dd1a	NOT_FOR_US	script host or addon API
+eb63c886	ALREADY_OK	same cursor path as 79842423, GameLoop.Inventory.cs:879-931
+2af91704	NOT_FOR_US	fetches a news box from a server-set web address; no use here
+79842423	ALREADY_OK	pickup, swap and place handled in GameLoop.Inventory.cs:879-931
+39d1753a	NOT_FOR_US	script host or addon API
+48a62ee8	NOT_FOR_US	their frame engine internals
+a96977e7	NOT_FOR_US	their frame engine internals
+5338675f	NOT_FOR_US	their engine or build internals
+b15fb9ab	NOT_FOR_US	their frame engine internals
+b21b49c0	FINDING:11-19	The 44 Lua functions 1.12.1 registers that benilla lacked (#1322)
+78e8c27a	NOT_FOR_US	their tests or tooling
+20775b15	ALREADY_OK	chat box capped at 255, GameLoop.Chat.cs:1221
+b220d6a4	NOT_FOR_US	their tests or tooling
+99458b32	NOT_FOR_US	their frame engine internals
+7923d67a	NOT_FOR_US	their frame engine internals
+caccf1be	NOT_FOR_US	their engine or build internals
+106e7280	ALREADY_OK	taxi lines are drawn as lines, TaxiRouteCatalog.cs; no texture tiling
+2027a705	FINDING:11-07	EditBox caret, Ctrl editing letters and word rule follow 1.12.1 (#1430)
+4a76d48f	NOT_FOR_US	their tests or tooling
+2d22328b	NOT_FOR_US	their tests or tooling
+d6655d8c	NOT_FOR_US	script host or addon API
+baf729ce	NOT_FOR_US	their frame engine internals
+129b3bb8	NOT_FOR_US	their engine or build internals
+43dfb27a	NOT_FOR_US	script host or addon API
+c87e26ad	NOT_FOR_US	their tests or tooling
+5d577c27	NOT_FOR_US	their frame engine internals
+7158cd1e	NOT_FOR_US	their frame engine internals
+d8720510	NOT_FOR_US	their tests or tooling
+91803130	FINDING:11-02	Item tooltips rebuild in place when a cache they asked answers (#1515)
+6f653107	NOT_FOR_US	install dialog of their launcher; our missing-Data path not traced
+67345f99	FINDING:11-16	The world map lights and names the continent under the cursor (#1715)
+142ed718	NOT_FOR_US	their engine or build internals
+8100fe98	NOT_FOR_US	script host or addon API
+a04df2d1	NOT_FOR_US	script host or addon API
+826194e2	NOT_FOR_US	script host or addon API
+d5e43dd3	NOT_FOR_US	script host or addon API
+9ef68a30	NOT_FOR_US	their tests or tooling
+772fbacb	NOT_FOR_US	script host or addon API
+cd46d2ee	NOT_FOR_US	script host or addon API
+167ae468	NOT_FOR_US	script host or addon API
+80f751ff	NOT_FOR_US	script host or addon API
+d8a55240	NOT_FOR_US	script host or addon API
+c97fd03a	NOT_FOR_US	script host or addon API
+93098a06	FINDING:11-06	Chat frames lay out, page and scroll as 1.12.1's; panes aim as they open (#1799)
+746ad351	FINDING:11-06	Chat frames fade, hold their view and space messages as 1.12.1's (#1803)
+bb434a18	NOT_FOR_US	their engine or build internals
+72c53e1d	FINDING:11-09	The quest log shows a quest's event and reputation lines (#1840)
+3e6d9cd1	NOT_FOR_US	their login layout; our login screen is our own
+03f192f2	NOT_FOR_US	their frame engine internals
+81fd090e	NOT_FOR_US	their engine or build internals
+615198d3	NOT_FOR_US	script host or addon API
+20abc746	NOT_FOR_US	their engine or build internals
+31ff8ec0	NOT_FOR_US	their frame engine internals
+39ad58c7	NOT_FOR_US	their tests or tooling
+39311b2f	NOT_FOR_US	their frame engine internals
+ed630ffb	ALREADY_OK	leader or assistant may mark, UnitPopupUiLaw.cs RowShown
+dd61ea73	NOT_FOR_US	their frame engine internals
+2f9dd94a	ALREADY_OK	target frame reads the mark every frame, GameLoop.UnitFrames.cs:182
+ed651455	NOT_FOR_US	their tests or tooling
+7940c2bd	NOT_FOR_US	their tests or tooling
+d80200ed	NOT_FOR_US	script host or addon API
+3acad6b1	NOT_FOR_US	their tests or tooling
+2bfbf19e	NOT_FOR_US	script host or addon API
+837a6e13	NOT_FOR_US	their frame engine internals
+57384551	NOT_FOR_US	their frame engine internals
+7ab0596a	NOT_FOR_US	their engine or build internals
+817ce799	NOT_FOR_US	their frame engine internals
+d9926c6b	NOT_FOR_US	their engine or build internals
+b2387b27	NOT_FOR_US	their frame engine internals
+8e5114d8	NOT_FOR_US	their tests or tooling
+88eaf167	NOT_FOR_US	their engine or build internals
+866e2cac	ALREADY_OK	plate health read every frame, GameLoop.Nameplates.cs health fill
+881152bd	NOT_FOR_US	script host or addon API
+f52df3a1	ALREADY_OK	labels drawn from bindings every frame, GameLoop.ActionBars.cs:981
+9969b845	ALREADY_OK	slot state read every frame, no border kept
+c0e301ea	NOT_FOR_US	script host or addon API
+abcdced1	NOT_FOR_US	their frame engine internals
+18ab7d84	NOT_FOR_US	their engine or build internals
+e9796754	NOT_FOR_US	their tests or tooling
+848ede6a	ALREADY_OK	no client name check, but the server refuses bad guild names
+74c9430e	FINDING:11-10	TradeSkill order, selection, folds and the craft button follow 1.12.1 (#2130)
+4d6f9ecc	NOT_FOR_US	script host or addon API
+ebe0b272	NOT_FOR_US	their tests or tooling
+dc3c4e20	FINDING:11-18	Packet verbs send inside their calls; the call host is flat (#2338)
+1c42fd7d	NOT_FOR_US	their frame engine internals
+4f1a904b	NOT_FOR_US	their engine or build internals
+1befd040	FINDING:11-17	The opening movie plays on first boot and from Cinematics (#2398)
+9619157d	NOT_FOR_US	their engine or build internals
+c5c3b3d1	NOT_FOR_US	their engine or build internals
+e4bff386	NOT_FOR_US	their tests or tooling
+0d59c970	NOT_FOR_US	their engine or build internals
+73114e22	NOT_FOR_US	their tests or tooling
+095e1f45	NOT_FOR_US	script host or addon API
+73c5ff88	NOT_FOR_US	stretched 4:3 option, trivia
+6de8e4e0	NOT_FOR_US	their tests or tooling
+71c9adb0	NOT_FOR_US	their tests or tooling
+6db07056	NOT_FOR_US	their tests or tooling
+99d87d14	NOT_FOR_US	their tests or tooling
+b18d08f6	NOT_FOR_US	script host or addon API
+36406d72	NOT_FOR_US	their frame engine internals
+ab15e9c9	NOT_FOR_US	script host or addon API
+6aef15f7	NOT_FOR_US	their engine or build internals
+217a10df	NOT_FOR_US	their frame engine internals
+cf90bdc5	NOT_FOR_US	their frame engine internals
+7c7a7f3e	NOT_FOR_US	their tests or tooling
+55962b51	NOT_FOR_US	their engine or build internals
+62088a62	NOT_FOR_US	their engine or build internals
+fd3639ba	NOT_FOR_US	their engine or build internals
+831310c1	NOT_FOR_US	their engine or build internals
+fb5d9818	NOT_FOR_US	their engine or build internals
+4a0a66f4	NOT_FOR_US	their engine or build internals
+ff89a59e	NOT_FOR_US	their tests or tooling
+b4ea5df2	NOT_FOR_US	their tests or tooling
+fcda90fd	NOT_FOR_US	script host or addon API
+a84dbd3a	ALREADY_OK	durability frame present, GameLoop.DurabilityFrame.cs
+3ae988ab	NOT_FOR_US	their tests or tooling
+271870b4	NOT_FOR_US	their engine or build internals
+f7f3600e	NOT_FOR_US	their tests or tooling
+892abefc	NOT_FOR_US	their frame engine internals
+d0f09f93	NOT_FOR_US	their engine or build internals
+39e67129	NOT_FOR_US	texture lookup inside their loader; stock archives carry .blp
+135ce888	NOT_FOR_US	their tests or tooling
+e475fb8e	NOT_FOR_US	their engine or build internals
+9084eacd	NOT_FOR_US	their tests or tooling
+514b7d32	NOT_FOR_US	their engine or build internals
+f9889a3c	NOT_FOR_US	script host or addon API
+e748780b	NOT_FOR_US	their engine or build internals
+e8a20619	NOT_FOR_US	script host or addon API
+4dbca442	NOT_FOR_US	their engine or build internals
+0e5c47bc	NOT_FOR_US	their engine or build internals
+3216a7a5	NOT_FOR_US	their engine or build internals
+1477318a	NOT_FOR_US	their engine or build internals
+0fd3a471	NOT_FOR_US	their engine or build internals
+f405b034	NOT_FOR_US	their engine or build internals
+3e23d9fc	NOT_FOR_US	their tests or tooling
+5ac58341	ALREADY_OK	list built whole each time, GameLoop.Professions.cs:148
+913e5275	NOT_FOR_US	their tests or tooling
+39a9787e	NOT_FOR_US	their engine or build internals
+8ff96afb	NOT_FOR_US	their engine or build internals
+e56306fe	NOT_FOR_US	their frame engine internals
+fefc9524	NOT_FOR_US	script host or addon API
+642afd50	NOT_FOR_US	script host or addon API
+0a727094	NOT_FOR_US	script host or addon API
+46716449	NOT_FOR_US	their engine or build internals
+f4cf3b9d	NOT_FOR_US	their engine or build internals
+00e7b20d	NOT_FOR_US	their frame engine internals
+82617961	NOT_FOR_US	their engine or build internals
+46d45b11	NOT_FOR_US	their engine or build internals
+92026661	NOT_FOR_US	their engine or build internals
+d50e45d1	NOT_FOR_US	their frame engine internals
+824ce5b7	NOT_FOR_US	their frame engine internals
+1f44c253	NOT_FOR_US	their engine or build internals

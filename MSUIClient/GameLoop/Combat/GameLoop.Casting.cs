@@ -39,6 +39,7 @@ public sealed partial class GameLoop
         bool live = _castBarPhase != CastBarPhase.Hidden || _pendingCastSpell != 0 ||
             _queuedMeleeSpell != 0 || _autoRepeatSpell != 0;
         _castStateOwner = owner;
+        _swingRefusal.Clear();
         // Reset local intent only: a handoff must not cancel the new actor on the server.
         _autoRepeatSpell = 0;
         CancelGroundTargeting();
@@ -72,6 +73,8 @@ public sealed partial class GameLoop
     {
         MarkAnimationSequenceStage(packet.SpellId, "PRECAST", packet.Caster);
         BeginRealPortalCastPrewarm(packet);
+        ObserveHostileSpellStart(packet);
+        CombatLog?.CastStarts(packet.Caster, packet.SpellId, packet.CastTimeMs);
         if (_net is not null && packet.Caster == ControlledGuid)
             EmitSpellServerResult(packet.SpellId, "SMSG_SPELL_START");
         SpellInfo? info = _spellCatalog?.TryGet(packet.SpellId, out SpellInfo found) == true ? found : null;
@@ -101,6 +104,7 @@ public sealed partial class GameLoop
     {
         MarkAnimationSequenceStage(packet.SpellId, "CAST", packet.Caster);
         ObserveRealPortalCastGo(packet);
+        CombatLog?.CastMisses(packet.Caster, packet.SpellId, packet.Misses);
         // Encounter Lab tape: passive ground-truth recording. No-op unless the Lab
         // window is open AND recording is armed (instrumentation-hazard rule).
         RecordEncounterTapeCast(packet);
@@ -113,7 +117,7 @@ public sealed partial class GameLoop
             info?.EffectIds?.Any(effect => effect is 33 or 59) == true &&
             _entities.TryGet(goTarget, out WorldEntity go) && go.IsGameObject)
             PredictGameObjectAnimationState(goTarget, GameObjectAnimationLaw.StateActive);
-        if (packet.Caster == LocalPlayerGuid && packet.Targets.Unit is ulong lootTarget &&
+        if (packet.Caster == ControlledGuid && packet.Targets.Unit is ulong lootTarget &&
             info?.EffectIds?.Any(effect => effect == 33) == true &&
             _entities.TryGet(lootTarget, out WorldEntity lootObject) && lootObject.IsGameObject)
         {
@@ -126,7 +130,8 @@ public sealed partial class GameLoop
         _spellChainBeams?.StoreHops(packet.Caster, packet.Hits);
         _spellEffects?.Reap(packet.Caster, packet.SpellId, StageLife.Persistent);
         _spellChainBeams?.Reap(packet.Caster, packet.SpellId);
-        _spellSounds?.StopHold(packet.Caster);
+        bool keepsChannel = LaunchDuringObservedChannel(packet.Caster, packet.SpellId);
+        if (!keepsChannel) _spellSounds?.StopHold(packet.Caster);
         PlaySpellSound(packet.Caster, kit?.Sound);
         if (kit is { } castKit)
         {
@@ -161,7 +166,8 @@ public sealed partial class GameLoop
                     rangedAttackTimeMs, now);
             }
         }
-        else _creatures?.ReleaseSpellVisual(packet.Caster, anim);
+        else _creatures?.ReleaseSpellVisual(packet.Caster, anim, keepsChannel);
+        ObservePetSpellGo(packet.Caster, info, now);
 
         EmitCombat("SpellGoTargets", "server-packet", packet.Targets.Unit ?? 0,
             $"spell={packet.SpellId};caster=0x{packet.Caster:X16};mask=0x{packet.Targets.Mask:X4};hits={packet.Hits.Length};" +
@@ -244,21 +250,30 @@ public sealed partial class GameLoop
         // proc damage event, never to SPELL_GO or natural aura expiry.
         if (InfusionForVisual(visual) != null) return;
 
+        void Landed(ulong unit, bool missed, byte reason)
+        {
+            OnSpellMissileArrived(unit, packet.SpellId, visual, missed, reason);
+            if (SpellReflectLaw.TurnsBack(missed, reason))
+                ReturnReflectedSpell(unit, packet.Misses.FirstOrDefault(m => m.Guid == unit).ReflectionReason,
+                    new ReflectedShot(packet.Caster, packet.SpellId, visual, missilePath, ammoTexture, missileScale,
+                        hasStages ? visualStages.MissileAttachment : SpellVisualCatalog.NoMissileAttachment,
+                        info?.Speed ?? 0f, hasStages ? visualStages.MissileSound : 0));
+        }
+
         foreach ((ulong target, bool missed, byte reason) in
             packet.Hits.Select(g => (g, false, (byte)0))
                 .Concat(packet.Misses.Select(m => (m.Guid, true, m.Reason))))
         {
             if (info is not { Speed: > 0 } || _spellEffects is null)
             {
-                OnSpellMissileArrived(target, packet.SpellId, visual, missed, reason);
+                Landed(target, missed, reason);
                 continue;
             }
             long missileVoice = 0;
             _spellEffects.SpawnMissile(packet.Caster, packet.SpellId, missilePath, target,
                 hasStages ? visualStages.MissileAttachment : SpellVisualCatalog.NoMissileAttachment,
                 info.Value.Speed, now, missed, reason, anim, SpellEffectUnitPose,
-                (arrivedTarget, arrivedSpell, wasMissed, missReason) =>
-                    OnSpellMissileArrived(arrivedTarget, arrivedSpell, visual, wasMissed, missReason),
+                (arrivedTarget, _, wasMissed, missReason) => Landed(arrivedTarget, wasMissed, missReason),
                 ammoTexture,
                 launched: () => missileVoice = PlaySpellSound(packet.Caster,
                     hasStages ? visualStages.MissileSound : 0, forceLoop: true,
@@ -348,13 +363,16 @@ public sealed partial class GameLoop
         bool missed, byte reason)
     {
         if (!missed) { ApplySpellImpact(target, spellId, visual); return; }
-        if (reason is not (3 or 5)) return; // Benilla: Dodge and Block only.
+        // Benilla: Dodge and Block only. The reason is a SpellMissInfo (3 dodge, 5 block), the
+        // reaction a VictimState (2 dodge, 5 block); passed through raw, a dodge showed a parry.
+        if (reason is not (3 or 5)) return;
+        uint victimState = reason == 3 ? 2u : 5u;
         if (_net is not null && target == ControlledGuid && !ControlledBodyIsStreamed)
         {
             if (!ControlledBodyTacticallyFrozen)
-                _character?.TriggerCombatReaction(reason, landedHit: false);
+                _character?.TriggerCombatReaction(victimState, landedHit: false);
         }
-        else _creatures?.TriggerCombatReaction(target, reason, landedHit: false);
+        else _creatures?.TriggerCombatReaction(target, victimState, landedHit: false);
     }
 
     private void ApplySpellImpact(ulong target, uint spellId, uint visualOverride = 0)
@@ -367,36 +385,27 @@ public sealed partial class GameLoop
                 StageLife.SelfTerminating, NowSeconds(), "IMPACT");
         PlaySpellSound(target, impact?.Sound);
 
-        // Reference law (benilla creature_anim/driver/wound.rs:14-15 + net/apply/combat_log.rs):
-        // a spell impact animates its victim ONLY through the kit's own authored animation id,
-        // and only the CombatWound family (8 StandWound / 9 CombatWound / 10 CombatCritical)
-        // routes through the wound reaction. A kit with no animation plays NOTHING - the old
-        // "no anim => synthesize a wound" fallback here is what made the server's login visual
-        // (LOGINEFFECT, spell 836) flinch the local player the moment the world became visible.
-        void PlayBodyAnimation(ushort? animation)
-        {
-            if (animation is not { } anim || anim == 0) return;
-            bool wound = anim is 8 or 9 or 10;
-            if (_net is not null && target == ControlledGuid && !ControlledBodyIsStreamed)
-            {
-                if (!ControlledBodyTacticallyFrozen)
-                {
-                    if (wound) _character?.TriggerCombatReaction(0, landedHit: true);
-                    else _character?.TriggerOneShot(anim);
-                }
-            }
-            else if (wound)
-                _creatures?.TriggerCombatReaction(target, 0, landedHit: true);
-            else
-                _creatures?.ReleaseSpellVisual(target, anim);
-        }
-
-        // Benilla's impact hand-off is ordered stage 1 then stage 2. State
-        // effect models are owned separately by the aura-slot watcher below,
-        // but its authored body animation is still a discrete arrival event.
-        PlayBodyAnimation(impact?.AnimationId);
+        // The impact kit's own animation plays on the victim. A flinch follows when the kit names one
+        // of the wound clips (8 StandWound / 9 CombatWound / 10 CombatCritical), or when the spell is
+        // harmful by its targeting: most bolts and strikes name no clip at all. A kit with no
+        // animation on a spell that harms nobody plays NOTHING - the server's login visual
+        // (LOGINEFFECT, spell 836) once flinched the player the moment the world became visible.
         SpellVisualKitInfo? state = ResolveSpellKit(visual, static s => s.State);
-        PlayBodyAnimation(state?.AnimationId);
+        bool wounds = impact?.AnimationId is 8 or 9 or 10 || state?.AnimationId is 8 or 9 or 10 ||
+            IsHarmfulSpell(spellId);
+        bool ownBody = _net is not null && target == ControlledGuid && !ControlledBodyIsStreamed;
+        if (impact?.AnimationId is { } anim and not (0 or 8 or 9 or 10))
+        {
+            if (!ownBody) _creatures?.ReleaseSpellVisual(target, anim);
+            else if (!ControlledBodyTacticallyFrozen) _character?.TriggerOneShot(anim);
+        }
+        if (wounds && !(_entities.TryGet(target, out WorldEntity victim) && victim.Fields.ReadsDead))
+        {
+            if (!ownBody) _creatures?.TriggerCombatReaction(target, 0, landedHit: true);
+            else if (!ControlledBodyTacticallyFrozen) _character?.TriggerCombatReaction(0, landedHit: true);
+        }
+        // The state kit's own pose belongs to the aura, for as long as it lasts: see
+        // UpdateAuraStateVisuals.
         if (_net is not null && target == ControlledGuid) PlaySpellSound(target, state?.Sound);
     }
 
@@ -445,6 +454,7 @@ public sealed partial class GameLoop
             ? PowerName((byte)spell.PowerType) : "POWER";
         string text = ContextualSpellFailureText(reason, power, context);
         ShowSpellError(spellId, name, text, "SMSG_CAST_RESULT");
+        CombatLog?.CastFails(caster, spellId, text);
         ObserveProfessionSpellFailure(spellId, name);
         ApplySpellFailure(caster, spellId,
             reason is 0x23 or 0x24 ? "INTERRUPTED" : text.Length > 0 ? text : "FAILED");
@@ -466,6 +476,9 @@ public sealed partial class GameLoop
             CancelControlledSpellVisual();
             FailCastBar(spellId, text);
         }
+        // Someone who recasts over a running channel fails the old cast; the channel field, which is
+        // still set, owns the pose, the effect and the sound.
+        else if (ObservedChannelOwnsHold(caster)) return;
         else _creatures?.CancelSpellVisual(caster);
         _spellSounds?.StopHold(caster);
         _spellEffects?.Reap(caster, spellId, StageLife.Persistent);
@@ -550,6 +563,7 @@ public sealed partial class GameLoop
     private void UpdateSpellPresentation()
     {
         double now = SpellClockNow;
+        ReleaseVisualsOfTheDead();
         UpdateLootableCorpseVisuals(now);
         // Paused creator clock: no tick, so self-terminating kits are not reaped mid-hold.
         if (!CreatorSpellPaused) _spellEffects?.Tick(now, SpellEffectUnitPose);
@@ -591,7 +605,9 @@ public sealed partial class GameLoop
             ulong guid = unit.Guid;
             _lootableCorpseVisualsSeen.Add(guid);
 
-            bool wantsLootArt = unit.Fields.ReadsDead && unit.Fields.Lootable;
+            // The sparkle waits for the falling body to land; one already burning stays.
+            bool wantsLootArt = unit.Fields.ReadsDead && unit.Fields.Lootable &&
+                (_activeLootableCorpseFx.Contains(guid) || _creatures?.CorpseHasLanded(guid) != false);
             if (wantsLootArt && !_activeLootableCorpseFx.Contains(guid) &&
                 _spellVisualCatalog.TryGetHardcodedEffect(
                     SpellVisualCatalog.HardcodedLootArt, out string lootPath))
@@ -656,7 +672,11 @@ public sealed partial class GameLoop
     {
         double now = NowSeconds();
         _castBarSpell = spell;
-        _castBarText = _spellCatalog?.TryGet(spell, out SpellInfo info) == true ? info.Name : $"Spell {spell}";
+        SpellInfo? info = _spellCatalog?.TryGet(spell, out SpellInfo found) == true ? found : null;
+        _castBarText = info?.Name ?? $"Spell {spell}";
+        if (channel)
+            _castBarText = CastingBarUiLaw.ChannelText(info?.AttributesEx ?? 0, _castBarText,
+                InventoryGlobalString("CHANNELING", "Channeling"));
         _castBarStarted = now;
         _castBarEnds = now + durationMs / 1000.0;
         _castBarPhase = channel ? CastBarPhase.Channel : CastBarPhase.Casting;
@@ -804,7 +824,7 @@ public sealed partial class GameLoop
         // bottomEither term. The old occupancy check left an empty but visible row crossing
         // the cast bar at the unmanaged 60 px offset.
         bool petOrStance = PetOrStanceActionBarVisible;
-        float bottom = CastingBarUiLaw.BottomOffsetForMsui(petOrStance, reputation: false);
+        float bottom = CastingBarUiLaw.BottomOffsetForMsui(petOrStance, ReputationRailStacked);
         Vector2 barMin = new((display.X - CastingBarUiLaw.Width * s) * .5f,
             display.Y - (bottom + CastingBarUiLaw.Height) * s);
         Vector2 p = barMin - new Vector2(
@@ -818,6 +838,7 @@ public sealed partial class GameLoop
         ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoInputs;
         if (!ImGui.Begin("##casting-bar", flags)) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         Vector2 barSize = new(CastingBarUiLaw.Width, CastingBarUiLaw.Height);
         bool parityProof = _uiParityArmed && _uiParityPanel == "cast-bar";
@@ -1063,6 +1084,7 @@ public sealed partial class GameLoop
         foreach (WorldEntity unit in _entities.Entities.Values.Where(e => e.IsUnit))
         {
             var body = new List<AuraBodySpell>();
+            var poses = new List<(uint Spell, int Animation)>();
             unit.AuraVisual.InfusionPalette = null;
             unit.AuraVisual.ArmourPalette = null;
             foreach (uint spell in unit.Fields.Auras().Select(a => a.SpellId).Distinct())
@@ -1074,6 +1096,8 @@ public sealed partial class GameLoop
                 if (_spellVisualCatalog?.TryGetStageKit(visual, SpellStage.State,
                         out SpellVisualKitInfo stateKit, out StageLife life) != true) continue;
 
+                if (stateKit.AnimationId is { } pose && ActionAnimationLaw.IsStatePose(pose))
+                    poses.Add((spell, pose));
                 AuraBodyNode[] nodes = AuraVisualLaw.Nodes(stateKit.CharProcs);
                 unit.AuraVisual.InfusionPalette ??= InfusionLaw.Palette(stateKit.CharProcs);
                 unit.AuraVisual.ArmourPalette ??= InfusionLaw.Armour(stateKit.CharProcs);
@@ -1091,6 +1115,7 @@ public sealed partial class GameLoop
                 // descriptor watcher retry instead of suppressing the aura for its whole lifetime.
                 if (spawned > 0) _activeAuraStateFx.Add(key);
             }
+            ActionAnimationLaw.FollowStatePoses(unit.StatePosePins, poses);
             if (unit.Guid == ControlledGuid) infusion = unit.AuraVisual.InfusionPalette;
             unit.AuraVisual.Reconcile(_creatures?.DisplayBaseAlpha(unit.DisplayId) ?? 1f,
                 body, now);
@@ -1237,7 +1262,8 @@ public sealed partial class GameLoop
             display = _character.Equipment.Pieces.LastOrDefault(p =>
                 p.EquipmentSlot == 17 || p.InventoryType is 15 or 25 or 26)?.DisplayId ?? 0;
         else if (_entities.TryGet(caster, out WorldEntity unit))
-            display = unit.Fields.VirtualItemDisplay(2);
+            // A player's or bot's bow is in its visible equipment, an NPC's in the virtual item fields.
+            display = _creatures?.HeldWeaponsOf(unit).Ranged.DisplayId ?? unit.Fields.VirtualItemDisplay(2);
         return _spellEffects?.ItemSpellVisual(display) ?? 0;
     }
 

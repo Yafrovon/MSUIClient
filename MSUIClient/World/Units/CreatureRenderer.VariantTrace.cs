@@ -105,7 +105,7 @@ public sealed partial class CreatureRenderer
             M2Batch batch = model.Batches[batchIndex];
             if (batch.SubmeshIndex >= model.Submeshes.Count) continue;
             int geosetId = model.Submeshes[batch.SubmeshIndex].Id;
-            if (visible is not null && !visible.Contains(geosetId)) continue;
+            if (visible is not null && !CharacterGeosets.Shows(visible, geosetId)) continue;
 
             uint textureType = uint.MaxValue;
             string resolved = "";
@@ -183,7 +183,7 @@ public sealed partial class CreatureRenderer
         uint shoulderDisplay = info.ExtEquipment.Length > 1 ? info.ExtEquipment[1] : 0;
         string suffix = RaceGenderCode(info.ExtRace, info.ExtSex);
         (string helmetModel, string helmetSupplier) = ResolveItemModel(
-            helmetDisplay, "Head", suffix, firstOnly: true);
+            suffix.Length > 0 ? helmetDisplay : 0, "Head", suffix, firstOnly: true);
         (string shoulderModels, string shoulderSuppliers) = ResolveItemModel(
             shoulderDisplay, "Shoulder", "", firstOnly: false);
         bool authoredAttachments = helmetDisplay != 0 || shoulderDisplay != 0;
@@ -294,12 +294,9 @@ public sealed partial class CreatureRenderer
     private static string ParentDirectory(string path)
         => path.Contains('\\') ? path[..path.LastIndexOf('\\')] : "";
 
-    private static string RaceGenderCode(byte race, byte sex) =>
-        (race switch
-        {
-            1 => "Hu", 2 => "Or", 3 => "Dw", 4 => "Ni",
-            5 => "Sc", 6 => "Ta", 7 => "Gn", 8 => "Tr", _ => "Hu",
-        }) + (sex == 1 ? "F" : "M");
+    /// <summary>The body code in helm file names ("GoM"), from ChrRaces; empty for a race it does not list.</summary>
+    private string RaceGenderCode(byte race, byte sex)
+        => _raceAppearance?.BodyCode(race, sex) ?? "";
 
     private static string VariantRegion(int geosetId)
     {

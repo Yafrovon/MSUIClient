@@ -38,11 +38,15 @@ public sealed class MovementBlock
     private const uint MF_ON_TRANSPORT = 0x02000000, MF_SWIMMING = 0x200000, MF_JUMPING = 0x2000,
                        MF_SPLINE_ENABLED = 0x400000, MF_SPLINE_ELEVATION = 0x04000000;
     private const uint SPLINE_FINAL_POINT = 0x10000, SPLINE_FINAL_TARGET = 0x20000, SPLINE_FINAL_ANGLE = 0x40000;
+    private const byte SELF = 0x01;
+
+    /// <summary>UPDATEFLAG_SELF: the server says this create is the receiving session's own body.</summary>
+    public bool IsSelf;
 
     public static MovementBlock Read(PacketReader r)
     {
         byte updateFlag = r.ReadU8();
-        var mb = new MovementBlock();
+        var mb = new MovementBlock { IsSelf = (updateFlag & SELF) != 0 };
 
         if ((updateFlag & LIVING) != 0)
         {
@@ -61,14 +65,16 @@ public sealed class MovementBlock
             {
                 uint sf = r.ReadU32();
                 MonsterMoveFacing facing = MonsterMoveFacing.None;
+                // Three separate reads in the 1.12 client's order; the last one set wins. VMaNGOS
+                // never sets more than one (MoveSplineFlag::EnableFacing* clears the others).
+                if ((sf & SPLINE_FINAL_POINT) != 0) facing = MonsterMoveFacing.ToSpot(r.ReadVector3());
+                if ((sf & SPLINE_FINAL_TARGET) != 0) facing = MonsterMoveFacing.ToTarget(r.ReadU64());
                 if ((sf & SPLINE_FINAL_ANGLE) != 0) facing = MonsterMoveFacing.ToAngle(r.ReadF32());
-                else if ((sf & SPLINE_FINAL_TARGET) != 0) facing = MonsterMoveFacing.ToTarget(r.ReadU64());
-                else if ((sf & SPLINE_FINAL_POINT) != 0) facing = MonsterMoveFacing.ToSpot(r.ReadVector3());
                 uint timePassedMs = r.ReadU32();
                 uint durationMs = r.ReadU32();
                 uint id = r.ReadU32();
                 uint nodes = r.ReadU32();
-                var pathNodes = new List<Vector3>((int)Math.Min(nodes, 0xFFFF));
+                var pathNodes = new List<Vector3>((int)Math.Min(nodes, (uint)(r.Remaining / 12)));
                 for (uint n = 0; n < nodes; n++) pathNodes.Add(r.ReadVector3());
                 r.ReadVector3();                             // duplicated final destination
 
@@ -125,6 +131,12 @@ public sealed class ObjectUpdateBuffer
     private readonly List<ObjectUpdate[]> _chunks = [];
     public int Count { get; private set; }
 
+    /// <summary>
+    /// Why the parse stopped early, or null for a whole packet. The blocks before the damage are in
+    /// the buffer and are good; blocks carry no length, so the ones after it cannot be found.
+    /// </summary>
+    public string? Fault { get; internal set; }
+
     public ObjectUpdateBuffer(int capacity = 0) => EnsureCapacity(capacity);
 
     public ObjectUpdate this[int index]
@@ -153,6 +165,7 @@ public sealed class ObjectUpdateBuffer
             remaining -= used;
         }
         Count = 0;
+        Fault = null;
     }
 
     public void EnsureCapacity(int capacity)
@@ -173,11 +186,35 @@ public static class UpdateObjectParser
         var r = new PacketReader(body, offset, length);
         uint count = r.ReadU32();
         r.ReadU8();                    // has_transport (ignored)
-        var list = destination ?? new ObjectUpdateBuffer((int)Math.Min(count, 10_000));
+        // The count is only a hint for the capacity: the body cannot hold more blocks than this.
+        int hint = (int)Math.Min(count, (uint)(r.Remaining / SmallestBlockBytes));
+        var list = destination ?? new ObjectUpdateBuffer(Math.Min(hint, 10_000));
         list.Clear();
-        list.EnsureCapacity((int)Math.Min(count, int.MaxValue));
+        list.EnsureCapacity(hint);
         for (uint i = 0; i < count; i++)
         {
+            int blockStart = r.Position;
+            try
+            {
+                if (ReadBlock(r, list)) continue;
+                list.Fault = $"unknown update type in block {i + 1}/{count} at byte {blockStart - offset}";
+            }
+            catch (Exception ex) when (ex is EndOfStreamException or InvalidDataException or
+                                       ArgumentException or IndexOutOfRangeException)
+            {
+                list.Fault = $"block {i + 1}/{count} at byte {blockStart - offset}: {ex.Message}";
+            }
+            return list;
+        }
+        return list;
+    }
+
+    /// <summary>Type byte, packed guid mask and an empty field mask: no block is shorter.</summary>
+    private const int SmallestBlockBytes = 3;
+
+    /// <summary>One block into the list. False: a type we do not know, so the rest is not aligned.</summary>
+    private static bool ReadBlock(PacketReader r, ObjectUpdateBuffer list)
+    {
             var kind = (UpdateKind)r.ReadU8();
             switch (kind)
             {
@@ -202,11 +239,29 @@ public static class UpdateObjectParser
                     list.Add(new ObjectUpdate { Kind = kind, Guids = ReadGuidList(r) });
                     break;
                 default:
-                    // Unknown update type — the rest of the packet is no longer aligned, so stop here.
-                    return list;
+                    return false;
             }
-        }
-        return list;
+            return true;
+    }
+
+    /// <summary>
+    /// The largest inflated update we accept. The core splits its update packets long before this; a
+    /// bigger claim is a damaged size word and must not decide how much memory we ask for.
+    /// </summary>
+    public const int MaxInflatedBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// A packet at or under this many (inflated) bytes parses in well under a millisecond, so the
+    /// network pump reads and applies it in place instead of waiting a frame for the worker.
+    /// </summary>
+    public const int InlineBytes = 32 * 1024;
+
+    /// <summary>Whether the pump may parse this body on the game thread (<see cref="InlineBytes"/>).</summary>
+    public static bool ParsesInline(byte[] body, bool compressed)
+    {
+        if (!compressed) return body.Length <= InlineBytes;
+        return body.Length >= 4 && body.Length <= InlineBytes &&
+            BitConverter.ToUInt32(body, 0) <= InlineBytes;
     }
 
     public static ObjectUpdateBuffer ParseCompressed(
@@ -214,14 +269,18 @@ public static class UpdateObjectParser
     {
         var r = new PacketReader(body);
         int decompressedSize = (int)r.ReadU32();
-        if (decompressedSize <= 0)
-            throw new InvalidDataException($"invalid object-update size {decompressedSize}");
+        if (decompressedSize is <= 0 or > MaxInflatedBytes)
+            throw new InvalidDataException($"invalid object-update size {(uint)decompressedSize}");
 
         byte[] scratch = ArrayPool<byte>.Shared.Rent(decompressedSize);
         try
         {
-            int written = Inflate(body, r.Position, r.Remaining, scratch, decompressedSize);
-            return Parse(scratch, 0, written, destination);
+            int written = Inflate(body, r.Position, r.Remaining, scratch, decompressedSize, out string? damage);
+            if (written < 5) throw new InvalidDataException(damage ?? "object-update is empty");
+            ObjectUpdateBuffer list = Parse(scratch, 0, written, destination);
+            // A damaged stream still gives every block that inflated before the damage.
+            if (damage is not null) list.Fault = damage + (list.Fault is null ? "" : "; " + list.Fault);
+            return list;
         }
         finally
         {
@@ -232,26 +291,32 @@ public static class UpdateObjectParser
     private static List<ulong> ReadGuidList(PacketReader r)
     {
         uint count = r.ReadU32();
-        var guids = new List<ulong>((int)Math.Min(count, 0xFFFF));
+        var guids = new List<ulong>((int)Math.Min(count, (uint)r.Remaining));
         for (uint i = 0; i < count; i++) guids.Add(r.ReadPackedGuid());
         return guids;
     }
 
     private static int Inflate(
-        byte[] compressed, int offset, int length, byte[] destination, int expectedSize)
+        byte[] compressed, int offset, int length, byte[] destination, int expectedSize, out string? damage)
     {
+        damage = null;
         using var input = new MemoryStream(compressed, offset, length, writable: false);
         using var z = new ZLibStream(input, CompressionMode.Decompress);
         int written = 0;
         while (written < expectedSize)
         {
-            int read = z.Read(destination, written, expectedSize - written);
+            int read;
+            try { read = z.Read(destination, written, expectedSize - written); }
+            catch (InvalidDataException ex)
+            {
+                damage = $"object-update stream damaged after {written} of {expectedSize} byte(s): {ex.Message}";
+                return written;
+            }
             if (read == 0) break;
             written += read;
         }
         if (written != expectedSize)
-            throw new InvalidDataException(
-                $"object-update inflated to {written} byte(s), expected {expectedSize}");
+            damage = $"object-update inflated to {written} byte(s), expected {expectedSize}";
         return written;
     }
 }

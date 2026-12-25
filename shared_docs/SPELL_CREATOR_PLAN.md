@@ -1009,3 +1009,13 @@ timed tracer. Keep native trigger results and visible trajectory checks separate
 The flat Kunai experiment is a local alternative for testing. The original
 Studio recipes remain the artistic references. See the [per-spell observations](../tools/spell-studio-reel/5875-study.csv)
 before relying on an apparent match.
+
+### December 24 · Creator login and HomeAI
+
+**Esc → Return to Login** or **Login** on the Creator rail or floating
+toolbar asks before dropping unsaved drafts. Cancel stays in the workshop.
+Confirm returns to Launch Options with the saved mode and location intact.
+The isolated `tools/spell-studio-reel/run.ps1 -mode login -tag NAME -wait`
+probe checks cancel, return and re-entry. The [Model panel](VOICE_CREATOR.md#model-panel)
+now supports HomeAI. Qwen4 passed the in-client color check, supplied a
+recipe and reached 12-frame review. The engine was stopped during review.

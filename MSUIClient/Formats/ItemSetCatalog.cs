@@ -43,7 +43,7 @@ public sealed class ItemSetCatalog
                 if (spell != 0)
                     bonuses.Add((dbc.GetUInt(row, 35 + i), spell));
             }
-            result._sets[id] = new ItemSetInfo(id, dbc.GetString(row, 1), members,
+            result._sets[id] = new ItemSetInfo(id, dbc.GetLocalizedString(row, 1), members,
                 bonuses.ToArray(), dbc.GetUInt(row, 43), dbc.GetUInt(row, 44));
         }
         return result;

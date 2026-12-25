@@ -111,6 +111,8 @@ internal static class TrainerFrameClinicalChecks
         string root = ClientConfig.FindRepoRoot();
         string runtime = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.Trainer.cs"));
+        string detail = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
+            "GameLoop.TrainerDetail.cs"));
         int detailRingDraw = runtime.IndexOf("TrainerFrameUiLaw.DetailIconRing.Min",
             StringComparison.Ordinal);
         int detailIconDraw = runtime.IndexOf("iconMin + TrainerFrameUiLaw.DetailIcon.Size",
@@ -143,8 +145,9 @@ internal static class TrainerFrameClinicalChecks
               runtime.Contains("DropdownCapsuleUiLaw.RowSound", StringComparison.Ordinal) &&
               runtime.Contains("WowSkin.Dialog", StringComparison.Ordinal) &&
               runtime.Contains("TrainerFrameUiLaw.DetailTooltipOwnerBounds", StringComparison.Ordinal) &&
-              runtime.Contains("SpellTooltipPlacement.OwnerRight", StringComparison.Ordinal) &&
-              runtime.Contains("spell:trainer-service", StringComparison.Ordinal) &&
+              runtime.Contains("PrepareTrainerServiceTooltip(", StringComparison.Ordinal) &&
+              detail.Contains("SpellTooltipPlacement.OwnerRight", StringComparison.Ordinal) &&
+              detail.Contains("spell:trainer-service", StringComparison.Ordinal) &&
               !runtime.Contains("Requires level {row.RequiredLevel}; skill",
                   StringComparison.Ordinal) &&
               runtime.Contains("PlayUiSound(TrainerFrameUiLaw.OpenSound",

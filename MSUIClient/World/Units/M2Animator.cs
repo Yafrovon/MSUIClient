@@ -582,6 +582,25 @@ public sealed class M2Animator
         return clip;
     }
 
+    /// <summary>Does this clip's animation have authored variations to roll between?</summary>
+    public bool HasVariations(Clip clip) =>
+        clip.SequenceIndex >= 0 && clip.SequenceIndex < _m2.Sequences.Count &&
+        _m2.Sequences[clip.SequenceIndex].NextVariation >= 0;
+
+    /// <summary>The variation a roll selects from this clip's chain; the clip itself when the model
+    /// has only one, or when the selected sequence moves no bone.</summary>
+    public Clip Variation(Clip head, uint roll)
+    {
+        if (!HasVariations(head)) return head;
+        int index = SequenceVariationLaw.Pick(_m2.Sequences, head.SequenceIndex, roll);
+        return index == head.SequenceIndex ? head
+            : FindSequenceOrBake(index, includeStaticSequences: false) ?? head;
+    }
+
+    /// <summary>How many passes this clip plays before the next roll.</summary>
+    public int Repeats(Clip clip, uint roll) =>
+        SequenceVariationLaw.Repeats(_m2.Sequences[clip.SequenceIndex], roll);
+
     /// <summary>First clip in the list that this model actually has.</summary>
     public Clip? FindFirst(params int[] animationIds)
     {

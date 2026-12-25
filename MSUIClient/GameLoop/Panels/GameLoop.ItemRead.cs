@@ -39,6 +39,7 @@ public sealed partial class GameLoop
             ResolveInventoryItem(request.Container, request.Slot) is not { } instance ||
             instance.Guid != request.Guid ||
             _items?.TryGet(instance.Entry, out ItemTemplate? item) != true || item is null || item.PageText == 0) return;
-        OpenItemTextPages(instance.Guid, item.Name, item.PageText, item.PageMaterial, toggle: false);
+        OpenItemTextPages(instance.Guid, item.Name, item.PageText, item.PageMaterial, toggle: false,
+            ItemReadPackets.PageLanguage(item.PageLanguage, instance.Fields.ItemFlags));
     }
 }

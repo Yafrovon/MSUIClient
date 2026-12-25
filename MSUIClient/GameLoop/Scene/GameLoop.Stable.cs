@@ -99,9 +99,8 @@ public sealed partial class GameLoop
         if (!StableSourceInRange(list.NpcGuid)) return;
         _stableList = list;
         _stableOpen = true;
-        // Drop a selection that no longer exists after a refresh.
-        if (_stableSelected != 0 && !list.Pets.Any(p => p.PetNumber == _stableSelected))
-            _stableSelected = 0;
+        // A selection that no longer exists after a refresh falls back to the pet at your side.
+        _stableSelected = StablePetUiLaw.Shown(list, _stableSelected);
         Console.WriteLine($"[stable] {list.Pets.Length} pet(s), {list.StableSlots} slot(s)");
         EmitInterface("stable", "list", "APPLIED", list.NpcGuid,
             $"pets={list.Pets.Length};slots={list.StableSlots}");

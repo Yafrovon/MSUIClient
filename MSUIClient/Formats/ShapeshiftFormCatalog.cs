@@ -26,7 +26,7 @@ public sealed class ShapeshiftFormCatalog
             uint id = dbc.GetUInt(row, 0);
             if (id == 0) continue;
             result._forms[id] = new(id, dbc.GetUInt(row, 1),
-                dbc.GetString(row, 2), dbc.GetUInt(row, 11),
+                dbc.GetLocalizedString(row, 2), dbc.GetUInt(row, 11),
                 unchecked((int)dbc.GetUInt(row, 12)));
         }
         return result;

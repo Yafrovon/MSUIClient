@@ -18,19 +18,20 @@ public sealed partial class GameLoop
 
     private SpellModifierTotals ActorSpellModifiers(ulong actor, in SpellInfo spell, byte operation)
     {
+        actor = SpellModifierOwner(actor);
         if ((spell.AttributesEx3 & 0x20000000) != 0 || _spellCatalog is null || _spellModifiers is not { } stores || !stores.TryGetValue(actor, out var store) ||
             !_entities.TryGet(actor, out WorldEntity body) || !body.IsPlayer) return default;
         return store.Totals(spell, _spellCatalog.ModifierFamilyForClass(body.Fields.Bytes0.Class), operation);
     }
     private SpellTooltipView BuildActorSpellTooltip(in SpellInfo spell, uint level, ulong actor)
     {
-        var shown = spell with { CastTimeMs = (int)Math.Clamp(
-            ActorSpellModifiers(actor, spell, SpellModifierStore.CastTime).ApplyInteger(spell.CastTimeMs), 0, int.MaxValue) };
-        if (_entities.TryGet(actor, out WorldEntity body) && !spell.UsesAllPower)
-        {
-            ActorCanPaySpell(spell, body, out _, out uint cost);
-            shown = shown with { ManaCost = cost, ManaCostPercent = 0 };
-        }
+        SpellTooltipFacts facts = ActorTooltipFacts(actor, level);
+        // The per-level leg comes before the talents, so it is folded in here and cleared.
+        var shown = spell with { CastTimePerLevelMs = 0, CastTimeMs = (int)Math.Clamp(
+            ActorSpellModifiers(actor, spell, SpellModifierStore.CastTime).ApplyInteger(
+                SpellTimingLaw.AuthoredCastTime(spell, facts.Level!(spell))), 0, int.MaxValue) };
+        if (_entities.TryGet(actor, out WorldEntity body))
+            shown = shown with { ManaCost = ActorSpellCost(spell, body), ManaCostPercent = 0 };
         var recovery = PlayerActions.ModifiedRecovery(spell.RecoveryMs, spell.Category, spell.CategoryRecoveryMs,
             ActorSpellModifiers(actor, spell, SpellModifierStore.Cooldown));
         shown = shown with { RecoveryMs = recovery.Spell, CategoryRecoveryMs = recovery.Category };
@@ -38,7 +39,8 @@ public sealed partial class GameLoop
             ? ActorSpellRange(spell, actor, rawRange) : null;
         return SpellTooltipLaw.Build(shown, _spellCatalog, level, ActorCastSpeed(actor), range,
             (referencedSpell, operation) => ActorSpellModifiers(actor, referencedSpell, operation),
-            homeAreaName: HearthAreaName(actor));
+            homeAreaName: HearthAreaName(actor), facts: facts)
+            with { Requirements = ActorSpellRequirements(spell, actor) };
     }
     private void StartActorSpellCooldown(PlayerActions store, ulong actor, in SpellInfo spell,
         uint rangedAttackTimeMs, double now) => store.StartSpellCooldown(spell.Id, spell, rangedAttackTimeMs, now,

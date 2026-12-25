@@ -24,20 +24,35 @@ public readonly record struct GameObjectLockOutcome(GameObjectLockOutcomeKind Ki
         flagLocked && Kind == GameObjectLockOutcomeKind.Unmet;
 }
 
+/// <summary>The last open-lock spell tried on a slot of its type, good enough or not.</summary>
+public readonly record struct GameObjectLockMatch(uint Required, int Points);
+
 public static class GameObjectLockLaw
 {
     public static GameObjectLockOutcome Resolve(IReadOnlyList<LockSlot> slots,
         IEnumerable<uint> knownSpells, Func<uint, SpellInfo?> spellById,
         Func<uint, uint> skillValueForSpell, Func<uint, bool> holdsItem,
-        uint gameObjectState, bool flagLocked, uint gameObjectLevel)
+        uint gameObjectState, bool flagLocked, uint gameObjectLevel) =>
+        Resolve(slots, knownSpells, spellById, skillValueForSpell, holdsItem,
+            slot => slot.Available(gameObjectState, flagLocked), gameObjectLevel, out _);
+
+    /// <summary>
+    /// <paramref name="available"/> is the object's state gate; an item's lock has none.
+    /// <paramref name="level"/> stands in for a slot that names no skill.
+    /// </summary>
+    public static GameObjectLockOutcome Resolve(IReadOnlyList<LockSlot> slots,
+        IEnumerable<uint> knownSpells, Func<uint, SpellInfo?> spellById,
+        Func<uint, uint> skillValueForSpell, Func<uint, bool> holdsItem,
+        Func<LockSlot, bool> available, uint level, out GameObjectLockMatch? tried)
     {
+        tried = null;
         bool real = false;
         foreach (LockSlot slot in slots)
         {
             if (slot.KeyType == LockCatalog.KeySkill)
             {
                 real = true;
-                if (!slot.Available(gameObjectState, flagLocked)) continue;
+                if (!available(slot)) continue;
                 foreach (uint spellId in knownSpells.OrderBy(x => x))
                 {
                     SpellInfo? candidate = spellById(spellId);
@@ -45,7 +60,8 @@ public static class GameObjectLockLaw
                         continue;
                     int lane = OpenLockLane(spell, slot.Index);
                     int provides = OpenLockSkill(spell, lane, skillValueForSpell(spellId));
-                    uint required = slot.Skill != 0 ? slot.Skill : gameObjectLevel * 5;
+                    uint required = slot.Skill != 0 ? slot.Skill : level * 5;
+                    tried = new(required, provides);
                     if (provides >= required)
                         return new(GameObjectLockOutcomeKind.OpenBySpell, spellId);
                 }
@@ -53,7 +69,7 @@ public static class GameObjectLockLaw
             else if (slot.KeyType == LockCatalog.KeyItem)
             {
                 real = true;
-                if (slot.Available(gameObjectState, flagLocked) && holdsItem(slot.Index))
+                if (available(slot) && holdsItem(slot.Index))
                     return new(GameObjectLockOutcomeKind.OpenByKey, slot.Index);
             }
         }
@@ -102,8 +118,11 @@ public sealed class LockCatalog
     public const uint StateReady = 1;
     public const uint StateActiveAlternative = 2;
     private readonly Dictionary<uint, LockSlot[]> _rows = new();
+    private readonly Dictionary<uint, string> _typeNames = new();
 
     public int Count => _rows.Count;
+    /// <summary>LockType.dbc's name of a skill slot's index ("Pick Lock", "Herbalism"), null for none.</summary>
+    public string? TypeName(uint lockType) => _typeNames.GetValueOrDefault(lockType);
     public IReadOnlyList<LockSlot> Slots(uint id) =>
         _rows.TryGetValue(id, out LockSlot[]? slots) ? slots : [];
 
@@ -143,6 +162,10 @@ public sealed class LockCatalog
                     dbc.GetUInt(row, 17 + i), dbc.GetUInt(row, 25 + i));
             result._rows[id] = slots;
         }
+        if (mpq.ReadFile(@"DBFilesClient\LockType.dbc") is { } typeBytes &&
+            DbcFile.Parse(typeBytes) is { FieldCount: > 1 } types)
+            for (int row = 0; row < types.RecordCount; row++)
+                result._typeNames[types.GetUInt(row, 0)] = types.GetLocalizedString(row, 1);
         return result;
     }
 }

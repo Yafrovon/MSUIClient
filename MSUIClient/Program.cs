@@ -30,6 +30,7 @@ public static partial class Program
     {
         Console.WriteLine("MSUI Client — VMaNGOS 1.12.1 (build 5875)");
         Console.WriteLine();
+        CrashReport.Install();
 
         // Hybrid laptops: ask Windows for the discrete GPU (self-registering,
         // path-keyed, so it also covers published copies; see GpuPreference).
@@ -327,6 +328,7 @@ public static partial class Program
 
         var game = new GameLoop(window, config, portraitBatch, variantBatch, movementSuite, liveRun) { SettingsFile = settings };
 
+        CrashReport.Secrets = game.LoginSecrets;
         window.OnLoad += game.Load;
         window.OnUpdate += game.Update;
         if (portraitBatch is null && variantBatch is null)
@@ -345,6 +347,7 @@ public static partial class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[fatal] {ex}");
+            CrashReport.Write(ex, "game");
             return portraitBatch is null && variantBatch is null ? 2 : 1;
         }
 
@@ -667,7 +670,7 @@ public sealed partial class GameLoop : IDisposable
     // small lead hides normal walking latency without turning a discovered WMO
     // into a request for every piece of furniture it contains.
     private float DoodadDemandRadius
-        => MathF.Min(_atmosphere.VisibilityDistance,
+        => MathF.Min(_atmosphere.ResidencyDistance,
             (_doodads?.DrawDistance ?? _config.Render.DoodadDistance) + 100f);
 
     private int WmoPreloadRadius
@@ -692,7 +695,7 @@ public sealed partial class GameLoop : IDisposable
         _variantBatchOptions = variantBatch;
         _movementSuiteOptions = movementSuite;
         _liveRunOptions = liveRun;
-        if (liveRun is not null || WbScriptPath is not null || _studioProbe is "art" or "model")
+        if (liveRun is not null || WbScriptPath is not null || _studioProbe is "art" or "model" or "login")
             window.GuiInputFactory = input => LiveGuiInputProxy.Wrap(input,
                 () => _liveGuiPointer ?? new Vector2(-1000, -1000), () => _liveGuiDown,
                 () => _liveGuiRightDown);
@@ -781,6 +784,7 @@ public sealed partial class GameLoop : IDisposable
         // Mount the archives once and point AdtTerrainReader's extractor hook at
         // them. Without this every file read reopens up to fifteen MPQs.
         _mpq = new MpqMount(_config.ClientDataPath);
+        _mpq.RequireBaseArchives();
         AdtTerrainReader.StormLibExtractor = _mpq.ReadFile;
 
         _uploads = _window.CreateGpuUploadWorker();
@@ -838,6 +842,7 @@ public sealed partial class GameLoop : IDisposable
 
         _sky = new SkyRenderer(gl);
         _sky.LoadShaders(shaderDir);
+        LoadCelestialBodies(gl, shaderDir);
 
         try
         {
@@ -872,12 +877,11 @@ public sealed partial class GameLoop : IDisposable
 
         // FFXGlow whole-scene gamma-byte composite (Engine/FfxGlow.cs).
         // render.glowGain is the per-zone weight;
-        // render.glow = false disables the pass entirely.
+        // render.glow = false disables the glow; the same pass still draws the
+        // underwater and death looks, and does nothing at all otherwise.
         try
         {
-            _glow = _config.Render.Glow
-                ? new FfxGlow(gl) { Gain = _config.Render.GlowGain }
-                : null;
+            _glow = new FfxGlow(gl) { Gain = _config.Render.GlowGain, Enabled = _config.Render.Glow };
         }
         catch (Exception ex)
         {
@@ -966,6 +970,7 @@ public sealed partial class GameLoop : IDisposable
             Collision = null,
             MovingGroundProbe = ProbeMovingTransportGround,
             DynamicCollisionProbe = ProbeStatefulGameObjectCollision,
+            DynamicCollisionGather = GatherStatefulGameObjectCollision,
             LiquidSurfaceProbe = point =>
                 TryGetBodyLiquidSurface(point, out float height, out _) ? height : null,
             Yaw = _config.Start.Orientation,
@@ -980,6 +985,7 @@ public sealed partial class GameLoop : IDisposable
             _character = new CharacterRenderer(gl, _config, _assetWorkers, _uploads);
             _character.AnimationResolved = CaptureAnimationChoice;
             _character.EmoteAnimResolver = ResolveEmoteAnim;
+            _character.MountOneShot = animation => _creatures?.TriggerMountOneShot(ControlledGuid, animation);
             _character.LoadShaders(shaderDir);
 
             if (!_character.Load("Human", "Male"))
@@ -1130,7 +1136,8 @@ public sealed partial class GameLoop : IDisposable
         // reset that placement and replace BRD with an empty terrain ring.
         if (_globalWmoPlacement is not null) return;
 
-        var next = TerrainRenderer.TileAt(_controller.Position.X, _controller.Position.Y);
+        Vector3 focus = StreamingFocus;
+        var next = TerrainRenderer.TileAt(focus.X, focus.Y);
         if (_residentCentre == next) return;
 
         // The timer starts HERE, not after the readiness gate. It used to start
@@ -1515,6 +1522,7 @@ public sealed partial class GameLoop : IDisposable
                 var tris = batch.Triangles;
                 int source = next.RegisterSource(Path.GetFileName(batch.Path));
                 var m = batch.Transform;
+                next.NotePlacement(batch.Path, m.Translation);
 
                 for (int i = 0; i + 2 < tris.Length; i += 3)
                 {
@@ -1616,6 +1624,7 @@ public sealed partial class GameLoop : IDisposable
         // the next widget, and the stack points at the widget rather than at the
         // button, which is what makes it worth a comment.
         if (ConsumeQuitRequest()) return;
+        if (ConsumeCreatorLoginRequest()) return;
 
         // Scripted creator-mode texture-swap reproduction (MSUI_CREATOR_PROBE).
         UpdateCreatorProbe();
@@ -1638,6 +1647,8 @@ public sealed partial class GameLoop : IDisposable
 
         // Scripted offline mount check (MSUI_MOUNT_PROBE).
         UpdateMountProbe();
+        // Scripted offline cinematic and opening-movie proof (MSUI_CINEMATIC_PROBE).
+        UpdateCinematicProbe(dt);
 
         // Scripted offline swimming-collision proof (MSUI_SWIM_PROBE).
         UpdateSwimProbe();
@@ -1674,11 +1685,13 @@ public sealed partial class GameLoop : IDisposable
         SnapshotLoadUnitsBeforePump();
         long loadNetStarted = Stopwatch.GetTimestamp();
         PumpNet(dt); // Phase 2 networking pump (no-op unless server.enabled)
+        GuardCinematic();
         UpdatePetInfoRefresh();
         UpdateBattlefields();
         UpdateBattlefieldScores();
         UpdateBattlefieldPositions();
         UpdateAreaSpiritHealer();
+        UpdateMeetingStone();
         UpdateMail(dt);
         _loadNetPumpMilliseconds = Stopwatch.GetElapsedTime(loadNetStarted).TotalMilliseconds;
         UpdateIceBlockFreezeState();
@@ -1740,6 +1753,7 @@ public sealed partial class GameLoop : IDisposable
         _acceptCollisionMilliseconds = Stopwatch.GetElapsedTime(headStarted).TotalMilliseconds;
 
         _doodadCollisionSnapshotMilliseconds = 0;
+        PlaceLateBuildings();
 
         // Fold newly-streamed doodads into the collision world once a build slot
         // is free. Coalesced (one build at a time, at most ~1/s) so a burst of
@@ -1815,7 +1829,7 @@ public sealed partial class GameLoop : IDisposable
             ImGui.GetIO().WantCaptureKeyboard,
             ImGui.GetIO().WantTextInput,
             _settingsOpen,
-            _bindingCapture is not null);
+            _bindingCapture is not null) || CinematicHoldsBody;
         UpdateBindingLatches(typing);
         UpdateHudEditInput(typing);
         UpdateAutorunBinding(typing);
@@ -1837,12 +1851,13 @@ public sealed partial class GameLoop : IDisposable
         UpdateDirectTargetBindings(typing);
         UpdateNameplateInput(typing);
         UpdateUiHideBinding(typing);
-        UpdateScreenshotBinding(typing);
+        UpdateScreenshotBinding(typing && !CinematicHoldsBody);
         UpdateControlInput(typing);
         UpdateCommanderMap();
         UpdateRunBinding(typing);
         UpdateSheathInput(typing);
         UpdatePortraitLabInput(typing);
+        UpdateNpcWindowsForForm();
         UpdateQuestNpcLifecycle();
         UpdateVendorLifecycle();
         UpdateGossipLifecycle();
@@ -1851,7 +1866,9 @@ public sealed partial class GameLoop : IDisposable
         UpdateCommandViewNpcChoiceLifecycle();
         UpdateBankLifecycle();
         UpdateAuctionLifecycle();
+        UpdateTradeLifecycle();
         UpdateTabardLifecycle();
+        UpdatePetitionLifecycle();
         UpdateNpcGreetingLifecycle();
         // Encounter Lab playback: the ONLY place wall clock reaches the simulator,
         // and it only ever decides how many fixed steps to take. No-op while the
@@ -1995,6 +2012,7 @@ public sealed partial class GameLoop : IDisposable
         // attached mover before input reads the camera/facing for this frame.
         UpdateGameObjectTransports();
         CarryControlledTransportRider();
+        RefreshDrivenBodySize();
 
         bool shift = _window.IsDown(Key.ShiftLeft) || _window.IsDown(Key.ShiftRight);
 
@@ -2009,7 +2027,7 @@ public sealed partial class GameLoop : IDisposable
         // client does: you are already steering with the mouse, so A and D are
         // free to become strafe and your hand does not have to move to Q and E
         // mid-fight.
-        bool mouseSteering = _window.MouseRightDown;
+        bool mouseSteering = _window.WorldRightHeld;
 
         // Command View schemes (Interface Options → Command View): every scheme but Classic
         // puts the sidestep on the Turn keys (A/D) while the free view is up and leaves the
@@ -2028,30 +2046,35 @@ public sealed partial class GameLoop : IDisposable
         GameBinding keyStrafeLeft = _freeView ? GameBinding.RtsStrafeLeft : GameBinding.StrafeLeft;
         GameBinding keyStrafeRight = _freeView ? GameBinding.RtsStrafeRight : GameBinding.StrafeRight;
 
-        bool bindingTurnLeft = !typing && BindingDown(keyTurnLeft);
-        bool bindingTurnRight = !typing && BindingDown(keyTurnRight);
-        bool bindingStrafeLeft = !typing && BindingDown(keyStrafeLeft);
-        bool bindingStrafeRight = !typing && BindingDown(keyStrafeRight);
+        // Opening a text box does not stop a body already on the move: the latches keep the
+        // movement keys held since before it, and no other key (UpdateBindingLatches).
+        bool steerBlocked = typing && !GameplayInputLaw.KeepsHeldMovement(
+            ImGui.GetIO().WantTextInput, _settingsOpen, _bindingCapture is not null);
+
+        bool bindingTurnLeft = !steerBlocked && BindingDown(keyTurnLeft);
+        bool bindingTurnRight = !steerBlocked && BindingDown(keyTurnRight);
+        bool bindingStrafeLeft = !steerBlocked && BindingDown(keyStrafeLeft);
+        bool bindingStrafeRight = !steerBlocked && BindingDown(keyStrafeRight);
 
         float turn = 0f;
-        if (!typing && !mouseSteering && !commandViewSwap)
+        if (!steerBlocked && !mouseSteering && !commandViewSwap)
             turn += BindingAxis(keyTurnLeft, keyTurnRight);
         turn = Math.Clamp(turn, -1f, 1f);
 
-        float strafe = typing ? 0f : commandViewSwap
+        float strafe = steerBlocked ? 0f : commandViewSwap
             ? BindingAxis(keyTurnRight, keyTurnLeft)
             : BindingAxis(keyStrafeRight, keyStrafeLeft);
-        if (!typing && mouseSteering && !commandViewSwap)
+        if (!steerBlocked && mouseSteering && !commandViewSwap)
             strafe += BindingAxis(keyTurnRight, keyTurnLeft);
         strafe = Math.Clamp(strafe, -1f, 1f);
 
         // Up and down arrows walk, like vanilla. Combined with W/S rather than
         // replacing it, and clamped so holding both does not double the speed.
-        bool bindingForward = !typing && BindingDown(keyForward);
-        bool bindingBackward = !typing && BindingDown(keyBackward);
-        float forward = typing ? 0f : Math.Clamp(
+        bool bindingForward = !steerBlocked && BindingDown(keyForward);
+        bool bindingBackward = !steerBlocked && BindingDown(keyBackward);
+        float forward = steerBlocked ? 0f : Math.Clamp(
             BindingCommandLaw.ForwardAxis(bindingForward, bindingBackward,
-                bothButtons: _window.MouseLeftDown && _window.MouseRightDown,
+                bothButtons: _window.WorldLeftHeld && _window.WorldRightHeld,
                 autorun: _autorunToggled),
             -1f, 1f);
 
@@ -2070,6 +2093,7 @@ public sealed partial class GameLoop : IDisposable
         }
 
         ApplyAutoFollowInput(ref forward, dt, typing, mouseSteering);
+        ApplyClickToMoveInput(ref forward, dt, typing, mouseSteering);
 
         bool scriptedJump = false;
         OverrideMovementInput(ref forward, ref strafe, ref turn, ref shift, ref scriptedJump);
@@ -2079,7 +2103,8 @@ public sealed partial class GameLoop : IDisposable
         // Quest Tabletop open: the view has its own camera; the body holds exactly where it was (QUEST_TABLETOP.md §4).
         // Held until CloseTabletop has run (_ttOpen), not just while the panel is up: a panel closed mid-update (a hotkey,
         // the probe) otherwise let one frame of movement through before the close compared the body (2026-10-21).
-        bool tabletopLocked = TabletopActive || _ttOpen;
+        // A cinematic holds it the same way: the world streams round the camera, not round the body.
+        bool tabletopLocked = TabletopActive || _ttOpen || CinematicHoldsBody;
         if (tabletopLocked) { forward = 0f; strafe = 0f; turn = 0f; scriptedJump = false; }
         // Body status can keep changing while Ctrl+F is detached. Root, Ice Block, drunkenness,
         // and cast interruption belong to that streamed body; none may seize the observer rig.
@@ -2124,6 +2149,7 @@ public sealed partial class GameLoop : IDisposable
             : _turnSpeed;
         float turnRate = baseTurnRate * (translating ? TurnRateMoving : 1f) * MountTurnMultiplier();
 
+        HoldSeatedFacing(translating);
         if (turn != 0f) _window.Camera.Rotate(turn * turnRate * dt, 0f);
         // RTS scheme: a turn — keyboard here, the mouse's share already applied by the window —
         // orbits the rig around the ground it looks at instead of spinning it in place.
@@ -2182,29 +2208,36 @@ public sealed partial class GameLoop : IDisposable
             !TacticalFreezePoseLaw.IsFrozen(ControlledGuid) &&
             (translating || BindingDown(GameBinding.Jump));
         if (standTriggerNow && !_wasStandTriggerActiveLastFrame &&
-            _entities.TryGet(LocalPlayerGuid, out WorldEntity selfSeated) &&
+            _entities.TryGet(ControlledGuid, out WorldEntity selfSeated) &&
             selfSeated.Fields.StandState is (byte)UnitStandState.Sit or (byte)UnitStandState.Kneel
                 or (byte)UnitStandState.Sleep)
-            _net?.SendStandStateChange(UnitStandState.Stand);
+            TrySetLocalStandState((byte)UnitStandState.Stand);
         _wasStandTriggerActiveLastFrame = standTriggerNow;
 
         // A scripted or harness-held SPACE (movement suite, live-run, probes) owns Jump AND the
         // swim/fly vertical axis; the keyboard only when nothing is scripting.
         bool scriptedInput = _movementScript is not null || _liveHeld.Count > 0;
+        bool jumpDown = scriptedInput ? scriptedJump : !steerBlocked && BindingDown(GameBinding.Jump);
+        bool jumpPressed = JumpPressedThisFrame(jumpDown);
+        float swimAim = UpdateSwimAim(dt, turnRate, mouseSteering || scriptedInput,
+            blocked: controllerRooted || controllerIceBlockFrozen || controllerTacticalFrozen ||
+                vanillaControlLocked || tabletopLocked,
+            drunk: drunkByte != 0);
         var input = new MovementInput
         {
             Forward = forward,
             Strafe = strafe,
-            Up = typing || controllerRooted || controllerIceBlockFrozen || controllerTacticalFrozen || vanillaControlLocked || tabletopLocked ? 0f : ((scriptedInput ? scriptedJump : BindingDown(GameBinding.Jump)) ? 1f : 0f) -
-                                (InputKeyDown(Key.CapsLock) ? 1f : 0f),
+            Up = steerBlocked || controllerRooted || controllerIceBlockFrozen || controllerTacticalFrozen || vanillaControlLocked || tabletopLocked ? 0f : (jumpDown ? 1f : 0f) -
+                                (!typing && InputKeyDown(Key.CapsLock) ? 1f : 0f),
             Yaw = controllerIceBlockFrozen ? _iceBlockFacing :
                 controllerTacticalFrozen ? _controller.Yaw :
                 vanillaControlLocked || tabletopLocked ? _controller.Yaw : _window.Camera.Yaw,
-            Pitch = -_window.Camera.Pitch + DrunkMovementLaw.SwimPitchWobble(
+            Pitch = swimAim + DrunkMovementLaw.SwimPitchWobble(
                 drunkWobble, _controller.Swimming, translating),
+            PitchKeys = _swimPitchKeys,
             Jump = !controllerRooted && !controllerIceBlockFrozen && !controllerTacticalFrozen &&
-                !vanillaControlLocked && !tabletopLocked && (scriptedInput
-                ? scriptedJump : !typing && BindingDown(GameBinding.Jump)),
+                !vanillaControlLocked && !tabletopLocked && jumpPressed,
+            Anchored = controllerRooted || controllerIceBlockFrozen,
             Walking = (_walkToggled || shift) && !_controller.Flying,
             Boost = shift && _controller.Flying,
         };
@@ -2260,7 +2293,10 @@ public sealed partial class GameLoop : IDisposable
         bool serverRideActive = serverRideHeldByTacticalFreeze ||
             (!tacticalLiveAuthorshipBlocked && UpdateServerRide());
         if (!serverRideActive && !controllerTacticalFrozen && !vanillaControlLocked && !tabletopLocked)
-            _controller.Update(_window.MovementDeltaSeconds, input);
+        {
+            if (!HoldForLoadingWorld(_window.MovementDeltaSeconds, input))
+                _controller.Update(_window.MovementDeltaSeconds, input);
+        }
         UpdatePredictedBreath();
         ReconcileControlledTransportRider();
         ResolveRealPortalMovement(movementPreviousPosition);
@@ -2280,15 +2316,13 @@ public sealed partial class GameLoop : IDisposable
                 (movementWasGrounded && !_controller.Grounded ||
                  movementWasSwimming && !_controller.Swimming);
             bool movementLanded = !movementWasGrounded && _controller.Grounded;
-            bool movementStartedFalling = movementWasGrounded && !_controller.Grounded && !movementJumped;
             float fallMs = movementLanded
                 ? movementPreviousFallMs + dt * 1000f
                 : _controller.FallTimeMs;
             _movementSender.Update(
                 _net, _controller, input, turn,
-                movementJumped, movementLanded, movementStartedFalling,
+                movementJumped, movementLanded,
                 (uint)Math.Clamp(MathF.Round(fallMs), 0f, uint.MaxValue),
-                _config.Movement.JumpVelocity,
                 _movementRooted ? MovementFlags.Root : MovementFlags.None,
                 MovementInfo.ClientUptimeMs() / 1000.0);
         }
@@ -2377,9 +2411,9 @@ public sealed partial class GameLoop : IDisposable
                 if (set) followCommand |= bit;
             }
 
-            FollowBit(_window.MouseRightDown, CameraFollowCommand.RightMouse);
-            FollowBit(_window.MouseLeftDown, CameraFollowCommand.LeftMouse);
-            FollowBit(bindingForward || _autoFollowGuid != 0, CameraFollowCommand.Forward);
+            FollowBit(_window.WorldRightHeld, CameraFollowCommand.RightMouse);
+            FollowBit(_window.WorldLeftHeld, CameraFollowCommand.LeftMouse);
+            FollowBit(bindingForward || _autoFollowGuid != 0 || ClickWalking, CameraFollowCommand.Forward);
             FollowBit(bindingBackward, CameraFollowCommand.Backward);
             FollowBit(bindingStrafeLeft, CameraFollowCommand.StrafeLeft);
             FollowBit(bindingStrafeRight, CameraFollowCommand.StrafeRight);
@@ -2399,12 +2433,13 @@ public sealed partial class GameLoop : IDisposable
                     _window.Camera.Yaw,
                     followCommand),
                 dt,
-                _window.MouseLeftDown || _window.MouseRightDown);
+                _window.WorldLeftHeld || _window.WorldRightHeld);
         }
 
         phaseStarted = Stopwatch.GetTimestamp();
         ResolveCameraCollision(dt);
         UpdateScopedView();
+        UpdateCinematic();
         _cameraCollisionMilliseconds = Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
 
         // Portal membership must use the exact camera that this frame renders,
@@ -2436,6 +2471,7 @@ public sealed partial class GameLoop : IDisposable
         // Unit room light follows the same world state the cell update just saw.
         _interiorUnitLight.Enabled = (_doodads?.InteriorLighting ?? true) && !_interiorUnitLightProbeOff;
         _interiorUnitLight.BeginFrame(_worldTime);
+        BeginUnitGroundShade();
         // The cut resolved by the cell update is one world-space rule shared by three renderers.
         WorldCut? activeCut = _wmo?.ActiveCut;
         if (_terrain is not null) _terrain.Cut = activeCut;
@@ -2485,7 +2521,10 @@ public sealed partial class GameLoop : IDisposable
                 weatherCameraInterior, weatherExteriorVisible), WeatherGroundHeight);
 
         // Target picking uses the final camera and final collision world for this frame.
-        UpdateTargeting();
+        // Clicks made while a cinematic plays must not act on the world when it ends.
+        if (CinematicHoldsBody) _window.ClearWorldClicks();
+        else UpdateTargeting();
+        UpdateIdleAfk();
         UpdateCombatFeedback(dt);
         UpdateDuel();
         AdvanceCreatorClock(dt);
@@ -2537,9 +2576,8 @@ public sealed partial class GameLoop : IDisposable
         MovementInput idle = default;
         _movementSender.Update(
             net, _controller, idle, 0f,
-            jumped: false, landed: false, startedFalling: false,
+            jumped: false, landed: false,
             (uint)Math.Clamp(MathF.Round(_controller.FallTimeMs), 0f, uint.MaxValue),
-            _config.Movement.JumpVelocity,
             _movementRooted ? MovementFlags.Root : MovementFlags.None,
             MovementInfo.ClientUptimeMs() / 1000.0);
     }
@@ -2584,7 +2622,8 @@ public sealed partial class GameLoop : IDisposable
         if (_doodadDemandDelay > 0f) return;
         _doodadDemandDelay = 0.25f;
 
-        var centre = new Vector2(_controller.Position.X, _controller.Position.Y);
+        Vector3 focus = StreamingFocus;
+        var centre = new Vector2(focus.X, focus.Y);
 
         // Nothing can have changed if no model is still in flight to acquire
         // placements AND the player has not moved far enough to bring anything
@@ -2709,6 +2748,9 @@ public sealed partial class GameLoop : IDisposable
             deathPoseUnit.Fields.ReadsDead && !deathPoseUnit.Fields.PlayerIsGhost,
         EmoteState = _entities.TryGet(ControlledGuid, out WorldEntity emoteUnit)
             ? emoteUnit.Fields.NpcEmoteState : 0,
+        StatePose = emoteUnit?.StatePoseAnimation ?? 0,
+        Disarmed = ((emoteUnit?.Fields.UnitFlags ?? 0) & WeaponAnimationLaw.UnitFlagDisarmed) != 0,
+        HeadClipsOnly = _creatorWorldRequested,
         FreezePose = _iceBlockFrozen || aura?.Frozen == true ||
             TacticalFreezePoseLaw.IsFrozen(ControlledGuid) || CreatorSpellPaused,
         ApplyBodyVisual = aura is not null,
@@ -2735,16 +2777,14 @@ public sealed partial class GameLoop : IDisposable
     /// Two probes from the eye point outward along the orbit direction: a
     /// collision raycast for buildings and trees, and a march against the
     /// terrain height grid. Whichever is closer sets the distance, floored at
-    /// MinDistance.
+    /// first person.
     ///
     /// The terrain part has to be a march rather than a single test at the
     /// camera position, because the camera can clear a ridge while the straight
     /// line between it and the character passes through it — you would see the
     /// character through the hill.
     ///
-    /// MinDistance (1.5) times sin(PitchLimit) is about 1.49, comfortably under
-    /// EyeHeight, so even fully pitched down the pulled-in camera stays above
-    /// the character's feet. Steep terrain immediately behind you can still
+    /// Steep terrain immediately behind you can still
     /// clip; so does the real client.
     /// </summary>
     private void ResolveCameraCollision(float dt)
@@ -2759,20 +2799,22 @@ public sealed partial class GameLoop : IDisposable
         // height field has no inside to draw. The march below pulls the eye in along the boom
         // until it clears the ground, so the rig stays framed and the shot simply tightens.
         // A rig under the terrain (a cave) keeps the overhead exemption below.
+        float reach = StepBodyCamera(dt);
         if (!_config.Camera.Collision)
         {
-            cam.EffectiveDistance = cam.Distance;
+            _cameraClipped = false;
+            cam.EffectiveDistance = MathF.Max(reach, ScopedViewLaw.FirstPersonDistance);
             return;
         }
 
         var eye = cam.EyeTarget;
         var dir = cam.OrbitDirection;
         float clearance = _config.Camera.Clearance;
-        float allowed = cam.Distance;
+        float allowed = reach;
 
         if (!_freeView && _collision is { IsEmpty: false })
         {
-            var hit = _collision.Raycast(eye, dir, cam.Distance + clearance);
+            var hit = _collision.Raycast(eye, dir, reach + clearance);
             if (hit is not null) allowed = MathF.Min(allowed, hit.Value.Distance - clearance);
         }
 
@@ -2793,7 +2835,7 @@ public sealed partial class GameLoop : IDisposable
         if (terrain is not null && !terrainIsOverhead)
         {
             const int steps = 10;
-            float step = cam.Distance / steps;
+            float step = reach / steps;
 
             for (int i = 1; i <= steps; i++)
             {
@@ -2812,14 +2854,16 @@ public sealed partial class GameLoop : IDisposable
             }
         }
 
-        // The collision pass may collapse the boom PAST the user zoom floor —
-        // MinDistance is a zoom-wheel convention, not a physics licence. Clamping
-        // to it here parked the camera INSIDE any wall closer than 1.5 yd behind
+        allowed = StopCameraAtWater(eye, dir, allowed);
+        _cameraClipped = allowed < reach - 0.01f;
+
+        // The collision pass may collapse the boom PAST the chosen zoom. Clamping
+        // to a floor here parked the camera INSIDE any wall closer than 1.5 yd behind
         // the character, which is exactly "press your back to a building and see
         // through it". Vanilla answers the cornered case by dipping into first
         // person: the boom collapses toward the head, and the body render is
         // suppressed below FirstPersonBodyHide at its call site.
-        allowed = Math.Clamp(allowed, ScopedViewLaw.FirstPersonDistance, cam.Distance);
+        allowed = MathF.Max(allowed, ScopedViewLaw.FirstPersonDistance);
 
         // In immediately, out gradually.
         cam.EffectiveDistance = allowed < cam.EffectiveDistance
@@ -2827,8 +2871,6 @@ public sealed partial class GameLoop : IDisposable
             : MathF.Min(allowed, cam.EffectiveDistance + _config.Camera.RestoreSpeed * dt);
     }
 
-    /// <summary>Boom length the camera-collision pass may collapse to when cornered
-    /// (just clear of the 0.1 near plane). The zoom wheel still stops at MinDistance.</summary>
     /// <summary>Below this boom length the first-person body is not drawn — the
     /// camera is effectively inside the character (vanilla hides the model at
     /// full zoom-in for the same reason).</summary>
@@ -2876,6 +2918,7 @@ public sealed partial class GameLoop : IDisposable
         bool WarmStage(int stage) => !stagedLoadWarmup || _loadFadeWarmStage == stage;
 
         ApplyAtmosphere();
+        RefreshRoomFog(dt);
         // Creator X-ray owns the layer switches while active: renderer enables,
         // the black background (overriding the SkyColor just set above), and
         // acceptance of a finished off-thread vmap build.
@@ -2897,13 +2940,15 @@ public sealed partial class GameLoop : IDisposable
         // if the sky pass is disabled the old flat behaviour is exactly what is
         // left (PLAN_09 §1.1: do not remove the clear-colour trick before the
         // replacement is proven, or the far clip becomes a visible edge).
-        if (WarmStage(0)) _sky?.Render(_window.Camera, _atmosphere, _weatherVisual.StormBlend);
+        // From inside a liquid there is no sky, only the clear colour, which is the liquid's fog.
+        if (WarmStage(0) && _eyeLiquid == EyeLiquid.None)
+            _sky?.Render(_window.Camera, _atmosphere, _weatherVisual.StormBlend);
 
         // The zone skybox model (PLAN_18 Phase 2): over the gradient/clouds, before
         // the world. The active model follows the dominant LightParams' skybox id
         // (resolved in UpdateExteriorLighting), or a dev override; SetModel no-ops
         // when the path is unchanged.
-        if (WarmStage(0) && _skybox is not null && _mpq is not null)
+        if (WarmStage(0) && _eyeLiquid == EyeLiquid.None && _skybox is not null && _mpq is not null)
         {
             _skybox.SetModel(_mpq, _skybox.ForceModelPath ?? _exteriorLight.SkyboxPath(_activeSkyboxId));
             _skybox.Render(_window.Camera);
@@ -2986,6 +3031,8 @@ public sealed partial class GameLoop : IDisposable
             _window.Camera.EffectiveDistance > FirstPersonBodyHide)
         {
             _character.InteriorLight = _interiorUnitLight.For(RenderSelfGuid, _controller.Position);
+            _character.GroundShade = GroundShadeFor(RenderSelfGuid, _controller.Position);
+            ApplyRoomFogToBody(_controller.Position);
             _character.Render(_window.Camera, BuildUnitState(includeAuraVisual: true));
         }
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Character);
@@ -3202,12 +3249,7 @@ public sealed partial class GameLoop : IDisposable
 
             _liquid.Render(_window.Camera);
 
-            var eye = _window.Camera.Position;
-            if (TryGetEyeLiquidSurface(eye, out float surfaceZ, out byte liquidType)
-                && eye.Z < surfaceZ)
-            {
-                _liquid.RenderUnderwater(surfaceZ - eye.Z, liquidType);
-            }
+            RenderUnderwaterMotes(dt);
         }
         _liquidRenderMilliseconds = Stopwatch.GetElapsedTime(liquidStarted).TotalMilliseconds;
 
@@ -3245,7 +3287,8 @@ public sealed partial class GameLoop : IDisposable
         // already-glowed world). The pass replaces the scene with its gamma-byte combine.
         DrawGlueScene(); // Phase 2 login glue scene (UI_MainMenu), networked + pre-world only
         DrawCharacterSelectScene(); // character-select per-race booth (UI_<Race>), CharacterSelect only
-        _glow?.Apply();
+        RenderCelestialGlare(dt);
+        ApplyScreenPass();
 
         // Painterly restyle, AFTER the glow.
         //
@@ -3314,6 +3357,9 @@ public sealed partial class GameLoop : IDisposable
         AuraVisualState? aura = _entities.TryGet(RenderSelfGuid, out WorldEntity auraUnit)
             ? auraUnit.AuraVisual : null;
         bool tacticalMountFrozen = TacticalFreezePoseLaw.IsFrozen(ControlledGuid);
+        // The steed's draw takes no room light, so indoors it keeps the plain scene light too.
+        creatures.SelfMountGroundShade = GroundShadeFor(RenderSelfGuid, controller.Position)
+            * (1f - _character.InteriorLight.W);
         if (creatures.TryDrawSelfMount(_window.Camera, guid, display, controller.Position,
                 controller.Yaw, travelSpeed, walkSpeed, flying, aura?.Alpha ?? 1f,
                 aura?.Tint ?? Vector3.One, aura?.Frozen == true || tacticalMountFrozen,
@@ -3370,6 +3416,7 @@ public sealed partial class GameLoop : IDisposable
         {
             renderer.SunDirection = _atmosphere.SunDirection;
             renderer.NightFraction = _atmosphere.NightFraction;
+            renderer.VertexLighting = _atmosphere.VertexLighting;
             renderer.SunColor = _atmosphere.SunColor;
             renderer.SunIntensity = _atmosphere.SunIntensity;
             renderer.AmbientColor = _atmosphere.AmbientColor;
@@ -3382,6 +3429,7 @@ public sealed partial class GameLoop : IDisposable
 
         void ApplyDoodads(DoodadRenderer renderer)
         {
+            renderer.VertexLighting = _atmosphere.VertexLighting;
             renderer.SunDirection = _atmosphere.SunDirection;
             renderer.SunColor = _atmosphere.SunColor;
             renderer.SunIntensity = _atmosphere.SunIntensity;
@@ -3473,6 +3521,7 @@ public sealed partial class GameLoop : IDisposable
             _liquid.FogColor = _atmosphere.FogColor;
             _liquid.FogStart = _atmosphere.ShaderFogStart;
             _liquid.FogEnd = _atmosphere.ShaderFogEnd;
+            _liquid.VisibilityDistance = _atmosphere.VisibilityDistance;
 
             // PLAN_12. Water colours arrive through the same object and the same
             // gate as the sky, so turning authored lighting off takes the water
@@ -3526,6 +3575,7 @@ public sealed partial class GameLoop : IDisposable
         bool hiddenPrime = preWorldPrime ||
                            (_worldLoading && _loadPhase == WorldLoadPhase.Fade &&
                             _loadCurtainAlpha >= 1f && _loadFadeWarmStage == 5);
+        DrawGameTip();
         if ((_worldLoading || _loadScreen is not null) && !hiddenPrime) return;
 
         if (hiddenPrime) ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 0f);
@@ -3553,6 +3603,7 @@ public sealed partial class GameLoop : IDisposable
         BeginGameplayDumpFrame();
 
         if (PainterlyComparisonHidesUi) return;
+        if (DrawCinematicScreen() || DrawGlueMedia()) return;
 
         // THE SETTINGS MODAL IS DRAWN FIRST, AND DELIBERATELY ABOVE THE RETURN
         // BELOW. It is the PLAYER's surface - the Escape menu - so it must exist
@@ -4528,6 +4579,9 @@ public sealed partial class GameLoop : IDisposable
         if (_disposed) return;
         _disposed = true;
 
+        // A running flight gives the camera back before its pose is saved.
+        DropCinematic("closing", tellServer: false);
+        CloseGlueMedia();
         // Camera pose is per character and must be written before the network identity and world
         // camera are torn down. Distance is the user's requested boom, not collision pull-in.
         try { SaveCameraPoseForSession(); } catch { /* never block shutdown */ }
@@ -4574,6 +4628,8 @@ public sealed partial class GameLoop : IDisposable
         _weatherPrecipitation?.Dispose();
         _skybox?.Dispose();
         _glow?.Dispose();
+        _underwaterMotes?.Dispose();
+        _celestial?.Dispose();
         _painterly?.Dispose();
         _glueAdd?.Dispose();
         _uploads?.Dispose();

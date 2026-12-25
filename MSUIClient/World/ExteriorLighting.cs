@@ -239,7 +239,7 @@ public sealed class ExteriorLighting
         public Vector3 SkyBand2 => Colors[5];
         public Vector3 SkySmog => Colors[6];
         public Vector3 FogColor => Colors[7];
-        public Vector3 SunColor => Colors[8];
+        public Vector3 CelestialColor => Colors[LightIntBandTable.CelestialBand];
 
         // The cloud palette (PLAN_18), consumed by the CloudField kernel. Roles per
         // benilla's byte-exact colour pass: sub-10 sun-glow, 11 slope, 12 base.
@@ -272,10 +272,20 @@ public sealed class ExteriorLighting
     /// own falloff weight, farthest first so the nearest zone lands last and
     /// dominates.
     /// </summary>
-    public Sample Resolve(uint mapId, Vector3 position, float timeHours, float stormBlend = 0f)
+    public Sample Resolve(uint mapId, Vector3 position, float timeHours, float stormBlend = 0f,
+        EyeLiquid liquid = EyeLiquid.None, bool ghost = false)
     {
         var sample = new Sample();
         if (!Ready) return sample;
+
+        uint fixedParams = SceneLightLaw.FixedParams(liquid);
+        if (fixedParams != 0 && _params!.Get(fixedParams) is not null)
+        {
+            ReadInto(sample, fixedParams, timeHours);
+            sample.HasData = true;
+            sample.Contributors.Add(new Contribution(0, fixedParams, true, 0f, 0f, 0f, 1f));
+            return sample;
+        }
 
         stormBlend = Math.Clamp(stormBlend, 0f, 1f);
 
@@ -293,10 +303,10 @@ public sealed class ExteriorLighting
                          ?? _lights.ForMap(0).FirstOrDefault(z => z.IsMapDefault);
         if (mapDefault is not null)
         {
-            ReadWeatherInto(sample, mapDefault, timeHours, stormBlend);
+            uint read = ReadWeatherInto(sample, mapDefault, timeHours, stormBlend, liquid, ghost);
             sample.HasData = true;
             sample.Contributors.Add(new Contribution(
-                mapDefault.Id, mapDefault.ParamsClear, true, 0f, 0f, 0f, 1f));
+                mapDefault.Id, read, true, 0f, 0f, 0f, 1f));
         }
 
         // Farthest first, so the closest zone is applied last.
@@ -314,7 +324,7 @@ public sealed class ExteriorLighting
         var scratch = new Sample();
         foreach (var (zone, distance, weight) in scored)
         {
-            ReadWeatherInto(scratch, zone, timeHours, stormBlend);
+            uint read = ReadWeatherInto(scratch, zone, timeHours, stormBlend, liquid, ghost);
 
             for (int i = 0; i < sample.Colors.Length; i++)
                 sample.Colors[i] = Vector3.Lerp(sample.Colors[i], scratch.Colors[i], weight);
@@ -323,7 +333,7 @@ public sealed class ExteriorLighting
 
             sample.HasData = true;
             sample.Contributors.Add(new Contribution(
-                zone.Id, zone.ParamsClear, false, distance,
+                zone.Id, read, false, distance,
                 zone.FalloffStart, zone.FalloffEnd, weight));
         }
 
@@ -357,20 +367,24 @@ public sealed class ExteriorLighting
     /// <summary>
     /// Resolve one zone's clear/storm LightParams pair. A missing storm row is
     /// an identity fallback to clear, which is how zones without authored storm
-    /// data remain unchanged instead of resolving to black/zero bands.
+    /// data remain unchanged instead of resolving to black/zero bands. Returns the calm set read.
     /// </summary>
-    private void ReadWeatherInto(Sample sample, LightZone zone, float hours, float stormBlend)
+    private uint ReadWeatherInto(Sample sample, LightZone zone, float hours, float stormBlend,
+        EyeLiquid liquid, bool ghost)
     {
-        ReadInto(sample, zone.ParamsClear, hours);
-        if (stormBlend <= 0f || zone.ParamsStorm == 0 || _params!.Get(zone.ParamsStorm) is null)
-            return;
+        (uint calmParams, uint stormParams) = SceneLightLaw.Slots(zone, liquid, ghost);
+        ReadInto(sample, calmParams, hours);
+        if (stormBlend <= 0f || stormParams == calmParams || stormParams == 0 ||
+            _params!.Get(stormParams) is null)
+            return calmParams;
 
         var storm = new Sample();
-        ReadInto(storm, zone.ParamsStorm, hours);
+        ReadInto(storm, stormParams, hours);
         for (int i = 0; i < sample.Colors.Length; i++)
             sample.Colors[i] = Vector3.Lerp(sample.Colors[i], storm.Colors[i], stormBlend);
         for (int i = 0; i < sample.Floats.Length; i++)
             sample.Floats[i] += (storm.Floats[i] - sample.Floats[i]) * stormBlend;
+        return calmParams;
     }
 
     /// <summary>

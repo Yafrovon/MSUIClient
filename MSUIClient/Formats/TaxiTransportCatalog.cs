@@ -39,7 +39,16 @@ public sealed class TaxiPathNodeCatalog
 }
 
 public readonly record struct MoTransportSample(
-    uint MapId, Vector3 Position, float Heading, bool Moving);
+    uint MapId, Vector3 Position, float Heading, bool Moving, int PropAnimation = 0);
+
+/// <summary>AnimationData rows a vessel plays on its own props (paddles, propellers, sails).</summary>
+public static class ShipPropLaw
+{
+    public const int Stand = 0, Start = 162, Moving = 163, Stop = 164;
+
+    /// <summary>What follows when the clip has run once: starting becomes moving, stopping becomes standing.</summary>
+    public static int After(int animation) => animation switch { Start => Moving, Stop => Stand, _ => animation };
+}
 
 /// <summary>
 /// One type-15 MO_TRANSPORT timetable. The keyframe windows and Catmull-Rom
@@ -294,16 +303,18 @@ public sealed class MoTransportTimetable
         if (index < 0) index = _frames.Length - 1;
         Frame current = _frames[index];
         if (cycle < current.DepartureTime || current.NextDistance <= 0f)
-            return new MoTransportSample(current.MapId, current.Position,
-                current.InitialOrientation, false);
+            return new MoTransportSample(current.MapId, current.Position, current.InitialOrientation, false,
+                cycle >= _tailFrom ? ShipPropLaw.Moving : ShipPropLaw.Stand);
 
         float now = cycle * .001f;
         float sinceDeparture = now - current.DepartureTime * .001f;
         float timeSinceStop = current.TimeFrom + sinceDeparture;
         float timeUntilStop = current.TimeTo - sinceDeparture;
         float distance;
+        int props = ShipPropLaw.Moving;
         if (timeSinceStop < timeUntilStop)
         {
+            if (timeSinceStop < _accelTime) props = ShipPropLaw.Start;
             float fromStop = timeSinceStop < _accelTime
                 ? .5f * _accelRate * timeSinceStop * timeSinceStop
                 : _accelDistance + (timeSinceStop - _accelTime) * _moveSpeed;
@@ -311,6 +322,7 @@ public sealed class MoTransportTimetable
         }
         else
         {
+            if (timeUntilStop < _accelTime) props = ShipPropLaw.Stop;
             float toStop = timeUntilStop < _accelTime
                 ? .5f * _accelRate * timeUntilStop * timeUntilStop
                 : _accelDistance + (timeUntilStop - _accelTime) * _moveSpeed;
@@ -321,14 +333,18 @@ public sealed class MoTransportTimetable
         Vector3 position = leg.Evaluate(current.LocalIndex, t);
         Vector3 direction = leg.Derivative(current.LocalIndex, t);
         float heading = NormalizeOrientation(MathF.Atan2(direction.Y, direction.X) + MathF.PI);
-        return new MoTransportSample(current.MapId, position, heading, true);
+        return new MoTransportSample(current.MapId, position, heading, true, props);
     }
+
+    /// <summary>Start of the few milliseconds the client's period is longer than our frames; not a stop.</summary>
+    private uint _tailFrom = uint.MaxValue;
 
     private void OverridePeriod(uint exact)
     {
         if (exact == 0 || exact == PeriodMs) return;
         if (exact > PeriodMs && _frames.Length > 0)
         {
+            _tailFrom = PeriodMs;
             _frames[^1].DepartureTime = exact;
             _frames[^1].NextArriveTime = exact;
         }

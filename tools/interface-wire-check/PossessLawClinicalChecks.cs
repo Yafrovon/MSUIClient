@@ -65,6 +65,14 @@ internal static class PossessLawClinicalChecks
         "SMSG_SHOW_BANK", "MSG_LIST_STABLED_PETS", "MSG_TALENT_WIPE_CONFIRM", "SMSG_BINDER_CONFIRM",
         "SMSG_PLAYERBOUND", "MSG_AUCTION_HELLO",
         "SMSG_TRADE_STATUS", "SMSG_TRADE_STATUS_EXTENDED",
+        // 2026-12-24: the Core side is in the catch-up build (cand-benilla), not in older ones.
+        "SMSG_ATTACKSWING_NOTINRANGE", "SMSG_ATTACKSWING_BADFACING", "SMSG_ATTACKSWING_NOTSTANDING",
+        "SMSG_ATTACKSWING_DEADTARGET", "SMSG_ATTACKSWING_CANT_ATTACK",
+        "SMSG_AUCTION_BIDDER_NOTIFICATION", "SMSG_AUCTION_OWNER_NOTIFICATION",
+        "SMSG_AUCTION_REMOVED_NOTIFICATION",
+        "SMSG_OPEN_CONTAINER", "SMSG_ITEM_TIME_UPDATE", "SMSG_GAMEOBJECT_PAGETEXT", "SMSG_PET_TAME_FAILURE",
+        "SMSG_PET_NAME_INVALID", "SMSG_PET_BROKEN", "SMSG_UPDATE_INSTANCE_OWNERSHIP",
+        "SMSG_UPDATE_LAST_INSTANCE", "SMSG_RAID_GROUP_ONLY",
     ];
 
     /// <summary>Whitelisted mail notices also arrive on the direct dispatch;
@@ -197,7 +205,9 @@ internal static class PossessLawClinicalChecks
         Check(itemUse.Contains("PlayerActions itemActions = ActionsFor(ControlledGuid);", StringComparison.Ordinal) &&
               itemUse.Contains("itemActions.IsItemOnCooldown(template.Entry, useSpell, spell, now)", StringComparison.Ordinal) &&
               itemUse.Contains("itemActions.StartItemUseCooldown(", StringComparison.Ordinal) &&
-              itemUse.Contains("ActionsFor(ControlledGuid).TryCooldownDisplay(item.UseSpellId", StringComparison.Ordinal),
+              itemUse.Contains("DrawItemCooldown(dl, min, scale, item, instance);", StringComparison.Ordinal) &&
+              Read("GameLoop/Panels/GameLoop.CharacterSheet.cs").Contains(
+                  "ActionsFor(ControlledGuid).TryCooldownDisplay(item.UseSpellId", StringComparison.Ordinal),
             "POSSESS_LAW 2.3: bag cooldowns must stay with their actor, not inspected bars");
         foreach (string call in new[] { "ClearCarriedItem();", "CancelStackSplit();", "ClearActionBarCursorOnEscape();", "ResetMail();", "ResetPetActionBar();", "ClearLootOnControlChange();", "CloseBankSession(playSound: false);", "CloseTaxiMap(playSound: false);", "DiscardServerRideWithoutAck();" })
             Check(reset.Contains(call, StringComparison.Ordinal), $"POSSESS_LAW 2.3: control change no longer does {call}");

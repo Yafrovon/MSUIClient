@@ -84,7 +84,7 @@ Require(source.Contains("WindowPadding, Vector2.Zero", StringComparison.Ordinal)
 Require(!source.Contains("DrawMailMoneyDisplay(dl, row.Cod", StringComparison.Ordinal) &&
         !source.Contains("DrawMailMoneyDisplay(dl, MailAmountCopper()", StringComparison.Ordinal),
     "named-inert popup money frames were rendered");
-Require(source.Contains("ExpandQuestText(body)", StringComparison.Ordinal) &&
+Require(source.Contains("ExpandQuestText(MailLetterText(row))", StringComparison.Ordinal) &&
         source.Contains("MailAttachmentCount()", StringComparison.Ordinal),
     "mail body macro or attachment-stack dynamic content path missing");
 Require(source.Contains("TraceMailStationery(\"SendStationeryBackground\"", StringComparison.Ordinal) &&

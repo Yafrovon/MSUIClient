@@ -244,6 +244,10 @@ public sealed class ClientWindow : IDisposable
     /// over the HUD (max brightness, no panel dimming; washes text a touch).</summary>
     public event Action? OnOverlayTop;
 
+    /// <summary>Video options' brightness for the finished frame; 0 leaves it untouched.</summary>
+    public float ScreenBrightness { get; set; }
+    private ScreenBrightnessPass? _brightnessPass;
+
     /// <summary>
     /// Raised while the render context is still current. GPU owners must
     /// release queries, buffers, textures and programs here rather than after
@@ -284,7 +288,7 @@ public sealed class ClientWindow : IDisposable
     private bool _mouseCaptured;
     private bool _skipNextDelta;
     private float _pendingYaw, _pendingOrbitYaw, _pendingPitch, _pendingZoom;
-    private bool _previousRightDown;
+    private bool _previousWorldRight;
 
     /// <summary>
     /// Which button owns the current drag, and therefore what horizontal motion
@@ -410,11 +414,37 @@ public sealed class ClientWindow : IDisposable
     public bool MouseLeftDown { get; private set; }
     public bool MouseRightDown { get; private set; }
 
+    /// <summary>
+    /// The same buttons, but only for a press that began in the world. Steering and the camera
+    /// read these, so a click on a bag or a drag of a window never turns the body.
+    /// </summary>
+    public bool WorldLeftHeld { get; private set; }
+    public bool WorldRightHeld { get; private set; }
+
+    /// <summary>The Move and Steer key: counts as both buttons held in the world.</summary>
+    public bool SteerHeld { get; set; }
+
+    private void LatchWorldButtons()
+    {
+        bool overInterface = ImGui.GetIO().WantCaptureMouse;
+        WorldLeftHeld = UI.WorldPointerLaw.Next(MouseLeftDown, WorldLeftHeld, overInterface);
+        WorldRightHeld = UI.WorldPointerLaw.Next(MouseRightDown, WorldRightHeld, overInterface);
+        if (SteerHeld) WorldLeftHeld = WorldRightHeld = true;
+    }
+
     /// <summary>Middle button, polled. Used by the in-world group picker.</summary>
     public bool MouseMiddleDown { get; private set; }
     public bool MouseButton4Down { get; private set; }
     public bool MouseButton5Down { get; private set; }
     public float BindingWheelDelta { get; private set; }
+
+    private bool _hudLetsWheelThrough;
+
+    /// <summary>The window under the pointer has nothing to scroll. Holds until the next HUD pass.</summary>
+    public void LetWheelThrough() => _hudLetsWheelThrough = true;
+
+    public bool WheelReachesWorld => UI.WorldPointerLaw.WheelReachesWorld(
+        ImGui.GetIO().WantCaptureMouse, _hudLetsWheelThrough, FreeSelectMode);
 
     /// <summary>Cursor position in window pixels (top-left origin).</summary>
     public Vector2 MousePosition => _suppliedPointer?.Position ?? _mouse?.Position ?? default;
@@ -459,6 +489,8 @@ public sealed class ClientWindow : IDisposable
             : new Vector2(_window.FramebufferSize.X, _window.FramebufferSize.Y);
 
     /// <summary>Motion events seen since start. Frozen means no events arrive at all.</summary>
+    /// <summary>Environment.TickCount64 of the last real key, button, motion or wheel event.</summary>
+    public long LastInputMs { get; private set; } = Environment.TickCount64;
     public int MouseMoveEvents { get; private set; }
 
     /// <summary>Motion events actually applied to the camera. The gap is what was rejected.</summary>
@@ -910,6 +942,9 @@ public sealed class ClientWindow : IDisposable
 
         foreach (var kb in _input.Keyboards)
         {
+            // Ahead of the handler below: a repeat of a held key is not the player doing something.
+            kb.KeyDown += (_, key, _) => { if (!_held.Contains(key)) LastInputMs = Environment.TickCount64; };
+            kb.KeyUp += (_, _, _) => LastInputMs = Environment.TickCount64;
             kb.KeyDown += (keyboard, key, _) =>
             {
                 // Repeat events land here too, but a held key is already visible to the scan
@@ -937,6 +972,10 @@ public sealed class ClientWindow : IDisposable
 
         foreach (var mouse in _input.Mice)
         {
+            mouse.MouseDown += (_, _) => LastInputMs = Environment.TickCount64;
+            mouse.MouseUp += (_, _) => LastInputMs = Environment.TickCount64;
+            mouse.MouseMove += (_, _) => LastInputMs = Environment.TickCount64;
+            mouse.Scroll += (_, _) => LastInputMs = Environment.TickCount64;
             // Down and up are kept only so a press registers on the same frame it
             // happens. The polling pass in HandleUpdate is what actually decides
             // whether look is engaged, so a missed event cannot strand it.
@@ -961,8 +1000,8 @@ public sealed class ClientWindow : IDisposable
                 {
                     EndWorldPress(btn, m.Position);
                     if (!CameraLookRequested(
-                            m.IsButtonPressed(MouseButton.Left),
-                            m.IsButtonPressed(MouseButton.Right),
+                            WorldLeftHeld && m.IsButtonPressed(MouseButton.Left),
+                            WorldRightHeld && m.IsButtonPressed(MouseButton.Right),
                             FreeSelectMode, LeftButtonReservedForWorldClicks))
                         EndLook(m);
                 }
@@ -1015,7 +1054,7 @@ public sealed class ClientWindow : IDisposable
             mouse.Scroll += (_, wheel) =>
             {
                 if (PointerInputSource?.Invoke() is not null) return;
-                if (ImGui.GetIO().WantCaptureMouse) return;
+                if (!WheelReachesWorld) return;
                 BindingWheelDelta += wheel.Y;
                 // Ordinary orbit zoom is a rebindable host command. The free-view rig remains a
                 // physical wheel consumer and drains this path as altitude movement.
@@ -1189,6 +1228,7 @@ public sealed class ClientWindow : IDisposable
             MouseLeftDown = supplied.LeftDown;
             MouseRightDown = supplied.RightDown;
             MouseMiddleDown = MouseButton4Down = MouseButton5Down = false;
+            LatchWorldButtons();
             if (supplied.LeftDown && !previous.LeftDown && !ImGui.GetIO().WantCaptureMouse)
                 BeginWorldPress(MouseButton.Left, supplied.Position,
                     FreeSelectMode || LeftButtonReservedForWorldClicks);
@@ -1213,15 +1253,16 @@ public sealed class ClientWindow : IDisposable
         // Pressing the right button turns the character to wherever the camera
         // has been swung, without the view moving. Done on the TRANSITION, so a
         // held right button does not keep re-folding a zero offset.
-        if (MouseRightDown && !_previousRightDown) Camera.FoldOrbitIntoFacing();
-        _previousRightDown = MouseRightDown;
+        LatchWorldButtons();
+        if (WorldRightHeld && !_previousWorldRight) Camera.FoldOrbitIntoFacing();
+        _previousWorldRight = WorldRightHeld;
 
-        _lookTurnsCharacter = MouseRightDown;
+        _lookTurnsCharacter = WorldRightHeld;
 
         // Engage from polling as well as from the event. If MouseDown was
         // swallowed - ImGui claiming the mouse on the wrong frame is the usual
         // culprit - this still starts the look.
-        bool lookButton = CameraLookRequested(MouseLeftDown, MouseRightDown,
+        bool lookButton = CameraLookRequested(WorldLeftHeld, WorldRightHeld,
             FreeSelectMode, LeftButtonReservedForWorldClicks);
         if (lookButton && !_mouseCaptured && !ImGui.GetIO().WantCaptureMouse)
             BeginLook(_mouse);
@@ -1249,7 +1290,8 @@ public sealed class ClientWindow : IDisposable
         PollMouse();
 
         AppliedLookYaw = _pendingYaw;
-        Camera.Rotate(_pendingYaw, LookPitchLocked ? 0f : _pendingPitch);
+        Camera.Rotate(_pendingYaw, LookPitchLocked
+            ? 0f : Camera.RouteLookPitch(_pendingPitch, _pendingYaw + _pendingOrbitYaw));
         Camera.RotateView(_pendingOrbitYaw);
         // In the free view the wheel belongs to the FLY RIG (altitude), not the orbit boom. Normal
         // camera zoom is dispatched later through the rebindable CAMERAZOOMIN/OUT commands.
@@ -1299,6 +1341,7 @@ public sealed class ClientWindow : IDisposable
         // driver's implicit flush lands. Lumping them made every driver stall
         // read as "the HUD is slow", which it never was. See the field docs.
         long hudStarted = Stopwatch.GetTimestamp();
+        _hudLetsWheelThrough = false;
         OnGui?.Invoke();
         long imguiRenderStarted = Stopwatch.GetTimestamp();
         HudMilliseconds = Stopwatch.GetElapsedTime(hudStarted, imguiRenderStarted).TotalMilliseconds;
@@ -1309,6 +1352,9 @@ public sealed class ClientWindow : IDisposable
         OnOverlay?.Invoke();
 
         _imgui.Render();
+        if (ScreenBrightnessLaw.Runs(ScreenBrightness))
+            (_brightnessPass ??= new ScreenBrightnessPass(_gl)).Apply(ScreenBrightness,
+                _window.FramebufferSize.X, _window.FramebufferSize.Y);
         OnOverlayTop?.Invoke();
         _renderEndStamp = Stopwatch.GetTimestamp();
 
@@ -1389,6 +1435,7 @@ public sealed class ClientWindow : IDisposable
         OnClosing?.Invoke();
         _window.GLContext?.MakeCurrent();
         if (_rebakedFontTexture != 0) _gl.DeleteTexture(_rebakedFontTexture);
+        _brightnessPass?.Dispose();
         _imgui.Dispose();
         _input.Dispose();
         _gl.Dispose();

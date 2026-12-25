@@ -21,12 +21,17 @@ public static class MeleeSoundLaw
     public static int DefenseSlot(uint victimState, bool victimWooden) =>
         victimState == 3 ? (victimWooden ? 6 : 5) : 3;
 
-    public static uint InjuryKit(in CreatureVoice voice, uint hitInfo)
-    {
-        bool critical = (hitInfo & 0x80u) != 0;
-        uint kit = (hitInfo & 0x8000u) != 0 ? voice.InjuryCrushingSound
-            : critical ? voice.InjuryCriticalSound : voice.InjurySound;
-        if (kit == 0) kit = critical ? voice.InjuryCriticalSound : voice.InjurySound;
-        return kit != 0 ? kit : voice.InjurySound;
-    }
+    /// <summary>The victim's hurt sound for this kind of hit. An empty column is silence: nothing else
+    /// stands in for it.</summary>
+    public static uint InjuryKit(in CreatureVoice voice, uint hitInfo) =>
+        (hitInfo & 0x8000u) != 0 ? voice.InjuryCrushingSound
+            : (hitInfo & 0x80u) != 0 ? voice.InjuryCriticalSound : voice.InjurySound;
+
+    /// <summary>
+    /// Does the victim cry out? Always at a critical or crushing blow; at an ordinary hit 60 % of the
+    /// time for a creature and 30 % for a player. <paramref name="roll"/> is a full 32-bit draw, scaled
+    /// to 0..100 inclusive.
+    /// </summary>
+    public static bool InjurySounds(uint hitInfo, bool victimIsPlayer, uint roll) =>
+        (hitInfo & 0x8080u) != 0 || (victimIsPlayer ? 30u : 60u) >= (101ul * roll >> 32);
 }

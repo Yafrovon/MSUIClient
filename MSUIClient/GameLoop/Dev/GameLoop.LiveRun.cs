@@ -233,6 +233,7 @@ public sealed partial class GameLoop
             else if (now >= _liveCreateDeadline) { Log(false, _liveCreateLine + " timeout"); _liveCreateDeadline = 0; _liveStep++; }
             else return;
         }
+        if (AdvanceLiveBoard(now)) return;   // board a ship (GameLoop.LiveRun.Board.cs)
         if (AdvanceLiveDrive(now)) return;   // WoW Karting drive / drive-through (GameLoop.LiveRun.Karting.cs)
         if (_liveWalkTarget is { } walkTo && _controller is not null)
         {
@@ -456,6 +457,7 @@ public sealed partial class GameLoop
                 }
                 case "wait-grounded": _liveWaitGroundedUntil = now + double.Parse(p[1], CultureInfo.InvariantCulture); return;
                 case "kart-assert": LiveKartAssert(line); break;
+                case "board": if (StartLiveBoard(line, now)) return; Log(false, line); break;
                 case "drive": StartLiveDrive(line, through: false, now); return;
                 case "drive-through": StartLiveDrive(line, through: true, now); return;
                 // record-crossings <name>: frame bursts (1.5 s before, 6 s after) around every portal crossing
@@ -476,11 +478,17 @@ public sealed partial class GameLoop
                     _lastCreateResult = null; _liveCreateLine = line; _liveCreateDeadline = now + 20;
                     return;
                 }
-                // walk-to <x> <y> <timeoutSeconds> [radius]: walk there for real; fails when stuck 5 s, falling or out of time.
+                // walk-to <x> <y> <timeoutSeconds> [radius] (or: selected <timeoutSeconds> [radius]): walk there for real; fails when stuck 5 s, falling or out of time.
                 case "walk-to":
                 {
                     string[] wt = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);   // p holds at most three fields
                     if (_controller is null) { Log(false, line + " no controller"); break; }
+                    if (wt[1] == "selected") // walk-to selected <timeoutSeconds> [radius]
+                    {
+                        if (!_entities.TryGet(_selectionGuid, out WorldEntity goal)) { Log(false, line + " nothing selected"); break; }
+                        wt = ["walk-to", goal.Position.X.ToString(CultureInfo.InvariantCulture),
+                            goal.Position.Y.ToString(CultureInfo.InvariantCulture), .. wt[2..]];
+                    }
                     _liveWalkTarget = new Vector2(float.Parse(wt[1], CultureInfo.InvariantCulture), float.Parse(wt[2], CultureInfo.InvariantCulture));
                     _liveWalkDeadline = now + double.Parse(wt[3], CultureInfo.InvariantCulture);
                     _liveWalkRadius = wt.Length > 4 ? float.Parse(wt[4], CultureInfo.InvariantCulture) : 3f;
@@ -965,6 +973,7 @@ public sealed partial class GameLoop
                 case "equipment": Log(InspectLiveEquipment(line), line); break;
                 case "unit-state": Log(InspectLiveUnitState(line), line); break;
                 case "combat-text": Log(InspectLiveCombatText(line), line); break;
+                case "chat-type" or "chat-log": Log(RunLiveChat(line), line); break;
                 case "audit-mail": Log(RunLiveMailAudit(line), line); break;
                 case "audit-control": Log(RunLiveControlAudit(line), line); break;
                 case "support-at": Log(InspectLiveSupport(line), line); break;
@@ -1152,7 +1161,7 @@ public sealed partial class GameLoop
                     if (tabard.Length == 2 && tabard[1].Equals("open", StringComparison.OrdinalIgnoreCase))
                         Log(RequestTabardDesigner(_selectionGuid), $"{line} guid=0x{_selectionGuid:X16}");
                     else if (tabard.Length == 2 && tabard[1].Equals("close", StringComparison.OrdinalIgnoreCase))
-                    { _tabardOpen = false; Log(true, line); }
+                    { CloseTabard(); Log(true, line); }
                     else if (tabard.Length == 7 && tabard[1].Equals("save", StringComparison.OrdinalIgnoreCase))
                         Log(SaveTabardDesign(uint.Parse(tabard[2], CultureInfo.InvariantCulture),
                             uint.Parse(tabard[3], CultureInfo.InvariantCulture), uint.Parse(tabard[4], CultureInfo.InvariantCulture),
@@ -1184,6 +1193,7 @@ public sealed partial class GameLoop
                         "quest" => _questLogOpen = true,
                         "social" => OpenLiveSocial(),
                         "who" => OpenLiveWho(),
+                        "raid" => OpenLiveRaid(),
                         "worldmap" => _worldMapOpen = true,
                         "help" => OpenLiveHelp(),
                         "keybindings" => OpenLiveBindings(),
@@ -1923,6 +1933,7 @@ public sealed partial class GameLoop
     private bool OpenLiveCharacter() { _characterOpen = true; _paperDollDirty = true; return true; }
     private bool OpenLiveSpellbook() { _spellbookLine = 0; _spellbookPage = 0; _spellbookOpen = true; return true; }
     private bool OpenLiveSocial() { OpenSocial(); return true; }
+    private bool OpenLiveRaid() { OpenSocial(); _socialPage = FriendsFrameUiLaw.RaidPage; return true; }
     private bool OpenLiveWho() { OpenSocial(); _socialPage = 1; _net?.Who(""); return true; }
     private bool OpenLiveHelp() { OpenHelp(); return true; }
     private bool OpenLiveBindings() { OpenKeybindings(); return true; }

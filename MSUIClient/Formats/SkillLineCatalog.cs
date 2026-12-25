@@ -35,6 +35,7 @@ public sealed class SkillLineCatalog
     private readonly Dictionary<uint, uint> _spellRankLines = new();
     private readonly Dictionary<uint, uint> _trainingPointCosts = new();
     private readonly Dictionary<uint, uint> _abilityPredecessors = new();
+    private readonly Dictionary<uint, uint> _abilitySuccessors = new();
     private readonly Dictionary<uint, SkillRecipeInfo> _recipes = new();
     private readonly Dictionary<uint, List<SkillRecipeInfo>> _recipesByLine = new();
     private readonly Dictionary<uint, List<RaceClassRoute>> _raceClassRoutes = new();
@@ -51,12 +52,25 @@ public sealed class SkillLineCatalog
     public uint SpellRankLine(uint spellId) => _spellRankLines.GetValueOrDefault(spellId);
     public uint SpellLine(uint spellId) => _spellLines.GetValueOrDefault(spellId);
     public uint TrainingPointCost(uint spellId) => _trainingPointCosts.GetValueOrDefault(spellId);
+    /// <summary>The next rank that replaces this spell, or 0 at the end of its chain.</summary>
+    public uint NextAbilityRank(uint spellId) => _abilitySuccessors.GetValueOrDefault(spellId);
     public uint AbilityChainRoot(uint spellId)
     {
         var visited = new HashSet<uint>();
         while (visited.Add(spellId) && _abilityPredecessors.TryGetValue(spellId, out uint previous))
             spellId = previous;
         return spellId;
+    }
+    /// <summary>True when <paramref name="spellId"/> replaced <paramref name="earlier"/> in its chain.</summary>
+    public bool IsLaterRank(uint spellId, uint earlier)
+    {
+        var visited = new HashSet<uint>();
+        while (visited.Add(spellId) && _abilityPredecessors.TryGetValue(spellId, out uint previous))
+        {
+            if (previous == earlier) return true;
+            spellId = previous;
+        }
+        return false;
     }
     /// <summary>Rank of a spell in its ability chain: 1 for the root, +1 per predecessor.</summary>
     public int AbilityRank(uint spellId)
@@ -135,15 +149,15 @@ public sealed class SkillLineCatalog
         for (int row = 0; row < categories.RecordCount; row++)
         {
             uint id = categories.GetUInt(row, 0);
-            result._categories[id] = new SkillCategoryInfo(id, categories.GetString(row, 1),
+            result._categories[id] = new SkillCategoryInfo(id, categories.GetLocalizedString(row, 1),
                 categories.GetUInt(row, 10));
         }
         for (int row = 0; row < lines.RecordCount; row++)
         {
             uint id = lines.GetUInt(row, 0), category = lines.GetUInt(row, 1);
             iconMap.TryGetValue(lines.GetUInt(row, 21), out string? icon);
-            result._lines[id] = new SkillLineInfo(id, category, lines.GetString(row, 3),
-                lines.GetString(row, 12), string.IsNullOrWhiteSpace(icon) ? "" : icon);
+            result._lines[id] = new SkillLineInfo(id, category, lines.GetLocalizedString(row, 3),
+                lines.GetLocalizedString(row, 12), string.IsNullOrWhiteSpace(icon) ? "" : icon);
         }
         var firstRankRowIds = new Dictionary<uint, uint>();
         if (abilities is { FieldCount: >= 15 })
@@ -162,6 +176,7 @@ public sealed class SkillLineCatalog
                 }
                 uint nextAbility = abilities.GetUInt(row, 8);
                 if (nextAbility != 0) result._abilityPredecessors.TryAdd(nextAbility, spell);
+                if (nextAbility != 0) result._abilitySuccessors.TryAdd(spell, nextAbility);
                 var recipe = new SkillRecipeInfo(spell, line, abilities.GetUInt(row, 7),
                     abilities.GetUInt(row, 11), abilities.GetUInt(row, 10));
                 result._classAbilities.Add(new ClassAbilityRow(spell, line,

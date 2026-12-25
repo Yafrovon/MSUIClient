@@ -193,6 +193,7 @@ public sealed class SpellSoundSystem
         if (voiceId == 0) return;
         _loopingVoices.TryRemove(voiceId, out _);
         _sentVolume.Remove(voiceId);
+        _fading.Remove(voiceId);
         _mixer.Stop(voiceId);
     }
 
@@ -200,6 +201,20 @@ public sealed class SpellSoundSystem
     {
         if (_holds.Remove(unit, out long voiceId)) Stop(voiceId);
     }
+
+    /// <summary>End a unit's held loop over a moment instead of cutting it: the unit died.</summary>
+    public void FadeHold(ulong unit)
+    {
+        if (_holds.Remove(unit, out long voiceId) && _mixer.IsLive(voiceId))
+            _fading[voiceId] = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
+    private const double HoldFadeSeconds = 0.15;
+    private readonly Dictionary<long, long> _fading = [];
+
+    private float FadeFactor(long voiceId) => !_fading.TryGetValue(voiceId, out long since) ? 1f
+        : (float)Math.Max(0.0, 1.0 - System.Diagnostics.Stopwatch.GetElapsedTime(since).TotalSeconds /
+            HoldFadeSeconds);
 
     /// <summary>
     /// Game-thread pulse: gain math only, plus retiring what the mixer says is gone.
@@ -213,13 +228,14 @@ public sealed class SpellSoundSystem
             {
                 _loopingVoices.TryRemove(id, out _);
                 _sentVolume.Remove(id);
+                _fading.Remove(id);
                 continue;
             }
             (bool found, Vector3 position) = unitPosition(voice.Unit);
             if (!found) { Stop(id); continue; }
             Vector3 effectiveListener = _listenerSet ? _listenerPosition : listener;
             float gain = Gain(voice.Entry, position, effectiveListener) *
-                _mixer.CategoryAmp(voice.Category);
+                _mixer.CategoryAmp(voice.Category) * FadeFactor(id);
             if (gain <= 0) { Stop(id); continue; }
             float pan = AudioFeaturePolicy.ExpandedWorldAudioEnabled &&
                         voice.Entry.CutoffDistance > 0f

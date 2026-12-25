@@ -39,6 +39,7 @@ public sealed partial class GameLoop
         ImGui.PopStyleVar(3);
         if (begun)
         {
+            PassWheelToWorld();
             ImGui.SetCursorScreenPos(origin);
             ImGui.InvisibleButton("##pet-happiness-hover", size);
             uint texture = _gameplayArt!.Handle(PetFrameUiLaw.HappinessTexture);

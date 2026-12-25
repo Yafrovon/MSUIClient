@@ -4,6 +4,7 @@ using ImGuiNET;
 using MSUIClient.Engine;
 using MSUIClient.Engine.UI;
 using MSUIClient.Net;
+using MSUIClient.World.Units;
 
 namespace MSUIClient;
 
@@ -82,12 +83,14 @@ public sealed partial class GameLoop
         string name = r.ReadCString();
         var ranks = new string[10];
         for (int i = 0; i < ranks.Length; i++) ranks[i] = r.ReadCString();
-        for (int i = 0; i < 5; i++) r.ReadU32(); // tabard symbol/color/border/background
+        var emblem = new uint[GuildEmblemLaw.Counts.Length]; // all -1 while the guild has no design
+        for (int i = 0; i < emblem.Length; i++) emblem[i] = r.ReadU32();
         if (r.Remaining != 0)
             throw new InvalidDataException($"SMSG_GUILD_QUERY_RESPONSE trailing={r.Remaining}");
         // Every answered guild is remembered by id — another player's guild (inspect, /who,
         // nameplates) used to be thrown away because only the own guild was kept.
         _guildNamesById[guildId] = name;
+        StoreGuildEmblem(guildId, emblem);
         if (guildId != CurrentGuildId()) return;
         _guildId = guildId;
         _guildName = name;
@@ -117,7 +120,6 @@ public sealed partial class GameLoop
             _guildMembers.Clear(); _guildMembers.AddRange(members); _guildRankRights.Clear(); _guildRankRights.AddRange(rights);
             _guildMotd = motd; _guildInfo = info; Array.Clear(_guildMotdEdit); byte[] motdBytes = Encoding.UTF8.GetBytes(motd);
             Array.Copy(motdBytes, _guildMotdEdit, Math.Min(motdBytes.Length, _guildMotdEdit.Length - 1));
-            _guildOpen = true;
             if (_guildSelected >= _guildMembers.Count)
             {
                 _guildSelected = -1;
@@ -177,10 +179,11 @@ public sealed partial class GameLoop
                     _guildControlRankName = notice.Parameters[1];
             }
         }
-        bool ignored = notice.AffectedGuid is ulong guid && _ignored.Contains(guid);
+        bool ignored = notice.AffectedGuid is ulong guid && _ignored.Contains(guid) ||
+            !AnnouncesGuildPresence(notice.AffectedGuid ?? 0);
         if (GuildFramePacketLaw.EventLine(notice, ignored) is { } line)
             AddChatMessage(line);
-        if (GuildFramePacketLaw.MakesRosterStale(notice.Event)) RequestGuildRoster();
+        if (_guildOpen && GuildFramePacketLaw.MakesRosterStale(notice.Event)) RequestGuildRoster();
     }
 
     private void ApplyGuildCommandResult(byte[] body)
@@ -189,7 +192,7 @@ public sealed partial class GameLoop
         EmitInterface("guild", "command", result.Result == 0 ? "SUCCESS" : $"FAILED-{result.Result}", 0,
             $"command={result.Command};text={SanitizeEvidence(result.Name)};body={Convert.ToHexString(body)}");
         if (GuildFramePacketLaw.CommandLine(result) is { } line) AddChatMessage(line);
-        if (GuildFramePacketLaw.CommandMakesRosterStale(result)) RequestGuildRoster();
+        if (_guildOpen && GuildFramePacketLaw.CommandMakesRosterStale(result)) RequestGuildRoster();
     }
 
     private void ApplyGuildInvite(byte[] body)
@@ -224,6 +227,7 @@ public sealed partial class GameLoop
         WriteGuildMember(w, 1, true, "Test", 0, 60, 1, 12, 0, "Leader", "TEST account");
         WriteGuildMember(w, 2, false, "Rosterbot", 2, 60, 8, 12, 1.5f, "Member", "offline fixture");
         ApplyGuildRoster(w.ToArray());
+        _guildOpen = true;   // the replay stands in for the player opening the tab
         foreach ((string step, uint command) in new[] { ("motd", 3u), ("promote", 1u), ("demote", 2u), ("leave", 4u), ("disband", 5u) })
         { var result = new PacketWriter(); result.WriteU32(command); result.WriteCString(step); result.WriteU32(0); ApplyGuildCommandResult(result.ToArray()); EmitInterface("guild", step, "SUCCESS", 0, $"command={command};source=runtime-replay"); }
         EmitInterface("guild", "rank-flow", "VERIFIED", 0, "promote=0->1;demote=1->2;ranks=3");

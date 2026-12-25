@@ -244,7 +244,7 @@ public sealed partial class GameLoop
     private bool TryVisibleAuraSpell(uint spellId, out SpellInfo? spell)
     {
         spell = _spellCatalog?.TryGet(spellId, out SpellInfo found) == true ? found : null;
-        if (spell is { HiddenClientSide: true }) return false;
+        if (spell is { HiddenFromAuraBar: true }) return false;
         return spell?.AuraIds?.Any(type => type is 44 or 45 or 151) != true;
     }
 

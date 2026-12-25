@@ -28,6 +28,7 @@ in float vWave;      // raw Gerstner wave height, for crest foam
 in vec3  vNormal;    // analytic surface normal from the vertex stage
 in vec2  vLiquidUv;  // authored MLIQ UV in repeats (meaningful for WMO magma only)
 flat in float vType;
+in float vDepthRamp;  // authored 0..1 close-to-far ramp; below 0 = none (building pools)
 
 uniform vec3  uSunDirection;
 uniform vec3  uSunColor;
@@ -37,6 +38,7 @@ uniform float uAmbientIntensity;
 uniform float uFogStart;
 uniform float uFogEnd;
 uniform vec3  uFogColor;
+uniform float uVisibilityDistance;
 uniform float uTime;
 
 // Real vanilla animated liquid textures: one array of frames per basic type.
@@ -77,7 +79,7 @@ uniform float uAmbientAmt;   // ambient contribution
 uniform float uSunAmt;       // sun contribution
 uniform float uSkySheen;     // grazing sky tint
 
-// Authored water colours, LightIntBand 13-16 + LightParams alphas (PLAN_12).
+// Authored water colours, LightIntBand 14-17 + LightParams alphas (PLAN_12).
 // uAuthoredWater is the whole switch: at 0 every mix() below picks the left
 // operand and this file computes exactly what it computed before PLAN_12.
 uniform float uAuthoredWater;
@@ -224,6 +226,8 @@ vec3 detailNormal(vec2 p, float t)
 void main()
 {
     float dist = length(vRelPos);
+    // Hills this far off are not drawn, so a lake behind one would show through it.
+    if (dist > uVisibilityDistance) discard;
     float fog  = clamp((dist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
 
     // ===============================================================
@@ -299,7 +303,11 @@ void main()
             // has to exist before the tint is applied. Moving these two lines up
             // changes nothing for the old path: both depend only on vDepth and
             // the two uniforms, and neither reads col.
-            float tdepthFade = 1.0 - exp(-max(vDepth, 0.0) * uDepthRate);
+            // The map authors the ramp per vertex (LiquidDepthLaw); the slider scales it, with
+            // 0.12 as its neutral position. Yards only stand in where nothing is authored.
+            float tdepthFade = vDepthRamp < 0.0
+                ? 1.0 - exp(-max(vDepth, 0.0) * uDepthRate)
+                : clamp(vDepthRamp * uDepthRate / 0.12, 0.0, 1.0);
             float tshore     = smoothstep(0.0, uShoreWidth, vDepth);
 
             // BODY COLOUR + ADDITIVE HIGHLIGHTS.  (Corrected 2026-07-26.)
@@ -413,7 +421,9 @@ void main()
     float NdotL = max(dot(N, L), 0.0);
 
     // Depth cues from the baked per-vertex water depth.
-    float depthFade = 1.0 - exp(-max(vDepth, 0.0) * 0.22);  // 0 shallow -> 1 deep
+    float depthFade = vDepthRamp < 0.0                      // 0 shallow -> 1 deep
+        ? 1.0 - exp(-max(vDepth, 0.0) * 0.22)
+        : clamp(vDepthRamp, 0.0, 1.0);
     float shore     = smoothstep(0.0, 1.2, vDepth);         // 0 at waterline
 
     // Opaque, teal-green vanilla water (you do NOT see through it). Kept a touch
@@ -423,7 +433,7 @@ void main()
     if (ocean) { shallowCol=vec3(0.06,0.20,0.28); deepCol=vec3(0.02,0.09,0.16); baseAlpha=0.90; }
     else       { shallowCol=vec3(0.10,0.26,0.26); deepCol=vec3(0.05,0.15,0.16); baseAlpha=0.85; }
 
-    // PLAN_12: the six numbers above are precisely what LightIntBand 13-16 and
+    // PLAN_12: the six numbers above are precisely what LightIntBand 14-17 and
     // the LightParams alphas author. This path only runs when a liquid texture
     // failed to load, but the constants were invented here too and the data is
     // already in the uniforms.

@@ -384,6 +384,7 @@ public sealed partial class GameLoop
     private static string FriendlyKey(Key key) => key switch
     {
         Key.Unknown => "",
+        _ when LayoutKeyName(key) is { } printed => printed,
         Key.Number0 => "0", Key.Number1 => "1", Key.Number2 => "2", Key.Number3 => "3",
         Key.Number4 => "4", Key.Number5 => "5", Key.Number6 => "6", Key.Number7 => "7",
         Key.Number8 => "8", Key.Number9 => "9", Key.Space => "Space Bar", Key.Slash => "/",

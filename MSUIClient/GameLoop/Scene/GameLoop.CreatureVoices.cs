@@ -36,6 +36,10 @@ public sealed partial class GameLoop
     private void PlayCreatureAnimationSoundEvent(
         ulong rootGuid, int displayId, System.Numerics.Vector3 position, string identifier)
     {
+        // A falling body and a held emote do not need a creature voice row.
+        if (identifier == "$DTH") { PlayDeathThud(rootGuid, displayId, position); return; }
+        if (identifier == "$ESD") { PlayHeldEmoteSound(rootGuid, position); return; }
+
         if (!_soundscapePlaybackArmed || _creatureVoices is null || _spellSounds is null ||
             displayId <= 0 || !_creatureVoices.TryGet((uint)displayId, out var voice)) return;
 

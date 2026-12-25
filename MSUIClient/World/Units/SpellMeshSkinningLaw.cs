@@ -200,7 +200,9 @@ public static class SpellMeshSkinningLaw
                 else
                 {
                     by = NormalizeOr(Vector3.Transform(-Vector3.UnitZ, kept), right);
-                    bx = NormalizeOr(Vector3.Cross(forward, by), -forward);
+                    // Looking along the kept axis: -forward is that same axis and would flatten
+                    // the model, so it faces the camera's up instead.
+                    bx = NormalizeOr(Vector3.Cross(forward, by), up);
                     bz = NormalizeOr(Vector3.Cross(bx, by), up);
                 }
                 Matrix4x4 facing = new(
@@ -271,6 +273,7 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
 layout(location=3) in vec4 aBoneWeights;
 layout(location=4) in vec4 aBoneIndices;
+layout(location=5) in vec2 aUV1;
 uniform mat4 uModel;
 uniform mat4 uModelViewProjection;
 uniform mat4 uView;
@@ -280,7 +283,9 @@ uniform int uBoneCount;
 out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
+out vec2 vUV2;
 out float vEyeDepth;
+" + ModelMaterialLaw.CoordinateGlsl + @"
 vec3 skinPoint(vec3 p, int b) {
     vec4 h=vec4(p,1.0);
     return vec3(dot(uBones[b*3],h),dot(uBones[b*3+1],h),dot(uBones[b*3+2],h));
@@ -302,7 +307,10 @@ void main() {
     }
     vec4 world=uModel*vec4(p,1.0);
     mat3 worldLinear=mat3(uModel)*sm;
-    vWorldPos=world.xyz; vNormal=normalize(transpose(inverse(worldLinear))*aNormal); vUV=aUV;
+    vWorldPos=world.xyz; vNormal=normalize(transpose(inverse(worldLinear))*aNormal);
+    vec2 reflection=uUvSource==2||uUvSource2==2 ? environmentUv((uView*world).xyz, normalize(mat3(uView)*vNormal)) : vec2(0.5);
+    vUV=modelUv(uUvSource, aUV, aUV1, vec2(0.0), uUvLinear, reflection);
+    vUV2=modelUv(uUvSource2, aUV, aUV1, uUvOffset2, uUvLinear2, reflection);
     vEyeDepth=-(uView*world).z;
     gl_Position=uModelViewProjection*vec4(p,1.0);
 }";

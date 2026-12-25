@@ -118,6 +118,7 @@ public sealed class FoliageRenderer : IDisposable
     private GroundEffectTextureTable? _recipes;
 
     private Vector2 _lastScatterXY;
+    private float _lastScatterRadius;
     private bool _hasScattered;
     private int _missing;
     private readonly HashSet<string> _loggedMisses = new(StringComparer.OrdinalIgnoreCase);
@@ -484,10 +485,17 @@ public sealed class FoliageRenderer : IDisposable
         if (!Enabled || _shader is null || _recipes is null || _recipes.Count == 0) return;
 
         var cam2 = new Vector2(camera.Position.X, camera.Position.Y);
+        // The fade runs on view depth, so the screen corners need tufts from further out.
+        float tanHalfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f);
+        float scatterRadius = ClutterReachLaw.ScatterRadius(Radius,
+            ClutterReachLaw.VisibleDepth(EffectiveFadeStart, EffectiveFadeEnd, AlphaCutoff),
+            tanHalfHeight * camera.AspectRatio, tanHalfHeight);
+        if (scatterRadius > _lastScatterRadius + 1f) _hasScattered = false;   // the view widened
         if (_hasScattered && Vector2.DistanceSquared(cam2, _lastScatterXY) < RescatterDistance * RescatterDistance)
             return;
         long scatterStarted = Stopwatch.GetTimestamp();
         _lastScatterXY = cam2;
+        _lastScatterRadius = scatterRadius;
         _hasScattered = true;
 
         foreach (var list in _instances.Values) list.Clear();
@@ -501,7 +509,7 @@ public sealed class FoliageRenderer : IDisposable
         DeferredModels = 0;
 
         int total = 0;
-        float radiusSq = Radius * Radius;
+        float radiusSq = scatterRadius * scatterRadius;
         const float cell = AdtTerrainReader.CELL_SIZE;
         float camX = camera.Position.X, camY = camera.Position.Y;
 
@@ -535,7 +543,7 @@ public sealed class FoliageRenderer : IDisposable
                 // Reject whole chunk if its centre is well outside the radius.
                 double cxw = chunkX - 4 * cell, cyw = chunkY - 4 * cell;
                 double ddx = cxw - camX, ddy = cyw - camY;
-                float guard = Radius + 24f;
+                float guard = scatterRadius + 24f;
                 if (ddx * ddx + ddy * ddy > guard * guard) continue;
 
                 for (int cy = 0; cy < 8; cy++)

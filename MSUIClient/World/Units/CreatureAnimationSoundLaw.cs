@@ -61,5 +61,6 @@ public static class CreatureAnimationSoundLaw
 
     private static bool IsSoundEvent(string identifier) => identifier is
         "$FD1" or "$FD2" or "$FD3" or "$FD4" or "$FDX" or "$WNG" or "$WGG" or
+        "$DTH" or "$ESD" or
         "$CSS" or "$CAH" or "$AH0" or "$AH1" or "$AH2" or "$AH3";
 }

@@ -11,7 +11,7 @@ namespace MSUIClient.World.Units;
 /// same mesh/particle/ribbon feeds and therefore share attachment, animation,
 /// lifetime, and fallback behavior.
 /// </summary>
-public sealed class SpellEffectSource
+public sealed partial class SpellEffectSource
 {
     private sealed class Asset
     {
@@ -102,6 +102,8 @@ public sealed class SpellEffectSource
         public SpellEffectPlayback Playback;
         public bool RenderMesh;
         public bool Seen;
+        public int Sequence;
+        public float Seconds;
     }
 
     /// <summary>
@@ -135,6 +137,13 @@ public sealed class SpellEffectSource
             ? ItemDisplayTable.Parse(bytes) : null;
     }
     public int ActiveCount => _instances.Count;
+
+    public int LiveCount(string stage)
+    {
+        int count = 0;
+        foreach (Instance instance in _instances) if (instance.Stage == stage) count++;
+        return count;
+    }
 
     /// <summary>Creator clock (shared_docs/SPELL_CREATOR_IDE.md §2.2): the live instances'
     /// spans, for the scrubber and the replay floor. Read-only.</summary>
@@ -206,6 +215,8 @@ public sealed class SpellEffectSource
             }
             glow.Transform = placement.Transform;
             glow.RenderMesh = placement.RenderMesh;
+            glow.Sequence = placement.Sequence;
+            glow.Seconds = placement.Seconds;
             glow.Seen = true;
         }
         foreach (string key in _itemGlows.Where(pair => !pair.Value.Seen)
@@ -317,11 +328,17 @@ public sealed class SpellEffectSource
             _instances.RemoveAll(i => i.Unit == unit && i.Spell == spell &&
                 i.Life == StageLife.AuraState);
         int spawned = 0;
+        long before = _nextId;
         foreach (SpellVisualKitEffect effect in kit.Effects)
         {
             ushort attachment = effect.AttachmentId;
             string path = effect.ModelPath;
             if (Load(path) is not { } asset || !SpellAttachment.HasVisibleContent(asset.Model)) continue;
+            // A burst takes the place of the same burst still running at that point of the body, so
+            // many attackers on one target do not pile their glow up.
+            if (life == StageLife.SelfTerminating)
+                _instances.RemoveAll(i => i.Id <= before && i.Unit == unit && i.Attachment == attachment &&
+                    ReferenceEquals(i.Asset, asset) && IsReplaceableBurst(i, now));
             double span = lifetime ?? SpellAttachment.SelfTerminatingSpan(asset.Model);
             _instances.Add(new Instance
             {
@@ -342,6 +359,18 @@ public sealed class SpellEffectSource
         }
         return spawned;
     }
+
+    // Bursts planted in the world, in flight, or posed by the workshop keep their own place, and one
+    // whose time is up only has its last particles left.
+    private static bool IsReplaceableBurst(Instance i, double now) =>
+        i.Life == StageLife.SelfTerminating && !i.Area && !i.Missile && now < i.Ends &&
+        i.FixedPose is null && i.PreviewHeading is null && i.Projection is null &&
+        !SpellMissileLaw.IsProjection(i.Path) && !SpellMissileLaw.IsSwing(i.Path);
+
+    /// <summary>A unit died: everything held on it, precast, channel and aura, goes at once.</summary>
+    public void ReleaseUnit(ulong unit) =>
+        _instances.RemoveAll(i => !i.Area && !i.Missile && i.Unit == unit &&
+            i.Life != StageLife.SelfTerminating);
 
     private Instance? FindProjection(ulong caster, uint spell, double now)
     {
@@ -918,8 +947,8 @@ public sealed class SpellEffectSource
         foreach (ItemGlowInstance glow in _itemGlows.Values)
         {
             Asset asset = glow.Asset;
-            double age = Math.Max(0, now - glow.Started);
-            int sequence = glow.Playback.SequenceIndex;
+            double age = glow.Sequence >= 0 ? glow.Seconds : Math.Max(0, now - glow.Started);
+            int sequence = glow.Sequence >= 0 ? glow.Sequence : glow.Playback.SequenceIndex;
             Matrix4x4[]? effectSkin = null;
             if (asset.Animator is { } animator)
             {

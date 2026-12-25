@@ -63,7 +63,7 @@ public static class WorldBillboardLaw
 /// </summary>
 public sealed class SpellEffectMeshRenderer : IDisposable
 {
-    private const int FloatsPerVertex = 16;
+    private const int FloatsPerVertex = 18;
 
     private sealed class GroundQuad
     {
@@ -84,7 +84,10 @@ public sealed class SpellEffectMeshRenderer : IDisposable
         public GroundQuad? Ground;
         public bool AnimatedAlpha;
         public string? TexturePath;
-        public M2AnimTrack<Vector3>? UvTranslation;
+        public Texture? Texture2;
+        public M2TextureTransform? Uv, Uv2;
+        // ModelMaterialLaw.CoordinateSource per texture unit.
+        public int UvSource, UvSource2;
         public M2Batch Source = null!;
         public bool Transparent => Blend >= 2 || NoZWrite || AnimatedAlpha;
     }
@@ -309,6 +312,7 @@ public sealed class SpellEffectMeshRenderer : IDisposable
         _shader.Set("uFogColor", FogColor);
         _shader.Set("uFarClip", FarClip);
         _shader.Set("uTexture", 0);
+        _shader.Set("uTexture2", 1);
 
         bool culling = true;
         bool hadDepthTest = _gl.IsEnabled(EnableCap.DepthTest);
@@ -355,6 +359,8 @@ public sealed class SpellEffectMeshRenderer : IDisposable
                     else if (!batch.TwoSided && !culling) { _gl.Enable(EnableCap.CullFace); culling = true; }
                     Texture? drawTexture = batch.Texture ??
                         (item.Source.CustomTexture is { Length: > 0 } custom ? ResolveTexture(custom) : null);
+                    batch.Texture2?.Bind(1);
+                    _shader.Set("uHasTexture2", batch.Texture2 is null ? 0 : 1);
                     if (drawTexture is { } texture)
                     {
                         texture.Bind(0); _shader.Set("uHasTexture", 1);
@@ -362,15 +368,19 @@ public sealed class SpellEffectMeshRenderer : IDisposable
                     }
                     else { _shader.Set("uHasTexture", 0); _shader.Set("uAlphaCutoff", 0f); }
                     int sequence = item.Source.SequenceIndex;
-                    Vector2 uvOffset = Vector2.Zero;
-                    if (batch.UvTranslation is not null)
-                    {
-                        Vector3 offset = M2TrackSampling.Vector(batch.UvTranslation,
-                            item.Source.Model, sequence, item.Source.Age, Vector3.Zero);
-                        if (float.IsFinite(offset.X) && float.IsFinite(offset.Y))
-                            uvOffset = new Vector2(offset.X, offset.Y);
-                    }
-                    _shader.Set("uUvOffset", uvOffset);
+                    // A reflection takes no texture transform; the fragment stage adds the first
+                    // unit's offset, so it has to be zero there.
+                    ModelMaterialLaw.UvTransform uv = batch.UvSource == ModelMaterialLaw.CoordinateEnvironment
+                        ? default : ModelMaterialLaw.Sample(batch.Uv, item.Source.Model, sequence, item.Source.Age);
+                    ModelMaterialLaw.UvTransform uv2 = ModelMaterialLaw.Sample(
+                        batch.Uv2, item.Source.Model, sequence, item.Source.Age);
+                    _shader.Set("uUvOffset", uv.Offset);
+                    _shader.Set("uUvLinear", uv.Linear);
+                    _shader.Set("uUvSource", batch.UvSource);
+                    _shader.Set("uUvOffset2", uv2.Offset);
+                    _shader.Set("uUvLinear2", uv2.Linear);
+                    _shader.Set("uUvSource2", batch.UvSource2);
+                    _shader.Set("uModulate", ModelMaterialLaw.ModulateClass(batch.Blend));
                     Vector3 tint = item.Source.Tint;
                     float opacity = item.Source.Opacity;
                     if (batch.Source.ColorIndex >= 0 && batch.Source.ColorIndex < item.Source.Model.Colors.Count)
@@ -479,6 +489,7 @@ public sealed class SpellEffectMeshRenderer : IDisposable
             vertices[o + 10] = resolved.Weights.Z; vertices[o + 11] = resolved.Weights.W;
             vertices[o + 12] = resolved.Indices.X; vertices[o + 13] = resolved.Indices.Y;
             vertices[o + 14] = resolved.Indices.Z; vertices[o + 15] = resolved.Indices.W;
+            vertices[o + 16] = v.TexU1; vertices[o + 17] = v.TexV1;
         }
         ushort[] indices = model.Indices.ToArray();
         var mesh = new Mesh(_gl) { Vao = _gl.GenVertexArray(), Vbo = _gl.GenBuffer(), Ebo = _gl.GenBuffer() };
@@ -495,28 +506,35 @@ public sealed class SpellEffectMeshRenderer : IDisposable
         _gl.EnableVertexAttribArray(2); _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, stride, (void*)(6 * sizeof(float)));
         _gl.EnableVertexAttribArray(3); _gl.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, stride, (void*)(8 * sizeof(float)));
         _gl.EnableVertexAttribArray(4); _gl.VertexAttribPointer(4, 4, VertexAttribPointerType.Float, false, stride, (void*)(12 * sizeof(float)));
+        _gl.EnableVertexAttribArray(5); _gl.VertexAttribPointer(5, 2, VertexAttribPointerType.Float, false, stride, (void*)(16 * sizeof(float)));
         _gl.BindVertexArray(0);
 
         mesh.Animator = M2Animator.Build(model, model.Sequences.Select(s => (int)s.AnimationId),
             includeStaticSequences: true);
         mesh.BoneCount = Math.Min(mesh.Animator?.BoneCount ?? 0, M2Animator.MaxBones);
 
-        foreach (M2Batch source in model.Batches)
+        // A Sketch keeps the order its pieces were added in: that is the look its author approved.
+        bool sketched = model.Name?.StartsWith("sketch_", StringComparison.Ordinal) == true;
+        int[] order = sketched ? [.. Enumerable.Range(0, model.Batches.Count)] : ModelMaterialLaw.DrawOrder(model);
+        foreach (int batchIndex in order)
         {
+            M2Batch source = model.Batches[batchIndex];
             if (source.SubmeshIndex >= model.Submeshes.Count) continue;
             M2Submesh sub = model.Submeshes[source.SubmeshIndex];
             if (sub.IndexCount == 0 || sub.IndexStart + sub.IndexCount > indices.Length) continue;
             M2RenderFlag? flags = source.MaterialIndex < model.RenderFlags.Count ? model.RenderFlags[source.MaterialIndex] : null;
             int uvTransform = model.GetTextureTransformForBatch(source);
-            M2AnimTrack<Vector3>? uvTranslation =
-                uvTransform >= 0 ? model.TextureTransforms[uvTransform].Translation : null;
-            if (uvTranslation is not null && uvTranslation.Keys.Count == 0) uvTranslation = null;
             mesh.Batches.Add(new Batch
             {
                 Start = sub.IndexStart, Count = sub.IndexCount,
                 Texture = ResolveBatchTexture(model, source),
                 TexturePath = BatchTexturePath(model, source),
-                UvTranslation = uvTranslation,
+                Texture2 = source.TextureCount > 1 ? ResolveBatchTexture(model, source, 1) : null,
+                Uv = uvTransform >= 0 && model.TextureTransforms[uvTransform].HasKeys
+                    ? model.TextureTransforms[uvTransform] : null,
+                Uv2 = ModelMaterialLaw.TransformFor(model, source, 1),
+                UvSource = ModelMaterialLaw.CoordinateSource(model, source, 0),
+                UvSource2 = ModelMaterialLaw.CoordinateSource(model, source, 1),
                 Blend = flags?.BlendingMode ?? 0,
                 TwoSided = flags?.TwoSided ?? true,
                 NoZWrite = flags?.NoZWrite ?? false,
@@ -552,10 +570,10 @@ public sealed class SpellEffectMeshRenderer : IDisposable
         _ => 0,      // ordinary scene fog
     };
 
-    private Texture? ResolveBatchTexture(M2Model model, M2Batch batch)
+    private Texture? ResolveBatchTexture(M2Model model, M2Batch batch, int unit = 0)
     {
-        if (batch.TextureIndex >= model.TextureLookup.Count) return null;
-        int index = model.TextureLookup[batch.TextureIndex];
+        if (batch.TextureIndex + unit >= model.TextureLookup.Count) return null;
+        int index = model.TextureLookup[batch.TextureIndex + unit];
         if (index < 0 || index >= model.Textures.Count) return null;
         string path = model.Textures[index].Filename.Replace('/', '\\');
         if (path.Length == 0) return null;
@@ -1346,10 +1364,14 @@ public sealed class SpellEffectMeshRenderer : IDisposable
 in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUV;
+in vec2 vUV2;
 in float vEyeDepth;
 uniform sampler2D uTexture;
+uniform sampler2D uTexture2;
 uniform vec2 uUvOffset;
 uniform int uHasTexture;
+uniform int uHasTexture2;
+uniform int uModulate;   // 0 none, 1 Mod, 2 Mod2x - see ModelMaterialLaw.Output
 uniform float uAlphaCutoff;
 uniform vec3 uTint;
 uniform float uOpacity;
@@ -1369,6 +1391,16 @@ out vec4 FragColor;
 void main() {
     if (uFarClip > 0.0 && vEyeDepth > uFarClip) discard;
     vec4 tex = uHasTexture != 0 ? texture(uTexture, vUV + uUvOffset) : vec4(1.0);
+    if (uHasTexture2 != 0) tex *= texture(uTexture2, vUV2);
+    if (uModulate != 0) {
+        // This batch multiplies the screen: no light, no tint, fading toward the neutral factor.
+        vec3 neutral = vec3(uModulate == 2 ? 0.50196078 : 1.0);
+        vec3 factor = mix(neutral, tex.rgb, clamp(uOpacity, 0.0, 1.0));
+        if (uFogEnabled != 0 && uFogPolicy != 4)
+            factor = mix(neutral, factor, clamp((uFogEnd-vEyeDepth) / max(0.001,uFogEnd-uFogStart), 0.0, 1.0));
+        FragColor = vec4(factor, 1.0);
+        return;
+    }
     vec4 base = vec4(tex.rgb * uTint, tex.a * uOpacity);
     if (base.a < uAlphaCutoff || base.a <= 0.001) discard;
     vec3 light = vec3(1.0);

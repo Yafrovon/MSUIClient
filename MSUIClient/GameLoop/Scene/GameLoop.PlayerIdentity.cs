@@ -7,6 +7,7 @@ public sealed partial class GameLoop
     private void RefreshVisiblePlayerIdentity(PlayerNameQueryResponse response)
     {
         _net?.RefreshPlayerIdentity(response);
+        if (response.Guid != 0 && response.Name.Length == 0) NoteRefusedPlayerName(response.Guid);
         if (response.Guid == 0 || string.IsNullOrWhiteSpace(response.Name)) return;
         for (int i = 0; i < _partyMembers.Count; i++)
             if (_partyMembers[i].Guid == response.Guid)

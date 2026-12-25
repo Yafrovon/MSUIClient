@@ -171,7 +171,7 @@ Require(fragmentShader.Contains("uniform sampler2D uTexture2;", StringComparison
     "attached-item fragment shader does not reconstruct the two-unit MODULATE pass");
 Require(renderer.Contains("batch.Texture2.Bind(1);", StringComparison.Ordinal) &&
         renderer.Contains("GetTextureCoordinateForBatchUnit(batch, 1)", StringComparison.Ordinal) &&
-        renderer.Contains("AttachedItemMaterialLaw.UvOffsetAt(", StringComparison.Ordinal) &&
+        renderer.Contains("AttachedItemMaterialLaw.UvAt(", StringComparison.Ordinal) &&
         renderer.Contains("SteadyModulatedGlow = batch.TextureCount == 2", StringComparison.Ordinal),
     "attached-item renderer does not bind or animate the second authored texture unit");
 

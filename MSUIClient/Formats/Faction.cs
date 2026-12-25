@@ -3,6 +3,25 @@ namespace MSUIClient.Formats;
 public sealed record FactionInfo(uint Id, int ReputationIndex, uint ParentFaction,
     string Name, string Description, uint[] RaceMasks, uint[] ClassMasks, int[] BaseValues)
 {
+    private const uint HiddenFlag = 0x4;
+    /// <summary>The four starting reputation flags beside <see cref="BaseValues"/>.</summary>
+    public uint[] BaseFlags { get; init; } = [];
+
+    /// <summary>
+    /// Whether a unit tooltip names this faction to a character: its first matching race and class
+    /// row decides, unless that row starts out hidden.
+    /// </summary>
+    public bool TooltipShowsFor(byte race, byte playerClass)
+    {
+        uint raceMask = race is > 0 and <= 32 ? 1u << (race - 1) : 0;
+        uint classMask = playerClass is > 0 and <= 32 ? 1u << (playerClass - 1) : 0;
+        for (int i = 0; i < Math.Min(4, BaseFlags.Length); i++)
+            if ((RaceMasks[i] == 0 ? ClassMasks[i] != 0 : (RaceMasks[i] & raceMask) != 0) &&
+                (ClassMasks[i] == 0 || (ClassMasks[i] & classMask) != 0))
+                return (BaseFlags[i] & HiddenFlag) == 0;
+        return false;
+    }
+
     public int BaseStanding(byte race, byte playerClass)
     {
         uint raceMask = race is > 0 and <= 32 ? 1u << (race - 1) : 0;
@@ -43,21 +62,23 @@ public sealed class FactionCatalog
         var result = new FactionCatalog();
         for (int row = 0; row < dbc.RecordCount; row++)
         {
-            result._nameById[dbc.GetUInt(row, 0)] = dbc.GetString(row, 19);
+            result._nameById[dbc.GetUInt(row, 0)] = dbc.GetLocalizedString(row, 19);
             int reputationIndex = dbc.GetInt(row, 1);
             if (reputationIndex is < 0 or >= 64) continue;
             uint[] raceMasks = new uint[4], classMasks = new uint[4];
             int[] bases = new int[4];
+            uint[] flags = new uint[4];
             for (int i = 0; i < 4; i++)
             {
                 raceMasks[i] = dbc.GetUInt(row, 2 + i);
                 classMasks[i] = dbc.GetUInt(row, 6 + i);
                 bases[i] = dbc.GetInt(row, 10 + i);
+                flags[i] = dbc.GetUInt(row, 14 + i);
             }
             FactionInfo info = new(
                 dbc.GetUInt(row, 0), reputationIndex, dbc.GetUInt(row, 18),
-                dbc.GetString(row, 19), dbc.GetString(row, 28),
-                raceMasks, classMasks, bases);
+                dbc.GetLocalizedString(row, 19), dbc.GetLocalizedString(row, 28),
+                raceMasks, classMasks, bases) { BaseFlags = flags };
             result._byReputationIndex[reputationIndex] = info;
             result._byId[info.Id] = info;
         }

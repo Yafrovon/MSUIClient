@@ -32,6 +32,9 @@ public enum GameTooltipTextTone
     Green,
     LockOpen,
     UnitReaction,
+    SkillGray,
+    SkillYellow,
+    SkillOrange,
 }
 
 public enum GameTooltipCoinKind
@@ -155,7 +158,15 @@ public readonly record struct GameTooltipUnitSnapshot(
     bool Civilian,
     bool RacialLeader,
     uint Health,
-    uint MaxHealth);
+    uint MaxHealth,
+    string? OwnerLine = null,
+    string? OfflineLine = null,
+    string? ResurrectableLine = null,
+    // The Beast Lore block, one line each, held as one string so that a signature can compare it.
+    string? StudiedLines = null,
+    GameTooltipTextTone SkinnableTone = GameTooltipTextTone.Red,
+    // The colour of the name: null is the unit's reaction, 0 plain white.
+    int? NameReaction = null);
 
 public readonly record struct GameTooltipGameObjectLine(
     string Text,
@@ -176,7 +187,8 @@ public readonly record struct GameTooltipGameObjectSnapshot(
 /// </summary>
 public static class GameTooltipUiLaw
 {
-    public const double WorldFadeSeconds = 0.5d;
+    /// <summary>A world unit's tooltip stands a second at full strength, then fades over another.</summary>
+    public const double WorldFadeSeconds = 2d;
     public const int UnknownHostileLevelDelta = 10;
     public const float Padding = 10f;
     public const float LogicalRowGap = 2f;
@@ -320,7 +332,7 @@ public static class GameTooltipUiLaw
         }, token, true, false, GameTooltipClearScope.All);
     }
 
-    /// <summary>Advances the active generation's 1→0 fade and performs the terminal hide.</summary>
+    /// <summary>Holds full alpha for the first half, fades 1→0 over the second, then really hides.</summary>
     public static GameTooltipLifecycleTransition TickFade(
         in GameTooltipLifecycleState state,
         double now)
@@ -334,7 +346,7 @@ public static class GameTooltipUiLaw
         if (elapsed >= state.FadeSeconds)
             return Hide(state, token);
 
-        float alpha = (float)Math.Clamp(1d - elapsed / state.FadeSeconds, 0d, 1d);
+        float alpha = (float)Math.Clamp(2d * (1d - elapsed / state.FadeSeconds), 0d, 1d);
         return new(state with { Alpha = alpha }, token, true, false,
             GameTooltipClearScope.None);
     }
@@ -556,7 +568,6 @@ public static class GameTooltipUiLaw
 
     public static bool LevelReadsUnknown(in GameTooltipUnitSnapshot unit)
     {
-        if (unit.IsPlayer) return false;
         if (unit.Rank == 3 || unit.Level <= 0) return true;
         return unit.Reaction is 1 or 2 &&
             (long)unit.PlayerLevel + UnknownHostileLevelDelta <= unit.Level;
@@ -616,26 +627,41 @@ public static class GameTooltipUiLaw
     public static GameTooltipContent? UnitContent(in GameTooltipUnitSnapshot unit)
     {
         if (!unit.Exists) return null;
+        int nameReaction = unit.NameReaction ?? unit.Reaction;
         var lines = new List<GameTooltipLine>(8)
         {
-            new(unit.Name, GameTooltipTextTone.UnitReaction),
+            new(unit.Name, nameReaction == 0 ? GameTooltipTextTone.White : GameTooltipTextTone.UnitReaction),
         };
         if (!string.IsNullOrEmpty(unit.Subtitle))
             lines.Add(new(unit.Subtitle, GameTooltipTextTone.White));
+        if (!string.IsNullOrEmpty(unit.OwnerLine))
+            lines.Add(new(unit.OwnerLine, GameTooltipTextTone.White));
         lines.Add(new(UnitLevelLine(unit), GameTooltipTextTone.White));
+        string? liveToken = string.IsNullOrEmpty(unit.Token) ? null : unit.Token;
+        if (!string.IsNullOrEmpty(unit.OfflineLine))
+        {
+            // Nothing below holds for a group member who is not there.
+            lines.Add(new(unit.OfflineLine, GameTooltipTextTone.White));
+            return new(GameTooltipAnchorKind.DefaultBottomRight, lines.ToArray(), liveToken,
+                UnitHealth(unit), nameReaction);
+        }
         if (!string.IsNullOrEmpty(unit.FactionName))
             lines.Add(new(unit.FactionName, GameTooltipTextTone.White));
         if (unit.Pvp) lines.Add(new("PvP", GameTooltipTextTone.White));
-        if (unit.Skinnable) lines.Add(new("Skinnable", GameTooltipTextTone.Red));
+        if (!string.IsNullOrEmpty(unit.ResurrectableLine))
+            lines.Add(new(unit.ResurrectableLine, GameTooltipTextTone.Green));
+        if (!string.IsNullOrEmpty(unit.StudiedLines))
+            foreach (string studied in unit.StudiedLines.Split('\n'))
+                lines.Add(new(studied, GameTooltipTextTone.White));
+        if (unit.Skinnable) lines.Add(new("Skinnable", unit.SkinnableTone));
         if (unit.Civilian && unit.Pvp && unit.Reaction is 1 or 2 &&
             UnitIsGrey(unit.PlayerLevel, unit.Level))
             lines.Add(new("Civilian", GameTooltipTextTone.Green));
         if (unit.RacialLeader && unit.Pvp)
             lines.Add(new("Leader", GameTooltipTextTone.White));
 
-        string? liveToken = string.IsNullOrEmpty(unit.Token) ? null : unit.Token;
         return new(GameTooltipAnchorKind.DefaultBottomRight, lines.ToArray(), liveToken,
-            UnitHealth(unit), unit.Reaction);
+            UnitHealth(unit), nameReaction);
     }
 
     /// <summary>
@@ -664,9 +690,11 @@ public static class GameTooltipUiLaw
             {
                 GameTooltipTextTone.White => GameTooltipTextTone.White,
                 GameTooltipTextTone.Red => GameTooltipTextTone.Red,
-                GameTooltipTextTone.LockOpen => GameTooltipTextTone.LockOpen,
+                GameTooltipTextTone.LockOpen or GameTooltipTextTone.SkillGray or
+                    GameTooltipTextTone.SkillYellow or GameTooltipTextTone.SkillOrange =>
+                    gameObject.Lines[i].Tone,
                 _ => throw new ArgumentException(
-                    "Game-object requirement lines support White, Red, or LockOpen only.",
+                    "Game-object requirement lines support White, Red, or the skill colours only.",
                     nameof(gameObject)),
             };
             lines[i + 1] = new(gameObject.Lines[i].Text, tone);

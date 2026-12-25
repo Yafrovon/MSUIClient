@@ -24,13 +24,15 @@ public readonly record struct QuestLogObjective(uint CreatureOrGo, uint Required
 public sealed record QuestTemplate(uint QuestId, uint Level, int ZoneOrSort, string Title,
     string ObjectivesText, string Details, int Money, uint RewardSpell,
     IReadOnlyList<QuestRewardItem> FixedRewards, IReadOnlyList<QuestRewardItem> ChoiceRewards,
-    IReadOnlyList<QuestLogObjective> Objectives, uint Flags = 0, uint MoneyAtMaxLevel = 0, string EndText = "")
+    IReadOnlyList<QuestLogObjective> Objectives, uint Flags = 0, uint MoneyAtMaxLevel = 0, string EndText = "",
+    uint Type = 0, uint RepFaction = 0, int RepValue = 0, uint NextQuestInChain = 0,
+    uint PointMap = 0, float PointX = 0f, float PointY = 0f, uint PointRank = 0)
 {
     /// <summary>QUEST_FLAGS_SHARABLE. The server does NOT gate the push on this —
     /// it happily forwards an unsharable quest and then refuses every accept — so
     /// the client is what must keep the Share Quest button honest.</summary>
     public bool Sharable => (Flags & 0x08) != 0;
-    public bool HasTrackableObjectives => !string.IsNullOrWhiteSpace(EndText) || Objectives.Any(o =>
+    public bool HasTrackableObjectives => !string.IsNullOrWhiteSpace(EndText) || RepFaction != 0 || Objectives.Any(o =>
         o.CreatureOrGo != 0 && o.RequiredCount > 0 || o.ItemId != 0 && o.ItemCount > 0);
 }
 
@@ -119,7 +121,11 @@ public static class QuestPackets
         r.ReadU32(); // method
         uint level = r.ReadU32();
         int zoneOrSort = r.ReadI32();
-        r.Skip(6 * 4); // quest type through next quest in chain
+        uint type = r.ReadU32(); // QuestInfo.dbc row
+        uint repFaction = r.ReadU32();
+        int repValue = r.ReadI32();
+        r.Skip(2 * 4); // the opposed faction pair, never used
+        uint nextQuestInChain = r.ReadU32();
         int money = r.ReadI32();
         uint moneyAtMaxLevel = r.ReadU32(); // unscaled XP-to-gold amount
         uint rewardSpell = r.ReadU32();
@@ -127,7 +133,9 @@ public static class QuestPackets
         uint questFlags = r.ReadU32();
         QuestRewardItem[] fixedRewards = ReadFixedTemplateItems(r, 4);
         QuestRewardItem[] choiceRewards = ReadFixedTemplateItems(r, 6);
-        r.Skip(4 * 4); // map id, x, y, point option
+        uint pointMap = r.ReadU32();
+        float pointX = r.ReadF32(), pointY = r.ReadF32();
+        uint pointRank = r.ReadU32();
         string title = r.ReadCString();
         string objectivesText = r.ReadCString();
         string details = r.ReadCString();
@@ -145,7 +153,8 @@ public static class QuestPackets
         }
         RequireEnd(r, "quest query response");
         return new(id, level, zoneOrSort, title, objectivesText, details, money, rewardSpell,
-            fixedRewards, choiceRewards, result, questFlags, moneyAtMaxLevel, endText);
+            fixedRewards, choiceRewards, result, questFlags, moneyAtMaxLevel, endText,
+            type, repFaction, repValue, nextQuestInChain, pointMap, pointX, pointY, pointRank);
     }
 
     private static QuestRewardItem[] ReadFixedTemplateItems(PacketReader r, int slots)

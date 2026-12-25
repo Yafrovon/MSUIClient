@@ -25,9 +25,6 @@ public delegate void SocketWriteObserver(
 // decrypter). SendPacket() takes a lock so the game-loop thread can send movement
 // while the worker reads — the encrypt/decrypt cipher halves keep independent state.
 
-public sealed class WardenRequiredException()
-    : Exception("this server requires the Warden anticheat, which this client does not implement");
-
 public sealed class WorldAuthException(byte result)
     : Exception($"world auth rejected: result 0x{result:X2}") { public byte Result { get; } = result; }
 
@@ -66,11 +63,13 @@ public sealed class WorldSession : IDisposable
     /// <summary>Connect + complete the auth handshake, leaving header obfuscation enabled and the session ready for CharEnum.</summary>
     public static WorldSession Connect(string host, int port, string username, byte[] sessionKey,
         TimeSpan timeout, WirePacketObserver? wireObserver = null,
-        SocketWriteObserver? socketWriteObserver = null)
+        SocketWriteObserver? socketWriteObserver = null, Action<IDisposable>? opened = null,
+        Action<uint>? queued = null)
     {
         var tcp = new TcpClient();
         try
         {
+            opened?.Invoke(tcp);
             if (!tcp.ConnectAsync(host, port).Wait(timeout))
                 throw new IOException($"world connect to {host}:{port} timed out");
             tcp.NoDelay = true; // Nagle off — this is a latency-critical, small-packet stream
@@ -79,7 +78,7 @@ public sealed class WorldSession : IDisposable
             string account = Srp6Client.Normalize(username);
             var session = new WorldSession(tcp, stream, new WorldHeaderCrypto(sessionKey),
                 account, wireObserver, socketWriteObserver);
-            session.Handshake(sessionKey);
+            session.Handshake(sessionKey, queued);
             return session;
         }
         catch
@@ -89,7 +88,7 @@ public sealed class WorldSession : IDisposable
         }
     }
 
-    private void Handshake(byte[] sessionKey)
+    private void Handshake(byte[] sessionKey, Action<uint>? queued)
     {
         // 1. SMSG_AUTH_CHALLENGE (plaintext) → server seed.
         var (op, body) = ReceivePacket();
@@ -105,8 +104,9 @@ public sealed class WorldSession : IDisposable
         SendPacket((ushort)Op.CMSG_AUTH_SESSION, BuildAuthSession(RealmClient.ClientBuild, _account, clientSeed, proof));
         _crypto.Enable();
 
-        // 4. Wait for SMSG_AUTH_RESPONSE (first encrypted packet). Skip interleaved packets; a
-        //    SMSG_WARDEN_DATA means the server runs Warden and will kick us ~30s later → fail now.
+        // 4. Wait for SMSG_AUTH_RESPONSE (first encrypted packet). Skip interleaved packets,
+        //    SMSG_WARDEN_DATA included (see WardenAskedRecently). A full realm answers with our place in
+        //    its queue, then again each time that moves, and with AuthOk once there is room.
         while (true)
         {
             var (o, b) = ReceivePacket();
@@ -114,10 +114,14 @@ public sealed class WorldSession : IDisposable
             {
                 byte result = b.Length > 0 ? b[0] : (byte)0xFF;
                 if (result == AuthOk) break;
+                if (result == WorldQueueLaw.WaitQueue)
+                {
+                    _tcp.ReceiveTimeout = 0; // a queue may stay silent for as long as it likes
+                    queued?.Invoke(WorldQueueLaw.Position(b));
+                    continue;
+                }
                 throw new WorldAuthException(result);
             }
-            if (o == (ushort)Op.SMSG_WARDEN_DATA)
-                throw new WardenRequiredException();
         }
 
         // Handshake done: clear the read timeout so the streaming phase can block on a quiet world.
@@ -154,8 +158,36 @@ public sealed class WorldSession : IDisposable
         int bodyLen = Math.Max(0, size - 2);
         byte[] body = new byte[bodyLen];
         if (bodyLen > 0) _stream.ReadExactly(body);
+        if (opcode == (ushort)Op.SMSG_WARDEN_DATA) _wardenAskedAt = Environment.TickCount64;
         ObserveWire(outgoing: false, opcode, body);
         return (opcode, body);
+    }
+
+    /// <summary>The server sent a Warden request. It is read past, because answering means running
+    /// the code the server sends. Some servers never act on the silence; others close the link
+    /// within a few minutes, which is when this explains it.</summary>
+    public bool WardenAskedRecently =>
+        _wardenAskedAt is { } at && Environment.TickCount64 - at < 5 * 60_000;
+    private long? _wardenAskedAt;
+
+    /// <summary>Longest a read may wait, in ms; 0 waits forever. Net worker thread only.</summary>
+    public int ReadTimeoutMs { set => _tcp.ReceiveTimeout = value; }
+
+    /// <summary>
+    /// Look at the link while nothing is expected on it. Throws when the server has closed it,
+    /// reads past anything it sent unasked, and returns at once when it is quiet.
+    /// </summary>
+    public void PollIdle()
+    {
+        while (_tcp.Client.Poll(0, SelectMode.SelectRead))
+        {
+            if (_tcp.Client.Available == 0)
+                throw new EndOfStreamException("the world server closed the connection");
+            // Only a packet already begun is waited for.
+            _tcp.ReceiveTimeout = 10_000;
+            try { ReceivePacket(); }
+            finally { _tcp.ReceiveTimeout = 0; }
+        }
     }
 
     private void ObserveWire(bool outgoing, ushort opcode, ReadOnlySpan<byte> body)
@@ -201,7 +233,6 @@ public sealed class WorldSession : IDisposable
                 for (int i = 0; i < count; i++) list.Add(Character.Read(r));
                 return list;
             }
-            if (o == (ushort)Op.SMSG_WARDEN_DATA) throw new WardenRequiredException();
         }
     }
 
@@ -214,7 +245,6 @@ public sealed class WorldSession : IDisposable
         {
             var (o, b) = ReceivePacket();
             if (o == (ushort)Op.SMSG_CHAR_CREATE) return b.Length > 0 ? b[0] : (byte)0xFF;
-            if (o == (ushort)Op.SMSG_WARDEN_DATA) throw new WardenRequiredException();
         }
     }
 
@@ -233,7 +263,6 @@ public sealed class WorldSession : IDisposable
         {
             var (o, b) = ReceivePacket();
             if (o == (ushort)Op.SMSG_CHAR_DELETE) return b.Length > 0 ? b[0] : (byte)0xFF;
-            if (o == (ushort)Op.SMSG_WARDEN_DATA) throw new WardenRequiredException();
         }
     }
 
@@ -254,7 +283,6 @@ public sealed class WorldSession : IDisposable
                     throw new InvalidDataException("rename reply character mismatch");
                 return result;
             }
-            if (opcode == (ushort)Op.SMSG_WARDEN_DATA) throw new WardenRequiredException();
         }
     }
 
@@ -528,7 +556,12 @@ public sealed class WorldSession : IDisposable
     public void SuiPortalReady(PortalReadyPacket packet) =>
         SendPacket((ushort)Op.CMSG_SUI_PORTAL_READY, PortalWire.BuildReady(packet));
 
-    /// <summary>Acknowledge SMSG_TRIGGER_CINEMATIC as an immediate ESC-style skip.</summary>
+    /// <summary>A shot of the running cinematic is on screen now.</summary>
+    public void NextCinematicCamera() =>
+        SendPacket((ushort)Op.CMSG_NEXT_CINEMATIC_CAMERA, ReadOnlySpan<byte>.Empty);
+
+    /// <summary>The cinematic of SMSG_TRIGGER_CINEMATIC is over: watched, skipped or never shown. The
+    /// server returns the player's view to the character.</summary>
     public void CompleteCinematic() =>
         SendPacket((ushort)Op.CMSG_COMPLETE_CINEMATIC, ReadOnlySpan<byte>.Empty);
 
@@ -593,6 +626,9 @@ public sealed class WorldSession : IDisposable
     }
     public void RequestBattlefieldPositions() => SendPacket((ushort)Op.MSG_BATTLEGROUND_PLAYER_POSITIONS, ReadOnlySpan<byte>.Empty);
     public void RequestBattlefieldScores() => SendPacket((ushort)Op.MSG_PVP_LOG_DATA, ReadOnlySpan<byte>.Empty);
+    public void MeetingStoneJoin(ulong stone) => SendPacket((ushort)Op.CMSG_MEETINGSTONE_JOIN, MeetingStonePackets.Join(stone));
+    public void MeetingStoneLeave() => SendPacket((ushort)Op.CMSG_MEETINGSTONE_LEAVE, ReadOnlySpan<byte>.Empty);
+    public void MeetingStoneStatus() => SendPacket((ushort)Op.CMSG_MEETINGSTONE_INFO, ReadOnlySpan<byte>.Empty);
     public void RequestBattlefieldStatus() => SendPacket((ushort)Op.CMSG_BATTLEFIELD_STATUS, ReadOnlySpan<byte>.Empty);
     public void JoinBattlefield(ulong source, uint map, uint instance, bool asGroup)
     {
@@ -832,6 +868,22 @@ public sealed class WorldSession : IDisposable
         return w.ToArray();
     }
 
+    public void CastSpellOnCorpse(uint spellId, ulong corpseGuid, ushort corpseMask)
+        => SendPacket((ushort)Op.CMSG_CAST_SPELL, BuildCastSpellOnCorpseBody(spellId, corpseGuid, corpseMask));
+
+    /// <summary>
+    /// A cast on a released body: TARGET_FLAG_CORPSE_ALLY (0x8000) or CORPSE_ENEMY (0x0200) and the
+    /// Corpse object's own guid. The unit bit would name a unit the server cannot find.
+    /// </summary>
+    public static byte[] BuildCastSpellOnCorpseBody(uint spellId, ulong corpseGuid, ushort corpseMask)
+    {
+        var w = new PacketWriter(15);
+        w.WriteU32(spellId);
+        w.WriteU16(corpseMask);
+        w.WritePackedGuid(corpseGuid);
+        return w.ToArray();
+    }
+
     public void CastSpellAtLocation(uint spellId, System.Numerics.Vector3 dest)
         => SendPacket((ushort)Op.CMSG_CAST_SPELL, BuildCastSpellAtLocationBody(spellId, dest));
 
@@ -947,14 +999,14 @@ public sealed class WorldSession : IDisposable
         return writer.ToArray();
     }
 
-    public void CastSpellOnItem(uint spellId, ulong itemGuid)
-        => SendPacket((ushort)Op.CMSG_CAST_SPELL, BuildCastSpellOnItemBody(spellId, itemGuid));
+    public void CastSpellOnItem(uint spellId, ulong itemGuid, ushort targetFlag = 0x0010)
+        => SendPacket((ushort)Op.CMSG_CAST_SPELL, BuildCastSpellOnItemBody(spellId, itemGuid, targetFlag));
 
-    public static byte[] BuildCastSpellOnItemBody(uint spellId, ulong itemGuid)
+    public static byte[] BuildCastSpellOnItemBody(uint spellId, ulong itemGuid, ushort targetFlag = 0x0010)
     {
         var w = new PacketWriter(14);
         w.WriteU32(spellId);
-        w.WriteU16(0x0010); // TARGET_FLAG_ITEM
+        w.WriteU16(targetFlag); // TARGET_FLAG_ITEM, or 0x1000 with a trade slot for the guid
         w.WritePackedGuid(itemGuid);
         return w.ToArray();
     }
@@ -985,6 +1037,10 @@ public sealed class WorldSession : IDisposable
     public void SetFactionInactive(uint reputationSlot, bool inactive)
         => SendPacket((ushort)Op.CMSG_SET_FACTION_INACTIVE,
             ReputationFrameUiLaw.SlotAndFlagBody(reputationSlot, inactive));
+
+    /// <summary>One byte for the logged-in character; the server never applies it to a driven bot.</summary>
+    public void SetActionBarToggles(byte bars) =>
+        SendPacket((ushort)Op.CMSG_SET_ACTIONBAR_TOGGLES, [bars]);
 
     public void SetWatchedFaction(int reputationSlot)
         => SendPacket((ushort)Op.CMSG_SET_WATCHED_FACTION,
@@ -1374,9 +1430,9 @@ public sealed class WorldSession : IDisposable
     public void MailDelete(ulong mailboxGuid, uint mailId)
         => SendPacket((ushort)Op.CMSG_MAIL_DELETE, BuildMailActionBody(mailboxGuid, mailId));
 
-    public void MailCreateTextItem(ulong mailboxGuid, uint mailId)
+    public void MailCreateTextItem(ulong mailboxGuid, uint mailId, uint templateId = 0)
         => SendPacket((ushort)Op.CMSG_MAIL_CREATE_TEXT_ITEM,
-            BuildMailCreateTextItemBody(mailboxGuid, mailId));
+            BuildMailCreateTextItemBody(mailboxGuid, mailId, templateId));
 
     public void ItemTextQuery(uint textId, uint mailId)
         => SendPacket((ushort)Op.CMSG_ITEM_TEXT_QUERY, BuildItemTextQueryBody(textId, mailId));
@@ -1389,8 +1445,8 @@ public sealed class WorldSession : IDisposable
     public static byte[] BuildMailActionBody(ulong mailboxGuid, uint mailId)
     { var w = new PacketWriter(12); w.WriteU64(mailboxGuid); w.WriteU32(mailId); return w.ToArray(); }
 
-    public static byte[] BuildMailCreateTextItemBody(ulong mailboxGuid, uint mailId)
-    { var w = new PacketWriter(16); w.WriteU64(mailboxGuid); w.WriteU32(mailId); w.WriteU32(0); return w.ToArray(); }
+    public static byte[] BuildMailCreateTextItemBody(ulong mailboxGuid, uint mailId, uint templateId = 0)
+    { var w = new PacketWriter(16); w.WriteU64(mailboxGuid); w.WriteU32(mailId); w.WriteU32(templateId); return w.ToArray(); }
 
     public static byte[] BuildItemTextQueryBody(uint textId, uint mailId)
     { var w = new PacketWriter(12); w.WriteU32(textId); w.WriteU32(mailId); w.WriteU32(0); return w.ToArray(); }
@@ -1544,16 +1600,20 @@ public sealed class WorldSession : IDisposable
         return w.ToArray();
     }
 
+    /// <summary>SpellCastTargets flag of a unit; an item is 0x0010 and a game object 0x0800.</summary>
+    public const ushort UseTargetUnit = 0x0002;
+
     public void UseItem(byte bag, byte slot, byte spellSlot, ulong targetGuid = 0,
-        System.Numerics.Vector3? destination = null)
-        => SendPacket((ushort)Op.CMSG_USE_ITEM, BuildUseItemBody(bag, slot, spellSlot, targetGuid, destination));
+        System.Numerics.Vector3? destination = null, ushort targetFlag = UseTargetUnit)
+        => SendPacket((ushort)Op.CMSG_USE_ITEM,
+            BuildUseItemBody(bag, slot, spellSlot, targetGuid, destination, targetFlag));
 
     public static byte[] BuildUseItemBody(byte bag, byte slot, byte spellSlot, ulong targetGuid = 0,
-        System.Numerics.Vector3? destination = null)
+        System.Numerics.Vector3? destination = null, ushort targetFlag = UseTargetUnit)
     {
         var w = new PacketWriter(26);
         w.WriteU8(bag); w.WriteU8(slot); w.WriteU8(spellSlot);
-        w.WriteU16((ushort)((targetGuid != 0 ? 0x0002 : 0) | (destination.HasValue ? 0x0040 : 0)));
+        w.WriteU16((ushort)((targetGuid != 0 ? targetFlag : 0) | (destination.HasValue ? 0x0040 : 0)));
         if (targetGuid != 0) w.WritePackedGuid(targetGuid);
         if (destination is { } point)
         {
@@ -1709,6 +1769,7 @@ public sealed class WorldSession : IDisposable
     public void GuildLeader(string name) => SendPacket((ushort)Op.CMSG_GUILD_LEADER, BuildCStringBody(name));
     public void GuildLeave() => SendPacket((ushort)Op.CMSG_GUILD_LEAVE, ReadOnlySpan<byte>.Empty);
     public void GuildDisband() => SendPacket((ushort)Op.CMSG_GUILD_DISBAND, ReadOnlySpan<byte>.Empty);
+    public void Petition(Op opcode, byte[] body) => SendPacket((ushort)opcode, body); // bodies: PetitionPackets
     public void SaveGuildEmblem(ulong vendorGuid, uint emblemStyle, uint emblemColor,
         uint borderStyle, uint borderColor, uint backgroundColor)
         => SendPacket((ushort)Op.MSG_SAVE_GUILD_EMBLEM,
@@ -1751,6 +1812,18 @@ public sealed class WorldSession : IDisposable
         w.WriteU64(guid);
         w.WriteU32(counter);
         w.WriteU32(MovementInfo.ClientUptimeMs());
+        return w.ToArray();
+    }
+
+    /// <summary>Tell the server a mover stood still for this long because its surroundings were still loading.</summary>
+    public void MoveTimeSkipped(ulong guid, uint milliseconds) =>
+        SendPacket((ushort)Op.CMSG_MOVE_TIME_SKIPPED, BuildMoveTimeSkippedBody(guid, milliseconds));
+
+    public static byte[] BuildMoveTimeSkippedBody(ulong guid, uint milliseconds)
+    {
+        var w = new PacketWriter(12);
+        w.WriteU64(guid);
+        w.WriteU32(milliseconds);
         return w.ToArray();
     }
 

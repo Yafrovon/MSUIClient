@@ -42,6 +42,7 @@ public static class WorldMapUiLaw
     public const int MaximumRows = 32;
     public const string TitleFont = "GameFontNormal";
     public const string HoverLabelFont = "WorldMapTextFont";
+    public const string HoverDescriptionFont = "SubZoneTextFont";
     public const float TileSize = 256f;
     public const float PoiIconSize = 16f;
     public static readonly LogicalRect FrameRect = new(0, 0, FrameWidth, FrameHeight);
@@ -49,6 +50,8 @@ public static class WorldMapUiLaw
     // World Map FontString CENTER -> frame CENTER(0,+372), screen y = 384-372.
     public static readonly Vector2 TitleCenter = new(512, 12);
     public static readonly LogicalRect ViewAction = new(680, 34, 110, 22);
+    /// <summary>Our own shortcut back to the zone the body is in, beside the stock Zoom Out.</summary>
+    public static readonly LogicalRect CurrentZoneAction = new(796, 34, 110, 22);
     public static readonly LogicalRect Close = new(982, 4, 32, 32);
     public static readonly DropdownCapsuleUiLaw.Layout Capsule =
         DropdownCapsuleUiLaw.At(0, 0, DropWidth);
@@ -96,6 +99,9 @@ public static class WorldMapUiLaw
 
     public static Vector2 At(Vector2 origin, Vector2 logicalPoint, float scale) =>
         origin + logicalPoint * scale;
+
+    /// <summary>The "map" of the sheet with both continents: no body, zone or pin is on it.</summary>
+    public const uint NoMap = uint.MaxValue;
 
     /// <summary>World Content Pack maps start here (MangosSuperUI WorldPackContent.MapIdBase).</summary>
     public const uint PackMapIdBase = 800;
@@ -180,6 +186,10 @@ public static class WorldMapUiLaw
         // SetFont(33) byte-law-clamped 32px em to reach GameText's center point.
         new(mapMin.X + mapSize.X * .5f + 20f * scale,
             mapMin.Y + (10f + 20f + 16f) * scale);
+
+    /// <summary>The landmark's second line: under the label's 32px em, centred in its own 26px one.</summary>
+    public static Vector2 HoverDescription(Vector2 mapMin, Vector2 mapSize, float scale) =>
+        HoverLabel(mapMin, mapSize, scale) + Vector2.UnitY * (16f + 13f) * scale;
 
     public static ScreenRect PixelRect(Vector2 origin, float x, float y,
         float width, float height, float scale) => new(

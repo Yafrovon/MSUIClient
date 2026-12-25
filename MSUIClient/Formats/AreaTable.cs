@@ -20,6 +20,10 @@ public sealed class AreaTableCatalog
     public int Count => _rows.Count;
     private readonly Dictionary<uint, uint> _singleZoneByMap = new();
     private readonly Dictionary<uint, uint> _mapById = new();
+    private readonly HashSet<uint> _neverExplored = [];
+
+    /// <summary>False for an area that is not discovered at all: a negative ExplorationLevel.</summary>
+    public bool NeedsExploring(uint areaId) => _rows.ContainsKey(areaId) && !_neverExplored.Contains(areaId);
 
     /// <summary>The map (Map.dbc id) an area belongs to, or null for an unknown id.</summary>
     public uint? MapOf(uint areaId) => _mapById.TryGetValue(areaId, out uint m) ? m : null;
@@ -51,11 +55,12 @@ public sealed class AreaTableCatalog
             uint ambience = dbc.GetUInt(r, 7);
             uint zoneMusic = dbc.GetUInt(r, 8);
             uint introSound = dbc.GetUInt(r, 9);
-            string name = dbc.GetString(r, 11);
+            string name = dbc.GetLocalizedString(r, 11);
             uint factionGroupMask = dbc.FieldCount > 20 ? dbc.GetUInt(r, 20) : 0;
             t._rows[id] = (parent, name, exploreFlag, flags, factionGroupMask,
                 ambience, zoneMusic, introSound);
             t._mapById[id] = dbc.GetUInt(r, 1);
+            if (unchecked((int)dbc.GetUInt(r, 10)) < 0) t._neverExplored.Add(id);
             if (parent == 0)
             {
                 uint mapId = dbc.GetUInt(r, 1);
@@ -110,13 +115,11 @@ public sealed class AreaTableCatalog
     public string AreaName(uint areaId) =>
         _rows.TryGetValue(areaId, out var row) ? row.Name : "";
 
-    /// <summary>Resolve an exact area name, preferring a top-level zone over a subzone twin.</summary>
-    public uint? IdForName(string name) => _rows
-        .Where(pair => pair.Value.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-        .OrderBy(pair => pair.Value.Parent == 0 ? 0 : 1)
-        .ThenBy(pair => pair.Key)
-        .Select(pair => (uint?)pair.Key)
-        .FirstOrDefault();
+    /// <summary>The top-level zones whose name contains the text, in id order (/who z-"storm").</summary>
+    public IReadOnlyList<uint> ZonesContaining(string text) => text.Length == 0 ? [] : _rows
+        .Where(pair => pair.Value.Parent == 0 &&
+            pair.Value.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+        .Select(pair => pair.Key).Order().ToArray();
 
     /// <summary>
     /// Bit index in the owning player's 64-word PLAYER_EXPLORED_ZONES array.

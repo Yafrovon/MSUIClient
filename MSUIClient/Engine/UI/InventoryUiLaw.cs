@@ -67,7 +67,7 @@ public static class InventoryUiLaw
     public readonly record struct MoneyDenomination(int Index, uint Value);
     public enum MoveKind { Refuse, Cancel, SwapInventory, SwapItems, Split }
     public enum BagBindingAction { ToggleBackpack, ToggleAllBags }
-    public enum SlotClickAction { None, TradePlace, Split, PickupOrPlace, ClearCarried, ContextAction }
+    public enum SlotClickAction { None, TradePlace, Split, PickupOrPlace, ClearCarried, ContextAction, ClearThenContext }
     public enum BagBarClickAction { None, ToggleBackpack, ToggleBag, PickupOrPlace }
     public readonly record struct MovePlan(MoveKind Kind, WirePosition Source,
         WirePosition Destination, byte Count);
@@ -125,8 +125,10 @@ public static class InventoryUiLaw
         left && !hasCarried && shift && hasInstance && stackCount >= 2 && !locked
             ? SlotClickAction.Split :
         left ? SlotClickAction.PickupOrPlace :
-        right && hasCarried ? SlotClickAction.ClearCarried :
-        right && hasInstance ? SlotClickAction.ContextAction : SlotClickAction.None;
+        // The right button first puts the held item back, then acts on the clicked one.
+        right && hasCarried ? hasInstance && !locked
+            ? SlotClickAction.ClearThenContext : SlotClickAction.ClearCarried :
+        right && hasInstance && !locked ? SlotClickAction.ContextAction : SlotClickAction.None;
 
     /// <summary>
     /// A bag-bar button "click" is FrameXML OnClick: the press that ended on this button
@@ -138,8 +140,8 @@ public static class InventoryUiLaw
         float dragThreshold) => deactivated && hovered && dragDistance < Math.Max(0f, dragThreshold);
 
     public static BagBarClickAction BagBarAction(int container, bool hasCarried, bool occupied) =>
-        container == 0 ? BagBarClickAction.ToggleBackpack :
         hasCarried ? BagBarClickAction.PickupOrPlace :
+        container == 0 ? BagBarClickAction.ToggleBackpack :
         occupied ? BagBarClickAction.ToggleBag : BagBarClickAction.None;
 
     public static string? HoverCursor(bool merchantOpen, bool readable) => merchantOpen

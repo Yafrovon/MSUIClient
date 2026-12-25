@@ -691,6 +691,27 @@ if (args.Contains("--quest-log-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--quest-lines-only", StringComparer.Ordinal))
+{
+    QuestLinesClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: QuestLines PASS");
+    return;
+}
+
+if (args.Contains("--meeting-stone-only", StringComparer.Ordinal))
+{
+    MeetingStoneClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: MeetingStone PASS");
+    return;
+}
+
+if (args.Contains("--object-use-only", StringComparer.Ordinal))
+{
+    WorldObjectUseClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: WorldObjectUse PASS");
+    return;
+}
+
 if (args.Contains("--durability-only", StringComparer.Ordinal))
 {
     DurabilityFrameClinicalChecks.Run();
@@ -730,6 +751,27 @@ if (args.Contains("--weather-only", StringComparer.Ordinal))
 {
     WeatherClinicalChecks.Run();
     Console.WriteLine("interface-wire-check: Weather PASS");
+    return;
+}
+
+if (args.Contains("--session-link-only", StringComparer.Ordinal))
+{
+    SessionLinkClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: SessionLink PASS");
+    return;
+}
+
+if (args.Contains("--session-rules-only", StringComparer.Ordinal))
+{
+    SessionRulesClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: SessionRules PASS");
+    return;
+}
+
+if (args.Contains("--loader-robustness-only", StringComparer.Ordinal))
+{
+    LoaderRobustnessClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: LoaderRobustness PASS");
     return;
 }
 
@@ -843,6 +885,27 @@ if (args.Contains("--hud-layout-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--spell-tooltip-only", StringComparer.Ordinal))
+{
+    SpellTooltipClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: SpellTooltip PASS");
+    return;
+}
+
+if (args.Contains("--item-links-only", StringComparer.Ordinal))
+{
+    ItemLinkClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ItemLinks PASS");
+    return;
+}
+
+if (args.Contains("--unit-tooltip-only", StringComparer.Ordinal))
+{
+    UnitTooltipClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: UnitTooltip PASS");
+    return;
+}
+
 if (args.Contains("--binder-only", StringComparer.Ordinal))
 {
     BinderClinicalChecks.Run();
@@ -861,6 +924,13 @@ if (args.Contains("--threat-meter-only", StringComparer.Ordinal))
 {
     ThreatMeterClinicalChecks.Run();
     Console.WriteLine("interface-wire-check: ThreatMeter PASS");
+    return;
+}
+
+if (args.Contains("--items-loot-only", StringComparer.Ordinal))
+{
+    ItemsLootClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ItemsLoot PASS");
     return;
 }
 
@@ -962,6 +1032,20 @@ if (args.Contains("--tabard-frame-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--petition-only", StringComparer.Ordinal))
+{
+    PetitionClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: Petition PASS");
+    return;
+}
+
+if (args.Contains("--guild-emblem-only", StringComparer.Ordinal))
+{
+    GuildEmblemClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: GuildEmblem PASS");
+    return;
+}
+
 if (args.Contains("--ui-text-markup-only", StringComparer.Ordinal))
 {
     UiTextMarkupClinicalChecks.Run();
@@ -1060,6 +1144,34 @@ if (args.Contains("--spatial-audio-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--scenery-sound-only", StringComparer.Ordinal))
+{
+    ScenerySoundClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ScenerySound PASS");
+    return;
+}
+
+if (args.Contains("--soundscape-law-only", StringComparer.Ordinal))
+{
+    SoundscapeLawClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: SoundscapeLaw PASS");
+    return;
+}
+
+if (args.Contains("--refusal-speech-only", StringComparer.Ordinal))
+{
+    RefusalSpeechClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: RefusalSpeech PASS");
+    return;
+}
+
+if (args.Contains("--death-thud-only", StringComparer.Ordinal))
+{
+    DeathThudClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: DeathThud PASS");
+    return;
+}
+
 if (args.Contains("--water-splash-only", StringComparer.Ordinal))
 {
     WaterSplashClinicalChecks.Run();
@@ -1092,6 +1204,20 @@ if (args.Contains("--mo-transport-only", StringComparer.Ordinal))
 {
     MoTransportClinicalChecks.Run();
     Console.WriteLine("interface-wire-check: MoTransport PASS");
+    return;
+}
+
+if (args.Contains("--model-material-only", StringComparer.Ordinal))
+{
+    ModelMaterialClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ModelMaterial PASS");
+    return;
+}
+
+if (args.Contains("--world-scene-only", StringComparer.Ordinal))
+{
+    WorldSceneClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: WorldScene PASS");
     return;
 }
 
@@ -1347,6 +1473,20 @@ if (args.Contains("--monster-move-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--unit-motion-only", StringComparer.Ordinal))
+{
+    UnitMotionClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: UnitMotion PASS");
+    return;
+}
+
+if (args.Contains("--object-update-robust-only", StringComparer.Ordinal))
+{
+    ObjectUpdateRobustnessClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ObjectUpdateRobustness PASS");
+    return;
+}
+
 if (args.Contains("--remote-movement-only", StringComparer.Ordinal))
 {
     RemoteMovementClinicalChecks.Run();
@@ -1365,6 +1505,41 @@ if (args.Contains("--self-spline-only", StringComparer.Ordinal))
 {
     SelfSplineClinicalChecks.Run();
     Console.WriteLine("interface-wire-check: SelfSpline PASS");
+    return;
+}
+
+if (args.Contains("--body-steering-only", StringComparer.Ordinal))
+{
+    BodySteeringClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: BodySteering PASS");
+    return;
+}
+
+if (args.Contains("--body-volume-only", StringComparer.Ordinal))
+{
+    BodyVolumeClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: BodyVolume PASS");
+    return;
+}
+
+if (args.Contains("--world-hold-only", StringComparer.Ordinal))
+{
+    WorldHoldClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: WorldHold PASS");
+    return;
+}
+
+if (args.Contains("--lift-rider-only", StringComparer.Ordinal))
+{
+    LiftRiderClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: LiftRider PASS");
+    return;
+}
+
+if (args.Contains("--click-to-move-only", StringComparer.Ordinal))
+{
+    ClickToMoveClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ClickToMove PASS");
     return;
 }
 
@@ -1494,6 +1669,20 @@ if (args.Contains("--mount-rendering-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--unit-animation-only", StringComparer.Ordinal))
+{
+    UnitAnimationClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: UnitAnimation PASS");
+    return;
+}
+
+if (args.Contains("--unit-look-only", StringComparer.Ordinal))
+{
+    UnitLookClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: UnitLook PASS");
+    return;
+}
+
 if (args.Contains("--emote-animation-only", StringComparer.Ordinal))
 {
     EmoteAnimationClinicalChecks.Run();
@@ -1557,6 +1746,30 @@ if (args.Contains("--combo-frame-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--unit-names-only", StringComparer.Ordinal))
+{
+    UnitNameClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: Unit names PASS");
+    return;
+}
+if (args.Contains("--world-map-sheet-only", StringComparer.Ordinal))
+{
+    WorldMapSheetClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: World map sheet PASS");
+    return;
+}
+if (args.Contains("--minimap-blips-only", StringComparer.Ordinal))
+{
+    MinimapBlipClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: Minimap blips PASS");
+    return;
+}
+if (args.Contains("--character-sheet-only", StringComparer.Ordinal))
+{
+    CharacterSheetClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: Character sheet PASS");
+    return;
+}
 if (args.Contains("--nameplate-only", StringComparer.Ordinal))
 {
     NameplateClinicalChecks.Run();
@@ -1592,6 +1805,30 @@ if (args.Contains("--shared-docs-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--raid-frame-only", StringComparer.Ordinal))
+{
+    RaidFrameClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: RaidFrame PASS");
+    return;
+}
+if (args.Contains("--chat-parity-only", StringComparer.Ordinal))
+{
+    ChatParityClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ChatParity PASS");
+    return;
+}
+if (args.Contains("--combat-log-only", StringComparer.Ordinal))
+{
+    CombatLogClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: CombatLog PASS");
+    return;
+}
+if (args.Contains("--social-leftovers-only", StringComparer.Ordinal))
+{
+    SocialLeftoversClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: SocialLeftovers PASS");
+    return;
+}
 if (args.Contains("--macro-book-only", StringComparer.Ordinal) ||
     args.Contains("--macro-frame-only", StringComparer.Ordinal))
 {
@@ -1650,6 +1887,13 @@ if (args.Contains("--keybinding-registry-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--bars-and-frames-only", StringComparer.Ordinal))
+{
+    BarsAndFramesClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: BarsAndFrames PASS");
+    return;
+}
+
 if (args.Contains("--character-bindings-only", StringComparer.Ordinal))
 {
     CharacterBindingsClinicalChecks.Run();
@@ -1671,6 +1915,20 @@ if (args.Contains("--view-subject-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--cinematic-only", StringComparer.Ordinal))
+{
+    CinematicClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: Cinematic PASS");
+    return;
+}
+
+if (args.Contains("--glue-media-only", StringComparer.Ordinal))
+{
+    GlueMediaClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: GlueMedia PASS");
+    return;
+}
+
 if (args.Contains("--client-control-only", StringComparer.Ordinal))
 {
     ClientControlUpdateClinicalChecks.Run();
@@ -1682,6 +1940,27 @@ if (args.Contains("--micro-menu-only", StringComparer.Ordinal))
 {
     MicroMenuClinicalChecks.Run();
     Console.WriteLine("interface-wire-check: MicroMenu PASS");
+    return;
+}
+
+if (args.Contains("--chat-windows-only", StringComparer.Ordinal))
+{
+    ChatWindowClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ChatWindows PASS");
+    return;
+}
+
+if (args.Contains("--cursor-money-only", StringComparer.Ordinal))
+{
+    CursorMoneyClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: CursorMoney PASS");
+    return;
+}
+
+if (args.Contains("--chat-options-only", StringComparer.Ordinal))
+{
+    ChatOptionsClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: ChatOptions PASS");
     return;
 }
 
@@ -1818,6 +2097,13 @@ if (args.Contains("--companions-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--trade-services-only", StringComparer.Ordinal))
+{
+    TradeServicesClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: TradeServices PASS");
+    return;
+}
+
 if (args.Contains("--party-taxi-only", StringComparer.Ordinal))
 {
     PartyTaxiClinicalChecks.Run();
@@ -1854,6 +2140,13 @@ if (args.Contains("--equipment-readiness-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--combat-refusals-only", StringComparer.Ordinal))
+{
+    CombatRefusalClinicalChecks.Run();
+    Console.WriteLine("interface-wire-check: CombatRefusals PASS");
+    return;
+}
+
 if (args.Contains("--possess-law-only", StringComparer.Ordinal))
 {
     PossessLawClinicalChecks.Run();
@@ -1884,6 +2177,8 @@ LoginClinicalChecks.Run();
 AuctionFrameClinicalChecks.Run();
 HelpFrameClinicalChecks.Run();
 TabardFrameClinicalChecks.Run();
+PetitionClinicalChecks.Run();
+GuildEmblemClinicalChecks.Run();
 UiFoundationClinicalChecks.Run();
 TalentFrameClinicalChecks.Run();
 GuildFrameClinicalChecks.Run();
@@ -1903,18 +2198,33 @@ UnitPopupClinicalChecks.Run();
 HardwareCursorClinicalChecks.Run();
 CooldownProtocolClinicalChecks.Run();
 UseItemClinicalChecks.Run();
+ItemsLootClinicalChecks.Run();
 TradeProtocolClinicalChecks.Run();
+TradeServicesClinicalChecks.Run();
 SocialProtocolClinicalChecks.Run();
 ChatClinicalChecks.Run();
 AuraVisualClinicalChecks.Run();
 ModelLightingClinicalChecks.Run();
 RealmLogonClinicalChecks.Run();
+SessionLinkClinicalChecks.Run();
+SessionRulesClinicalChecks.Run();
+LoaderRobustnessClinicalChecks.Run();
 AuthSessionAddonClinicalChecks.Run();
 NetworkTelemetryClinicalChecks.Run();
 RemoteMovementClinicalChecks.Run();
+MonsterMoveClinicalChecks.Run();
+UnitMotionClinicalChecks.Run();
+ObjectUpdateRobustnessClinicalChecks.Run();
 SwimmingClinicalChecks.Run();
+BodySteeringClinicalChecks.Run();
+BodyVolumeClinicalChecks.Run();
+WorldHoldClinicalChecks.Run();
+LiftRiderClinicalChecks.Run();
+ClickToMoveClinicalChecks.Run();
 DrunkMovementClinicalChecks.Run();
 ItemGlowClinicalChecks.Run();
+ModelMaterialClinicalChecks.Run();
+WorldSceneClinicalChecks.Run();
 CarriedLightClinicalChecks.Run();
 ObserverSpeedClinicalChecks.Run();
 ObserverBodyOwnershipClinicalChecks.Run();
@@ -1932,6 +2242,10 @@ TargetPressPickClinicalChecks.Run();
 TargetClickClinicalChecks.Run();
 TargetMeshPickClinicalChecks.Run();
 SpatialAudioClinicalChecks.Run();
+ScenerySoundClinicalChecks.Run();
+SoundscapeLawClinicalChecks.Run();
+RefusalSpeechClinicalChecks.Run();
+DeathThudClinicalChecks.Run();
 WaterSplashClinicalChecks.Run();
 WmoLiquidPointClinicalChecks.Run();
 LiquidAmbientLoopClinicalChecks.Run();
@@ -2232,10 +2546,10 @@ Check(portraitSource.Contains("_paperDollAnimationTime += PaperDollUiLaw.LiveAni
 int rangedAttackHit = characterPageSource.IndexOf(
     "DrawCharacterStatTooltipHit(\"CharacterRangedAttackFrame\"", StringComparison.Ordinal);
 int rangedPowerGate = characterPageSource.IndexOf(
-    "if (ranged is { Class: 2, Subclass: not 19 })", StringComparison.Ordinal);
+    "if (hasRanged && ranged is { Class: 2, Subclass: not 19 })", StringComparison.Ordinal);
 Check(rangedAttackHit >= 0 && rangedPowerGate > rangedAttackHit &&
       characterPageSource.Contains("offhand?.Class == 2", StringComparison.Ordinal) &&
-      characterPageSource.Contains("if (ranged is not null)", StringComparison.Ordinal),
+      characterPageSource.Contains("if (hasRanged)", StringComparison.Ordinal),
     "CharacterFrame static ranged-attack hover or weapon/wand/offhand tooltip gates drift");
 string inventorySource = SourceText.Read(Path.Combine(ClientConfig.FindRepoRoot(),
     "MSUIClient", "Program.Inventory.cs"));
@@ -3124,7 +3438,10 @@ Check(multiActionSource.Contains("ImGuiWindowFlags.NoMouseInputs", StringCompari
       multiActionSource.Contains("name == \"MultiBarBottomRight\") MarkUiParityFrameComplete()",
           StringComparison.Ordinal),
       "bottom multibar mouse host/both-button drag/hop/two-frame-root production wiring drift");
-Check(multiActionSource.Contains("usability = stackCount > 0 || equipped", StringComparison.Ordinal) &&
+Check(ActionButtonLaw.ItemUsability(1, false, null, false) == MSUIClient.Engine.ButtonUsability.Usable &&
+      ActionButtonLaw.ItemUsability(0, true, null, false) == MSUIClient.Engine.ButtonUsability.Usable &&
+      ActionButtonLaw.ItemUsability(0, false, null, false) == MSUIClient.Engine.ButtonUsability.Unusable &&
+      multiActionSource.Contains("ActionState(", StringComparison.Ordinal) &&
       !multiActionSource.Contains("HasActionItemCopy(p, actionId)", StringComparison.Ordinal),
       "bottom multibar item usability must preserve the bag-count-or-equipped state-feed rule");
 int equipmentWalk = multiInventorySource.IndexOf(
@@ -3536,6 +3853,7 @@ var tabardEquipment = new MSUIClient.World.Units.CharacterEquipment
     GuildEmblem = new(7, 3, 2, 5, 11),
 };
 tabardEquipment.Add("Guild Tabard", 0, MSUIClient.World.Units.CharacterEquipment.Slot.Tabard);
+tabardEquipment.Pieces[0].Row = new() { Flags = 1, BodyTextures = ["", "", "", "", "", "", "", ""] };
 var tabardPaths = new List<string>();
 tabardEquipment.Composite(new byte[256 * 256 * 4], 256, 256, path =>
 {
@@ -3835,7 +4153,7 @@ Check(inspectSource.Contains("UiPanelFrameOrigin(UiPanelOwnershipRegistry[11], s
        inspectSource.Contains("selected: _inspectHonorPage, enabled: !_inspectHonorPage", StringComparison.Ordinal) &&
       inspectSource.Contains("ImGui.IsItemActivated()", StringComparison.Ordinal) &&
       inspectSource.Contains("ImGui.IsItemDeactivated()", StringComparison.Ordinal) &&
-      inspectSource.Contains("PaperDollUiLaw.EquipmentSlotLabel(slot)", StringComparison.Ordinal) &&
+      inspectSource.Contains("EmptySlotFace(player.Fields.Bytes0.Class, slot, emptySuffix).Label", StringComparison.Ordinal) &&
       inspectSource.Contains("PlayerVisibleItemEnchant(slot, enchantSlot)", StringComparison.Ordinal) &&
       inspectSource.Contains("OfferPreparedItemTooltip(tooltipOwner, body, max);",
           StringComparison.Ordinal) &&
@@ -4015,10 +4333,10 @@ Check(new uint[] { 183, 51, 126, 163, 50, 118 }.All(id => !spellbookSkills.Annou
       !spellbookSkills.AnnouncesSkillUps(26, 1, 1) && !spellbookSkills.AnnouncesSkillUps(473, 1, 1) &&
       !spellbookSkills.AnnouncesSkillUps(6, 1, 1) && !spellbookSkills.AnnouncesSkillUps(95, 0, 1),
     "skill message race/class 0x402 gates must hide internal/mono skills and retain ordinary skill gains");
-Check(LevelUpChatLaw.Lines(2, 15, 38, new uint[] { 0, 0, 1, 2, 1 }).SequenceEqual(new[]
+Check(LevelUpChatLaw.Lines(2, 15, 38, new int[] { 0, 0, 1, 2, 1 }).SequenceEqual(new[]
       { "Congratulations, you have reached level 2!", "You have gained 15 hit points and 38 mana.",
         "Your Stamina increases by 1.", "Your Intellect increases by 2.", "Your Spirit increases by 1." }) &&
-      LevelUpChatLaw.Lines(10, 22, 0, new uint[] { 2, 0, 1, 0, 0 }).SequenceEqual(new[]
+      LevelUpChatLaw.Lines(10, 22, 0, new int[] { 2, 0, 1, 0, 0 }).SequenceEqual(new[]
       { "Congratulations, you have reached level 10!", "You have gained 22 hit points.",
         "You have gained 1 talent point.", "Your Strength increases by 2.", "Your Stamina increases by 1." }),
     "level-up chat must preserve mana/health branches, talent threshold and positive stats in native order");
@@ -4853,6 +5171,10 @@ PartyQuestActsClinicalChecks.Run();
 PartyGiverStatusClinicalChecks.Run();
 PartyLeadClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: PartyQuestActs PASS");
+QuestLinesClinicalChecks.Run();
+MeetingStoneClinicalChecks.Run();
+WorldObjectUseClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: QuestLines, MeetingStone, WorldObjectUse PASS");
 PlayerPowerBarsClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: PlayerPowerBars PASS");
 HovercastClinicalChecks.Run();
@@ -4863,18 +5185,46 @@ TacticalFreezeClinicalChecks.Run();
 EquipmentReadinessClinicalChecks.Run();
 EquipmentMountIdentityClinicalChecks.Run();
 PossessLawClinicalChecks.Run();
+CombatRefusalClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: CombatRefusals PASS");
 SwingTimerClinicalChecks.Run();
 EquipBindingClinicalChecks.Run();
+SpellTooltipClinicalChecks.Run();
+ChatOptionsClinicalChecks.Run();
+CursorMoneyClinicalChecks.Run();
+ChatWindowClinicalChecks.Run();
+ItemLinkClinicalChecks.Run();
+UnitTooltipClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: SwingTimer PASS");
 // The ImGui-widget ratchet only ratchets if the DEFAULT run enforces it; behind
 // --imgui-policy-only alone, an enrolled panel could regress unnoticed.
 GameplayImguiPolicyClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: GameplayImguiPolicy PASS");
 HudLayoutClinicalChecks.Run();
+UnitNameClinicalChecks.Run();
+WorldMapSheetClinicalChecks.Run();
+MinimapBlipClinicalChecks.Run();
+CharacterSheetClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: HudLayout PASS");
+BarsAndFramesClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: BarsAndFrames PASS");
 MacroBookClinicalChecks.Run();
+ChatParityClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: MacroBook PASS");
+CombatLogClinicalChecks.Run();
+SocialLeftoversClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: CombatLog and SocialLeftovers PASS");
+RaidFrameClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: RaidFrame PASS");
 SpellClassificationClinicalChecks.Run();
+UnitAnimationClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: UnitAnimation PASS");
+UnitLookClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: UnitLook PASS");
+CinematicClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: Cinematic PASS");
+GlueMediaClinicalChecks.Run();
+Console.WriteLine("interface-wire-check: GlueMedia PASS");
 SharedDocsClinicalChecks.Run();
 WorldBuilderClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: SharedDocs PASS");

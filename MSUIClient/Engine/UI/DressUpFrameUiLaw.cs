@@ -65,8 +65,17 @@ public static class DressUpFrameUiLaw
     public static bool HeldSlot(int slot) => slot is 15 or 16 or 17;
 
     /// <summary>The widget's two held lanes coexist only for a one-hand main plus legal off-hand.</summary>
-    public static bool HeldLanesCoexist(uint mainInventoryType, uint offInventoryType) =>
-        mainInventoryType is 13 or 21 && offInventoryType is 13 or 14 or 22 or 23;
+    public static bool HeldLanesCoexist(uint mainInventoryType, uint offInventoryType, bool dualWield) =>
+        mainInventoryType is 13 or 21 &&
+        (offInventoryType is 14 or 23 || dualWield && offInventoryType is 13 or 22);
+
+    /// <summary>Where a tried-on item goes: a dual wielder's second one-hander takes the off hand.</summary>
+    public static int TryOnSlot(uint inventoryType, uint mainInventoryType, bool dualWield) =>
+        inventoryType == 13 && dualWield && mainInventoryType is 13 or 21
+            ? 16 : EquipmentSlot(inventoryType);
+
+    /// <summary>Types that no body wears. Rings, necks, trinkets and relics are worn but not seen.</summary>
+    public static bool NotEquippable(uint inventoryType) => inventoryType is 0 or 18 or 24 or 27 or > 28;
 
     public static bool RangedUsesOffLane(uint inventoryType) => inventoryType == 15;
 

@@ -262,7 +262,7 @@ internal static class MerchantFrameClinicalChecks
             MerchantFrameUiLaw.RepairTableLookup? lookup = MerchantFrameUiLaw.RepairLookup(item);
             Check(MerchantFrameUiLaw.RepairCostVectorIndex(2, subclass) == (int)subclass &&
                   lookup == new MerchantFrameUiLaw.RepairTableLookup(
-                      57, (int)subclass + 1, (int)subclass, 7),
+                      57, (int)subclass + 1, (int)subclass, 8),
                 $"weapon repair column {subclass} drifted");
         }
         for (uint subclass = 0; subclass < 8; subclass++)
@@ -272,7 +272,7 @@ internal static class MerchantFrameClinicalChecks
             MerchantFrameUiLaw.RepairTableLookup? lookup = MerchantFrameUiLaw.RepairLookup(item);
             Check(MerchantFrameUiLaw.RepairCostVectorIndex(4, subclass) == vector &&
                   lookup == new MerchantFrameUiLaw.RepairTableLookup(
-                      63, vector + 1, vector, 9),
+                      63, vector + 1, vector, 10),
                 $"armor repair column {subclass} drifted");
         }
         Check(MerchantFrameUiLaw.RepairCostVectorIndex(2, 21) is null &&
@@ -281,10 +281,10 @@ internal static class MerchantFrameClinicalChecks
               MerchantFrameUiLaw.RepairLookup(
                   new MerchantFrameUiLaw.RepairItem(1, 0, 1, 0, 0, 1)) is null,
             "unsupported repair class/subclass manufactured a DBC lookup");
-        Check(MerchantFrameUiLaw.DurabilityQualityRowKey(0) == 1 &&
-              MerchantFrameUiLaw.DurabilityQualityRowKey(1) == 3 &&
-              MerchantFrameUiLaw.DurabilityQualityRowKey(7) == 15,
-            "client DurabilityQuality key was not 2*quality+1");
+        Check(MerchantFrameUiLaw.DurabilityQualityRowKey(0) == 2 &&
+              MerchantFrameUiLaw.DurabilityQualityRowKey(1) == 4 &&
+              MerchantFrameUiLaw.DurabilityQualityRowKey(7) == 16,
+            "client DurabilityQuality key was not 2*quality+2");
         Throws<OverflowException>(() =>
             MerchantFrameUiLaw.DurabilityQualityRowKey(uint.MaxValue));
 
@@ -333,14 +333,6 @@ internal static class MerchantFrameClinicalChecks
 
     private static void CheckVendorTemplateTooltipProjection()
     {
-        var player = new WorldEntity
-        {
-            Fields = CreateObjectFields(
-            [
-                (ObjectFields.UNIT_LEVEL, 60u),
-                (ObjectFields.UNIT_BYTES_0, 1u | 1u << 8),
-            ]),
-        };
         var sword = new ItemTemplate
         {
             Name = "Clinical Sword",
@@ -357,7 +349,7 @@ internal static class MerchantFrameClinicalChecks
         sword.Damages.Add(new ItemDamage(10.2f, 20.5f, 0));
         sword.Stats.Add(new ItemStat(4, 9));
 
-        (string Left, string? Right)[] lines = VendorTooltipLines(sword, player);
+        (string Left, string? Right)[] lines = VendorTooltipLines(sword);
         Check(lines.SequenceEqual(new (string, string?)[]
             {
                 ("Clinical Sword", null),
@@ -393,29 +385,35 @@ internal static class MerchantFrameClinicalChecks
             Armor = 85,
             Block = 1,
         };
-        (string Left, string? Right)[] shieldLines = VendorTooltipLines(shield, player);
+        (string Left, string? Right)[] shieldLines = VendorTooltipLines(shield);
         Check(shieldLines.Contains(("Off Hand", "Shield")) &&
               shieldLines.Contains(("85 Armor", null)) &&
               shieldLines.Contains(("1 Block", null)),
             "Merchant shield tooltip lost Off Hand/Shield/Armor/Block projection");
     }
 
-    private static (string Left, string? Right)[] VendorTooltipLines(
-        ItemTemplate item,
-        WorldEntity player)
+    /// <summary>The merchant has no tooltip of its own: its goods go through the shared item body.</summary>
+    private static (string Left, string? Right)[] VendorTooltipLines(ItemTemplate item)
     {
-        MethodInfo? prepare = typeof(GameLoop).GetMethod("PrepareVendorTemplateTooltip",
-            BindingFlags.Static | BindingFlags.NonPublic);
-        object snapshot = prepare?.Invoke(null, [item, player]) ??
-            throw new InvalidDataException("Merchant template tooltip preparation seam missing");
-        object enumerable = snapshot.GetType().GetProperty("Lines")?.GetValue(snapshot) ??
-            throw new InvalidDataException("Merchant template tooltip line receipt missing");
+        object game = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(GameLoop));
+        void Set(string field, object value) => typeof(GameLoop).GetField(field,
+            BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, value);
+        Set("_inventoryGlobalStrings", new Dictionary<string, string>());
+        using var mpq = new MSUIClient.Formats.MpqMount(Path.Combine(ClientConfig.FindRepoRoot(), "GameData", "Data"));
+        Set("_itemSubClasses", MSUIClient.Formats.ItemSubClassCatalog.Load(mpq)!);
+        Set("_itemProficiencies", new Dictionary<uint, uint>());
+        Set("_actionsByGuid", new Dictionary<ulong, PlayerActions>());
+        MethodInfo prepare = typeof(GameLoop).GetMethod("PrepareItemTooltipBodySnapshot",
+            BindingFlags.Instance | BindingFlags.NonPublic) ??
+            throw new InvalidDataException("Shared item tooltip preparation seam missing");
+        // A viewer without known proficiencies or skills: the lines are the item's own.
+        object snapshot = prepare.Invoke(game, [item, 1u, 0u, 0u, false, null, null, 0UL])!;
         var result = new List<(string Left, string? Right)>();
-        foreach (object line in (IEnumerable)enumerable)
+        foreach (object line in (IEnumerable)snapshot.GetType().GetProperty("Operations")!.GetValue(snapshot)!)
         {
             Type type = line.GetType();
-            string left = type.GetProperty("Left")?.GetValue(line) as string ?? "";
-            string? right = type.GetProperty("Right")?.GetValue(line) as string;
+            string left = type.GetProperty("Text")?.GetValue(line) as string ?? "";
+            string? right = type.GetProperty("RightText")?.GetValue(line) as string;
             result.Add((left, right));
         }
         return result.ToArray();
@@ -458,7 +456,7 @@ internal static class MerchantFrameClinicalChecks
                   "physical <= MerchantFrameUiLaw.MerchantItemsPerPage", StringComparison.Ordinal) &&
               renderer.Contains(
                   "ordinal <= MerchantFrameUiLaw.BuybackItemCount", StringComparison.Ordinal) &&
-              renderer.Contains("if (input.RightReleased) BuyVendorEntry(row.ItemId, 1);",
+              renderer.Contains("if (input.RightReleased && !clickTaken) BuyVendorEntry(row.ItemId, 1);",
                   StringComparison.Ordinal) &&
               renderer.Contains(
                   "recent ? input.LeftReleased : input.LeftReleased || input.RightReleased",
@@ -535,13 +533,13 @@ internal static class MerchantFrameClinicalChecks
                   StringComparison.Ordinal) &&
               repair.Contains("MerchantFrameUiLaw.RepairVendorNpcFlag",
                   StringComparison.Ordinal) &&
-              repair.Contains("_net?.RepairItem(_vendor.VendorGuid, itemGuid);",
+              repair.Contains("if (_net?.RepairItem(_vendor.VendorGuid, itemGuid) == true && cost != 0)",
                   StringComparison.Ordinal) &&
               repair.Contains("_net.RepairItem(_vendor.VendorGuid, 0)",
                   StringComparison.Ordinal) &&
               repair.Contains("_items.Require(item.Entry, item.Guid, _net)",
                   StringComparison.Ordinal) &&
-              !repair.Contains("PlayUiSound(\"ITEM_REPAIR\"", StringComparison.Ordinal) &&
+              Count(repair, "PlayUiSound(\"ITEM_REPAIR\"") == 1 && // one item sounds as it goes out
               renderer.Contains("PlayUiSound(\"ITEM_REPAIR\", \"ui.vendor\")",
                   StringComparison.Ordinal) &&
               renderer.Contains("HideSharedGameTooltip(current);", StringComparison.Ordinal),
@@ -598,19 +596,12 @@ internal static class MerchantFrameClinicalChecks
               renderer.Contains("MoneyIconSize * .5f", StringComparison.Ordinal),
             "Merchant unresolved/empty rows, recent tint, highlight, count, or coin geometry drifted");
 
-        Check(renderer.Contains("PrepareVendorTemplateTooltip(item, player)",
-                  StringComparison.Ordinal) &&
-              Count(renderer, "PrepareItemTooltipBodySnapshot(item") == 0 &&
-              Count(renderer, "OfferPreparedItemTooltip(") == 0 &&
-              renderer.Contains("VendorInventoryTypeName", StringComparison.Ordinal) &&
-              renderer.Contains("VendorSubclassName", StringComparison.Ordinal) &&
-              renderer.Contains("VendorDamageText", StringComparison.Ordinal) &&
-              renderer.Contains("item.Block > 0", StringComparison.Ordinal) &&
+        Check(!renderer.Contains("PrepareVendorTemplateTooltip", StringComparison.Ordinal) &&
+              Count(renderer, "PrepareItemTooltipBodySnapshot(item") == 1 &&
+              Count(renderer, "OfferVendorItemTooltip(") == 3 &&
+              renderer.Contains("liveInstance: instance);", StringComparison.Ordinal) &&
               items.Contains("public uint Block;", StringComparison.Ordinal) &&
               items.Contains("item.Block = r.ReadU32();", StringComparison.Ordinal) &&
-              renderer.Contains("Speed {speed.ToString(\"0.00\"",
-                  StringComparison.Ordinal) &&
-              renderer.Contains("damage per second)", StringComparison.Ordinal) &&
               renderer.Contains("PrepareInventoryItemTooltipRenderer(",
                   StringComparison.Ordinal) &&
               renderer.Contains("body, ownerTopRight, new Vector2(0, 1)",
@@ -658,7 +649,7 @@ internal static class MerchantFrameClinicalChecks
         string renderer = SourceText.Read(Path.Combine(client, "Program.Vendor.Render.cs"));
         string inventory = SourceText.Read(Path.Combine(client, "Program.Inventory.cs"));
 
-        Check(renderer.Contains("PrepareVendorTemplateTooltip(item, player)",
+        Check(renderer.Contains("PrepareItemTooltipBodySnapshot(item,",
                   StringComparison.Ordinal) &&
               renderer.Contains("PrepareInventoryItemTooltipRenderer(",
                   StringComparison.Ordinal) &&

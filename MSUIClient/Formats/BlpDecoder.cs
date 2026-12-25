@@ -75,7 +75,23 @@ public static class BlpDecoder
         int h = Math.Max(1, h0 >> mipLevel);
         width = w; height = h;
 
-        var mip = blp.AsSpan((int)mipOffsets[mipLevel], (int)mipSizes[mipLevel]);
+        // A palettised level is as long as its picture, whatever its stored size says; bytes past the
+        // end of the file read as zero.
+        ReadOnlySpan<byte> mip;
+        if (encoding == EncPalette)
+        {
+            long pixels = (long)w * h, needed = pixels + (pixels * alphaDepth + 7) / 8;
+            var stored = blp.AsSpan((int)Math.Min(mipOffsets[mipLevel], (uint)blp.Length));
+            if (stored.IsEmpty) throw new InvalidDataException("BLP2 level starts past the end of the file.");
+            if (stored.Length >= needed) mip = stored[..(int)needed];
+            else
+            {
+                var padded = new byte[checked((int)needed)];
+                stored.CopyTo(padded);
+                mip = padded;
+            }
+        }
+        else mip = blp.AsSpan((int)mipOffsets[mipLevel], (int)mipSizes[mipLevel]);
         int pixelBytes = checked(w * h * 4);
         var bgra = rentFromPool
             ? ArrayPool<byte>.Shared.Rent(pixelBytes)

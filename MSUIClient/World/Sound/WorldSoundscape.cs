@@ -23,7 +23,7 @@ namespace MSUIClient.World.Sound;
 ///     throttled per row by MinDelayMinutes.
 ///
 /// AMBIENCE
-///   - One bed at a time. Priority: submerged (kit 4123) &gt; WMO interior row
+///   - One bed at a time. Priority: ghost &gt; submerged &gt; WMO interior row
 ///     &gt; terrain area row, each resolved [day, night].
 ///   - Bed changes crossfade over 5000 ms - EXCEPT submerge/emerge, which is
 ///     instant in the reference.
@@ -39,7 +39,6 @@ public sealed class WorldSoundscape
     private const float MusicFadeOutSeconds = 4.0f;
     private const float AmbienceFadeSeconds = 5.0f;
     private const float FirstTrackDelaySeconds = 6.0f;
-    private const uint UnderwaterLoopKit = 4123;
 
     private readonly AudioMixer _mixer;
     private readonly SoundKitLibrary _library;
@@ -72,6 +71,14 @@ public sealed class WorldSoundscape
     /// <summary>Head under a liquid surface: ambience becomes the underwater
     /// loop, instantly.</summary>
     public bool Submerged { get; set; }
+
+    /// <summary>The driven body is a released spirit: the spirit world's bed replaces the zone's.</summary>
+    public bool Ghost { get; set; }
+
+    private readonly uint _ghostKit, _underwaterKit;
+    private readonly HashSet<string> _badFiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<uint> _unresolvedKits = [];
+    private string _startedFile = "", _musicFile = "", _ambienceFile = "";
 
     // ── music state ──────────────────────────────────────────────────────────
 
@@ -112,6 +119,9 @@ public sealed class WorldSoundscape
         _soundAmbience = ParseTable(mpq, SoundAmbienceTable.MpqPath, SoundAmbienceTable.Parse);
         _introMusic = ParseTable(mpq, ZoneIntroMusicTable.MpqPath, ZoneIntroMusicTable.Parse);
         _areas = ParseTable(mpq, AreaTableCatalog.MpqPath, AreaTableCatalog.Parse);
+        _ghostKit = library.TryGet(SoundscapeLaw.GhostBedName, out SoundEntry ghost) ? ghost.Id : 0;
+        _underwaterKit = library.TryGet(SoundscapeLaw.UnderwaterBedName, out SoundEntry water)
+            ? water.Id : 0;
     }
 
     private static T? ParseTable<T>(MpqMount mpq, string path, Func<byte[], T?> parse)
@@ -159,12 +169,41 @@ public sealed class WorldSoundscape
     /// force-looped by its transport.</summary>
     private long PlayStreamKit(uint kit, string category, bool forceLoop, float startGain)
     {
-        if (!_library.TryGet(kit, out SoundEntry entry) || entry.Variants.Count == 0) return 0;
+        if (!_library.TryGet(kit, out SoundEntry entry)) return 0;
+        entry = WithoutBadFiles(entry);
+        if (entry.Variants.Count == 0) return 0;
         SoundVariant variant = _library.PickVariant(entry);
+        _startedFile = variant.Path;
         return _mixer.Play(new AudioPlayRequest(
             variant.Path, category, Math.Clamp(startGain, 0f, 1f), forceLoop,
             RequestedCue: kit.ToString(), SoundId: kit,
             StartWhenSilent: true, Announce: true));
+    }
+
+    private SoundEntry WithoutBadFiles(in SoundEntry entry)
+    {
+        if (_badFiles.Count == 0 || !entry.Variants.Any(variant => _badFiles.Contains(variant.Path)))
+            return entry;
+        return entry with
+        {
+            Variants = entry.Variants.Where(variant => !_badFiles.Contains(variant.Path)).ToArray(),
+        };
+    }
+
+    /// <summary>How a bed's voice ended, now that it is gone. A file that cannot be played is
+    /// remembered, so the mixer reports it once and no later pick lands on it.</summary>
+    private SoundscapeLaw.MusicEnd EndOf(long voice, string file)
+    {
+        switch (_mixer.TakeStartFailure(voice))
+        {
+            case AudioMixer.StartFailure.BadFile:
+                _badFiles.Add(file);
+                return SoundscapeLaw.MusicEnd.BadFile;
+            case AudioMixer.StartFailure.Refused:
+                return SoundscapeLaw.MusicEnd.Refused;
+            default:
+                return SoundscapeLaw.MusicEnd.Finished;
+        }
     }
 
     /// <summary>Ordinary flat SoundEntries playback (SMSG_PLAY_SOUND), including
@@ -303,11 +342,10 @@ public sealed class WorldSoundscape
                 return;
             }
 
-            // The voice is gone. That is USUALLY a natural end, but it is also what a failed
-            // start looks like from here - Play registers the id at request time and every worker
-            // failure path (missing file, undecodable mp3, waveOut refusal) removes it again. The
-            // two are indistinguishable at this point, so say so rather than reporting silence as
-            // if the track had played.
+            // The voice is gone: a natural end, or a start that failed (Play registers the id at
+            // request time and every worker failure path removes it again). Only a track that was
+            // heard is followed by the zone's silence.
+            SoundscapeLaw.MusicEnd end = EndOf(_musicVoice, _musicFile);
             _musicVoice = 0;
             _musicKit = 0;
             if (_currentZoneMusicId != 0 &&
@@ -316,8 +354,10 @@ public sealed class WorldSoundscape
                 uint minMs = set.SilenceMinMs(DayPhase);
                 uint maxMs = Math.Max(set.SilenceMaxMs(DayPhase), minMs);
                 double silence = (minMs + Random.Shared.NextDouble() * (maxMs - minMs)) / 1000.0;
-                _nextTrackAt = now + silence;
-                Status = $"music silent {silence:F0}s (set {_currentZoneMusicId})";
+                _nextTrackAt = SoundscapeLaw.NextTrackAt(end, now, silence);
+                Status = end == SoundscapeLaw.MusicEnd.Finished
+                    ? $"music silent {silence:F0}s (set {_currentZoneMusicId})"
+                    : $"music start failed ({end}); picking again (set {_currentZoneMusicId})";
             }
             return;
         }
@@ -339,7 +379,11 @@ public sealed class WorldSoundscape
             Console.WriteLine($"[soundscape] {Status}");
             return;
         }
-        StartMusicKit(set.Sound(DayPhase), $"zone set {set.Id} '{set.SetName}'", now);
+        // Nothing for this time of day, or nothing playable: ask again instead of parking, so the
+        // music returns when the day phase changes. A refused start has set its own retry.
+        if (!StartMusicKit(set.Sound(DayPhase), $"zone set {set.Id} '{set.SetName}'", now) &&
+            _nextTrackAt == double.MaxValue)
+            _nextTrackAt = SoundscapeLaw.NextTrackAt(SoundscapeLaw.MusicEnd.NothingToPlay, now, 0);
     }
 
     private bool TryStartIntro(uint introId, double now)
@@ -368,16 +412,18 @@ public sealed class WorldSoundscape
             Status = $"music kit {kit} suppressed while muted ({why})";
             return false;
         }
-        if (!_library.TryGet(kit, out SoundEntry entry) || entry.Variants.Count == 0)
+        if (!_library.TryGet(kit, out SoundEntry entry) ||
+            WithoutBadFiles(entry).Variants.Count == 0)
         {
             Status = $"music kit {kit} UNRESOLVED ({why})";
-            Console.WriteLine($"[soundscape] {Status}");
+            if (_unresolvedKits.Add(kit)) Console.WriteLine($"[soundscape] {Status}");
             return false;
         }
         _musicEntryVolume = Math.Clamp(entry.Volume, 0f, 1f);
         float gain = _musicEntryVolume * _mixer.CategoryAmp("music");
 
         _musicVoice = PlayStreamKit(kit, "music", forceLoop: false, gain);
+        _musicFile = _startedFile;
         _musicKit = kit;
         _musicSentVolume = (int)Math.Clamp(gain * 1000f, 0, 1000);
         if (_musicVoice == 0)
@@ -440,7 +486,7 @@ public sealed class WorldSoundscape
         if (desired != _ambienceKit && now >= _ambienceRetryAt)
         {
             // Submerge/emerge swaps instantly; everything else crossfades 5 s.
-            bool instant = Submerged || _ambienceKit == UnderwaterLoopKit;
+            bool instant = SoundscapeLaw.SwapsAtOnce(desired, _ambienceKit, _underwaterKit);
 
             if (_ambienceVoice != 0)
             {
@@ -476,6 +522,7 @@ public sealed class WorldSoundscape
                 if (_ambienceVoice != 0)
                 {
                     _ambienceKit = desired;
+                    _ambienceFile = _startedFile;
                     _ambienceRetryAt = 0;
                     _ambienceStartedAt = instant ? now - AmbienceFadeSeconds : now;
                     _ambienceSentVolume = -1;
@@ -504,6 +551,7 @@ public sealed class WorldSoundscape
         {
             if (!_mixer.IsLive(_ambienceVoice))
             {
+                EndOf(_ambienceVoice, _ambienceFile);
                 _ambienceVoice = 0;
                 _ambienceKit = 0;
                 _ambienceSentVolume = -1;
@@ -522,14 +570,12 @@ public sealed class WorldSoundscape
 
     private uint DesiredAmbienceKit()
     {
-        if (Submerged) return UnderwaterLoopKit;
-        if (!Interior && WeatherAmbienceKit != 0) return WeatherAmbienceKit;
-
         uint rowId = InteriorAmbienceId;
         if (rowId == 0 && _areas is not null) (rowId, _, _) = _areas.ResolveAudio(AreaId);
-        if (rowId == 0) return 0;
-        return _soundAmbience?.TryGet(rowId, out SoundAmbienceEntry row) == true
-            ? row.Kit(DayPhase) : 0;
+        uint zoneKit = rowId != 0 &&
+            _soundAmbience?.TryGet(rowId, out SoundAmbienceEntry row) == true ? row.Kit(DayPhase) : 0;
+        return SoundscapeLaw.AmbienceKit(Ghost, _ghostKit, Submerged, _underwaterKit,
+            Interior, WeatherAmbienceKit, zoneKit);
     }
 
     /// <summary>Push a gain to the control worker only when the quantized renderer

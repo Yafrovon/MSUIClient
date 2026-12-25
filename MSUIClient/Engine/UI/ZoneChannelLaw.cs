@@ -11,7 +11,8 @@ namespace MSUIClient.Engine.UI;
 /// The walk is ChatChannels.dbc's INITIAL rows composed against the player's current ZONE and
 /// sent as ordinary joins; it re-runs whenever the zone (or the in-a-capital answer) changes.
 /// Zone-dependent rows carry the zone name inside the channel name, so crossing a border is
-/// genuinely leaving one channel and joining another — LEAVE(old) then JOIN(new), per row.
+/// genuinely leaving one channel and joining another — LEAVE(old) then JOIN(new), per row, under
+/// the number <see cref="ChannelSlotBook"/> keeps for the row.
 /// </summary>
 public static class ZoneChannelLaw
 {
@@ -20,30 +21,43 @@ public static class ZoneChannelLaw
     /// <summary>AreaTable.dbc 0x200: the sentinel row whose name is the shared city word ("City").</summary>
     public const uint AreaFlagCityNameRow = 0x200;
 
-    /// <summary>The composed names to hold, in DBC row order. Unknown zone or missing city word joins nothing half-named.</summary>
-    public static List<string> Wanted(ChatChannelsCatalog catalog, string zoneName, bool inCity, string? cityWord)
+    /// <summary>
+    /// The rows that should hold a number, in DBC row order, composed for this zone. A row joined by
+    /// default counts unless the player left it; any other only once he asked for it. The guild
+    /// recruitment row joins by itself for a guildless player in a capital and then behaves like
+    /// Trade. Unknown zone or missing city word joins nothing half-named.
+    /// </summary>
+    public static List<ZoneChannelWant> Wanted(ChatChannelsCatalog catalog, string zoneName, bool inCity,
+        string? cityWord, IReadOnlyCollection<uint> left, IReadOnlyCollection<uint> joined,
+        bool guilded, Func<uint, bool> numbered)
     {
-        var wanted = new List<string>();
+        var wanted = new List<ZoneChannelWant>();
         foreach (ChatChannelsCatalog.Row row in catalog.Rows)
         {
-            if (!row.IsInitial) continue;
-            if (row.IsCityOnly && !inCity) continue;
-            if (row.TakesCityName && string.IsNullOrEmpty(cityWord)) continue;
-            if (row.IsZoneDependent && string.IsNullOrEmpty(zoneName)) continue;
-            wanted.Add(row.JoinableName(zoneName, cityWord ?? ""));
+            if (left.Contains(row.Id)) continue;
+            bool byDefault = row.IsGuildRecruitment
+                ? !guilded && (inCity || numbered(row.Id)) : row.IsInitial;
+            if (!byDefault && !joined.Contains(row.Id)) continue;
+            if (Compose(row, zoneName, cityWord) is not { } name) continue;
+            wanted.Add(new(row.Id, name, !row.IsCityOnly || inCity));
         }
         return wanted;
     }
 
-    /// <summary>The wire edits from held → wanted: a leave for every held name not wanted, a join for every wanted name not held.</summary>
-    public static (List<string> Leave, List<string> Join) Diff(IReadOnlyList<string> held, IReadOnlyList<string> wanted)
+    /// <summary>The channel name of a row here; null while a needed word is unknown.</summary>
+    public static string? Compose(in ChatChannelsCatalog.Row row, string zoneName, string? cityWord) =>
+        row.TakesCityName && string.IsNullOrEmpty(cityWord) ||
+        row.IsZoneDependent && !row.TakesCityName && string.IsNullOrEmpty(zoneName)
+            ? null : row.JoinableName(zoneName, cityWord ?? "");
+
+    /// <summary>The row a player means by "General" or by a full composed name; null for a custom
+    /// channel.</summary>
+    public static ChatChannelsCatalog.Row? RowFor(ChatChannelsCatalog catalog, string typed)
     {
-        var leave = new List<string>();
-        var join = new List<string>();
-        foreach (string name in held)
-            if (!wanted.Contains(name, StringComparer.OrdinalIgnoreCase)) leave.Add(name);
-        foreach (string name in wanted)
-            if (!held.Contains(name, StringComparer.OrdinalIgnoreCase)) join.Add(name);
-        return (leave, join);
+        string shortName = ChatFrameLaw.StripChannelZone(typed);
+        foreach (ChatChannelsCatalog.Row row in catalog.Rows)
+            if (row.Shortcut.Length > 0 &&
+                row.Shortcut.Equals(shortName, StringComparison.OrdinalIgnoreCase)) return row;
+        return null;
     }
 }

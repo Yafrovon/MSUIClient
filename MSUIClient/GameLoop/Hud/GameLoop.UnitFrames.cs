@@ -64,6 +64,7 @@ public sealed partial class GameLoop
                                  ImGuiWindowFlags.NoBringToFrontOnFocus;
         if (!ImGui.Begin(playerFrame ? "##vanilla-player-frame" : "##vanilla-target-frame", flags))
         { ImGui.End(); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
 
         string parityPanel = playerFrame ? "player-frame" : "target-frame";
@@ -158,6 +159,9 @@ public sealed partial class GameLoop
         if (playerFrame && !PainterlyUi)
             DrawPlayerFrameStatus(dl, unit, p, s, playerStatus);
         if (playerFrame) DrawPlayerFrameGroupIcons(dl, unit, p, s);
+        else if (UnitFrameUiLaw.LeadsGroup(unit.IsPlayer, unit.Fields.PlayerFlags, unit.Guid, _partyLeaderGuid))
+            DrawArt(dl, @"Interface\GroupFrame\UI-Group-LeaderIcon",
+                p + UnitFrameUiLaw.TargetLeaderIcon * s, new Vector2(16), s);
 
         string? pvpPath = UnitFrameUiLaw.PvpIcon(unit.Fields.Bytes0.Race,
             unit.Fields.UnitFlags, unit.Fields.PlayerFlags);
@@ -212,22 +216,25 @@ public sealed partial class GameLoop
             // against the acting body's level (red/orange/yellow/green/grey); anything else is gold.
             // Never the reaction colour - that painted a level-36 mob red for a level-60 player.
             uint levelColor = UiGoldU32();
+            uint shownLevel = playerFrame ? unit.Level : ShownUnitLevel(unit);
             if (!playerFrame && CanActorAttack(unit, ControlledGuid) &&
                 _entities.TryGet(ControlledGuid, out WorldEntity actingBody))
-                levelColor = ImGui.ColorConvertFloat4ToU32(QuestFrameUiLaw.QuestDifficultyColor(actingBody.Level, unit.Level));
-            (Vector2 levelMin, Vector2 levelSize) = DrawUnitFrameText(dl, levelCenter, unit.Level.ToString(), 10f * s, levelColor);
+                levelColor = ImGui.ColorConvertFloat4ToU32(QuestFrameUiLaw.QuestDifficultyColor(actingBody.Level, shownLevel));
+            (Vector2 levelMin, Vector2 levelSize) = DrawUnitFrameText(dl, levelCenter, shownLevel.ToString(), 10f * s, levelColor);
             if (_uiParityArmed && _uiParityPanel == parityPanel)
                 CollectUiParityDraw(playerFrame ? "PlayerLevelText" : "TargetLevelText", "FontString", levelMin, levelSize,
                     playerFrame ? "PlayerFrame/Frame/Frame" : "TargetFrameTextureFrame",
                     new("", levelColor, "IMGUI_TEXT", "ANCHOR:ABSOLUTE", "", "", levelMin.X / s, levelMin.Y / s, "", 10));
         }
-        else if (!playerFrame && unit.Level == 0)
+        else if (!playerFrame && unit.Level == 0 && !ReferenceEquals(unit, _farTargetView))
             DrawArt(dl, @"Interface\TargetingFrame\UI-TargetingFrame-Skull",
                 levelCenter - new Vector2(8) * s, new Vector2(16), s);
 
         if (!playerFrame && unit.IsDead)
             DrawUnitFrameText(dl, p + new Vector2(66, 47) * s, "DEAD", 10f * s, UiGoldU32());
 
+        if (playerFrame)
+            DrawUnitBarNumbers(dl, unit, p + new Vector2(166, 46) * s, p + new Vector2(166, 58) * s, s);
         if (combatFlash > 0)
             dl.AddCircle(portraitMin + new Vector2(32) * s, 29f * s,
                 ImGui.ColorConvertFloat4ToU32(new Vector4(1, 0.12f, 0.08f,
@@ -257,7 +264,10 @@ public sealed partial class GameLoop
         }
         ImGui.End();
         DrawUnitFrameHitRect(unit, authoredOrigin, playerFrame, s);
-        if (!playerFrame) DrawTargetAuras(unit, p, s);
+        if (playerFrame) return;
+        bool targetOfTarget = TryTargetOfTarget(unit, out WorldEntity watched);
+        if (targetOfTarget) DrawTargetOfTarget(watched, p, s);
+        DrawTargetAuras(unit, p, s, targetOfTarget);
     }
 
     /// <summary>
@@ -380,6 +390,7 @@ public sealed partial class GameLoop
         bool begun = ImGui.Begin(playerFrame ? "##player-frame-hit" : "##target-frame-hit", flags);
         ImGui.PopStyleVar(2);
         if (!begun) { ImGui.End(); return; }
+        PassWheelToWorld();
         ImGui.SetCursorScreenPos(hitMin);
         bool released = ImGui.InvisibleButton(
             playerFrame ? "##player-frame-click" : "##target-frame-click", hitSize * s,
@@ -389,6 +400,7 @@ public sealed partial class GameLoop
         NoteHovercastFrameHover(unit.Guid, ImGui.IsItemHovered());
         ImGui.End();
         if (!released) return;
+        if (TryUnitFrameSpellClick(unit.Guid, ImGui.IsMouseReleased(ImGuiMouseButton.Right))) return;
         if (_rtsUnitCastSpellId != 0)
         {
             if (ImGui.IsMouseReleased(ImGuiMouseButton.Right))
@@ -406,6 +418,7 @@ public sealed partial class GameLoop
                 OpenUnitPopup(unit.Guid, which, (authoredOrigin + anchor) * s,
                     InspectBinding.Target);
         }
+        else if (TryTradeCarriedWith(unit.Guid)) { }   // the held item was offered to them
         else if (playerFrame)
             CommitSelection(unit.Guid, beginAttack: false); // TargetUnit("player")
     }
@@ -482,6 +495,7 @@ public sealed partial class GameLoop
             ImGui.End();
             return;
         }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         bool parityCapture = _uiParityArmed && _uiParityPanel == "buff-frame";
         Vector4 windowClip = new(windowMin.X, windowMin.Y,
@@ -505,6 +519,7 @@ public sealed partial class GameLoop
         SpellInfo? hoveredSpell = null;
         AuraTimer? hoveredTimer = null;
         int hoveredButtonIndex = -1;
+        Vector2 hoveredMin = default, hoveredMax = default;
         double now = NowSeconds();
         foreach (AuraSnapshot aura in OrderedAuras(player))
         {
@@ -653,6 +668,7 @@ public sealed partial class GameLoop
                 hoveredAura = aura;
                 hoveredSpell = spell;
                 hoveredTimer = activeTimer;
+                (hoveredMin, hoveredMax) = (min, max);
                 hoveredButtonIndex = buttonIndex;
             }
             if (cancelReleased)
@@ -668,22 +684,12 @@ public sealed partial class GameLoop
         }
         ImGui.End();
 
-        if (hoveredAura is { } hovered && hoveredButtonIndex >= 0)
-        {
-            PreparedPlayerAuraTooltip prepared = PreparePlayerAuraTooltip(
-                hovered, hoveredSpell, hoveredTimer, now);
-            GameTooltipOwnerKey owner = PlayerAuraGameTooltipOwner(hoveredButtonIndex);
-            OfferPreservedSharedGameTooltipRenderer(owner,
-                () => DrawPlayerAuraTooltip(prepared));
-        }
+        if (hoveredAura is { } hovered && hoveredButtonIndex >= 0 &&
+            PreparePlayerAuraTooltip(hovered, hoveredSpell, hoveredTimer, now, s,
+                hoveredMin, hoveredMax) is { } prepared)
+            OfferPreservedSharedGameTooltipRenderer(PlayerAuraGameTooltipOwner(hoveredButtonIndex),
+                () => DrawSpellTooltip(prepared));
     }
-
-    private readonly record struct PreparedPlayerAuraTooltip(
-        string Title,
-        string? StackLine,
-        string? Description,
-        string? RemainingLine,
-        string? HelpfulLine);
 
     private static GameTooltipOwnerKey PlayerAuraGameTooltipOwner(int buttonIndex)
     {
@@ -692,55 +698,17 @@ public sealed partial class GameLoop
         return new("player-aura-button", (ulong)buttonIndex);
     }
 
-    private PreparedPlayerAuraTooltip PreparePlayerAuraTooltip(
-        AuraSnapshot aura,
-        SpellInfo? spell,
-        AuraTimer? timer,
-        double now)
+    // SetPlayerBuff is the target frame's aura tooltip plus one line: the time left on a timed aura.
+    private SpellTooltipRenderSnapshot? PreparePlayerAuraTooltip(AuraSnapshot aura, SpellInfo? spell,
+        AuraTimer? timer, double now, float scale, Vector2 buttonMin, Vector2 buttonMax)
     {
-        string name = spell?.Name ?? $"Spell {aura.SpellId}";
-        string rank = spell?.Rank ?? "";
-        string title = string.IsNullOrWhiteSpace(rank) ? name : $"{name} ({rank})";
-        string? stackLine = aura.Stacks > 1 ? $"{aura.Stacks} stacks" : null;
-        string? description = null;
-        if (spell is { } info && _spellCatalog is not null)
-        {
-            string substituted = SpellTooltipLaw.Substitute(info.Description, info,
-                _spellCatalog, aura.Level);
-            if (!string.IsNullOrWhiteSpace(substituted)) description = substituted;
-        }
-
-        string? remainingLine = null;
-        if (timer is { } active)
-        {
-            double remaining = Math.Max(0, active.Expires - now);
-            remainingLine = $"{AuraTimeText(remaining)} remaining";
-        }
-        string? helpfulLine = aura.Helpful
-            ? aura.Cancelable ? "Right-click to cancel" : "Cannot be cancelled"
-            : null;
-        return new(title, stackLine, description, remainingLine, helpfulLine);
-    }
-
-    private static void DrawPlayerAuraTooltip(in PreparedPlayerAuraTooltip prepared)
-    {
-        ImGui.BeginTooltip();
-        ImGui.TextUnformatted(prepared.Title);
-        if (prepared.StackLine is not null) ImGui.TextDisabled(prepared.StackLine);
-        if (prepared.Description is not null)
-        {
-            ImGui.Separator();
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + SpellTooltipLaw.WrapWidth);
-            ImGui.TextUnformatted(prepared.Description);
-            ImGui.PopTextWrapPos();
-        }
-        if (prepared.RemainingLine is not null)
-        {
-            ImGui.Separator();
-            ImGui.TextUnformatted(prepared.RemainingLine);
-        }
-        if (prepared.HelpfulLine is not null) ImGui.TextDisabled(prepared.HelpfulLine);
-        ImGui.EndTooltip();
+        if (_spellCatalog is null || _skin is not { } skin) return null;
+        SpellTooltipView view = TargetAuraUiLaw.Tooltip(aura.SpellId, spell, _spellCatalog, aura.Level,
+            aura.Stacks, DrivenBodyIsFemale, InventoryGlobalString);
+        (string Text, uint Color)[]? time = timer is { } active
+            ? [(SpellTooltipLaw.TimeRemaining(active.Expires - now, InventoryGlobalString), VanillaGold)] : null;
+        return new(view, skin, scale, ImGui.GetIO().DisplaySize, SpellTooltipPlacement.OwnerBottomLeft,
+            buttonMin, buttonMax, SupplementalRows: time, Aura: true);
     }
 
     private void DrawUnitPortraitImage(ImDrawListPtr dl, WorldEntity unit, Vector2 min, float size,

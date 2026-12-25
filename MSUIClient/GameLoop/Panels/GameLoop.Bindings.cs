@@ -26,7 +26,7 @@ public sealed partial class GameLoop
         // landing inside it would silently default to Ctrl+I instead of I.
         OpenBackpack, OpenBags, OpenPartyInventory, OpenCharacter, OpenSkills,
         OpenSpellbook, OpenPetSpellbook, OpenTalents, OpenQuestLog, OpenPartyQuestLog, OpenSocial,
-        OpenSocialFriends, OpenSocialWho, OpenSocialGuild, OpenWorldMap, ToggleMinimap,
+        OpenSocialFriends, OpenSocialWho, OpenSocialGuild, OpenSocialRaid, OpenWorldMap, ToggleMinimap,
         Sheath, ToggleUi,
         Screenshot,
         Action1, Action2, Action3, Action4,
@@ -81,7 +81,30 @@ public sealed partial class GameLoop
         // Developer Tool Commands
         DevToggleOverlay, DevReloadVantage, DevDumpScene, DevGameplayDump, DevPainterlyComparison,
         // Debug Tool Commands
-        DebugWireframe
+        DebugWireframe,
+        // The swimmer's own pitch keys. Appended for the reason given above RtsToggleFreeView.
+        PitchUp, PitchDown,
+        // The five camera views. SetView, SaveView and ResetView runs stay contiguous.
+        NextView, PreviousView, SetView1, SetView2, SetView3, SetView4, SetView5,
+        SaveView2, SaveView3, SaveView4, SaveView5,
+        ResetView2, ResetView3, ResetView4, ResetView5, FlipCameraYaw,
+        // Stock commands added after the MSUI ones; appended for the same range reason.
+        SelfCastModifier, ToggleAutoSelfCast,
+        // Each run of pages, bags and buttons stays contiguous.
+        ActionPage1, ActionPage2, ActionPage3, ActionPage4, ActionPage5, ActionPage6,
+        NextActionPage, PreviousActionPage,
+        MultiActionBar3Button1, MultiActionBar3Button2, MultiActionBar3Button3,
+        MultiActionBar3Button4, MultiActionBar3Button5, MultiActionBar3Button6,
+        MultiActionBar3Button7, MultiActionBar3Button8, MultiActionBar3Button9,
+        MultiActionBar3Button10, MultiActionBar3Button11, MultiActionBar3Button12,
+        MultiActionBar4Button1, MultiActionBar4Button2, MultiActionBar4Button3,
+        MultiActionBar4Button4, MultiActionBar4Button5, MultiActionBar4Button6,
+        MultiActionBar4Button7, MultiActionBar4Button8, MultiActionBar4Button9,
+        MultiActionBar4Button10, MultiActionBar4Button11, MultiActionBar4Button12,
+        TargetNearestFriend, TargetPreviousFriend, TargetLastHostile, AssistTarget, ReplyToLastTold,
+        ToggleBag1, ToggleBag2, ToggleBag3, ToggleBag4, ToggleKeyring,
+        OpenReputation, OpenHonor, OpenPetPage, OpenRaidInfo, ToggleBattlefieldScores,
+        ToggleFramerate, MoveAndSteer
     }
 
     private static GameBinding RtsSaveGroupBinding(int index) =>
@@ -103,13 +126,17 @@ public sealed partial class GameLoop
         ("Movement", GameBinding.ToggleRun, "Run/Walk", Key.KeypadDivide),
         ("Movement", GameBinding.Sheath, "Sheath/Unsheath", Key.Z),
         ("Movement", GameBinding.ToggleAutorun, "Auto Run", Key.NumLock),
+        ("Movement", GameBinding.PitchUp, "Pitch Up", Key.Insert),
+        ("Movement", GameBinding.PitchDown, "Pitch Down", Key.Delete),
         ("Movement", GameBinding.FollowTarget, "Follow Target", Key.Unknown),
+        ("Movement", GameBinding.MoveAndSteer, "Move and Steer", Key.Unknown),
         ("Chat", GameBinding.OpenChat, "Open Chat", Key.Enter),
         ("Chat", GameBinding.OpenChatSlash, "Open Chat Slash", Key.Slash),
         ("Chat", GameBinding.ChatPageUp, "Chat Page Up", Key.PageUp),
         ("Chat", GameBinding.ChatPageDown, "Chat Page Down", Key.PageDown),
         ("Chat", GameBinding.ChatBottom, "Chat Bottom", Key.PageDown),
         ("Chat", GameBinding.Reply, "Reply", Key.R),
+        ("Chat", GameBinding.ReplyToLastTold, "Re-Whisper", Key.Unknown),
         ("Action Bar", GameBinding.Action1, "Action Button 1", Key.Number1),
         ("Action Bar", GameBinding.Action2, "Action Button 2", Key.Number2),
         ("Action Bar", GameBinding.Action3, "Action Button 3", Key.Number3),
@@ -142,9 +169,19 @@ public sealed partial class GameLoop
         ("Action Bar", GameBinding.BonusActionButton8, "Secondary Action Button 8", Key.Number8),
         ("Action Bar", GameBinding.BonusActionButton9, "Secondary Action Button 9", Key.Number9),
         ("Action Bar", GameBinding.BonusActionButton10, "Secondary Action Button 10", Key.Number0),
+        ("Action Bar", GameBinding.ActionPage1, "Action Page 1", Key.Unknown),
+        ("Action Bar", GameBinding.ActionPage2, "Action Page 2", Key.Unknown),
+        ("Action Bar", GameBinding.ActionPage3, "Action Page 3", Key.Unknown),
+        ("Action Bar", GameBinding.ActionPage4, "Action Page 4", Key.Unknown),
+        ("Action Bar", GameBinding.ActionPage5, "Action Page 5", Key.Unknown),
+        ("Action Bar", GameBinding.ActionPage6, "Action Page 6", Key.Unknown),
+        ("Action Bar", GameBinding.PreviousActionPage, "Previous Action Bar", Key.Unknown),
+        ("Action Bar", GameBinding.NextActionPage, "Next Action Bar", Key.Unknown),
         ("Action Bar", GameBinding.ToggleActionBarLock, "Toggle Action Bar Lock", Key.Unknown),
         ("Targeting", GameBinding.TargetNearestEnemy, "Target Nearest Enemy", Key.Tab),
         ("Targeting", GameBinding.TargetPreviousEnemy, "Target Previous Enemy", Key.Tab),
+        ("Targeting", GameBinding.TargetNearestFriend, "Target Nearest Friend", Key.Unknown),
+        ("Targeting", GameBinding.TargetPreviousFriend, "Target Previous Friend", Key.Unknown),
         ("Targeting", GameBinding.TargetSelf, "Target Self", Key.F1),
         ("Targeting", GameBinding.TargetPartyMember1, "Target Party Member 1", Key.F2),
         ("Targeting", GameBinding.TargetPartyMember2, "Target Party Member 2", Key.F3),
@@ -160,11 +197,23 @@ public sealed partial class GameLoop
         ("Targeting", GameBinding.ToggleAllNameplates, "Show All Name Plates", Key.V),
         ("Targeting", GameBinding.AttackTarget, "Attack Target", Key.T),
         ("Targeting", GameBinding.PetAttack, "Pet Attack", Key.T),
+        ("Targeting", GameBinding.TargetLastHostile, "Target Last Hostile", Key.G),
+        ("Targeting", GameBinding.AssistTarget, "Assist Target", Key.Unknown),
+        ("Targeting", GameBinding.SelfCastModifier, "Modifier: Action Key on Self", Key.Unknown),
+        ("Targeting", GameBinding.ToggleAutoSelfCast, "Toggle Auto Self Cast", Key.Unknown),
         ("Interface", GameBinding.OpenCharacter, "Character Info", Key.C),
         ("Interface", GameBinding.OpenBackpack, "Open Backpack (Shift: all bags)", Key.B),
         ("Interface", GameBinding.OpenBags, "Inventory (party bags in Free View)", Key.I),
         ("Interface", GameBinding.OpenPartyInventory, "Party Inventory", Key.Unknown),
         ("Interface", GameBinding.OpenSkills, SkillFrameUiLaw.BindingLabel, Key.K),
+        ("Interface", GameBinding.OpenReputation, "Toggle Reputation Pane", Key.U),
+        ("Interface", GameBinding.OpenPetPage, "Toggle Pet Pane", Key.Unknown),
+        ("Interface", GameBinding.OpenHonor, "Toggle Honor Pane", Key.H),
+        ("Interface", GameBinding.ToggleBag1, "Toggle Bag 1", Key.F11),
+        ("Interface", GameBinding.ToggleBag2, "Toggle Bag 2", Key.F10),
+        ("Interface", GameBinding.ToggleBag3, "Toggle Bag 3", Key.F9),
+        ("Interface", GameBinding.ToggleBag4, "Toggle Bag 4", Key.F8),
+        ("Interface", GameBinding.ToggleKeyring, "Toggle Keyring", Key.Unknown),
         ("Interface", GameBinding.OpenPetSpellbook, "Pet Spellbook", Key.P),
         ("Interface", GameBinding.OpenSpellbook, "Spellbook", Key.P),
         ("Interface", GameBinding.OpenTalents, "Talents", Key.N),
@@ -176,6 +225,9 @@ public sealed partial class GameLoop
         ("Interface", GameBinding.OpenSocialFriends, "Toggle Friends Pane", Key.Unknown),
         ("Interface", GameBinding.OpenSocialWho, "Toggle Who Pane", Key.Unknown),
         ("Interface", GameBinding.OpenSocialGuild, "Toggle Guild Pane", Key.Unknown),
+        ("Interface", GameBinding.OpenRaidInfo, "Raid Info", Key.Unknown),
+        ("Interface", GameBinding.ToggleBattlefieldScores, "Toggle Score Screen", Key.Unknown),
+        ("Interface", GameBinding.OpenSocialRaid, "Toggle Raid Pane", Key.Unknown),
         ("Miscellaneous", GameBinding.MinimapZoomIn, "Minimap Zoom In", Key.KeypadAdd),
         ("Miscellaneous", GameBinding.MinimapZoomOut, "Minimap Zoom Out", Key.KeypadSubtract),
         ("Miscellaneous", GameBinding.ToggleMusic, "Toggle Music", Key.M),
@@ -184,11 +236,28 @@ public sealed partial class GameLoop
         ("Miscellaneous", GameBinding.MasterVolumeDown, "Master Volume Down", Key.Minus),
         ("Miscellaneous", GameBinding.ToggleUi, "Toggle User Interface", Key.Z),
         ("Miscellaneous", GameBinding.Screenshot, "Screen Shot", Key.PrintScreen),
+        ("Miscellaneous", GameBinding.ToggleFramerate, "Toggle Framerate Display", Key.Unknown),
         // MSUI: the HUD layout editor (PLAN_21). Unbound by default; also /editui and
         // Options -> Interface -> Edit HUD layout.
         ("Miscellaneous", GameBinding.ToggleHudEditMode, "Edit HUD Layout", Key.Unknown),
+        ("Camera", GameBinding.NextView, "Next View", Key.End),
+        ("Camera", GameBinding.PreviousView, "Previous View", Key.Home),
         ("Camera", GameBinding.CameraZoomIn, "Zoom In", Key.Unknown),
         ("Camera", GameBinding.CameraZoomOut, "Zoom Out", Key.Unknown),
+        ("Camera", GameBinding.SetView1, "Set View 1", Key.Unknown),
+        ("Camera", GameBinding.SetView2, "Set View 2", Key.Unknown),
+        ("Camera", GameBinding.SetView3, "Set View 3", Key.Unknown),
+        ("Camera", GameBinding.SetView4, "Set View 4", Key.Unknown),
+        ("Camera", GameBinding.SetView5, "Set View 5", Key.Unknown),
+        ("Camera", GameBinding.SaveView2, "Save View 2", Key.Unknown),
+        ("Camera", GameBinding.SaveView3, "Save View 3", Key.Unknown),
+        ("Camera", GameBinding.SaveView4, "Save View 4", Key.Unknown),
+        ("Camera", GameBinding.SaveView5, "Save View 5", Key.Unknown),
+        ("Camera", GameBinding.ResetView2, "Reset View 2", Key.Unknown),
+        ("Camera", GameBinding.ResetView3, "Reset View 3", Key.Unknown),
+        ("Camera", GameBinding.ResetView4, "Reset View 4", Key.Unknown),
+        ("Camera", GameBinding.ResetView5, "Reset View 5", Key.Unknown),
+        ("Camera", GameBinding.FlipCameraYaw, "Flip Camera", Key.Unknown),
         ("MultiActionBar", GameBinding.MultiActionBar1Button1, "Action Button 1", Key.Unknown),
         ("MultiActionBar", GameBinding.MultiActionBar1Button2, "Action Button 2", Key.Unknown),
         ("MultiActionBar", GameBinding.MultiActionBar1Button3, "Action Button 3", Key.Unknown),
@@ -213,6 +282,30 @@ public sealed partial class GameLoop
         ("MultiActionBar", GameBinding.MultiActionBar2Button10, "Action Button 10", Key.Unknown),
         ("MultiActionBar", GameBinding.MultiActionBar2Button11, "Action Button 11", Key.Unknown),
         ("MultiActionBar", GameBinding.MultiActionBar2Button12, "Action Button 12", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button1, "Right Action Button 1", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button2, "Right Action Button 2", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button3, "Right Action Button 3", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button4, "Right Action Button 4", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button5, "Right Action Button 5", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button6, "Right Action Button 6", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button7, "Right Action Button 7", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button8, "Right Action Button 8", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button9, "Right Action Button 9", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button10, "Right Action Button 10", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button11, "Right Action Button 11", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar3Button12, "Right Action Button 12", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button1, "Right ActionBar 2 Button 1", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button2, "Right ActionBar 2 Button 2", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button3, "Right ActionBar 2 Button 3", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button4, "Right ActionBar 2 Button 4", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button5, "Right ActionBar 2 Button 5", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button6, "Right ActionBar 2 Button 6", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button7, "Right ActionBar 2 Button 7", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button8, "Right ActionBar 2 Button 8", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button9, "Right ActionBar 2 Button 9", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button10, "Right ActionBar 2 Button 10", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button11, "Right ActionBar 2 Button 11", Key.Unknown),
+        ("MultiActionBar", GameBinding.MultiActionBar4Button12, "Right ActionBar 2 Button 12", Key.Unknown),
         ("Raid Targeting", GameBinding.RaidTarget1, "Assign Star to Target", Key.Unknown),
         ("Raid Targeting", GameBinding.RaidTarget2, "Assign Circle to Target", Key.Unknown),
         ("Raid Targeting", GameBinding.RaidTarget3, "Assign Diamond to Target", Key.Unknown),
@@ -398,6 +491,7 @@ public sealed partial class GameLoop
                         }
                         _bindings[binding] = pair;
                     }
+                UnbindTakenNewDefaults(saved.Keys);
                 return;
             }
         }
@@ -413,6 +507,7 @@ public sealed partial class GameLoop
                     if (Enum.TryParse(name, out GameBinding binding) &&
                         BindingChordLaw.TryParse(keyName, out BindingChord chord))
                         _bindings[binding] = new(chord, default);
+                UnbindTakenNewDefaults(legacy.Keys);
             }
             catch (Exception ex) { Console.WriteLine($"[bindings] load failed: {ex.Message}"); }
         }
@@ -590,6 +685,8 @@ public sealed partial class GameLoop
         // so this command can only be spelled as the modifier that changes what that press means.
         _bindings[GameBinding.RtsCastOnPrimary] = new(
             new BindingChord(Key.Unknown, Alt: true), default);
+        _bindings[GameBinding.SelfCastModifier] = new(
+            new BindingChord(Key.Unknown, Alt: true), default);
         _bindings[GameBinding.RtsRigForward] = new(
             BindingChordLaw.LivePointer(BindingPointerKey.WheelUp, false, false, false), default);
         _bindings[GameBinding.RtsRigBackward] = new(
@@ -624,6 +721,23 @@ public sealed partial class GameLoop
             new BindingChord(Key.Left));
         _bindings[GameBinding.RtsTurnRight] = new(new BindingChord(Key.D),
             new BindingChord(Key.Right));
+        // Bindings-cache defaults of 1.12. Shift and a number is also a control group: the pages act
+        // only while a body is driven, the groups only in the Command View. Two stock keys stay
+        // unbound because this client uses them already: F (Assist Target) and Ctrl+Tab (Target
+        // Nearest Friend).
+        _bindings[GameBinding.ActionPage1] = new(new BindingChord(Key.Number1, Shift: true), default);
+        _bindings[GameBinding.ActionPage2] = new(new BindingChord(Key.Number2, Shift: true), default);
+        _bindings[GameBinding.ActionPage3] = new(new BindingChord(Key.Number3, Shift: true), default);
+        _bindings[GameBinding.ActionPage4] = new(new BindingChord(Key.Number4, Shift: true), default);
+        _bindings[GameBinding.ActionPage5] = new(new BindingChord(Key.Number5, Shift: true), default);
+        _bindings[GameBinding.ActionPage6] = new(new BindingChord(Key.Number6, Shift: true), default);
+        _bindings[GameBinding.PreviousActionPage] = new(
+            BindingChordLaw.LivePointer(BindingPointerKey.WheelUp, false, false, true), default);
+        _bindings[GameBinding.NextActionPage] = new(
+            BindingChordLaw.LivePointer(BindingPointerKey.WheelDown, false, false, true), default);
+        _bindings[GameBinding.ReplyToLastTold] = new(new BindingChord(Key.R, Shift: true), default);
+        _bindings[GameBinding.ToggleBattlefieldScores] = new(new BindingChord(Key.Space, Shift: true), default);
+        _bindings[GameBinding.ToggleFramerate] = new(new BindingChord(Key.R, Control: true), default);
         // Dev Tool Defaults
         // Debug Tool Defaults
     }
@@ -668,7 +782,7 @@ public sealed partial class GameLoop
         GameBinding.RtsSelect or GameBinding.RtsSelectAdd or GameBinding.RtsOrderMove or
         GameBinding.RtsOrderQueueWaypoint or GameBinding.CrpgTakeControl =>
             BindingInputKind.Pointer,
-        GameBinding.RtsCastOnPrimary => BindingInputKind.Modifier,
+        GameBinding.RtsCastOnPrimary or GameBinding.SelfCastModifier => BindingInputKind.Modifier,
         _ => BindingInputKind.Any,
     };
 
@@ -800,8 +914,10 @@ public sealed partial class GameLoop
             _bindingEdgeHeld.Clear();
         }
         _bindingPointerPulse.Clear();
-        if (typing) _bindingLatches.Clear();
-        if (pointerBlocked) _bindingPointerLatches.Clear();
+        bool keepsHeldMovement = GameplayInputLaw.KeepsHeldMovement(
+            ImGuiNET.ImGui.GetIO().WantTextInput, _settingsOpen, _bindingCapture is not null);
+        if (typing) ReleaseLatches(_bindingLatches, keepsHeldMovement);
+        if (pointerBlocked) ReleaseLatches(_bindingPointerLatches, keepsHeldMovement);
         foreach (Key key in Enum.GetValues<Key>().Distinct())
         {
             if (key == Key.Unknown || BindingChordLaw.IsModifier(key)) continue;
@@ -873,12 +989,34 @@ public sealed partial class GameLoop
             if (resolved.Count > 0) _bindingPointerLatches[pointer] = resolved;
         }
 
-        if (!pointerBlocked && !super && _window.BindingWheelDelta != 0)
+        if (!typing && _window.WheelReachesWorld && !super && _window.BindingWheelDelta != 0)
         {
             BindingPointerKey wheel = _window.BindingWheelDelta > 0
                 ? BindingPointerKey.WheelUp : BindingPointerKey.WheelDown;
             _bindingPointerPulse.UnionWith(ResolveBindingChord(
                 BindingChordLaw.LivePointer(wheel, alt, control, shift)));
+        }
+    }
+
+    /// <summary>
+    /// The interface took the input: let go of every latched command, except the driven body's own
+    /// movement when a text box is what took it.
+    /// </summary>
+    private static void ReleaseLatches<TKey>(Dictionary<TKey, HashSet<GameBinding>> latches,
+        bool keepHeldMovement) where TKey : notnull
+    {
+        if (!keepHeldMovement)
+        {
+            latches.Clear();
+            return;
+        }
+        foreach ((TKey key, HashSet<GameBinding> held) in latches.ToArray())
+        {
+            held.RemoveWhere(command => command is not (GameBinding.MoveForward or
+                GameBinding.MoveBackward or GameBinding.TurnLeft or GameBinding.TurnRight or
+                GameBinding.StrafeLeft or GameBinding.StrafeRight or GameBinding.Jump or
+                GameBinding.PitchUp or GameBinding.PitchDown));
+            if (held.Count == 0) latches.Remove(key);
         }
     }
 
@@ -930,9 +1068,13 @@ public sealed partial class GameLoop
         (GameBinding)((int)GameBinding.BonusActionButton1 + Math.Clamp(index, 0, 9));
 
     private static GameBinding MultiActionBinding(BottomMultiActionBar bar, int index) =>
-        (GameBinding)((bar == BottomMultiActionBar.Left
-            ? (int)GameBinding.MultiActionBar1Button1
-            : (int)GameBinding.MultiActionBar2Button1) + Math.Clamp(index, 0, 11));
+        (GameBinding)((int)(bar switch
+        {
+            BottomMultiActionBar.Left => GameBinding.MultiActionBar1Button1,
+            BottomMultiActionBar.Right => GameBinding.MultiActionBar2Button1,
+            BottomMultiActionBar.SideRight => GameBinding.MultiActionBar3Button1,
+            _ => GameBinding.MultiActionBar4Button1,
+        }) + Math.Clamp(index, 0, 11));
 
     private void UpdateTargetBinding(bool typing)
     {
@@ -958,6 +1100,8 @@ public sealed partial class GameLoop
             bool engaged = _attackTargetGuid != 0 || _combat.IsEngaged(ControlledGuid);
             if (engaged)
                 StopAttack("attack-target-toggle");
+            else if (!_freeView)
+                StartAttackCommand();
             else if (_selectionGuid != 0 &&
                 _entities.TryGet(_selectionGuid, out WorldEntity selected) && CanAttack(selected))
                 CommitSelection(_selectionGuid, beginAttack: true);
@@ -1064,12 +1208,12 @@ public sealed partial class GameLoop
     {
         if (!TryGetControlledBodyPose(out WorldBodyPose body)) return null;
         return _entities.Units
-            .Where(x => x.Guid != ControlledGuid && !x.IsDead && CanAttack(x))
+            .Where(x => x.Guid != ControlledGuid && !x.IsDead && UnitSelectable(x) && CanAttack(x))
             .OrderBy(x => Vector3.DistanceSquared(x.Position, body.Position))
             .FirstOrDefault();
     }
 
-    private void CycleEnemyTarget(bool reverse)
+    private void CycleEnemyTarget(bool reverse, bool friends = false)
     {
         WorldBodyPose body;
         if (_freeView)
@@ -1083,7 +1227,8 @@ public sealed partial class GameLoop
         List<TargetCycleLaw.Candidate> candidates = [];
         foreach (WorldEntity unit in _entities.Units)
         {
-            if (unit.Guid == ControlledGuid || unit.Fields.ReadsDead || !CanAttack(unit)) continue;
+            if (unit.Guid == ControlledGuid || unit.Fields.ReadsDead || !UnitSelectable(unit)) continue;
+            if (friends ? !CastCandidate(unit, isSelf: false).Friendly : !CanAttack(unit)) continue;
             float distance = Vector3.Distance(unit.Position, body.Position);
             if (distance > TargetCycleLaw.Range) continue;
             if (unit.IsCreature &&
@@ -1140,7 +1285,7 @@ public sealed partial class GameLoop
 
         bool forward = BindingDown(GameBinding.MoveForward);
         bool backward = BindingDown(GameBinding.MoveBackward);
-        bool bothButtons = _window.MouseLeftDown && _window.MouseRightDown;
+        bool bothButtons = _window.WorldLeftHeld && _window.WorldRightHeld;
         bool lostMover = _movementRooted || _iceBlockFrozen ||
             _taxiOpen && _taxiLocked || _controller is null;
         if (_autorunToggled && BindingCommandLaw.AutorunCancelled(
@@ -1211,11 +1356,12 @@ public sealed partial class GameLoop
                 ? MathF.Max(1f, MathF.Abs(_window.BindingWheelDelta)) : 1f) * zoomSpeed;
             if (zoomIn && (!_cameraZoomInWasDown ||
                     _bindingPointerPulse.Contains(GameBinding.CameraZoomIn)))
-                _window.Camera.Zoom(zoomInAmount);
+                GlideCameraZoom(zoomInAmount);
             if (zoomOut && (!_cameraZoomOutWasDown ||
                     _bindingPointerPulse.Contains(GameBinding.CameraZoomOut)))
-                _window.Camera.Zoom(-zoomOutAmount);
+                GlideCameraZoom(-zoomOutAmount);
         }
+        UpdateCameraViewBindings(typing);
         _cameraZoomInWasDown = zoomIn;
         _cameraZoomOutWasDown = zoomOut;
     }

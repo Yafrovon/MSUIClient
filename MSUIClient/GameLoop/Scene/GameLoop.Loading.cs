@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using MSUIClient.Engine.UI;
 using Silk.NET.OpenGL;
 using MSUIClient.Engine;
 using MSUIClient.Formats;
@@ -158,6 +159,7 @@ public sealed partial class GameLoop
             _realPortalHandoffDescriptor?.PreviewMapId != (uint)mapId)
             CancelRealPortalHandoff("a non-portal enter-world curtain took ownership");
         _loadScreen?.Dispose();
+        _worldSessionHeld = true;
         _loadScreen = new LoadingScreen(gl);
         _loadScreenMapId = mapId;
         if (_config.Render.LoadingScreenArt) TryLoadLoadingArt(gl, mapId);
@@ -178,6 +180,7 @@ public sealed partial class GameLoop
     {
         if (_worldLoading) return;
         CancelRealPortalHandoff("pending world transfer was cancelled");
+        _gameTip = null;
         _loadScreen?.Dispose();
         _loadScreen = null;
         _loadScreenMapId = null;
@@ -322,6 +325,11 @@ public sealed partial class GameLoop
         _worldTime += dt;
         if (_doodads is not null) { _doodads.NowSeconds = _worldTime; _doodads.WorldShown = _worldShown; }
         if (_wmo is not null) { _wmo.NowSeconds = _worldTime; _wmo.WorldShown = _worldShown; }
+        if (_creatures is not null)
+        {
+            _creatures.WorldShown = _worldShown;
+            _creatures.AppearFade = _doodads?.AppearFade ?? true;
+        }
     }
 
     /// <summary>
@@ -730,6 +738,14 @@ public sealed partial class GameLoop
                         }
                         if (_worldportAckPending && timedOut)
                             AbortPendingWorldportAdoption(supportFailure);
+                        else if (WorldLoadLimitLaw.GiveUpOnSupport(
+                                     _config.Server.Enabled && _net is not null, _worldportAckPending,
+                                     _loadPhaseClock.Elapsed.TotalSeconds))
+                        {
+                            Console.WriteLine("[load] gave up on the arrival spot; closing the session");
+                            _net!.StopBecause("The ground at your character's position could not be loaded. " +
+                                "Please log in again or choose another character.");
+                        }
                         BumpProgress(0.98f);
                         break;
                     }
@@ -777,7 +793,8 @@ public sealed partial class GameLoop
                 // The reused booth/bootstrap renderer may still be receiving its
                 // server appearance through the asset/upload workers. Never
                 // reveal a stale, missing or half-equipped local player.
-                if (_character is { AppearanceReady: false })
+                if (WorldLoadLimitLaw.WaitForAppearance(_character is not { AppearanceReady: false },
+                        _loadPhaseClock.Elapsed.TotalSeconds))
                 {
                     BumpProgress(0.98f);
                     break;
@@ -845,6 +862,7 @@ public sealed partial class GameLoop
                     _loadScreen?.Dispose();
                     _loadScreen = null;
                     _loadScreenMapId = null;
+                    _gameTip = null;
                     CancelRealPortalHandoff("destination world became active");
                     NoteLoadCurtainClear();
                 }

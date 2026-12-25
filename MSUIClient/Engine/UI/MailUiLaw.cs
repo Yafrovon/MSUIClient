@@ -129,7 +129,6 @@ public static class MailUiLaw
     public static readonly Vector2 ComposePurseRight = new(183, 415);
     public static readonly LogicalRect ComposeSend = new(185, 410, 80, 22);
     public static readonly LogicalRect ComposeCancel = new(265, 410, 80, 22);
-    public static readonly Vector2 ComposeErrorCenter = new(192, 445);
 
     public static readonly LogicalRect AttachmentBackground = new(-2, -2, 39, 39);
     public static readonly Vector2 AttachmentBackgroundUvMax = new(.640625f, .640625f);
@@ -184,6 +183,29 @@ public static class MailUiLaw
     public static readonly LogicalRect OpenMailScrollFrame = new(21, 97, 296, 257);
     public static readonly Vector2 OpenMailScrollRight = new(317, 97);
     public static readonly LogicalRect OpenMailBody = new(31, 107, 276, 240);
+
+    // OpenMailInvoiceFrame, from the letter's top left. The figures' labels end at one right edge,
+    // their money 130 further on.
+    public static readonly Vector2 InvoiceItem = new(30, 35);
+    public const float InvoiceItemWidth = 240f;
+    public static readonly Vector2 InvoicePartyGap = new(0, 5);
+    public static readonly Vector2 InvoiceFirstFigure = new(125, 26);
+    public static readonly Vector2 InvoiceNextFigure = new(0, 13);
+    public static readonly Vector2 InvoiceTotal = new(0, 18);
+    public static readonly Vector2 InvoiceLineSize = new(256, 32);
+    public static readonly Vector2 InvoiceBuyerLine = new(125 - 128, 0);
+    public static readonly Vector2 InvoiceSellerLine = new(-128, -9);
+    public const float InvoiceMoneyOffset = 130f;
+
+    public static Vector2 InvoiceMoney(Vector2 labelRightTop, float pitch, float scale) =>
+        new(labelRightTop.X + InvoiceMoneyOffset * scale,
+            labelRightTop.Y + (pitch - CoinSize.Y * scale) * .5f);
+
+    public static Vector2 InvoiceSign(Vector2 labelRightTop, float moneyWidth, float scale) =>
+        new(labelRightTop.X + (InvoiceMoneyOffset - 5f) * scale - moneyWidth, labelRightTop.Y);
+
+    public static Vector2 InvoiceHow(Vector2 party, float partyWidth, float pitch, float smallPitch,
+        float scale) => new(party.X + partyWidth + 5f * scale, party.Y + (pitch - smallPitch) * .5f);
     public static readonly Vector2 OpenMailAttachmentCaption = new(124, 389);
     public static readonly Vector2 OpenMailNoAttachmentCaption = new(187, 389);
     public static readonly LogicalRect OpenMailReply = new(101, 410, 82, 22);
@@ -310,16 +332,4 @@ public static class MailUiLaw
         return result;
     }
 
-    public static string ErrorText(uint error) => error switch
-    {
-        1 => "Inventory is full.",
-        2 => "You can't send mail to yourself.",
-        3 => "You don't have enough money.",
-        4 => "Cannot find mail recipient.",
-        5 => "That player is not part of your alliance.",
-        6 => "Internal mail database error.",
-        14 => "Trial accounts cannot perform that action.",
-        15 => "You have reached the in-game cap of unique mail recipients",
-        _ => $"Mail failed ({error})."
-    };
 }

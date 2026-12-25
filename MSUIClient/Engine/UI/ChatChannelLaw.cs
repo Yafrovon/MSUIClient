@@ -39,26 +39,14 @@ public static class ChatChannelLaw
     public static string? NameOf(IReadOnlyList<string?> joined, int number) =>
         number > 0 && number <= joined.Count ? joined[number - 1] : null;
 
-    public static int ClaimSlot(List<string?> joined, string name)
+    /// <summary>What a player types for a channel: its number, its full name, or the name without
+    /// the zone ("General" for "General - Elwynn Forest"). Null when he is in no such channel.</summary>
+    public static string? Find(IReadOnlyList<string?> joined, string selector)
     {
-        int existing = NumberOf(joined, name);
-        if (existing != 0) return existing;
-        int free = joined.FindIndex(value => value is null);
-        if (free >= 0)
-        {
-            joined[free] = name;
-            return free + 1;
-        }
-        if (joined.Count >= MaximumChannels) return 0;
-        joined.Add(name);
-        return joined.Count;
-    }
-
-    public static int FreeSlot(List<string?> joined, string name)
-    {
-        int number = NumberOf(joined, name);
-        if (number != 0) joined[number - 1] = null;
-        return number;
+        if (int.TryParse(selector, out int number)) return NameOf(joined, number);
+        if (NumberOf(joined, selector) is > 0 and int named) return NameOf(joined, named);
+        return selector.Length == 0 ? null : joined.FirstOrDefault(name => name is not null &&
+            ChatFrameLaw.StripChannelZone(name).Equals(selector, StringComparison.OrdinalIgnoreCase));
     }
 
     public static string DisplayName(IReadOnlyList<string?> joined, string channel)
@@ -83,12 +71,7 @@ public static class ChatChannelLaw
         int split = arguments.IndexOf(' ');
         string selector = split < 0 ? arguments : arguments[..split];
         message = split < 0 ? "" : arguments[(split + 1)..].TrimStart();
-        if (int.TryParse(selector, out number)) channel = NameOf(joined, number) ?? "";
-        else
-        {
-            int named = NumberOf(joined, selector);
-            channel = NameOf(joined, named) ?? "";
-        }
+        channel = Find(joined, selector) ?? "";
         return channel.Length > 0;
     }
 
@@ -114,9 +97,9 @@ public static class ChatChannelLaw
                 ? ChannelAdminCommand.SetOwner : ChannelAdminCommand.Owner,
             "/moderator" or "/mod" => ChannelAdminCommand.Moderator,
             "/unmoderator" or "/unmod" => ChannelAdminCommand.Unmoderator,
-            "/mute" => ChannelAdminCommand.Mute,
-            "/unmute" or "/unsquelch" => ChannelAdminCommand.Unmute,
-            "/cinvite" => ChannelAdminCommand.Invite,
+            "/mute" or "/squelch" or "/unvoice" => ChannelAdminCommand.Mute,
+            "/unmute" or "/unsquelch" or "/voice" => ChannelAdminCommand.Unmute,
+            "/cinvite" or "/chatinvite" => ChannelAdminCommand.Invite,
             "/ckick" => ChannelAdminCommand.Kick,
             "/ban" => ChannelAdminCommand.Ban,
             "/unban" => ChannelAdminCommand.Unban,
@@ -142,17 +125,60 @@ public static class ChatChannelLaw
 
     private static string ResolveSelector(IReadOnlyList<string?> joined, string selector)
     {
-        if (int.TryParse(selector, out int number)) return NameOf(joined, number) ?? "";
-        int named = NumberOf(joined, selector);
-        return named == 0 ? selector : NameOf(joined, named) ?? "";
+        if (Find(joined, selector) is { } found) return found;
+        return int.TryParse(selector, out _) ? "" : selector;
     }
 
     public static string FormatMember(string displayChannel, string player, bool joined) =>
         $"[{ChatFrameLaw.StripChannelZone(displayChannel)}] [{player}] " +
         (joined ? "joined channel." : "left channel.");
 
-    public static string FormatList(string displayChannel, int members) =>
-        $"[{displayChannel}] {members} member(s)";
+    /// <summary>The list as the 1.12 client writes it: every member by name, '*' for the owner,
+    /// '@' for a moderator, '#' for one without voice in a moderated channel, cut into lines of at
+    /// most 256 characters.</summary>
+    public static List<string> FormatList(string displayChannel, byte channelFlags,
+        IReadOnlyList<(string Name, byte Flags)> members)
+    {
+        const int lineChars = 256;
+        string line = $"[{displayChannel}] ";
+        var lines = new List<string>();
+        bool first = true;
+        foreach ((string name, byte flags) in members)
+        {
+            string mark = (flags & 0x1) != 0 ? "*" : (flags & 0x2) != 0 ? "@"
+                : (channelFlags & 0x2) != 0 && (flags & 0x4) == 0 ? "#" : "";
+            string entry = mark + name;
+            if (!first && line.Length + 2 + entry.Length > lineChars)
+            {
+                lines.Add(line);
+                line = "";
+                first = true;
+            }
+            line += first ? entry : ", " + entry;
+            first = false;
+        }
+        lines.Add(line);
+        return lines;
+    }
+
+    /// <summary>The player's own channels, for /chatlist without a name.</summary>
+    public static string FormatOwn(IReadOnlyList<string?> joined) => string.Join(' ',
+        joined.Select((name, index) => name is null ? "" : $"[{index + 1}. {name}]")
+            .Where(part => part.Length > 0));
+
+    /// <summary>The GlobalStrings keys a MODE_CHANGE prints: moderator and voice, on and off.</summary>
+    public static IEnumerable<(string Key, string Fallback)> ModeChangeLines(byte oldFlags, byte newFlags)
+    {
+        int changed = oldFlags ^ newFlags;
+        if ((changed & 0x2) != 0)
+            yield return (newFlags & 0x2) != 0
+                ? ("CHAT_SET_MODERATOR_NOTICE", "[%s] Moderation privileges given to %s.")
+                : ("CHAT_UNSET_MODERATOR_NOTICE", "[%s] %s no longer has moderator privileges.");
+        if ((changed & 0x4) != 0)
+            yield return (newFlags & 0x4) != 0
+                ? ("CHAT_SET_VOICE_NOTICE", "[%s] Channel voice privileges given to %s.")
+                : ("CHAT_UNSET_VOICE_NOTICE", "[%s] %s no longer has channel voice.");
+    }
 
     public static string? FormatNotice(byte notice, string channel, string a = "", string b = "")
         => notice switch

@@ -41,7 +41,7 @@ public sealed class EnchantCatalog
         {
             uint id = dbc.GetUInt(row, 0);
             if (id == 0) continue;
-            result._rows[id] = new EnchantInfo(id, dbc.GetString(row, 13), dbc.GetUInt(row, 23),
+            result._rows[id] = new EnchantInfo(id, dbc.GetLocalizedString(row, 13), dbc.GetUInt(row, 23),
                 unchecked((int)dbc.GetUInt(row, 22)));
         }
         return result;
@@ -57,7 +57,7 @@ public sealed class EnchantCatalog
         {
             uint id = dbc.GetUInt(row, 0);
             if (id == 0) continue;
-            result._rows[id] = new EnchantInfo(id, dbc.GetString(row, 13), dbc.GetUInt(row, 23),
+            result._rows[id] = new EnchantInfo(id, dbc.GetLocalizedString(row, 13), dbc.GetUInt(row, 23),
                 unchecked((int)dbc.GetUInt(row, 22)));
         }
         return result;

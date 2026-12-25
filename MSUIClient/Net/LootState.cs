@@ -109,8 +109,9 @@ public readonly record struct LootAllPassed(
 
 /// <summary>
 /// The four visible GroupLootFrame instances. The reference assigns a monotonically increasing
-/// local roll id, ignores a duplicate target/slot, claims the first hidden frame, and silently
-/// leaves a fifth simultaneous roll unframed. A local vote closes its frame immediately.
+/// local roll id, ignores a duplicate target/slot and claims the first hidden frame. Further
+/// rolls wait, their time running, and take the next frame that comes free. A local vote closes
+/// its frame immediately.
 /// </summary>
 public sealed class GroupLootRollState
 {
@@ -120,30 +121,39 @@ public sealed class GroupLootRollState
 
     public const int FrameCount = 4;
     private readonly ActiveRoll?[] _frames = new ActiveRoll?[FrameCount];
+    private readonly List<ActiveRoll> _waiting = [];
     private ulong _nextId = 1;
 
     public IReadOnlyList<ActiveRoll?> Frames => _frames;
+    /// <summary>Rolls past the fourth, oldest first.</summary>
+    public IReadOnlyList<ActiveRoll> Waiting => _waiting;
 
     public ActiveRoll? Start(in LootStartRoll packet, double nowSeconds)
     {
         var key = new LootRollKey(packet.LootedTarget, packet.ItemSlot);
-        if (_frames.Any(frame => frame?.Key == key)) return null;
-        int frameIndex = Array.FindIndex(_frames, frame => frame is null);
-        if (frameIndex < 0) return null;
+        if (Find(key) is not null) return null;
         var active = new ActiveRoll(_nextId++, key, packet.ItemId,
             packet.RandomPropertyId, packet.CountdownMs, nowSeconds);
-        _frames[frameIndex] = active;
+        int frameIndex = Array.FindIndex(_frames, frame => frame is null);
+        if (frameIndex < 0) _waiting.Add(active);
+        else _frames[frameIndex] = active;
         return active;
     }
 
     public ActiveRoll? Find(LootRollKey key) =>
-        _frames.FirstOrDefault(frame => frame?.Key == key);
+        _frames.FirstOrDefault(frame => frame?.Key == key) ??
+        _waiting.Find(roll => roll.Key == key);
 
     public bool Close(LootRollKey key)
     {
         int index = Array.FindIndex(_frames, frame => frame?.Key == key);
-        if (index < 0) return false;
+        if (index < 0) return _waiting.RemoveAll(roll => roll.Key == key) > 0;
         _frames[index] = null;
+        if (_waiting.Count > 0)
+        {
+            _frames[index] = _waiting[0];
+            _waiting.RemoveAt(0);
+        }
         return true;
     }
 
@@ -153,6 +163,7 @@ public sealed class GroupLootRollState
     public void Clear()
     {
         Array.Clear(_frames);
+        _waiting.Clear();
         _nextId = 1;
     }
 }
@@ -262,19 +273,7 @@ public static class LootPackets
         return (guid, lootType, 0, gold, items);
     }
 
-    /// <summary>The strings vmangos's LootError codes surface in the 1.12 client.</summary>
-    public static string ErrorText(byte code) => code switch
-    {
-        0 => "You don't have permission to loot that corpse.",   // DIDNT_KILL
-        4 => "You are too far away to loot that corpse.",        // TOO_FAR
-        5 => "You must be facing the corpse to loot it.",        // BAD_FACING
-        6 => "Locked.",                                          // LOCKED
-        8 => "You must be standing to loot something!",          // NOTSTANDING
-        9 => "You can't loot anything while stunned!",           // STUNNED
-        10 => "Player not found.",                               // PLAYER_NOT_FOUND
-        15 => "That target has already been pickpocketed.",      // ALREADY_PICKPOCKETED
-        _ => "You can't loot that.",
-    };
+
 
     private static PacketReader Exact(byte[] body, int length, string packet)
     {

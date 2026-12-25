@@ -72,7 +72,8 @@ internal static class SelfSplineClinicalChecks
               taxi.Contains("uint completedId = ride.Id", StringComparison.Ordinal) &&
               taxi.Contains("_net?.MoveSplineDone(movement, splineId)", StringComparison.Ordinal) &&
               loop.Contains("bool serverRideActive = serverRideHeldByTacticalFreeze ||", StringComparison.Ordinal) &&
-              loop.Contains("if (!serverRideActive && !controllerTacticalFrozen && !vanillaControlLocked)",
+              // 2026-10-21: the open Quest Tabletop also parks the body (QUEST_TABLETOP.md section 4).
+              loop.Contains("if (!serverRideActive && !controllerTacticalFrozen && !vanillaControlLocked && !tabletopLocked)",
                   StringComparison.Ordinal) &&
               dispatch.Contains("AbortServerRideForTeleport();", StringComparison.Ordinal),
             "self ride ownership, newest-stop id, physics park, ack, or teleport-abort drift");

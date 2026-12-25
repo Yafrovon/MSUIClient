@@ -96,6 +96,21 @@ public sealed class CharacterGeosets
 
     public bool Ok => _hair is not null || _facial is not null;
 
+    /// <summary>Whether a submesh is drawn. Ids above 1700 belong to no region: nothing hides them.</summary>
+    public static bool Shows(IReadOnlySet<int> visible, int geosetId) => geosetId > 1700 || visible.Contains(geosetId);
+
+    /// <summary>
+    /// Whether a piece other than the shirt and the tabard paints the forearm (body texture 1,
+    /// lower arm). Most chest pieces leave it bare and the shirt's cuff shows; bracers cover it.
+    /// </summary>
+    private static bool ForearmDressed(ItemDisplayRow?[] bodyslots)
+    {
+        for (int slot = 1; slot <= 6; slot++)
+            if (bodyslots[slot] is { } row && row.BodyTextures.Length > 1 &&
+                !string.IsNullOrEmpty(row.BodyTextures[1])) return true;
+        return false;
+    }
+
     /// <summary>The full set of geoset ids (skinSectionId) to draw. equip may be null (naked).</summary>
     public HashSet<int> Visible(uint race, uint sex, int hairStyle, int facialHair, EquipGeosets? equip)
     {
@@ -143,8 +158,8 @@ public sealed class CharacterGeosets
             if (G(6, 0) is { } gl) { Disable(set, 401, 499); set.Add(401 + gl); }
             else if (G(1, 0) is { } sl) set.Add(801 + sl);
 
-            // B3: shirt sleeves only when no chest item.
-            if (bs[1] is null && G(0, 0) is { } ssl) set.Add(801 + ssl);
+            // B3: the shirt's cuff, unless something else dresses the forearm.
+            if (G(0, 0) is { } ssl && !ForearmDressed(bs)) set.Add(801 + ssl);
 
             // B4: robe hides boots/knees/legs/trousers and shows its skirt; else boots; else kneepads.
             if (robe is { } rb)
@@ -152,15 +167,23 @@ public sealed class CharacterGeosets
                 Disable(set, 501, 599); Disable(set, 902, 999); Disable(set, 1100, 1199); Disable(set, 1300, 1399);
                 set.Add(1301 + rb);
             }
-            else if (G(4, 0) is { } bt) set.Add(501 + bt);   // boots; naked 501 deliberately stays
+            else if (G(4, 0) is { } bt)   // boots replace the bare foot, 501
+            {
+                Disable(set, 501, 599);
+                set.Add(501 + bt);
+            }
             else if (G(3, 1) is { } kp) set.Add(901 + kp);
 
             // B5: tabard (group 12), hidden by a robe.
             if (robe is null && G(7, 0) is { } tb) set.Add(1201 + tb);
 
-            // B7: doublet (group 10) + pant legs (group 11, base 1102 — bare-legs 1101 stays).
-            if (G(0, 1) is { } db) set.Add(1001 + db);
-            if (robe is null && G(3, 0) is { } pl) set.Add(1102 + pl);
+            // B7: doublet (group 10) + pant legs (group 11, base 1102 — bare-legs 1101 stays), both
+            // dropped under a chest robe or a tabard.
+            if (G(1, 2) is null && G(7, 0) is null)
+            {
+                if (G(0, 1) is { } db) set.Add(1001 + db);
+                if (G(3, 0) is { } pl) set.Add(1102 + pl);
+            }
 
             // B8: cloak (group 15) replaces the naked cape base.
             if (equip.HasCloak) { Disable(set, 1500, 1599); set.Add(1501 + equip.CloakGroup); }

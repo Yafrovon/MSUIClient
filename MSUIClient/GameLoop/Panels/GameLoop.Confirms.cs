@@ -99,6 +99,7 @@ public sealed partial class GameLoop
         PartyReadyCheckWire wire = PartyFramePacketLaw.ParseReadyCheck(body);
         if (wire.Started)
         {
+            if (BeginLedReadyCheck()) return;
             bool dead = _entities.TryGet(ControlledGuid, out WorldEntity player) && player.IsDead;
             ExecuteStaticPopupPlan(StaticPopupCoordinatorLaw.Show(
                 _staticPopupSlots, ConfirmPopupUiLaw.ReadyCheckDefinition, dead));
@@ -106,8 +107,9 @@ public sealed partial class GameLoop
             return;
         }
         if (wire.Guid == LocalPlayerGuid) return;
+        _readyCheck.Answer(wire.Guid);
         if (wire.Ready == 0)
-            AddChatMessage(InventoryGlobalString("READY_CHECK_NOT_READY", "%s is not ready.")
+            AddChatMessage(InventoryGlobalString("RAID_MEMBER_NOT_READY", "%s is not ready.")
                 .Replace("%s", ResolveUnitName(wire.Guid), StringComparison.Ordinal), ChatFrameLaw.MsgType.System);
         EmitInterface("party", "ready-check", wire.Ready != 0 ? "READY" : "NOT_READY", wire.Guid, "");
     }
@@ -140,10 +142,7 @@ public sealed partial class GameLoop
     private void SendMinimapPing(Vector2 mouse, Vector2 playerXy, Vector2 mapCenter, float mapSide, float radiusYards)
     {
         if (_partyMembers.Count == 0 || mapSide <= 0 || radiusYards <= 0) return;
-        // Invert MinimapUiLaw.PartyBlip: screen = center + (-dy, -dx) × pixelsPerYard.
-        float pixelsPerYard = mapSide / (radiusYards * 2f);
-        Vector2 screenDelta = (mouse - mapCenter) / pixelsPerYard;
-        Vector2 world = new(playerXy.X - screenDelta.Y, playerXy.Y - screenDelta.X);
+        Vector2 world = MinimapUiLaw.WorldAt(mouse, playerXy, mapCenter, mapSide, radiusYards);
         if (_net?.GroupMinimapPing(world.X, world.Y) == true)
         {
             AddMinimapPing(LocalPlayerGuid, world);
@@ -196,6 +195,16 @@ public sealed partial class GameLoop
                 _macroDeletePendingId = 0;
             return;
         }
+        if (effect.Type == ConfirmPopupUiLaw.GuildDisbandPopupType)
+        {
+            if (effect.Kind == StaticPopupCoordinatorLaw.EffectKind.Accept) DisbandGuild();
+            return;
+        }
+        if (effect.Type == ConfirmPopupUiLaw.RaidLeaderPopupType)
+        {
+            if (effect.Kind == StaticPopupCoordinatorLaw.EffectKind.Accept) ConfirmRaidLeaderChange();
+            return;
+        }
         if (effect.Type == ConfirmPopupUiLaw.DisableControlGuidePopupType)
         {
             // Only an explicit Disable turns the guide off; Escape, Cancel and an override all
@@ -210,6 +219,11 @@ public sealed partial class GameLoop
         if (effect.Type == ConfirmPopupUiLaw.PartyFlightPopupType)
         {
             ApplyPartyFlightPopupEffect(effect.Kind);
+            return;
+        }
+        if (effect.Type == MeetingStoneLaw.PopupType)
+        {
+            ApplyMeetingStonePopupEffect(effect.Kind);
             return;
         }
         bool summon = effect.Type == ConfirmPopupUiLaw.SummonPopupType;
@@ -275,6 +289,9 @@ public sealed partial class GameLoop
         DrawConfirmPopup(ConfirmPopupUiLaw.DisableControlGuidePopupType);
         DrawConfirmPopup(ConfirmPopupUiLaw.PartyFlightPopupType);
         DrawConfirmPopup(ConfirmPopupUiLaw.DeleteMacroPopupType);
+        DrawConfirmPopup(ConfirmPopupUiLaw.GuildDisbandPopupType);
+        DrawConfirmPopup(MeetingStoneLaw.PopupType);
+        DrawConfirmPopup(ConfirmPopupUiLaw.RaidLeaderPopupType);
         UpdatePetUnlearnConfirmation();
         DrawConfirmPopup(PetUnlearnUiLaw.PopupType);
         UpdateTrainerConfirmation();
@@ -282,6 +299,8 @@ public sealed partial class GameLoop
         for (int slot = 0; slot < 3; slot++) DrawConfirmPopup(BattlefieldInviteType(slot));
         DrawConfirmPopup(AreaSpiritHealerUiLaw.PopupType);
         DrawGossipCodePopup();
+        DrawPetitionRenamePopup();
+        DrawChatNamePopup();
         DrawLootMasterMenu();
     }
 
@@ -304,7 +323,12 @@ public sealed partial class GameLoop
             ConfirmPopupUiLaw.PartyFlightPopupType => PartyFlightPromptText(),
             ConfirmPopupUiLaw.DeleteMacroPopupType =>
                 ConfirmPopupUiLaw.DeleteMacroText(visible.Instance.DataToken ?? ""),
+            ConfirmPopupUiLaw.GuildDisbandPopupType => GuildDisbandPromptText(),
+            ConfirmPopupUiLaw.RaidLeaderPopupType =>
+                ConfirmPopupUiLaw.RaidLeaderText(visible.Instance.DataToken ?? ""),
             AreaSpiritHealerUiLaw.PopupType => AreaSpiritHealerPromptText(),
+            MeetingStoneLaw.PopupType => InventoryGlobalString(MeetingStoneLaw.PopupType,
+                "Leave the meeting stone queue?"),
             PetUnlearnUiLaw.PopupType => PetUnlearnPromptText(),
             TrainerServiceUiLaw.PopupType => TrainerConfirmationText(),
             _ when IsBattlefieldInvite(type) => BattlefieldInviteText(type),

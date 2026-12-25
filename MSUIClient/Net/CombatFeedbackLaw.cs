@@ -1,3 +1,5 @@
+using MSUIClient.Engine.UI;
+
 namespace MSUIClient.Net;
 
 public enum WorldCombatTextStyle
@@ -135,17 +137,18 @@ public static class CombatFeedbackLaw
 
             case CombatSpellDamage spell when IsPlayerOrOwned(spell.Attacker, playerGuid,
                     isOwnedSource) && spell.Target != playerGuid:
-                cues.Add(new(spell.Target, SpellText(spell), SpellDamageStyle(
-                        spell.Attacker, playerGuid, spell.SpellId, isMeleeStyledSpell),
-                    spell.Damage > 0 && (spell.HitInfo & 0x2u) != 0));
+                if (SpellText(spell) is { } spellText)
+                    cues.Add(new(spell.Target, spellText, SpellDamageStyle(
+                            spell.Attacker, playerGuid, spell.SpellId, isMeleeStyledSpell),
+                        spell.Damage > 0 && (spell.HitInfo & 0x2u) != 0));
                 break;
 
             case CombatPeriodicAura aura when IsPlayerOrOwned(aura.Caster, playerGuid,
                     isOwnedSource) && aura.Target != playerGuid:
                 foreach (CombatPeriodicTick tick in aura.Ticks)
-                    if (tick.Kind == CombatPeriodicKind.Damage)
-                        cues.Add(new(aura.Target, tick.Amount > 0 ? tick.Amount.ToString() :
-                            tick.Absorb > 0 ? "Absorb" : tick.Resist != 0 ? "Resist" : "Miss",
+                    if (tick.Kind == CombatPeriodicKind.Damage && (tick.Amount > 0 ? tick.Amount.ToString()
+                            : CombatTextLaw.StoppedWord(tick.Absorb, tick.Resist, 0)) is { } tickText)
+                        cues.Add(new(aura.Target, tickText,
                             SpellDamageStyle(aura.Caster, playerGuid, aura.SpellId,
                                 isMeleeStyledSpell)));
                 break;
@@ -158,8 +161,8 @@ public static class CombatFeedbackLaw
 
             case CombatSpellMiss miss when IsPlayerOrOwned(miss.Caster, playerGuid, isOwnedSource):
                 foreach (CombatMiss target in miss.Misses)
-                    if (target.Target != playerGuid)
-                        cues.Add(new(target.Target, MissWord(target.MissInfo), WorldCombatTextStyle.PlayerSpell));
+                    if (target.Target != playerGuid && CombatTextLaw.MissWord(target.MissInfo) is { } word)
+                        cues.Add(new(target.Target, word, WorldCombatTextStyle.PlayerSpell));
                 break;
 
             case CombatSpellOutcome outcome when IsPlayerOrOwned(outcome.Caster, playerGuid, isOwnedSource)
@@ -190,6 +193,23 @@ public static class CombatFeedbackLaw
             ? WorldCombatTextStyle.PlayerMelee : WorldCombatTextStyle.PetMelee;
     }
 
+    /// <summary>The unit an event took health from, or 0: a miss, a heal or a full absorb hurts nobody.</summary>
+    public static ulong DamagedUnit(CombatEvent combatEvent)
+    {
+        switch (combatEvent)
+        {
+            case CombatMeleeSwing { Damage: > 0 } e: return e.Victim;
+            case CombatSpellDamage { Damage: > 0 } e: return e.Target;
+            case CombatDamageShield { Damage: > 0 } e: return e.Attacker;
+            case CombatEnvironmentalDamage { Damage: > 0 } e: return e.Victim;
+            case CombatPeriodicAura e:
+                foreach (CombatPeriodicTick tick in e.Ticks)
+                    if (tick is { Kind: CombatPeriodicKind.Damage, Amount: > 0 }) return e.Target;
+                return 0;
+            default: return 0;
+        }
+    }
+
     public static IEnumerable<ulong> FeedbackVictims(CombatEvent combatEvent) => combatEvent switch
     {
         CombatMeleeSwing e => [e.Victim],
@@ -203,43 +223,56 @@ public static class CombatFeedbackLaw
         _ => [],
     };
 
-    public static List<CenterCombatTextCue> CenterText(CombatEvent combatEvent, ulong playerGuid)
+    public static List<CenterCombatTextCue> CenterText(CombatEvent combatEvent, ulong playerGuid,
+        CombatTextLaw.Strings? strings = null, bool partial = true)
     {
         var cues = new List<CenterCombatTextCue>();
+        void Add(string? text, CenterCombatTextStyle style, bool critical = false)
+        {
+            if (text is not null) cues.Add(new(text, style, critical));
+        }
         switch (combatEvent)
         {
             case CombatMeleeSwing e when e.Victim == playerGuid:
-                cues.Add(new(e.Damage > 0 ? $"-{e.Damage}" : MeleeText(e), CenterCombatTextStyle.Damage,
-                    e.Damage > 0 && (e.HitInfo & 0x80u) != 0));
+                Add(e.Damage > 0
+                        ? CombatTextLaw.Taken(e.Damage, e.Absorb, e.Resist, e.Blocked, partial, strings)
+                        : MeleeText(e), CenterCombatTextStyle.Damage,
+                    e.Damage > 0 && (e.HitInfo & 0x80u) != 0);
                 break;
             case CombatSpellDamage e when e.Target == playerGuid:
-                cues.Add(new(e.Damage > 0 ? $"-{e.Damage}" : SpellText(e), CenterCombatTextStyle.Damage,
-                    e.Damage > 0 && (e.HitInfo & 0x2u) != 0));
+                Add(CombatTextLaw.Taken(e.Damage, e.Absorb, e.Resist, e.Blocked, partial, strings),
+                    CenterCombatTextStyle.Damage, e.Damage > 0 && (e.HitInfo & 0x2u) != 0);
                 break;
             case CombatPeriodicAura e when e.Target == playerGuid:
                 foreach (CombatPeriodicTick tick in e.Ticks)
                 {
                     if (tick.Kind == CombatPeriodicKind.Damage)
-                        cues.Add(new(tick.Amount > 0 ? $"-{tick.Amount}" :
-                            tick.Absorb > 0 ? "Absorb" : tick.Resist != 0 ? "Resist" : "Miss",
-                            CenterCombatTextStyle.Damage));
+                        Add(CombatTextLaw.Taken(tick.Amount, tick.Absorb, tick.Resist, 0, partial, strings),
+                            CenterCombatTextStyle.Damage);
                     else if (tick.Kind == CombatPeriodicKind.Heal)
                         cues.Add(new($"+{tick.Amount}", CenterCombatTextStyle.Heal));
                     else if (tick.Kind is CombatPeriodicKind.Energize or CombatPeriodicKind.ManaLeech)
-                        cues.Add(new($"+{tick.Amount}", CenterCombatTextStyle.Power));
+                        Add(CombatTextLaw.Power(tick.SchoolOrPower, tick.Amount,
+                            lost: tick.Kind == CombatPeriodicKind.ManaLeech), CenterCombatTextStyle.Power);
                 }
                 break;
             case CombatHeal e when e.Target == playerGuid:
                 cues.Add(new($"+{e.Amount}", CenterCombatTextStyle.Heal, e.Critical));
                 break;
             case CombatEnergize e when e.Target == playerGuid:
-                cues.Add(new($"+{e.Amount}", CenterCombatTextStyle.Power));
+                Add(CombatTextLaw.Power(e.PowerType, e.Amount, lost: false), CenterCombatTextStyle.Power);
+                break;
+            case CombatSpellExecution e:
+                foreach (ExecuteDrain drain in e.Effects.SelectMany(effect => effect.Results).OfType<ExecuteDrain>())
+                    if (drain.Guid == playerGuid)
+                        Add(CombatTextLaw.Power(drain.Power, drain.Amount, lost: true), CenterCombatTextStyle.Power);
                 break;
             case CombatDamageShield e when e.Attacker == playerGuid:
                 cues.Add(new($"-{e.Damage}", CenterCombatTextStyle.Damage));
                 break;
             case CombatEnvironmentalDamage e when e.Victim == playerGuid:
-                cues.Add(new($"-{e.Damage}", CenterCombatTextStyle.Damage));
+                Add(CombatTextLaw.Taken(e.Damage, e.Absorb, e.Resist, 0, partial, strings),
+                    CenterCombatTextStyle.Damage);
                 break;
             case CombatSpellOutcome outcome when outcome.Target == playerGuid:
                 cues.Add(new(outcome.Immune ? "Immune" : "Resist", CenterCombatTextStyle.Info));
@@ -247,7 +280,7 @@ public static class CombatFeedbackLaw
             case CombatSpellMiss e:
                 foreach (CombatMiss miss in e.Misses)
                     if (miss.Target == playerGuid)
-                        cues.Add(new(MissWord(miss.MissInfo), CenterCombatTextStyle.Damage));
+                        Add(CombatTextLaw.MissWord(miss.MissInfo), CenterCombatTextStyle.Damage);
                 break;
         }
         return cues;
@@ -263,13 +296,8 @@ public static class CombatFeedbackLaw
         return "Miss";
     }
 
-    private static string SpellText(CombatSpellDamage spell)
-    {
-        if (spell.Damage > 0) return spell.Damage.ToString();
-        if (spell.Absorb > 0) return "Absorb";
-        if (spell.Resist != 0) return "Resist";
-        return "Miss";
-    }
+    private static string? SpellText(CombatSpellDamage spell) => spell.Damage > 0
+        ? spell.Damage.ToString() : CombatTextLaw.StoppedWord(spell.Absorb, spell.Resist, spell.Blocked);
 
     private static string? VictimStateWord(uint state) => state switch
     {
@@ -280,19 +308,5 @@ public static class CombatFeedbackLaw
         7 => "Immune",
         8 => "Deflect",
         _ => null,
-    };
-
-    private static string MissWord(byte missInfo) => missInfo switch
-    {
-        2 => "Resist",
-        3 => "Dodge",
-        4 => "Parry",
-        5 => "Block",
-        6 => "Evade",
-        7 or 8 => "Immune",
-        9 => "Deflect",
-        10 => "Absorb",
-        11 => "Reflect",
-        _ => "Miss",
     };
 }

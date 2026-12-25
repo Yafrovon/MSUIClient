@@ -39,6 +39,33 @@ internal static class MoTransportClinicalChecks
               entity.Contains("TransportFacingOverride", StringComparison.Ordinal) &&
               render.Contains("_offMapTransports.Contains(e.Guid)", StringComparison.Ordinal),
             "type-15 timetable/map/facing production wiring drifted");
+        Check(runtime.Contains("if (state.SeenOnMap != _config.Start.Map) _offMapTransports.Add(go.Guid);", StringComparison.Ordinal) &&
+              runtime.Contains("PlayVesselProps(go.Guid, sample.PropAnimation)", StringComparison.Ordinal),
+            "a vessel must stay at the border until the server removes it, and drive its props");
+        Check(ShipPropLaw.After(ShipPropLaw.Start) == ShipPropLaw.Moving &&
+              ShipPropLaw.After(ShipPropLaw.Stop) == ShipPropLaw.Stand &&
+              ShipPropLaw.After(ShipPropLaw.Moving) == ShipPropLaw.Moving,
+            "a start or stop clip hands over to the wrong loop");
+    }
+
+    /// <summary>A docked vessel stands, speeds up, cruises and slows down, in that order.</summary>
+    private static void CheckPropPhases(MoTransportTimetable timetable, uint pathId)
+    {
+        var order = new List<int>();
+        for (uint at = 0; at < timetable.PeriodMs; at += 250)
+        {
+            MoTransportSample sample = timetable.Sample(at);
+            Check(!sample.Moving || sample.PropAnimation != ShipPropLaw.Stand,
+                $"path {pathId} stands its props while it moves");
+            if (order.Count == 0 || order[^1] != sample.PropAnimation) order.Add(sample.PropAnimation);
+        }
+        for (int i = 1; i < order.Count; i++)
+            Check((order[i - 1], order[i]) is (ShipPropLaw.Stand, ShipPropLaw.Start) or
+                  (ShipPropLaw.Start, ShipPropLaw.Moving) or (ShipPropLaw.Moving, ShipPropLaw.Stop) or
+                  (ShipPropLaw.Stop, ShipPropLaw.Stand),
+                $"path {pathId} props go from {order[i - 1]} to {order[i]}");
+        Check(order.Contains(ShipPropLaw.Start) && order.Contains(ShipPropLaw.Stop),
+            $"path {pathId} never starts or stops its props");
     }
 
     private static void CheckActualCatalog()
@@ -59,6 +86,17 @@ internal static class MoTransportClinicalChecks
                   .SequenceEqual([4u, 20u]),
             "actual build-5875 TaxiPathNode catalog layout drifted");
 
+        // The stock ship and zeppelin props that carry the start, moving and stop clips.
+        foreach (string prop in new[] { "TRANSPORTSHIP_SAILS", "ZEPANIMATION" })
+        {
+            string folder = prop == "ZEPANIMATION" ? "ZEPPELINANIMATION" : "SHIPANIMATION";
+            byte[]? bytes = mpq.ReadFile($@"WORLD\GENERIC\PASSIVEDOODADS\SHIPS\{folder}\{prop}.m2");
+            M2Model? model = bytes is null ? null : M2Reader.Parse(bytes);
+            Check(model is not null && new[] { ShipPropLaw.Stand, ShipPropLaw.Start, ShipPropLaw.Moving, ShipPropLaw.Stop }
+                    .All(id => model.Sequences.Any(sequence => sequence.AnimationId == id)),
+                $"{prop} does not carry the vessel clips");
+        }
+
         foreach (Golden golden in Goldens)
         {
             Check(catalog.TryGet(golden.PathId, out TaxiPathNode[] nodes),
@@ -78,6 +116,7 @@ internal static class MoTransportClinicalChecks
             Check(first.MapId == wrapped.MapId && first.Position == wrapped.Position &&
                   first.Heading == wrapped.Heading && first.Moving == wrapped.Moving,
                 $"path {golden.PathId} timetable does not wrap exactly");
+            CheckPropPhases(timetable, golden.PathId);
         }
     }
 

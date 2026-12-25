@@ -7,9 +7,14 @@ public enum ChatTabMenuLevel
 {
     None, Root, FontSize, Channels, ChannelGuild, ChannelWhisper, ChannelParty,
     SystemMessages, OtherMessages, OtherCreature, OtherLoot,
+    CombatMessages, SpellMessages, SpellOtherMessages, PeriodicEffects, JoinedChannels,
 }
 
-public enum ChatTabMenuRowKind { Header, Submenu, FontSize, MsgType, LockWindow }
+public enum ChatTabMenuRowKind
+{
+    Header, Submenu, FontSize, MsgType, LockWindow,
+    Channel, RenameWindow, NewWindow, CloseWindow, UndockWindow, DockWindow,
+}
 
 /// <summary>
 /// One menu row. Header rows are non-interactive section labels (gold, no hover).
@@ -22,7 +27,9 @@ public readonly record struct ChatTabMenuRow(
     ChatTabMenuRowKind Kind = ChatTabMenuRowKind.Submenu,
     ChatTabMenuLevel Nested = ChatTabMenuLevel.None,
     ChatFrameLaw.MsgType? Type = null,
-    int FontPt = 0);
+    int FontPt = 0,
+    string? LabelKey = null,
+    string? Channel = null);
 
 /// <summary>
 /// Layout/content for the chat tab right-click settings menu. Rows are wider and the
@@ -51,7 +58,30 @@ public static class ChatTabMenuUiLaw
         new("Channels", Nested: ChatTabMenuLevel.Channels),
         new("System Messages", Nested: ChatTabMenuLevel.SystemMessages),
         new("Other Messages", Nested: ChatTabMenuLevel.OtherMessages),
+        new("Combat Messages", Nested: ChatTabMenuLevel.CombatMessages, LabelKey: "COMBAT_MESSAGES"),
+        new("Spell Messages", Nested: ChatTabMenuLevel.SpellMessages, LabelKey: "SPELL_MESSAGES"),
+        new("Other Spell Messages", Nested: ChatTabMenuLevel.SpellOtherMessages,
+            LabelKey: "SPELL_OTHER_MESSAGES"),
+        new("Periodic Effects", Nested: ChatTabMenuLevel.PeriodicEffects, LabelKey: "PERIODIC_MESSAGES"),
     ];
+
+    /// <summary>The root menu of one window. The lock row moves the dock through the HUD layout
+    /// editor, so an undocked window, which moves by its tab, has none.</summary>
+    public static IReadOnlyList<ChatTabMenuRow> RootFor(bool main, bool docked, bool full)
+    {
+        var rows = new List<ChatTabMenuRow>(Root.Length + 4);
+        if (docked) rows.Add(Root[0]);
+        rows.Add(new("Rename Window", ChatTabMenuRowKind.RenameWindow, LabelKey: "RENAME_CHAT_WINDOW"));
+        if (!full) rows.Add(new("New Window", ChatTabMenuRowKind.NewWindow, LabelKey: "NEW_CHAT_WINDOW"));
+        if (!main)
+        {
+            rows.Add(new("Close Window", ChatTabMenuRowKind.CloseWindow, LabelKey: "CLOSE_CHAT_WINDOW"));
+            rows.Add(docked ? new("Undock Window", ChatTabMenuRowKind.UndockWindow)
+                : new("Dock Window", ChatTabMenuRowKind.DockWindow));
+        }
+        rows.AddRange(Root.Skip(1));
+        return rows;
+    }
 
     public static readonly ChatTabMenuRow[] FontSizes =
     [
@@ -72,7 +102,8 @@ public static class ChatTabMenuUiLaw
         MsgRow("Guild", ChatFrameLaw.MsgType.Guild, ChatTabMenuLevel.ChannelGuild),
         MsgRow("Whisper", ChatFrameLaw.MsgType.Whisper, ChatTabMenuLevel.ChannelWhisper),
         MsgRow("Party", ChatFrameLaw.MsgType.Party, ChatTabMenuLevel.ChannelParty),
-        MsgRow("General", ChatFrameLaw.MsgType.Channel),
+        MsgRow("Channels", ChatFrameLaw.MsgType.Channel, ChatTabMenuLevel.JoinedChannels)
+            with { LabelKey = "CHANNELS" },
     ];
 
     public static readonly ChatTabMenuRow[] ChannelGuild =
@@ -113,6 +144,7 @@ public static class ChatTabMenuUiLaw
     [
         new("Creature", ChatTabMenuRowKind.Submenu, ChatTabMenuLevel.OtherCreature),
         MsgRow("Skill", ChatFrameLaw.MsgType.Skill),
+        MsgRow("Faction", ChatFrameLaw.MsgType.CombatFactionChange),
         new("Loot", ChatTabMenuRowKind.Submenu, ChatTabMenuLevel.OtherLoot),
     ];
 
@@ -131,6 +163,84 @@ public static class ChatTabMenuUiLaw
         MsgRow("Money Loot", ChatFrameLaw.MsgType.Money),
     ];
 
+    // The combat log's types in 1.12's menu order, named by the archives' own CHAT_MSG_ strings.
+    public static readonly ChatTabMenuRow[] CombatMessages =
+    [
+        LogRow("Misc", "COMBAT_MISC_INFO", ChatFrameLaw.MsgType.CombatMiscInfo),
+        LogRow("Self hits", "COMBAT_SELF_HITS", ChatFrameLaw.MsgType.CombatSelfHits),
+        LogRow("Self misses", "COMBAT_SELF_MISSES", ChatFrameLaw.MsgType.CombatSelfMisses),
+        LogRow("Pet hits", "COMBAT_PET_HITS", ChatFrameLaw.MsgType.CombatPetHits),
+        LogRow("Pet misses", "COMBAT_PET_MISSES", ChatFrameLaw.MsgType.CombatPetMisses),
+        LogRow("Party hits", "COMBAT_PARTY_HITS", ChatFrameLaw.MsgType.CombatPartyHits),
+        LogRow("Party misses", "COMBAT_PARTY_MISSES", ChatFrameLaw.MsgType.CombatPartyMisses),
+        LogRow("Friendly hits", "COMBAT_FRIENDLYPLAYER_HITS", ChatFrameLaw.MsgType.CombatFriendlyPlayerHits),
+        LogRow("Friendly misses", "COMBAT_FRIENDLYPLAYER_MISSES", ChatFrameLaw.MsgType.CombatFriendlyPlayerMisses),
+        LogRow("Hostile hits", "COMBAT_HOSTILEPLAYER_HITS", ChatFrameLaw.MsgType.CombatHostilePlayerHits),
+        LogRow("Hostile misses", "COMBAT_HOSTILEPLAYER_MISSES", ChatFrameLaw.MsgType.CombatHostilePlayerMisses),
+        LogRow("Hits on you", "COMBAT_CREATURE_VS_SELF_HITS", ChatFrameLaw.MsgType.CombatCreatureVsSelfHits),
+        LogRow("Misses on you", "COMBAT_CREATURE_VS_SELF_MISSES", ChatFrameLaw.MsgType.CombatCreatureVsSelfMisses),
+        LogRow("Hits on party", "COMBAT_CREATURE_VS_PARTY_HITS", ChatFrameLaw.MsgType.CombatCreatureVsPartyHits),
+        LogRow("Misses on party", "COMBAT_CREATURE_VS_PARTY_MISSES", ChatFrameLaw.MsgType.CombatCreatureVsPartyMisses),
+        LogRow("Hits on creatures", "COMBAT_CREATURE_VS_CREATURE_HITS", ChatFrameLaw.MsgType.CombatCreatureVsCreatureHits),
+        LogRow("Misses on creatures", "COMBAT_CREATURE_VS_CREATURE_MISSES", ChatFrameLaw.MsgType.CombatCreatureVsCreatureMisses),
+        LogRow("Friendly deaths", "COMBAT_FRIENDLY_DEATH", ChatFrameLaw.MsgType.CombatFriendlyDeath),
+        LogRow("Hostile deaths", "COMBAT_HOSTILE_DEATH", ChatFrameLaw.MsgType.CombatHostileDeath),
+        LogRow("Experience", "COMBAT_XP_GAIN", ChatFrameLaw.MsgType.CombatXpGain),
+        LogRow("Honor", "COMBAT_HONOR_GAIN", ChatFrameLaw.MsgType.CombatHonorGain),
+        LogRow("Faction", "COMBAT_FACTION_CHANGE", ChatFrameLaw.MsgType.CombatFactionChange),
+    ];
+
+    public static readonly ChatTabMenuRow[] SpellMessages =
+    [
+        LogRow("Self damage", "SPELL_SELF_DAMAGE", ChatFrameLaw.MsgType.SpellSelfDamage),
+        LogRow("Self buffs", "SPELL_SELF_BUFF", ChatFrameLaw.MsgType.SpellSelfBuff),
+        LogRow("Pet damage", "SPELL_PET_DAMAGE", ChatFrameLaw.MsgType.SpellPetDamage),
+        LogRow("Pet buffs", "SPELL_PET_BUFF", ChatFrameLaw.MsgType.SpellPetBuff),
+        LogRow("Party damage", "SPELL_PARTY_DAMAGE", ChatFrameLaw.MsgType.SpellPartyDamage),
+        LogRow("Party buffs", "SPELL_PARTY_BUFF", ChatFrameLaw.MsgType.SpellPartyBuff),
+        LogRow("Friendly damage", "SPELL_FRIENDLYPLAYER_DAMAGE", ChatFrameLaw.MsgType.SpellFriendlyPlayerDamage),
+        LogRow("Friendly buffs", "SPELL_FRIENDLYPLAYER_BUFF", ChatFrameLaw.MsgType.SpellFriendlyPlayerBuff),
+        LogRow("Hostile damage", "SPELL_HOSTILEPLAYER_DAMAGE", ChatFrameLaw.MsgType.SpellHostilePlayerDamage),
+        LogRow("Hostile buffs", "SPELL_HOSTILEPLAYER_BUFF", ChatFrameLaw.MsgType.SpellHostilePlayerBuff),
+        LogRow("Damage on you", "SPELL_CREATURE_VS_SELF_DAMAGE", ChatFrameLaw.MsgType.SpellCreatureVsSelfDamage),
+        LogRow("Buffs on you", "SPELL_CREATURE_VS_SELF_BUFF", ChatFrameLaw.MsgType.SpellCreatureVsSelfBuff),
+        LogRow("Damage on party", "SPELL_CREATURE_VS_PARTY_DAMAGE", ChatFrameLaw.MsgType.SpellCreatureVsPartyDamage),
+        LogRow("Buffs on party", "SPELL_CREATURE_VS_PARTY_BUFF", ChatFrameLaw.MsgType.SpellCreatureVsPartyBuff),
+        LogRow("Damage on creatures", "SPELL_CREATURE_VS_CREATURE_DAMAGE", ChatFrameLaw.MsgType.SpellCreatureVsCreatureDamage),
+        LogRow("Buffs on creatures", "SPELL_CREATURE_VS_CREATURE_BUFF", ChatFrameLaw.MsgType.SpellCreatureVsCreatureBuff),
+    ];
+
+    public static readonly ChatTabMenuRow[] SpellOtherMessages =
+    [
+        LogRow("Crafting", "SPELL_TRADESKILLS", ChatFrameLaw.MsgType.SpellTradeskills),
+        LogRow("Damage shields on you", "SPELL_DAMAGESHIELDS_ON_SELF", ChatFrameLaw.MsgType.SpellDamageShieldsOnSelf),
+        LogRow("Damage shields on others", "SPELL_DAMAGESHIELDS_ON_OTHERS", ChatFrameLaw.MsgType.SpellDamageShieldsOnOthers),
+        LogRow("Auras fading, you", "SPELL_AURA_GONE_SELF", ChatFrameLaw.MsgType.SpellAuraGoneSelf),
+        LogRow("Auras fading, party", "SPELL_AURA_GONE_PARTY", ChatFrameLaw.MsgType.SpellAuraGoneParty),
+        LogRow("Auras fading, others", "SPELL_AURA_GONE_OTHER", ChatFrameLaw.MsgType.SpellAuraGoneOther),
+        LogRow("Enchantments", "SPELL_ITEM_ENCHANTMENTS", ChatFrameLaw.MsgType.SpellItemEnchantments),
+        LogRow("Broken auras", "SPELL_BREAK_AURA", ChatFrameLaw.MsgType.SpellBreakAura),
+        LogRow("Your failed casts", "SPELL_FAILED_LOCALPLAYER", ChatFrameLaw.MsgType.SpellFailedLocalPlayer),
+    ];
+
+    public static readonly ChatTabMenuRow[] PeriodicEffects =
+    [
+        LogRow("Self damage", "SPELL_PERIODIC_SELF_DAMAGE", ChatFrameLaw.MsgType.SpellPeriodicSelfDamage),
+        LogRow("Self buffs", "SPELL_PERIODIC_SELF_BUFFS", ChatFrameLaw.MsgType.SpellPeriodicSelfBuffs),
+        LogRow("Party damage", "SPELL_PERIODIC_PARTY_DAMAGE", ChatFrameLaw.MsgType.SpellPeriodicPartyDamage),
+        LogRow("Party buffs", "SPELL_PERIODIC_PARTY_BUFFS", ChatFrameLaw.MsgType.SpellPeriodicPartyBuffs),
+        LogRow("Friendly damage", "SPELL_PERIODIC_FRIENDLYPLAYER_DAMAGE", ChatFrameLaw.MsgType.SpellPeriodicFriendlyPlayerDamage),
+        LogRow("Friendly buffs", "SPELL_PERIODIC_FRIENDLYPLAYER_BUFFS", ChatFrameLaw.MsgType.SpellPeriodicFriendlyPlayerBuffs),
+        LogRow("Hostile damage", "SPELL_PERIODIC_HOSTILEPLAYER_DAMAGE", ChatFrameLaw.MsgType.SpellPeriodicHostilePlayerDamage),
+        LogRow("Hostile buffs", "SPELL_PERIODIC_HOSTILEPLAYER_BUFFS", ChatFrameLaw.MsgType.SpellPeriodicHostilePlayerBuffs),
+        LogRow("Creature damage", "SPELL_PERIODIC_CREATURE_DAMAGE", ChatFrameLaw.MsgType.SpellPeriodicCreatureDamage),
+        LogRow("Creature buffs", "SPELL_PERIODIC_CREATURE_BUFFS", ChatFrameLaw.MsgType.SpellPeriodicCreatureBuffs),
+    ];
+
+    private static ChatTabMenuRow LogRow(string label, string key, ChatFrameLaw.MsgType type) =>
+        new(label, ChatTabMenuRowKind.MsgType, ChatTabMenuLevel.None, type,
+            LabelKey: "CHAT_MSG_" + key);
+
     public static IReadOnlyList<ChatTabMenuRow> Rows(ChatTabMenuLevel level) => level switch
     {
         ChatTabMenuLevel.Root => Root,
@@ -143,17 +253,21 @@ public static class ChatTabMenuUiLaw
         ChatTabMenuLevel.OtherMessages => OtherMessages,
         ChatTabMenuLevel.OtherCreature => OtherCreature,
         ChatTabMenuLevel.OtherLoot => OtherLoot,
+        ChatTabMenuLevel.CombatMessages => CombatMessages,
+        ChatTabMenuLevel.SpellMessages => SpellMessages,
+        ChatTabMenuLevel.SpellOtherMessages => SpellOtherMessages,
+        ChatTabMenuLevel.PeriodicEffects => PeriodicEffects,
         _ => [],
     };
 
     /// <summary>Content width in logical px, wide enough for the longest label in this row set.</summary>
     public static float ContentWidth(IReadOnlyList<ChatTabMenuRow> rows,
-        Func<string, float> measure)
+        Func<ChatTabMenuRow, float> measure)
     {
         float widest = MinContentWidth;
         foreach (ChatTabMenuRow row in rows)
         {
-            float w = measure(row.Label) + CheckWidth + SwatchMargin + SwatchSize + ArrowWidth;
+            float w = measure(row) + CheckWidth + SwatchMargin + SwatchSize + ArrowWidth;
             if (w > widest) widest = w;
         }
         return widest;

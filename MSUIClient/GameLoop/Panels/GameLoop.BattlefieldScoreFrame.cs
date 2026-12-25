@@ -12,7 +12,7 @@ public sealed partial class GameLoop
         if (!_battlefieldScoreOpen || _gameplayArt is null) return;
         if (CurrentBattlefieldScope() is not { } scope || _battlefieldScoreScope != scope)
         { ResetBattlefieldScores(); return; }
-        IReadOnlyList<BattlefieldScoreRow> rows = _battlefieldScore?.Rows ?? Array.Empty<BattlefieldScoreRow>();
+        IReadOnlyList<BattlefieldScoreRow> rows = BattlefieldScoreRowsShown();
         EnsureWorldStateUiCatalog();
         var objectiveColumns = BattlefieldScoreUiLaw.ObjectiveColumns(_worldStateUiCatalog, scope.Map);
         int columns = Math.Max(Math.Max(objectiveColumns.Count, BattlefieldScoreUiLaw.ObjectiveCount(scope.Map)),
@@ -36,25 +36,39 @@ public sealed partial class GameLoop
         DrawArt(draw, art + "BotRight", p + new Vector2(width-256,272) * s, new(256,256), s);
         GameText.DrawCentered(draw,"GameFontNormal", _battlefieldScore is { Ended:true } score
             ? BattlefieldScoreUiLaw.WinnerText(score.Winner) : BattlefieldName(scope.Map),p + new Vector2(width*.5f-57,21)*s,s);
-        GameText.Draw(draw,"GameFontHighlightSmall","Name",p + new Vector2(20,48)*s,s);
-        void Header(string text,float x)
+        void SortBy(int column, float left, float right)
         {
+            Vector2 min = p + new Vector2(left, 33) * s, max = p + new Vector2(right, 68) * s;
+            if (!ImGui.IsWindowHovered() || !ImGui.IsMouseHoveringRect(min, max)) return;
+            draw.AddRectFilled(min, max, 0x18ffffff);
+            if (!ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return;
+            _battlefieldScoreSort = _battlefieldScoreSort.Click(column);
+            _battlefieldScoreRowsUntil = 0; _battlefieldScoreScroll = 0;
+            PlayUiSound("igMainMenuOptionCheckBoxOn", "ui.battlefield");
+        }
+        SortBy(BattlefieldScoreUiLaw.ByName, 17, 170);
+        GameText.Draw(draw,"GameFontHighlightSmall","Name",p + new Vector2(20,48)*s,s);
+        void Header(string text,float x,int column)
+        {
+            SortBy(column, x - 28, x + 28);
             string[] lines=WrapTooltipText(text,"GameFontHighlightSmall",s,66*s).ToArray();
             for(int i=0;i<lines.Length;i++) GameText.DrawCentered(draw,"GameFontHighlightSmall",lines[i],p + new Vector2(x,38+i*10)*s,s);
         }
-        Header("Killing Blows",202); Header("Deaths",260); Header("Honorable Kills",318);
+        Header("Killing Blows",202,BattlefieldScoreUiLaw.ByKillingBlows);
+        Header("Deaths",260,BattlefieldScoreUiLaw.ByDeaths);
+        Header("Honorable Kills",318,BattlefieldScoreUiLaw.ByHonorableKills);
         string[] names=BattlefieldScoreUiLaw.ObjectiveNames(scope.Map);
         for (int c = 0; c < columns; c++)
         {
             var column = c < objectiveColumns.Count ? objectiveColumns[c] : null;
             float x = 386 + 77 * c;
-            Header(column?.Text ?? (c < names.Length ? names[c] : $"Objective {c + 1}"), x);
+            Header(column?.Text ?? (c < names.Length ? names[c] : $"Objective {c + 1}"), x, BattlefieldScoreUiLaw.Objective + c);
             if (column is { Tooltip.Length: > 0 } &&
                 ImGui.IsMouseHoveringRect(p + new Vector2(x - 30, 33) * s, p + new Vector2(x + 30, 63) * s))
                 OfferOwnerAnchoredSharedGameTooltip(new("battlefield-score-column", column.Id),
                     [new(column.Tooltip, GameTooltipTextTone.White)], p + new Vector2(x + 30, 48) * s, Vector2.Zero);
         }
-        float bonusX=columns==0?376:444+77*(columns-1);Header("Bonus Honor",bonusX);
+        float bonusX=columns==0?376:444+77*(columns-1);Header("Bonus Honor",bonusX,BattlefieldScoreUiLaw.ByBonusHonor);
         _battlefieldScoreScroll=BattlefieldScoreUiLaw.ClampScroll(_battlefieldScoreScroll,rows.Count);
         if(ImGui.IsMouseHoveringRect(p+new Vector2(17,78)*s,p+new Vector2(width-120,414)*s) && ImGui.GetIO().MouseWheel!=0)
             _battlefieldScoreScroll=BattlefieldScoreUiLaw.ClampScroll(_battlefieldScoreScroll-(int)ImGui.GetIO().MouseWheel*3,rows.Count);
@@ -65,12 +79,19 @@ public sealed partial class GameLoop
             BattlefieldScoreRow row=rows[i+_battlefieldScoreScroll];float y=80+i*15;
             string name=_playerNames.GetValueOrDefault(row.Guid, "Loading...");
             if(string.IsNullOrEmpty(name)) name="Unknown player";
-            draw.PushClipRect(p+new Vector2(20,y)*s,p+new Vector2(181,y+15)*s,true);
-            GameText.Draw(draw,row.Guid==ControlledGuid?"GameFontNormalSmall":"GameFontHighlightSmall",name,p+new Vector2(20,y)*s,s);
+            var rowTeam = BattlefieldRaceTeam(row.Guid);
+            Vector2 nameMin = p + new Vector2(20, y) * s, nameMax = p + new Vector2(181, y + 15) * s;
+            draw.PushClipRect(nameMin, nameMax, true);
+            GameText.Draw(draw, "GameFontHighlightSmall", name, nameMin, s,
+                BattlefieldScoreUiLaw.NameColor(rowTeam, row.Guid == ControlledGuid));
             draw.PopClipRect();
+            if (ImGui.IsMouseHoveringRect(nameMin, nameMax) &&
+                _playerTraits.TryGetValue(row.Guid, out PlayerTraits traits))
+                OfferOwnerAnchoredSharedGameTooltip(new("battlefield-score-name", row.Guid),
+                    [new($"{RaceName(traits.Race)} {ClassName(traits.Class)}", GameTooltipTextTone.White)],
+                    p + new Vector2(181, y) * s, Vector2.Zero);
             void Value(uint value,float x)=>GameText.DrawCentered(draw,"GameFontHighlightSmall",value.ToString(),p+new Vector2(x,y)*s,s);
             Value(row.KillingBlows,202);Value(row.Deaths,260);Value(row.HonorableKills,318);Value(row.BonusHonor,bonusX);
-            var rowTeam = BattlefieldRaceTeam(row.Guid);
             for (int c = 0; c < columns && c < row.Objectives.Count; c++)
             {
                 var column = c < objectiveColumns.Count ? objectiveColumns[c] : null;
@@ -96,13 +117,27 @@ public sealed partial class GameLoop
         }
         if(_battlefieldScore is { Ended:true } && ActiveBattlefield() is { } active)
         {
-            if(active.Packet.Time1>0)GameText.Draw(draw,"GameFontNormalSmall",$"Time to leave: {Math.Ceiling(active.RemainingMilliseconds(NowSeconds())/1000):0}s",p+new Vector2(40,435)*s,s);
+            if(active.Packet.Time1>0)GameText.Draw(draw,"GameFontNormalSmall",$"Time to leave: {Math.Ceiling(active.RemainingMilliseconds(NowSeconds())/1000):0}s",p+new Vector2(30,420)*s,s);
             if(VanillaButton(draw,"##scores-return","Return to World",p+new Vector2(width*.5f-106.5f,415)*s,new(153,21),s,
                 enabled:NowSeconds()>=_battlefieldScoreLeaveDeadline))ReturnFromFinishedBattlefield();
         }
         else if(VanillaButton(draw,"##scores-refresh","Refresh",p+new Vector2(width*.5f-75,415)*s,new(90,21),s,enabled:!_battlefieldScorePending))RequestBattlefieldScores();
         if (_battlefieldScore is not { Ended:true })
-            GameText.Draw(draw,"GameFontNormalSmall",string.IsNullOrEmpty(_battlefieldScoreError) ? $"{rows.Count} players" : _battlefieldScoreError,p+new Vector2(30,443)*s,s);
+            GameText.Draw(draw,"GameFontNormalSmall",string.IsNullOrEmpty(_battlefieldScoreError) ? $"{rows.Count} players" : _battlefieldScoreError,p+new Vector2(30,420)*s,s);
+        float tabX = 10;
+        for (int i = 0; i < BattlefieldScoreUiLaw.Sides.Length; i++)
+        {
+            (string key, string text, var side) = BattlefieldScoreUiLaw.Sides[i];
+            string caption = InventoryGlobalString(key, text);
+            float tabWidth = VanillaCharacterTabWidth(caption, s, 0);
+            if (VanillaTab(draw, $"##scores-side-{i}", p + new Vector2(tabX, 443) * s, caption, tabWidth, s,
+                    _battlefieldScoreSide == side))
+            {
+                _battlefieldScoreSide = side; _battlefieldScoreRowsUntil = 0; _battlefieldScoreScroll = 0;
+                PlayUiSound("igCharacterInfoTab", "ui.battlefield");
+            }
+            tabX += tabWidth - 16;
+        }
         DrawImageButton(draw,"##scores-close",p+new Vector2(width-143,12)*s,new Vector2(32)*s,
             @"Interface\Buttons\UI-Panel-MinimizeButton-Up",@"Interface\Buttons\UI-Panel-MinimizeButton-Down",@"Interface\Buttons\UI-Panel-MinimizeButton-Highlight");
         if(ImGui.IsItemClicked())_battlefieldScoreOpen=false;

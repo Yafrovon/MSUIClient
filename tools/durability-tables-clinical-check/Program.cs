@@ -49,7 +49,7 @@ byte[] costs = BuildWdbc([
     [23u, .. replacement], // duplicate ids are last-row-wins
 ]);
 byte[] qualities = BuildWdbc([
-    [3u, BitConverter.SingleToUInt32Bits(.6f)],
+    [4u, BitConverter.SingleToUInt32Bits(.6f)],
 ]);
 
 DurabilityTables tables = DurabilityTables.Parse(costs, qualities) ??
@@ -60,7 +60,7 @@ Check(tables.Cost(23, 7) == 9 && tables.Cost(23, 24) == 2 &&
       tables.Cost(23, -1) is null && tables.Cost(23, 29) is null &&
       tables.Cost(99, 7) is null,
     "durability cost-vector lookup drifted");
-Check(tables.QualityMultiplier(3) == .6f &&
+Check(tables.QualityMultiplier(4) == .6f &&
       tables.QualityMultiplier(5) is null,
     "durability quality lookup drifted");
 

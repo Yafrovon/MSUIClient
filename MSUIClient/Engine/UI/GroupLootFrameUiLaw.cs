@@ -139,8 +139,8 @@ public static class GroupLootFrameUiLaw
         _ => Vector4.One,
     };
 
-    public static string ItemLink(uint itemId, string name, uint quality) =>
-        UiTextMarkupLaw.ItemLink(itemId, name, quality);
+    public static string ItemLink(uint itemId, string name, uint quality, uint randomProperty = 0) =>
+        UiTextMarkupLaw.ItemLink(itemId, name, quality, randomProperty);
 
     public static IconClickAction IconAction(bool clicked, bool control, bool shift,
         bool chatOpen, bool linkAvailable)

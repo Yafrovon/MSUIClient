@@ -54,10 +54,37 @@ public static class MinimapUiLaw
     public static readonly float[] OutdoorRadiusYards =
         [233.33333f, 200f, 166.66667f, 133.33333f, 100f, 66.66667f];
 
+    /// <summary>GetZonePVPInfo has an answer on a PvP realm, and in the capitals (zone flag 0x10) on any.</summary>
+    public static bool TerritoryShown(bool pvpRealm, uint zoneFlags) => pvpRealm || (zoneFlags & 0x10) != 0;
+
+    /// <summary>Where the server points a quest: nowhere at (0, 0), and not from another map. A
+    /// point with map 0 may just have no map set.</summary>
+    public static bool QuestPointShown(uint pointMap, float x, float y, uint map) =>
+        (x != 0f || y != 0f) && (pointMap == 0 || pointMap == map);
+
+    /// <summary>One line for each blip under the pointer; a pile of raiders ends in a count.</summary>
+    public const int BlipNameLines = 12;
+    public static string BlipNames(IReadOnlyList<string> names) => names.Count <= BlipNameLines
+        ? string.Join('\n', names)
+        : string.Join('\n', names.Take(BlipNameLines - 1)) + $"\n+{names.Count - BlipNameLines + 1}";
+
+    /// <summary>The world position under a minimap pixel: PartyBlip's projection backwards.</summary>
+    public static Vector2 WorldAt(Vector2 pixel, Vector2 player, Vector2 center, float side, float radiusYards)
+    {
+        Vector2 yards = (pixel - center) * (radiusYards * 2f / side);
+        return new(player.X - yards.Y, player.Y - yards.X);
+    }
+
+    public static bool OnMap(Vector2 pixel, Vector2 min, Vector2 max, bool circular) =>
+        circular
+            ? Vector2.Distance(pixel, (min + max) * .5f) <= (max.X - min.X) * .5f
+            : pixel.X >= min.X && pixel.Y >= min.Y && pixel.X <= max.X && pixel.Y <= max.Y;
+
     public static MinimapZonePvpInfo ZonePvp(uint leafFlags, uint zoneFactionMask,
-        uint friendGroupMask, uint enemyGroupMask, bool inputsKnown = true)
+        uint friendGroupMask, uint enemyGroupMask, bool inputsKnown = true, bool territoryShown = true)
     {
         if (!inputsKnown) return new(MinimapZonePvpType.Unknown, "", false);
+        if (!territoryShown) return new(MinimapZonePvpType.Unknown, "", (leafFlags & 0x80) != 0);
         MinimapZonePvpType type = (zoneFactionMask & friendGroupMask) != 0
             ? MinimapZonePvpType.Friendly
             : (zoneFactionMask & enemyGroupMask) != 0

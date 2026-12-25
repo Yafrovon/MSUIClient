@@ -17,6 +17,12 @@ internal static class GameObjectSoundClinicalChecks
               GameObjectSoundLaw.StateSlot(1) == 3 &&
               GameObjectSoundLaw.StateSlot(2) == -1,
             "GO_STATE open/close/active-alt slot law drift");
+        // The open and close clips carry the sound. The state edge used to play it as well, so
+        // every door and chest was heard twice.
+        Check(GameObjectSoundLaw.StateChangeSlot(0, clipsPlay: true) == -1 &&
+              GameObjectSoundLaw.StateChangeSlot(1, clipsPlay: true) == -1 &&
+              GameObjectSoundLaw.StateChangeSlot(0, clipsPlay: false) == 1,
+            "a state change must be mute while the model's own clips play");
         Check(GameObjectSoundLaw.EventSlot("$GO0") == 0 &&
               GameObjectSoundLaw.EventSlot("$GO5") == 5 &&
               GameObjectSoundLaw.EventSlot("$GC0") == 6 &&
@@ -50,6 +56,9 @@ internal static class GameObjectSoundClinicalChecks
             "GameLoop.GameObjectSounds.cs"));
         string renderer = SourceText.Read(Path.Combine(root, "MSUIClient", "World", "Doodads",
             "DoodadRenderer.cs"));
+        Check(!runtime.Contains("GameObjectSoundLaw.StateSlot(", StringComparison.Ordinal) &&
+              runtime.Contains("_gameObjectLoops[go.Guid] = kit;", StringComparison.Ordinal),
+            "the state edge plays a sound of its own, or a looping display sound stacks up");
         Check(runtime.Contains("_knownGameObjectSoundStates[go.Guid] = state;",
                   StringComparison.Ordinal) &&
               runtime.Contains(

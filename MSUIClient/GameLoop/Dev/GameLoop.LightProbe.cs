@@ -184,9 +184,10 @@ public sealed partial class GameLoop
 
     private void UpdateExteriorLighting()
     {
+        RefreshSceneMedium();
         if (!_exteriorLight.Ready) return;
 
-        var p = _controller?.Position ?? Vector3.Zero;
+        var p = StreamingFocus;
 
         // Settle the dbc->world mapping on the first frame with a real position.
         // Idempotent after that; the HUD can force a re-detect from elsewhere.
@@ -194,7 +195,7 @@ public sealed partial class GameLoop
 
         var applied = _exteriorLight.Resolve(
             (uint)_config.Start.Map, p, _atmosphere.TimeOfDayHours,
-            _weatherVisual.StormBlend);
+            _weatherVisual.StormBlend, _eyeLiquid, _drivenGhost);
 
         // WHAT THE SCENE IS ACTUALLY LIT BY, printed when it changes. "It went dark
         // and I changed nothing" is otherwise unanswerable without a build to
@@ -205,7 +206,8 @@ public sealed partial class GameLoop
             $"src={_timeSource}{(_devTimePin ? "+pinned" : "")} " +
             $"sun={Settings.Lighting.SunStrength:F2} amb={Settings.Lighting.AmbientStrength:F2} " +
             $"authored={_atmosphere.UseAuthoredData} data={applied is { HasData: true }} " +
-            $"map={_config.Start.Map}";
+            $"map={_config.Start.Map}" +
+            (_eyeLiquid == EyeLiquid.None ? "" : $" eye-in={_eyeLiquid}") + (_drivenGhost ? " ghost" : "");
         if (lightState != _lastLightState)
         {
             _lastLightState = lightState;
@@ -217,11 +219,14 @@ public sealed partial class GameLoop
         // it is not the DevTools flag and must never become it again.
         if (applied is { HasData: true })
         {
+            (float ambientScale, float sunScale) =
+                SceneLightLaw.DepthScale(_eyeLiquid, _window.Camera.Position.Z);
             _atmosphere.SetAuthored(
-                applied.Ambient, applied.Diffuse, applied.FogColor,
+                applied.Ambient * ambientScale, applied.Diffuse * sunScale, applied.FogColor,
                 applied.SkyTop, applied.SkyMiddle, applied.SkyBand1,
                 applied.SkyBand2, applied.SkySmog,
-                applied.FogStart, applied.FogEnd);
+                applied.FogStart, applied.FogEnd,
+                specialMedium: _drivenGhost || _eyeLiquid != EyeLiquid.None);
 
             // PLAN_18. The cloud palette + density are bands like any other and are
             // already blended across every contributing zone by Resolve. The sky
@@ -229,6 +234,8 @@ public sealed partial class GameLoop
             _atmosphere.SetAuthoredClouds(
                 applied.CloudSunGlow, applied.CloudSlope, applied.CloudBase,
                 applied.CloudDensity);
+
+            _atmosphere.SetAuthoredCelestial(applied.CelestialColor);
 
             // PLAN_12. The four water COLOURS are bands like any other and are
             // already blended across every contributing zone by Resolve.

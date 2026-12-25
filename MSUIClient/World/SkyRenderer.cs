@@ -45,6 +45,9 @@ public sealed class SkyRenderer : IDisposable
     /// </summary>
     public float? CloudDensityOverride { get; set; }
 
+    /// <summary>Stars, sun and moon, drawn between the gradient and the clouds. Null = none.</summary>
+    public CelestialRenderer? Bodies { get; set; }
+
     /// <summary>The cloud coverage field, exposed so the probe can read its state.</summary>
     public CloudField? Clouds { get; private set; }
 
@@ -152,9 +155,37 @@ public sealed class SkyRenderer : IDisposable
             _shader.Set("uCloudTex", 0);
         }
 
-        _gl.BindVertexArray(_vao);
-        _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
-        _gl.BindVertexArray(0);
+        void Fill()
+        {
+            _gl.BindVertexArray(_vao);
+            _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
+            _gl.BindVertexArray(0);
+        }
+
+        // Without bodies one pass draws gradient and clouds together. With them the clouds come
+        // back as their own layer on top.
+        bool bodies = Bodies is { Enabled: true } && atmosphere.AuthoredCelestialReady;
+        _shader.Set("uCloudsOnly", 0);
+        if (bodies) _shader.Set("uCloudEnabled", 0);
+        Fill();
+        if (bodies)
+        {
+            Bodies!.RenderBodies(camera, atmosphere.TimeOfDayHours, stormBlend, atmosphere.CelestialColor);
+            _gl.Disable(EnableCap.DepthTest);
+            _gl.DepthMask(false);
+            if (drawClouds)
+            {
+                _shader.Use();
+                _shader.Set("uCloudEnabled", 1);
+                _shader.Set("uCloudsOnly", 1);
+                _gl.ActiveTexture(TextureUnit.Texture0);
+                _gl.BindTexture(TextureTarget.Texture2D, _cloudTex);
+                _gl.Enable(EnableCap.Blend);
+                _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                Fill();
+                _gl.Disable(EnableCap.Blend);
+            }
+        }
 
         _gl.DepthMask(true);
         _gl.Enable(EnableCap.DepthTest);
@@ -162,24 +193,24 @@ public sealed class SkyRenderer : IDisposable
 
     // Tick the coverage field and re-upload the colored tile when it changed. The
     // frame's colour inputs are the resolved cloud bands; the glow points at the
-    // sun (day only - the moon glow is a later addition), converted from world
-    // Z-up to the kernel's tile frame (+Y up): tile = (x, z, y).
+    // VISIBLE sun by day and moon by night, converted from world Z-up to the
+    // kernel's tile frame (+Y up): tile = (x, z, y).
     private unsafe void UpdateCloudField(float dt, WorldAtmosphere atmosphere, float stormBlend)
     {
         var field = Clouds!;
         float density = Math.Clamp(CloudDensityOverride ?? atmosphere.CloudDensity, 0f, 1f);
 
         float hours = atmosphere.TimeOfDayHours;
-        bool sunGlow = CloudField.GlowIsSun(hours);
-        Vector3 sun = atmosphere.SunDirection;
+        Vector3 body = CloudField.GlowIsSun(hours)
+            ? CelestialLaw.SunDirection(hours) : CelestialLaw.MoonDirection(hours);
         var frame = new CloudField.CloudFrame
         {
             Sun = atmosphere.CloudSunGlow,
             Slope = atmosphere.CloudSlope,
             GBase = atmosphere.CloudBase,
             Bcc = Math.Clamp(stormBlend, 0f, 1f),
-            GlowDir = Vector3.Normalize(new Vector3(sun.X, sun.Z, sun.Y)),
-            GlowTrack = sunGlow ? CloudField.GlowTrack(hours) : 0f,
+            GlowDir = new Vector3(body.X, body.Z, body.Y),
+            GlowTrack = CloudField.GlowTrack(hours),
         };
 
         bool changed = field.Primed

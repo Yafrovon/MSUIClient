@@ -71,7 +71,7 @@ public static class PaperDollUiLaw
         12 => zeroBasedSlot is 12 or 13,
         13 => zeroBasedSlot is 15 or 16,
         14 or 22 or 23 => zeroBasedSlot == 16,
-        15 or 25 or 26 => zeroBasedSlot == 17,
+        15 or 25 or 26 or 28 => zeroBasedSlot == 17,
         16 => zeroBasedSlot == 14,
         17 or 21 => zeroBasedSlot == 15,
         18 => zeroBasedSlot is >= 19 and <= 22,

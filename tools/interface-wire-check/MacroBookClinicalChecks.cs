@@ -347,7 +347,9 @@ internal static class MacroBookClinicalChecks
             "Macro linter verdicts drifted");
         Check(MacroLintLaw.ClientVerbs.Contains("/cast") && MacroLintLaw.ClientVerbs.Contains("/use") &&
               MacroLintLaw.ClientVerbs.Contains("/startattack") &&
-              !MacroLintLaw.ClientVerbs.Contains("/target") &&
+              MacroLintLaw.ClientVerbs.Contains("/target") &&
+              ClientSlashCommandLaw.Aliases.Keys.All(MacroLintLaw.ClientVerbs.Contains) &&
+              !MacroLintLaw.ClientVerbs.Contains("/script") &&
               MacroLintLaw.IsItemArgument("14460") && MacroLintLaw.IsItemArgument("[Foo]") &&
               !MacroLintLaw.IsItemArgument("0") && !MacroLintLaw.IsItemArgument("abc"),
             "Client verb roster / item-argument law drifted");

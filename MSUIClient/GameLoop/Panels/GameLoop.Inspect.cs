@@ -431,7 +431,7 @@ public sealed partial class GameLoop
             _items.TryGet(entry, out item);
         }
         string iconPath = item?.IconPath ??
-            $@"Interface\Paperdoll\UI-PaperDoll-Slot-{emptySuffix}";
+            $@"Interface\Paperdoll\UI-PaperDoll-Slot-{EmptySlotFace(player.Fields.Bytes0.Class, slot, emptySuffix).Art}";
         uint icon = _gameplayArt?.Handle(iconPath) ?? 0;
         if (icon != 0) dl.AddImage((nint)icon, min, max);
         if (parity)
@@ -448,6 +448,9 @@ public sealed partial class GameLoop
         if (entry != 0 && ImGui.GetIO().KeyCtrl &&
             ImGui.IsItemClicked(ImGuiMouseButton.Left))
             TryOnDressUp(entry);
+        else if (item is not null)
+            LinkOrTryOnItem(item, InspectLinkInstance(player.Fields, slot),
+                ImGui.IsItemClicked(ImGuiMouseButton.Left));
         if (parity)
         {
             CollectUiParityDraw(element, "Button", min, max - min, "InspectPaperDollFrame",
@@ -477,7 +480,7 @@ public sealed partial class GameLoop
             else
             {
                 Vector2 tooltipPosition = max;
-                string tooltipText = PaperDollUiLaw.EquipmentSlotLabel(slot);
+                string tooltipText = EmptySlotFace(player.Fields.Bytes0.Class, slot, emptySuffix).Label;
                 OfferPreservedSharedGameTooltipRenderer(tooltipOwner, () =>
                 {
                     ImGui.SetNextWindowPos(tooltipPosition, ImGuiCond.Always);

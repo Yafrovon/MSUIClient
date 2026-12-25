@@ -26,6 +26,7 @@ layout (location = 2) in float aDepth;      // water depth here (surfaceZ - grou
 // the GL default (0,0); the frag additionally gates on uWmoAuthoredUv, which
 // is 0 for the whole ADT pass, keeping that path bit-identical.
 layout (location = 3) in vec2  aLiquidUv;
+layout (location = 4) in float aDepthRamp;  // authored 0..1 close-to-far; below 0 = none authored
 
 uniform mat4  uViewProjection;   // camera.RelativeViewProjection
 uniform vec3  uCameraOrigin;     // camera.Position
@@ -49,6 +50,7 @@ out float vWave;      // raw wave height at this vertex, for crest foam
 out vec3  vNormal;    // analytic surface normal (Z-up)
 out vec2  vLiquidUv;  // authored MLIQ UV in repeats (WMO magma only; else 0,0)
 flat out float vType;
+out float vDepthRamp;
 
 // One Gerstner wave contributes vertical + horizontal displacement and a slope.
 // Coordinate system: X,Y horizontal, Z up. Accumulate tangent/binormal so the
@@ -167,6 +169,7 @@ void main()
     vWave   = wv.height * shore;
     vType   = aType;
     vLiquidUv = aLiquidUv;
+    vDepthRamp = aDepthRamp;
 
     gl_ClipDistance[0] = dot(uWorldClipPlane, vec4(rel, 1.0));
     gl_ClipDistance[1] = dot(uBoardClip1, vec4(rel, 1.0));

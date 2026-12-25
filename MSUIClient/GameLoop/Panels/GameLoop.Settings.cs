@@ -78,6 +78,10 @@ public sealed partial class GameLoop
     private GameSettings? _settingsSnapshot;
     private MenuPage _menuPage = MenuPage.GameMenu;
     private string _optionsSearch = "";
+    private string _optionsFound = "";      // the option a search result was opened for
+    private double _optionsFoundUntil;
+    private bool _optionsFoundScroll;
+    private int _optionsFoundFrame;
     private string _presetNameInput = "";
     private int _selectedPreset;
     private string _settingsStatus = "";
@@ -149,6 +153,12 @@ public sealed partial class GameLoop
         // Deliberately modifier-insensitive. This preserves MSUI's current Escape contract while
         // the rising-edge latch prevents OS/key-repeat from consuming more than one layer.
         bool escape = InputKeyDown(Silk.NET.Input.Key.Escape);
+        // A cinematic, a movie or a login page is the whole screen: Escape ends it and reaches nothing else.
+        if (escape && !_escapeKeyDown && (ConsumeCinematicEscape() || ConsumeGlueMediaEscape()))
+        {
+            _escapeKeyDown = escape;
+            return;
+        }
         // HUD layout Edit Mode owns Escape ahead of every menu layer: Escape = Save & Exit
         // (undo and Revert & Exit cover mistakes, so no prompt).
         if (escape && !_escapeKeyDown && ConsumeHudEditEscape())
@@ -192,7 +202,7 @@ public sealed partial class GameLoop
         if (escape && !_escapeKeyDown)
         {
             GameMenuEscapePlan plan = GameMenuUiLaw.ResolveEscape(new(
-                HasCarriedItem || HasActionBarCursor,
+                HasCarriedItem || HasActionBarCursor || HeldMoney != 0,
                 _settingsOpen && _menuLayoutPopupOpen ||
                     _logoutDialog != LogoutDialogKind.None ||
                     _binderConfirmOpen ||
@@ -212,7 +222,7 @@ public sealed partial class GameLoop
                 _net is { IsInWorld: true } && (_autoRepeatSpell != 0 ||
                     _pendingCastSpell != 0 ||
                     _castBarPhase == CastBarPhase.Casting && _castBarSpell != 0),
-                _giftWrap is not null || _groundCastSpell != 0 || _itemCastSpell != 0 || _rtsUnitCastSpellId != 0,
+                _giftWrap is not null || _groundCastSpell != 0 || _itemCastSpell != 0 || _unitCastSpell != 0 || _rtsUnitCastSpellId != 0,
                 _loot.IsOpen || HasPlayerPanelForEscape(),
                 _selectionGuid != 0));
 
@@ -273,9 +283,9 @@ public sealed partial class GameLoop
         _vendor is not null || _trainer is not null || _itemTextRead is not null || _worldMapOpen ||
         _commanderMapOpen || _rtsControlGroupCommandOpen || _companionsOpen ||
         _macroOpen || _helpOpen || _socialOpen || _guildOpen || _professionOpen || _bankOpen ||
-        _tabardOpen || _taxiOpen && !_taxiLocked || _talentOpen || _questLogOpen ||
+        _tabardOpen || _registrar is not null || _petition is not null || _taxiOpen && !_taxiLocked || _talentOpen || _questLogOpen ||
         _spellbookOpen || _characterOpen || _backpackOpen || _keyringOpen ||
-        _equippedBagOpen.Any(open => open) || _itemRefEntry != 0;
+        _equippedBagOpen.Any(open => open) || _itemRefEntry != 0 || _itemRefEnchantSpell != 0;
 
     private bool TryDismissMenuLayoutPopupOnEscape()
     {
@@ -319,7 +329,8 @@ public sealed partial class GameLoop
         if (_guildControlOpen) { _guildControlOpen = false; return true; }
         if (CloseProfessionFrame()) return true;
         if (_bankOpen) return CloseBankSession();
-        if (_tabardOpen) { _tabardOpen = false; return true; }
+        if (_tabardOpen) return CloseTabard();
+        if (CloseRegistrar() || ClosePetition()) return true;
         if (_taxiOpen && !_taxiLocked) return CloseTaxiMap();
         if (_talentOpen) { _talentOpen = false; return true; }
         if (_questLogOpen) { _questLogOpen = false; return true; }
@@ -348,7 +359,8 @@ public sealed partial class GameLoop
         if (_auctionOpen) { ResetAuction(); return true; }
         if (_commanderMapOpen) { _commanderMapOpen = false; return true; }
         if (_helpOpen) { _helpOpen = false; return true; }
-        if (_tabardOpen) { _tabardOpen = false; return true; }
+        if (_tabardOpen) return CloseTabard();
+        if (CloseRegistrar() || ClosePetition()) return true;
         return false;
     }
 
@@ -928,6 +940,7 @@ public sealed partial class GameLoop
                 drawState = state;
             }
             else pressed = enabled && ImGui.Button(label, button);
+            if (CreatorInWorld && id == "GameMenuButtonLogout") ObserveModelButton("Login", pressed);
 
             if (parityProof && drawState is { } drawn)
             {
@@ -1013,8 +1026,10 @@ public sealed partial class GameLoop
         Row("GameMenuButtonAddOns", "AddOns", GameMenuUiLaw.ButtonTop(5), "TOP", "GameMenuButtonMacros", "BOTTOM", "-1",
             true, () => { PlayUiSound("igMainMenuOption"); Go(MenuPage.AddOns); },
             "Optional features built directly into the MSUI client.");
-        Row("GameMenuButtonLogout", "Logout", GameMenuUiLaw.ButtonTop(6), "TOP", "GameMenuButtonAddOns", "BOTTOM", "-1",
-            _net is { IsInWorld: true } && !LogoutUiActive, () => RequestLogout(quitting: false));
+        Row("GameMenuButtonLogout", CreatorInWorld ? "Return to Login" : "Logout",
+            GameMenuUiLaw.ButtonTop(6), "TOP", "GameMenuButtonAddOns", "BOTTOM", "-1",
+            (CreatorInWorld ? CanLeaveCreator : _net is { IsInWorld: true }) && !LogoutUiActive,
+            () => RequestLogout(quitting: false));
 
         // NOT _window.Close() - that runs the whole teardown synchronously and
         // the rest of this ImGui frame then draws into freed memory. Flag it and
@@ -1130,7 +1145,7 @@ public sealed partial class GameLoop
                         draw.AddText(rowMin + new Vector2(OptionsSearchUiLaw.ResultTextLeft * S,
                                 (rowSize.Y - rowText.Y) * .5f),
                             ImGui.ColorConvertFloat4ToU32(WowSkin.Normal), entry.Label);
-                        if (ImGui.IsItemClicked()) destination = SearchPage(group.Page);
+                        if (ImGui.IsItemClicked()) (destination, _optionsFound) = (SearchPage(group.Page), entry.Label);
                         ImGui.Dummy(new Vector2(1f, OptionsSearchUiLaw.ResultGap * S));
                     }
                 }
@@ -1144,6 +1159,9 @@ public sealed partial class GameLoop
         {
             _optionsSearch = "";
             Go(page);
+            _optionsFoundUntil = ImGui.GetTime() + 2.5;
+            _optionsFoundScroll = _optionsFound.Length > 0;
+            _optionsFoundFrame = ImGui.GetFrameCount();
         }
     }
 
@@ -1270,6 +1288,14 @@ public sealed partial class GameLoop
                     "music, ambience and effects together.");
                 Check("Enable Music", () => s.Audio.EnableMusic, v => s.Audio.EnableMusic = v);
                 Check("Enable Ambience", () => s.Audio.EnableAmbience, v => s.Audio.EnableAmbience = v);
+                Check("Enable Error Speech", () => s.Audio.EnableErrorSpeech,
+                    v => s.Audio.EnableErrorSpeech = v,
+                    "Your character says why it can't: not enough mana, out of range,\n" +
+                    "not ready yet. The red text stays either way.");
+                Check("Sound in Background", () => s.Audio.SoundInBackground,
+                    v => s.Audio.SoundInBackground = v,
+                    "Off, the game goes silent while another window has the focus,\n" +
+                    "as 1.12 does. Music picks up where it was.");
             }
             EndBox();
 
@@ -1384,7 +1410,13 @@ public sealed partial class GameLoop
                     v => s.Display.CursorScale = v, .5f, 2f, "x{0:F2}",
                     "Multiplies the cursor after Interface scale, so it follows the HUD but can be tuned independently.");
 
-                if (ImGui.TreeNode("Advanced##display"))
+                Slider("screen-brightness", "Screen brightness", () => s.Display.ScreenBrightness,
+                    v => _window.ScreenBrightness = s.Display.ScreenBrightness = ScreenBrightnessLaw.Step(v),
+                    ScreenBrightnessLaw.Minimum, ScreenBrightnessLaw.Maximum, "{0:+0.00;-0.00;0.00}",
+                    "Lifts or lowers the whole finished picture, like the stock Gamma slider.\n" +
+                    "At 0.00 nothing is changed.");
+
+                if (OptionsDrill("Advanced##display"))
                 {
                     Restart();
                     IntSlider("msaa", "Multisample count", () => s.Display.MsaaSamples,
@@ -1480,7 +1512,7 @@ public sealed partial class GameLoop
                     0f, 2f, "{0:F2}",
                     "Saturation. 1.00 leaves the source colour alone.");
 
-                if (ImGui.TreeNode("Advanced##painterly"))
+                if (OptionsDrill("Advanced##painterly"))
                 {
                     Slider("pwarm", "Sun/shade colour", () => s.Display.PainterlyWarmth,
                         v => { s.Display.PainterlyWarmth = v; if (_painterly is not null) _painterly.Warmth = v; },
@@ -1572,8 +1604,13 @@ public sealed partial class GameLoop
                 Slider("fov", "Field of view", () => s.View.FieldOfView,
                     v => { s.View.FieldOfView = v; _window.Camera.FieldOfViewDegrees = v; },
                     30f, 110f, "{0:F0} deg");
+                Check("Use the 1.12 field of view", () => s.View.VanillaFieldOfView,
+                    v => s.View.VanillaFieldOfView = v,
+                    "The original lens for the normal game camera: narrower, and set by the\n" +
+                    "shape of the window. The slider above still rules the Command View and\n" +
+                    "Creator Mode.");
 
-                if (ImGui.TreeNode("Advanced##view"))
+                if (OptionsDrill("Advanced##view"))
                 {
                     Check("Draw distance fog", () => s.View.FogEnabled,
                         v => { s.View.FogEnabled = v; _atmosphere.FogEnabled = v; });
@@ -1618,7 +1655,7 @@ public sealed partial class GameLoop
                     MarkCustomPreset();
                 }
 
-                if (ImGui.TreeNode("Advanced - doodads##detail"))
+                if (OptionsDrill("Advanced - doodads##detail"))
                 {
                     Check("Draw doodads", () => s.Detail.Doodads, v => s.Detail.Doodads = v);
                     if (Slider("ddist", "Doodad distance", () => s.Detail.DoodadDistance,
@@ -1642,7 +1679,7 @@ public sealed partial class GameLoop
                     ImGui.TreePop();
                 }
 
-                if (ImGui.TreeNode("Advanced - buildings##detail"))
+                if (OptionsDrill("Advanced - buildings##detail"))
                 {
                     Check("Draw buildings", () => s.Detail.Buildings, v => s.Detail.Buildings = v);
                     Check("Frustum culling##wmo", () => s.Detail.WmoFrustumCulling,
@@ -1707,7 +1744,7 @@ public sealed partial class GameLoop
                             "turn on \"Fade follows distance\" under Advanced.");
                 }
 
-                if (ImGui.TreeNode("Advanced##clutter"))
+                if (OptionsDrill("Advanced##clutter"))
                 {
                     ImGui.TextDisabled("Coverage - all of these are baked in at scatter time.");
                     IntSlider("cmpc", "Max per cell", () => s.Clutter.MaxPerCell,
@@ -1818,22 +1855,14 @@ public sealed partial class GameLoop
                     ImGui.TextDisabled($"  {_liquid.WmoSurfaceCount} WMO surface(s) meshed, " +
                         $"{_liquid.WmoSurfacesDrawnLastFrame} drawn last frame");
 
-                Check("Authored water colours (Light.dbc)  [KNOWN BAD]",
+                Check("Authored water colours (Light.dbc)",
                     () => s.Water.UseAuthoredColors,
                     v => s.Water.UseAuthoredColors = v,
-                    "LEAVE THIS OFF. Takes ocean/river colour from LightIntBand 13-16.\n" +
-                    "The band indexing is correct and the values are real, but they are\n" +
-                    "NOT a texture tint: water.frag multiplies the animated liquid\n" +
-                    "texture by them, Azeroth's river-close is (0.000, 0.114, 0.161)\n" +
-                    "with red exactly zero, and those texture frames ARE the bright\n" +
-                    "animated highlights. Result is dark, monocolour, static-looking\n" +
-                    "water. WoWee reads these same bands and refuses to use them.\n" +
-                    "Off is the tuned look. SYSTEM_WATER.md section 5.");
+                    "Takes the ocean and river colours, and how clear the shallows are,\n" +
+                    "from the game's own light tables for this zone and hour.\n" +
+                    "Off uses the hand-tuned colours.");
 
-                if (s.Water.UseAuthoredColors)
-                    ImGui.TextColored(new Vector4(1f, 0.45f, 0.35f, 1f),
-                        "This is known to break the river - see the tooltip.");
-                else if (_liquid is not null && !_liquid.AuthoredColorsActive)
+                if (!s.Water.UseAuthoredColors && _liquid is not null && !_liquid.AuthoredColorsActive)
                     ImGui.TextDisabled("Using the hand-tuned colours (the shipping look).");
                 if (Slider("wdet", "Water detail", () => s.Water.DetailPercent,
                         v => { s.Water.DetailPercent = v; s.Water.DetailCustom = false; },
@@ -1847,7 +1876,7 @@ public sealed partial class GameLoop
                     MarkCustomPreset();
                 }
 
-                if (ImGui.TreeNode("Advanced##water"))
+                if (OptionsDrill("Advanced##water"))
                 {
                     ImGui.TextDisabled("Texture and animation.");
                     Slider("wts", "Texture scale (tiling)", () => s.Water.TextureScale,
@@ -1962,6 +1991,10 @@ public sealed partial class GameLoop
                 }
                 Check("Time-of-day lighting", () => s.Lighting.DynamicLighting,
                     v => s.Lighting.DynamicLighting = v);
+                Check("Full 1.12 sunlight on characters", () => s.Lighting.FullSunOnUnits,
+                    v => s.Lighting.FullSunOnUnits = v);
+                Tip("Lights characters and creatures by day exactly as 1.12 does: strong,\n" +
+                    "yellow sun in the open and dark in tree shade. Only in 1.12 Parity.");
 
                 // Where the world clock comes from (v7). Server is the vanilla
                 // behaviour: SMSG_LOGIN_SETTIMESPEED's game time, advanced
@@ -2000,7 +2033,7 @@ public sealed partial class GameLoop
                             0.1f, 12f, "{0:F1}");
                 }
 
-                if (ImGui.TreeNode("Advanced##lighting"))
+                if (OptionsDrill("Advanced##lighting"))
                 {
                     Slider("sun", "Sun strength", () => s.Lighting.SunStrength,
                         v => s.Lighting.SunStrength = v, 0f, 2f, "{0:F2}");
@@ -2132,17 +2165,36 @@ public sealed partial class GameLoop
                     v => s.Controls.StickyTargeting = v,
                     "Keep the current target when an empty part of the world is left-clicked.\n" +
                     "Selecting another unit and clearing with Escape still work normally.");
+                Check(InventoryGlobalString("AUTO_SELF_CAST_TEXT", "Auto Self Cast"), () => s.Controls.AutoSelfCast,
+                    v => s.Controls.AutoSelfCast = v,
+                    "A helpful spell or item with no friendly target lands on you.\n" +
+                    "Turn it off to be asked for the target with the casting cursor. Holding the\n" +
+                    "Self Cast modifier (Key Bindings, Targeting) with an action key always casts on you.");
+                Check("Click-to-Move", () => s.Controls.ClickToMove,
+                    v => { s.Controls.ClickToMove = v; if (!v) StopClickWalk(); },
+                    "Right-click the ground to walk there, or something out of reach to walk up\n" +
+                    "to it and use, loot, talk to or attack it. Any movement key ends the walk.\n" +
+                    "The Command View keeps its own orders.");
             }
             EndBox();
 
             BeginBox("msui-options", "MSUI Options");
             {
+                Check("Tips on the loading screen", () => s.ShowGameTips, value => s.ShowGameTips = value,
+                    "Show a tip while your character enters the world.");
+                Check("Play the opening movies at the next start", () => s.PlayOpeningMovie,
+                    value => s.PlayOpeningMovie = value,
+                    "Show them once before the login screen. The Cinematics button there plays them any time.");
                 Check("Right-click player models for menu",
                     () => s.Controls.WorldPlayerContextMenus,
                     value => s.Controls.WorldPlayerContextMenus = value,
                     "Open the player interaction menu when you right-click a player's model " +
                     "in the world. When disabled, world-model right-click only selects them; " +
                     "right-clicking a player or party portrait still opens the menu.");
+                Check("Full body collision (experimental)", () => s.Controls.FullBodyCollision,
+                    value => s.Controls.FullBodyCollision = value,
+                    "Collide with the real width and height of the race you play, so shoulders\n" +
+                    "no longer pass through posts and door edges. Off keeps the usual collision.");
             }
             EndBox();
 
@@ -2172,6 +2224,18 @@ public sealed partial class GameLoop
                     v => s.Controls.LockActionBars = v,
                     "Prevent drag-to-move on the main and pet action bars.\n" +
                     "Shift-click still picks an action up, matching the vanilla escape hatch.");
+                if (_net is { IsInWorld: true })
+                    for (int bar = 0; bar < ActionBarToggleLaw.BarCount; bar++)
+                    {
+                        int row = bar;
+                        Check(InventoryGlobalString(ExtraBarOptionKeys[bar], ExtraBarOptionNames[bar]),
+                            () => ExtraBarVisible(row), on => SetExtraBar(row, on),
+                            "Saved on the server for your own character; bots you drive use the same bars.");
+                    }
+                Check(InventoryGlobalString("ALWAYS_SHOW_MULTIBARS_TEXT", "Always Show ActionBars"),
+                    () => s.Controls.AlwaysShowActionBars, v => s.Controls.AlwaysShowActionBars = v,
+                    "Show the empty buttons of the extra bars. Otherwise an empty button appears\n" +
+                    "only while you hold something to place.");
             }
             EndBox();
 
@@ -2179,6 +2243,63 @@ public sealed partial class GameLoop
             {
                 EquipmentDisplayPreferenceRow(EquipmentDisplayPreference.Cloak, "Show Cloak");
                 EquipmentDisplayPreferenceRow(EquipmentDisplayPreference.Helm, "Show Helm");
+                int violence = World.Units.BloodSpurtLaw.Violence(s.Controls.ViolenceLevel);
+                if (ComboWithCaption("violence-level", "Blood", ref violence, ["None", "Green", "Natural"]))
+                {
+                    s.Controls.ViolenceLevel = violence;
+                    ApplySettings(Settings);
+                }
+                Check("Go AFK when idle", () => s.Controls.IdleAfk,
+                    v => s.Controls.IdleAfk = v,
+                    "After five minutes without a key or the mouse, your own character is marked\n" +
+                    "AFK and sits down. Never while you drive or command a bot, in a raid, or in\n" +
+                    "Creator Mode, and it never logs you out.");
+                Check(InventoryGlobalString("STATUS_BAR_TEXT", "Status Bar Text"),
+                    () => s.Controls.StatusBarText, v => s.Controls.StatusBarText = v,
+                    "Show the numbers on the health, power, experience and reputation bars all the time.");
+                Check(InventoryGlobalString("SHOW_TARGET_OF_TARGET_TEXT", "Show Target of Target"),
+                    () => s.Controls.ShowTargetOfTarget, v => s.Controls.ShowTargetOfTarget = v,
+                    "A small frame beside your target's shows who it is looking at. Click it to target them.");
+                Check(InventoryGlobalString("SHOW_PARTY_PETS_TEXT", "Show Party Members' Pets"),
+                    () => s.Controls.ShowPartyPets, v => s.Controls.ShowPartyPets = v,
+                    "Show each party member's pet under their frame.");
+                Check("Low health and loss of control glow", () => s.Controls.ScreenEdgeFlash,
+                    v => s.Controls.ScreenEdgeFlash = v,
+                    "The screen edges pulse when your health falls to a fifth, or when you\n" +
+                    "are feared or charmed. Never shown in the Command View.");
+                Check("Show frame rate", () => s.Controls.ShowFramerate, v => s.Controls.ShowFramerate = v,
+                    "Show frames per second above the action bar. Ctrl+R does the same.");
+            }
+            EndBox();
+
+            BeginBox("trade", "Trade");
+            {
+                Check(InventoryGlobalString("BLOCK_TRADES", "Block Trades"),
+                    () => s.Controls.BlockTrades, v => s.Controls.BlockTrades = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_BLOCK_TRADES", "Block all incoming trade requests."));
+            }
+            EndBox();
+
+            BeginBox("chat-options", "Chat");
+            {
+                Check(InventoryGlobalString("PROFANITY_FILTER", "Profanity Filter"),
+                    () => s.Controls.ProfanityFilter, v => s.Controls.ProfanityFilter = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_PROFANITY_FILTER", "Mask swear words in other players' chat."));
+                Check(InventoryGlobalString("DISABLE_SPAM_FILTER", "Disable Spam Filter"),
+                    () => !s.Controls.SpamFilter, v => s.Controls.SpamFilter = !v,
+                    InventoryGlobalString("OPTION_TOOLTIP_DISABLE_SPAM_FILTER", "Show advertising lines too."));
+                Check(InventoryGlobalString("GUILDMEMBER_ALERT", "Guild Member Alert"),
+                    () => s.Controls.GuildMemberAlert, v => s.Controls.GuildMemberAlert = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_GUILDMEMBER_ALERT", "Say when guild members come and go."));
+                Check(InventoryGlobalString("SHOW_LOOT_SPAM", "Detailed Loot Information"),
+                    () => s.Controls.DetailedLootRolls, v => s.Controls.DetailedLootRolls = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_SHOW_LOOT_SPAM", "Show every loot roll, not only the winner."));
+                Check(InventoryGlobalString("CLEAR_AFK", "Auto Clear AFK"),
+                    () => s.Controls.AutoClearAfk, v => s.Controls.AutoClearAfk = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_CLEAR_AFK", "Moving or talking ends AFK."));
+                Check(InventoryGlobalString("ASSIST_ATTACK", "Attack on assist"),
+                    () => s.Controls.AttackOnAssist, v => s.Controls.AttackOnAssist = v,
+                    InventoryGlobalString("OPTION_TOOLTIP_ASSIST_ATTACK", "Assisting someone also attacks."));
             }
             EndBox();
 
@@ -2193,6 +2314,12 @@ public sealed partial class GameLoop
                 Check("Show Own Name", () => s.Controls.ShowOwnName,
                     value => s.Controls.ShowOwnName = value,
                     "Include your controlled character in the nameplate pass.");
+                Check("Guild Names", () => s.Controls.ShowPlayerGuildNames,
+                    value => s.Controls.ShowPlayerGuildNames = value,
+                    "Show a player's guild under the name.");
+                Check("Player Titles", () => s.Controls.ShowPlayerTitles,
+                    value => s.Controls.ShowPlayerTitles = value,
+                    "Show a player's PvP rank in front of the name.");
             }
             EndBox();
 
@@ -2228,6 +2355,15 @@ public sealed partial class GameLoop
                 Check("Entering / leaving combat", () => s.Controls.ShowCombatStateText,
                     value => s.Controls.ShowCombatStateText = value,
                     "Show red center-screen notices when combat state changes. Off by default.");
+                Check("Absorbed, blocked and resisted amounts", () => s.Controls.ShowPartialDamageText,
+                    value => s.Controls.ShowPartialDamageText = value,
+                    "Add the part of a hit that was stopped to the damage you take.");
+                Check("Reputation changes", () => s.Controls.ShowReputationCombatText,
+                    value => s.Controls.ShowReputationCombatText = value,
+                    "Show reputation gains and losses in the middle of the screen. Off by default.");
+                Check("Reactive spells", () => s.Controls.ShowReactiveCombatText,
+                    value => s.Controls.ShowReactiveCombatText = value,
+                    "Show the name of a spell such as Overpower when it becomes usable. Off by default.");
             }
             EndBox();
 
@@ -2328,8 +2464,22 @@ public sealed partial class GameLoop
                     v => { s.Controls.CameraCollision = v; _config.Camera.Collision = v; },
                     "Pulls the camera in when terrain or a building is between it and you.\n" +
                     "Off means the camera sits underground and you see through the world.");
+                Check("Camera stops at water", () => s.Controls.CameraWaterCollision,
+                    v => s.Controls.CameraWaterCollision = v,
+                    "The camera stays on your side of the water's surface.\n" +
+                    "Needs camera collision.");
+                Check("Smart pivot", () => s.Controls.CameraSmartPivot,
+                    v => s.Controls.CameraSmartPivot = v,
+                    "When the ground or a wall stops the camera, dragging further up tilts\n" +
+                    "the view instead of pushing the camera into you.");
+                Check("Camera follows slopes", () => s.Controls.CameraFollowTerrain,
+                    v => s.Controls.CameraFollowTerrain = v,
+                    "The view slowly leans with the hill you run on.");
+                Check("Head bob", () => s.Controls.CameraHeadBob,
+                    v => s.Controls.CameraHeadBob = v,
+                    "In first person the view sways with your steps.");
 
-                if (ImGui.TreeNode("Advanced##camera"))
+                if (OptionsDrill("Advanced##camera"))
                 {
                     Slider("turn", "Turn speed", () => s.Controls.TurnSpeedDegrees,
                         v => { s.Controls.TurnSpeedDegrees = v; _turnSpeed = v * MathF.PI / 180f; },
@@ -2820,6 +2970,11 @@ public sealed partial class GameLoop
                     // Native module enablement is global too; a graphics preset must never
                     // silently turn a gameplay helper on or off.
                     loaded.AddOns = Settings.AddOns ?? new GameSettings.AddOnSettings();
+                    // Where the player last was is not a look either.
+                    loaded.LastRealm = Settings.LastRealm;
+                    loaded.LastCharacterGuid = Settings.LastCharacterGuid;
+                    loaded.ShowGameTips = Settings.ShowGameTips;
+                    loaded.NextGameTip = Settings.NextGameTip;
                     loaded.ResolveComposites();
                     SettingsFile.Replace(loaded);
                     ApplySettings(loaded);
@@ -3004,6 +3159,25 @@ public sealed partial class GameLoop
     private static void Restart()
         => ImGui.TextColored(new Vector4(1f, 0.72f, 0.30f, 1f), "Applies on the next launch.");
 
+    /// <summary>After a search result is clicked, its page scrolls to that option and outlines it briefly.</summary>
+    private void ShowFoundOption(string caption, Vector2 top)
+    {
+        if (_optionsFound.Length == 0 || caption.Split("##")[0] != _optionsFound) return;
+        if (ImGui.GetTime() > _optionsFoundUntil) { _optionsFound = ""; return; }
+        Vector2 max = ImGui.GetItemRectMax(), pad = new(6f * S, 3f * S);
+        if (_optionsFoundScroll) ImGui.SetScrollHereY(.5f);
+        _optionsFoundScroll = false;
+        ImGui.GetWindowDrawList().AddRect(top - pad, max + pad, ImGui.ColorConvertFloat4ToU32(WowSkin.Normal), 4f * S);
+    }
+
+    /// <summary>A drill-down. When the page has drawn without the searched option, it opens to look inside.</summary>
+    private bool OptionsDrill(string label)
+    {
+        if (_optionsFoundScroll && ImGui.GetFrameCount() > _optionsFoundFrame + 2 && ImGui.GetTime() <= _optionsFoundUntil)
+            ImGui.SetNextItemOpen(true);
+        return ImGui.TreeNode(label);
+    }
+
     /// <summary>
     /// Width for a full-width control, measured AT THE POINT OF USE.
     ///
@@ -3027,6 +3201,7 @@ public sealed partial class GameLoop
         float width = ControlWidth();
         float v = get();
         bool changed;
+        Vector2 top = ImGui.GetCursorScreenPos();
 
         if (_skin is not null)
             changed = _skin.SliderFloat(id, caption, ref v, lo, hi,
@@ -3037,6 +3212,7 @@ public sealed partial class GameLoop
             changed = ImGui.SliderFloat(caption + "##" + id, ref v, lo, hi, "%.2f");
         }
 
+        ShowFoundOption(caption, top);
         Tip(tip);
         if (!changed) return false;
 
@@ -3052,6 +3228,7 @@ public sealed partial class GameLoop
         float width = ControlWidth();
         float v = get();
         bool changed;
+        Vector2 top = ImGui.GetCursorScreenPos();
 
         if (_skin is not null)
             changed = _skin.SliderFloat(id, caption, ref v, lo, hi, $"{(int)MathF.Round(v)}", width);
@@ -3063,6 +3240,7 @@ public sealed partial class GameLoop
             v = iv;
         }
 
+        ShowFoundOption(caption, top);
         Tip(tip);
         if (!changed) return false;
 
@@ -3074,7 +3252,9 @@ public sealed partial class GameLoop
     private bool Check(string label, Func<bool> get, Action<bool> set, string? tip = null)
     {
         bool v = get();
+        Vector2 top = ImGui.GetCursorScreenPos();
         bool changed = _skin is not null ? _skin.CheckBox(label, ref v) : ImGui.Checkbox(label, ref v);
+        ShowFoundOption(label, top);
         Tip(tip);
 
         if (!changed) return false;
@@ -3195,6 +3375,7 @@ public sealed partial class GameLoop
     {
         ApplyAudioSettings(s);
         _window.VSync = s.Display.VSync;
+        _window.ScreenBrightness = s.Display.ScreenBrightness;
         _window.Fullscreen = s.Display.Fullscreen;
         _window.Maximized = s.Display.Maximized;
         _window.MultisamplingEnabled = s.Display.MultisamplingEnabled;
@@ -3266,6 +3447,7 @@ public sealed partial class GameLoop
         _atmosphere.FogEnd = MathF.Max(s.View.FogEnd, s.View.FogStart + 1f);
         _atmosphere.CullAtFogEnd = s.View.CullAtFogEnd;
         _atmosphere.DynamicLighting = s.Lighting.DynamicLighting;
+        _fullSunOnUnits = s.Lighting.FullSunOnUnits;
         _atmosphere.Mode = s.Lighting.Mode;
         _atmosphere.SunStrength = s.Lighting.SunStrength;
         _atmosphere.AmbientStrength = s.Lighting.AmbientStrength;
@@ -3511,7 +3693,7 @@ public sealed partial class GameLoop
         }
 
         var cam = _window.Camera;
-        s.View.FieldOfView = cam.FieldOfViewDegrees;
+        if (!_vanillaLensApplied) s.View.FieldOfView = cam.FieldOfViewDegrees;
         s.View.NearPlane = cam.NearPlane;
         s.View.FarPlane = cam.FarPlane;
         s.View.FogEnabled = _atmosphere.FogEnabled;

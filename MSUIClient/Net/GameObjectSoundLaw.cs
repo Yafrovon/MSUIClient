@@ -17,6 +17,10 @@ public static class GameObjectSoundLaw
         _ => -1,
     };
 
+    /// <summary>The sound of a state change itself: none, since the model's own open and close
+    /// clips carry it. Only with those clips switched off does the change have to speak.</summary>
+    public static int StateChangeSlot(uint state, bool clipsPlay) => clipsPlay ? -1 : StateSlot(state);
+
     public static int EventSlot(string identifier)
     {
         if (identifier.Length != 4 || identifier[0] != '$') return -1;

@@ -42,7 +42,7 @@ public sealed class TalentCatalog
         {
             uint id = tabs.GetUInt(row, 0); if (id == 0) continue;
             iconMap.TryGetValue(tabs.GetUInt(row, 11), out string? icon);
-            result._tabs[id] = new(id, tabs.GetString(row, 1), tabs.GetUInt(row, 12),
+            result._tabs[id] = new(id, tabs.GetLocalizedString(row, 1), tabs.GetUInt(row, 12),
                 tabs.GetUInt(row, 13), tabs.GetString(row, 14), icon ?? "");
         }
         for (int row = 0; row < talents.RecordCount; row++)

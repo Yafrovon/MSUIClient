@@ -1104,8 +1104,26 @@ public static class AdtTerrainReader
             pos = dataStart + (int)size;
         }
 
+        // MHDR names where each table starts, so a tile with padding or a wrong size between them
+        // still reads. An offset that does not land on the block it names is ignored.
+        if (result.TryGetValue(MAGIC_MHDR, out var header) && header.size >= 0x20)
+            for (int i = 0; i < MhdrTables.Length; i++)
+            {
+                long at = header.offset + (long)BitConverter.ToUInt32(data, header.offset + 4 + i * 4);
+                if (at <= header.offset || at + 8 > data.Length ||
+                    BitConverter.ToUInt32(data, (int)at) != MhdrTables[i]) continue;
+                long size = Math.Min(BitConverter.ToUInt32(data, (int)at + 4), data.Length - at - 8);
+                result[MhdrTables[i]] = ((int)at + 8, (int)size);
+            }
+
         return result;
     }
+
+    /// <summary>The tables MHDR points at, in the order of its offsets (from +0x04).</summary>
+    private static readonly uint[] MhdrTables =
+    [
+        MAGIC_MCIN, MAGIC_MTEX, MAGIC_MMDX, MAGIC_MMID, MAGIC_MWMO, MAGIC_MWID, MAGIC_MDDF, MAGIC_MODF,
+    ];
 
     /// <summary>
     /// Find a sub-chunk within a parent chunk's data region.
@@ -1375,6 +1393,7 @@ public static class AdtTerrainReader
     private static McnkChunk[] ParseAllMcnk(byte[] data, Dictionary<uint, (int offset, int size)> topChunks)
     {
         var chunks = new McnkChunk[CHUNKS_PER_SIDE * CHUNKS_PER_SIDE];
+        if (ParseIndexedMcnk(data, topChunks, chunks)) return chunks;
 
         // Find all MCNK chunks by scanning the file
         int pos = 0;
@@ -1399,6 +1418,31 @@ public static class AdtTerrainReader
         }
 
         return chunks;
+    }
+
+    /// <summary>
+    /// Read the 256 terrain chunks through MCIN (file offset and size, 16 bytes each). False when
+    /// the index is missing or any entry does not land on an MCNK; the caller then walks the file.
+    /// </summary>
+    private static bool ParseIndexedMcnk(byte[] data,
+        Dictionary<uint, (int offset, int size)> topChunks, McnkChunk[] chunks)
+    {
+        if (!topChunks.TryGetValue(MAGIC_MCIN, out var index) || index.size < chunks.Length * 16)
+            return false;
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            uint at = BitConverter.ToUInt32(data, index.offset + i * 16);
+            if (at == 0 || (long)at + 8 + MCNK_HEADER_SIZE > data.Length ||
+                BitConverter.ToUInt32(data, (int)at) != MAGIC_MCNK) return false;
+        }
+        for (int i = 0; i < chunks.Length; i++)
+        {
+            int at = BitConverter.ToInt32(data, index.offset + i * 16);
+            long size = Math.Max(BitConverter.ToUInt32(data, at + 4),
+                (long)BitConverter.ToUInt32(data, index.offset + i * 16 + 4) - 8);
+            chunks[i] = ParseMcnk(data, at + 8, (int)Math.Min(size, data.Length - at - 8));
+        }
+        return true;
     }
 
     /// <summary>
@@ -1644,7 +1688,7 @@ public static class AdtTerrainReader
         for (int i = 0; i < count; i++)
         {
             int pos = offset + i * entrySize;
-            if (pos + entrySize > data.Length) break;
+            if (pos + entrySize > data.Length) return layers[..i];
 
             layers[i] = new MclyLayer
             {
@@ -1689,11 +1733,13 @@ public static class AdtTerrainReader
 
             // 9×9 vertices, each 8 bytes: 4 bytes water/magma metadata + 4 bytes float height.
             var heights = new float[81];
+            var depths = new byte[81];
             int vbase = pos + 8;
             for (int i = 0; i < 81; i++)
             {
                 int vp = vbase + i * 8;
-                // bytes [vp .. vp+3] = water/magma meta (depth, flow_0, flow_1, filler) — skip.
+                // bytes [vp .. vp+3] = water/magma meta (depth, flow_0, flow_1, filler).
+                depths[i] = data[vp];
                 heights[i] = BitConverter.ToSingle(data, vp + 4);
             }
 
@@ -1737,6 +1783,7 @@ public static class AdtTerrainReader
                 MinHeight = minH,
                 MaxHeight = maxH,
                 VertexHeights = heights,
+                VertexDepths = depths,
                 TileRender = tileRender,
                 TileNibbles = tileNibbles,
             });
@@ -1776,26 +1823,7 @@ public static class AdtTerrainReader
             }
             else
             {
-                // Determine actual alpha size from layer offset gaps.
-                // This is more reliable than the bigAlpha flag alone.
-                int actualSize;
-                if (i + 1 < layers.Length && !((layers[i + 1].Flags & MCLY_FLAG_COMPRESSED_ALPHA) != 0))
-                {
-                    // Gap to next layer's alpha offset tells us real size
-                    actualSize = (int)(layers[i + 1].OffsetInMcal - layer.OffsetInMcal);
-                }
-                else
-                {
-                    // Last alpha layer (or next is compressed): use remaining MCAL size
-                    actualSize = mcalSize - (int)layer.OffsetInMcal;
-                }
-
-                // Clamp to valid sizes: either 4096 (64×64) or 2048 (32×64)
-                int readSize;
-                if (actualSize >= ALPHA_SIZE_FULL * ALPHA_SIZE_FULL)
-                    readSize = ALPHA_SIZE_FULL * ALPHA_SIZE_FULL; // 4096
-                else
-                    readSize = ALPHA_SIZE_HALF * ALPHA_SIZE_FULL; // 2048
+                int readSize = UncompressedAlphaSize(layers, i, mcalSize);
 
                 if (alphaOffset + readSize <= data.Length)
                 {
@@ -1851,6 +1879,32 @@ public static class AdtTerrainReader
 
             layer.AlphaMap = fullAlpha;
         }
+    }
+
+    /// <summary>
+    /// Stored size of one uncompressed alpha map: 2048 (4-bit) or 4096 (8-bit) bytes. The space up
+    /// to the next map decides, whatever order the layers list them in. The last map has only the
+    /// end of the block, which may be padded, so it takes the size of another map in the same chunk
+    /// and counts as 8-bit on its own only when the block holds exactly that much.
+    /// </summary>
+    private static int UncompressedAlphaSize(MclyLayer[] layers, int layer, int mcalSize)
+    {
+        const int full = ALPHA_SIZE_FULL * ALPHA_SIZE_FULL, half = ALPHA_SIZE_HALF * ALPHA_SIZE_FULL;
+
+        long Gap(int i)
+        {
+            long next = long.MaxValue;
+            for (int j = 1; j < layers.Length; j++)
+                if (layers[j].OffsetInMcal > layers[i].OffsetInMcal)
+                    next = Math.Min(next, layers[j].OffsetInMcal);
+            return next == long.MaxValue ? -1 : next - layers[i].OffsetInMcal;
+        }
+
+        long gap = Gap(layer);
+        for (int i = 1; gap < 0 && i < layers.Length; i++)
+            if ((layers[i].Flags & MCLY_FLAG_COMPRESSED_ALPHA) == 0) gap = Gap(i);
+        if (gap < 0) return mcalSize - (long)layers[layer].OffsetInMcal == full ? full : half;
+        return gap >= full ? full : half;
     }
 
     /// <summary>
@@ -2106,6 +2160,10 @@ public static class AdtTerrainReader
 
         /// <summary>9×9 vertex heights in WoW world Z, row-major (z*9+x).</summary>
         public float[] VertexHeights { get; set; } = Array.Empty<float>();
+
+        /// <summary>9×9 authored depth bytes, same order. They drive the water's colour ramp and
+        /// are not yards: rivers saturate at 42, the ocean at 255.</summary>
+        public byte[] VertexDepths { get; set; } = Array.Empty<byte>();
 
         /// <summary>
         /// 8×8 tile-render mask, row-major (z*8+x). True = render this tile (water visible),

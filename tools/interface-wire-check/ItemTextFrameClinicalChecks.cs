@@ -89,7 +89,7 @@ internal static class ItemTextFrameClinicalChecks
               runtime.Contains("ItemTextFrameUiLaw.MaterialArt", StringComparison.Ordinal) &&
               runtime.Contains("ItemTextFrameUiLaw.BodyLineMin", StringComparison.Ordinal) &&
               runtime.Contains("ItemTextFrameUiLaw.ComposeBlocks", StringComparison.Ordinal) &&
-              runtime.Contains("ComposeBlocks(ExpandQuestText(source), creator)", StringComparison.Ordinal) &&
+              runtime.Contains("ComposeBlocks(ItemTextInReadersLanguage(read, ExpandQuestText(source)), creator)", StringComparison.Ordinal) &&
               runtime.Contains("ItemTextFrameUiLaw.BodyLineX", StringComparison.Ordinal) &&
               !runtime.Contains("new Vector2", StringComparison.Ordinal) &&
               !runtime.Contains("BeginVanillaWindow(\"##item-text\", new Vector2",

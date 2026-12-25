@@ -46,6 +46,7 @@ public sealed partial class GameLoop
             return;
         }
 
+        StopClickWalk();
         _autoFollowGuid = guid;
         _autoFollowName = exactName.Trim();
         _autoFollowMoving = false;
@@ -132,8 +133,19 @@ public sealed partial class GameLoop
         return ReactionPlayerToward(target) == FactionReaction.Friendly;
     }
 
+    /// <summary>
+    /// A knockback or a same-map teleport takes the driven body away from what it was doing: /follow ends
+    /// instead of walking it back, and the loot window closes. Party followers keep their own hold rule.
+    /// </summary>
+    private void EndFollowAndLootForForcedMove()
+    {
+        StopAutoFollow(showStatus: true);
+        ReleaseLoot();
+    }
+
     private bool StopAutoFollow(bool showStatus)
     {
+        StopClickWalk();
         if (_autoFollowGuid == 0) return false;
         _autoFollowGuid = 0;
         _autoFollowMoving = false;
@@ -154,6 +166,7 @@ public sealed partial class GameLoop
     /// <summary>PLAYER_ENTERING_WORLD/session teardown clears both mode and status silently.</summary>
     private void ResetAutoFollowSession()
     {
+        StopClickWalk();
         _autoFollowGuid = 0;
         _autoFollowName = "";
         _autoFollowMoving = false;
@@ -173,7 +186,7 @@ public sealed partial class GameLoop
         bool movementStarted = (movementMask & ~_autoFollowManualMovementMask) != 0;
         _autoFollowManualMovementMask = movementMask;
 
-        bool bothMouse = _window.MouseLeftDown && _window.MouseRightDown;
+        bool bothMouse = _window.WorldLeftHeld && _window.WorldRightHeld;
         bool bothMouseEngaged = bothMouse && !_autoFollowBothMouseDown;
         _autoFollowBothMouseDown = bothMouse;
 

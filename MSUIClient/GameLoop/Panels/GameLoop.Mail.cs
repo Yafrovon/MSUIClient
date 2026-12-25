@@ -58,7 +58,6 @@ public sealed partial class GameLoop
     private string _mailPreviousItemSubject = "";
     private StationeryCatalog? _mailStationery;
     private bool _mailStationeryLoaded;
-    private string _mailError = "";
     // Cached only for child/telemetry projection during the current MailFrame draw. The seat
     // itself remains owned by UiPanelOwnershipLaw.
     private Vector2 _mailFrameOrigin;
@@ -73,7 +72,8 @@ public sealed partial class GameLoop
         _mailOpen = false;
         _hasNewMail = false;
         _nextMailSeconds = MailUiLaw.NoMailQueryStamp;
-        _mailRefreshPending = false;
+        _mailRefreshPending = _mailOpenedBackpack = false;
+        _mailInvoiceNamesAsked.Clear();
         _mailboxGuid = 0;
         _openMailId = 0;
         _mailPage = 1;
@@ -156,7 +156,7 @@ public sealed partial class GameLoop
         CloseInspect(playSound: false);
         _mailboxGuid = guid;
         _mailOpen = true;
-        SetBagWindowOpen(0, true);
+        if (SetBagWindowOpen(0, true)) _mailOpenedBackpack = true;
         SetMailTab(0, playSound: true);
         if (newMailbox) PlayUiSound("igMainMenuOptionCheckBoxOn");
         PlayUiSound("igAbiliityPageTurn");
@@ -186,7 +186,9 @@ public sealed partial class GameLoop
         _mailOpen = false;
         _mailConfirmation = null;
         _mailSendPending = false;
-        SetBagWindowOpen(0, false);
+        // The vendor window's rule: only the bag that this window opened closes with it.
+        if (_mailOpenedBackpack) SetBagWindowOpen(0, false);
+        _mailOpenedBackpack = false;
         if (_mailRefreshPending)
         {
             // The reference stamps -1 before attempting the query, rather than copying the
@@ -228,6 +230,7 @@ public sealed partial class GameLoop
         float distanceSquared = sourceAvailable
             ? Vector3.DistanceSquared(sessionBody.Position, mailbox.Position)
             : float.PositiveInfinity;
+        sourceAvailable = sourceAvailable && mailbox.IsGameObject && mailbox.GameObjectType == 19;
         if (NpcSessionUiLaw.ShouldClose(true, true, sourceAvailable, distanceSquared))
             CloseMailSession();
     }
@@ -265,12 +268,6 @@ public sealed partial class GameLoop
                 uint check = r.ReadU32();
                 float expiry = r.ReadF32();
                 uint template = r.ReadU32();
-                if (expiry <= 0f)
-                {
-                    if (!TacticalFreezeBlocksLiveCommands)
-                        _net?.MailDelete(_mailboxGuid, id);
-                    continue;
-                }
                 rows.Add(new(id, type, sender, senderId, subject, text, stationery, item, enchant,
                     randomProperty, suffixFactor, itemCount, charges, maxDurability, durability,
                     money, cod, check, expiry, template));
@@ -286,6 +283,7 @@ public sealed partial class GameLoop
                 if (row.ItemEntry != 0) _items?.Require(row.ItemEntry, 0, _net!);
                 if (row.Type == 0 && row.Sender != 0 && !_playerNames.ContainsKey(row.Sender))
                     _net?.NameQuery(row.Sender);
+                RequestMailNames(row);
             }
             EmitInterface("mail", "list", "DECODED", _mailboxGuid,
                 $"count={rows.Count};ids={string.Join('|', rows.Select(x => x.Id))};bytes={body.Length}");
@@ -318,14 +316,18 @@ public sealed partial class GameLoop
 
         _mailConfirmation = null;
         if (action == 0) _mailSendPending = false; // MAIL_FAILED fires for every send ack.
+        if (MailContentLaw.ResultKey(action, error, equip) is { } resultKey)
+        {
+            string text = LootChatLaw.Fill(InventoryGlobalString(resultKey,
+                error == 0 ? "Your mail is on its way." : "The mail request failed."), 1);
+            if (error == 0) ShowUiInfo(text); else ShowUiError(text);
+        }
         if (error != 0)
         {
-            _mailError = MailUiLaw.ErrorText(error);
             _pendingMail = null;
             return;
         }
 
-        _mailError = "";
         if (action == 0)
         {
             bool reply = _mailReplyMode;
@@ -338,6 +340,7 @@ public sealed partial class GameLoop
         {
             if (_openMailId == id && action is 3 or 4)
                 CloseOpenMail(playSound: true, autoDelete: false);
+            DeleteEmptiedMail(id, action);
             RefreshMailList(force: true);
         }
         _pendingMail = null;
@@ -403,12 +406,12 @@ public sealed partial class GameLoop
 
     private MailRow? OpenMailRow() => _mail.FirstOrDefault(x => x.Id == _openMailId);
 
-    private string MailSender(MailRow row)
-        => row.Type == 0 && row.Sender != 0 && _playerNames.TryGetValue(row.Sender, out string? name)
-            ? name : "Unknown";
+    private string MailSender(MailRow row) =>
+        MailSenderName(row) ?? InventoryGlobalString("UNKNOWN", "Unknown");
 
     private bool SenderResolved(MailRow row)
-        => row.Type == 0 && row.Sender != 0 && _playerNames.ContainsKey(row.Sender);
+        => row.Type == 0 && row.Sender != 0 && row.Stationery != MailContentLaw.GameMasterStationery &&
+           _playerNames.ContainsKey(row.Sender);
 
     private ItemTemplate? MailItem(MailRow row)
     {
@@ -534,12 +537,12 @@ public sealed partial class GameLoop
 
     private bool MakeMailPermanent(uint id)
     {
-        MailRow? row = _mail.FirstOrDefault(x => x.Id == id && x.ItemTextId != 0 &&
+        MailRow? row = _mail.FirstOrDefault(x => x.Id == id && (x.ItemTextId != 0 || x.TemplateId != 0) &&
             !MailUiLaw.IsCopied(x.Checked));
         if (row is null || _net is null) return false;
         if (RefuseTacticalFreezeLiveCommand("copying mail")) return false;
         PlayUiSound("igMainMenuOptionCheckBoxOn");
-        bool sent = _net.MailCreateTextItem(_mailboxGuid, id);
+        bool sent = _net.MailCreateTextItem(_mailboxGuid, id, row.TemplateId);
         return sent;
     }
 
@@ -574,6 +577,8 @@ public sealed partial class GameLoop
 
     private void AttachMailItem(ulong guid, uint entry)
     {
+        if (guid != 0 && _entities.TryGet(guid, out WorldEntity attached) &&
+            RefuseItemOffer(ItemOfferLaw.Window.Mail, attached)) return;
         _mailAttachmentGuid = guid;
         _mailAttachmentEntry = entry;
         string subject = ReadBuffer(_mailSubject);
@@ -964,7 +969,7 @@ public sealed partial class GameLoop
                 MailUiLaw.InboxSenderBox.Width, MailUiLaw.InboxSenderBox.Height, s),
             senderAt, s, senderColor);
         GameText.Draw(dl, "GameFontHighlightSmall",
-            GameText.EllipsizeToBox("GameFontHighlightSmall", row.Subject,
+            GameText.EllipsizeToBox("GameFontHighlightSmall", MailSubject(row),
                 MailUiLaw.InboxSubjectBox.Width, MailUiLaw.InboxSubjectBox.Height, s),
             MailUiLaw.InboxSubjectBox.ScaledMin(min, s), s, subjectColor);
         string expiry = MailUiLaw.ExpiryText(row.ExpireDays);
@@ -1269,9 +1274,6 @@ public sealed partial class GameLoop
                 @"Interface\Buttons\UI-Panel-Button-Up");
         if (sendReleased) SendCurrentMail();
         if (cancelReleased) CloseMailSession();
-        if (_mailError.Length > 0)
-            GameText.DrawCentered(dl, "GameFontRedSmall", _mailError,
-                MailUiLaw.At(origin, MailUiLaw.ComposeErrorCenter, s), s);
     }
 
     private uint PlayerMoney() => _net is not null &&
@@ -1508,6 +1510,14 @@ public sealed partial class GameLoop
                         ClipRect: clip, ClipMask: "WINDOW_RECT", BlendMode: "BLEND",
                         Strata: "MEDIUM"));
         }
+        if (HeldMoney != 0 && (released || MoneyDroppedOnWindow()))
+        {
+            PutHeldMoneyInMail();
+            released = false;
+        }
+        if (!HasCarriedItem && released && LinkOrTryOnItem(item,
+                _entities.TryGet(_mailAttachmentGuid, out WorldEntity linked) ? linked : null, true))
+            released = false;
         if (released)
         {
             if (HasCarriedItem && ResolveCarriedItem() is { } carried)
@@ -1713,7 +1723,7 @@ public sealed partial class GameLoop
             MailUiLaw.OpenMailSubjectLabelBox.Height, s);
         GameText.DrawRightAligned(dl, "GameFontHighlight", "Subject:", subjectLabelAt, s);
         GameText.Draw(dl, "GameFontNormalSmall",
-            GameText.EllipsizeToBox("GameFontNormalSmall", row.Subject,
+            GameText.EllipsizeToBox("GameFontNormalSmall", MailSubject(row),
                 MailUiLaw.OpenMailSubjectBox.Width, MailUiLaw.OpenMailSubjectBox.Height, s),
             MailUiLaw.OpenMailSubjectBox.ScaledMin(origin, s), s);
         DrawMailHorizontalBar(dl, origin + MailUiLaw.OpenMailHorizontalBar.Min * s,
@@ -1726,13 +1736,12 @@ public sealed partial class GameLoop
         DrawMailScrollRest(dl, origin + MailUiLaw.OpenMailScrollRight * s,
             MailUiLaw.OpenMailScrollFrame.Height, s,
             "OpenMailScrollFrame", "OpenMailScroll", clip);
-        string body = row.ItemTextId != 0 && _mailBodies.TryGetValue(row.ItemTextId, out string? text)
-            ? text : "";
-        DrawMailWrappedText(dl, ExpandQuestText(body),
+        DrawMailInvoice(dl, row, origin, s, clip);
+        DrawMailWrappedText(dl, ExpandQuestText(MailLetterText(row)),
             MailUiLaw.OpenMailBody.ScaledMin(origin, s), MailUiLaw.OpenMailBody.Width,
             MailUiLaw.OpenMailBody.Height, s);
 
-        bool copy = row.ItemTextId != 0 && !MailUiLaw.IsCopied(row.Checked);
+        bool copy = (row.ItemTextId != 0 || row.TemplateId != 0) && !MailUiLaw.IsCopied(row.Checked);
         bool package = row.ItemEntry != 0;
         bool money = row.Money != 0;
         bool attachments = copy || package || money;
@@ -1845,6 +1854,9 @@ public sealed partial class GameLoop
         bool released = ImGui.InvisibleButton(id, MailUiLaw.OpenMailSlotSize * s,
             ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         bool hovered = ImGui.IsItemHovered(), active = ImGui.IsItemActive();
+        if (released && row is not null && LinkOrTryOnItem(item, RemoteTooltipInstance(row.ItemRandomProperty,
+                row.ItemPermEnchant), ImGui.IsMouseReleased(ImGuiMouseButton.Left)))
+            released = false;
         if (hovered)
         {
             MailUiLaw.TooltipSeat tooltipSeat = MailUiLaw.RightTooltipSeat(min,

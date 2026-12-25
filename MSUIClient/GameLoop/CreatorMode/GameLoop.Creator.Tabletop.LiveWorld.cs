@@ -416,6 +416,7 @@ public sealed partial class GameLoop
                 _liveTableWmoLift[id] = lift;
                 return lift;
             };
+            wmo.VertexLighting = false;
             wmo.SunDirection = l.SunDirection; wmo.SunColor = l.SunColor; wmo.SunIntensity = l.SunIntensity;
             wmo.AmbientColor = l.AmbientColor; wmo.AmbientIntensity = l.AmbientIntensity;
             wmo.FogColor = l.FogColor; wmo.FogStart = l.FogStart; wmo.FogEnd = l.FogEnd;
@@ -427,6 +428,7 @@ public sealed partial class GameLoop
             d.DrawDistance = 100000f;
             d.ModelLift ??= (origin, wmoId) => wmoId > 0 && _liveTableWmoLift.TryGetValue(wmoId, out float lift)
                 ? lift : _liveTableView.Lift(_terrain?.SampleHeight(origin.X, origin.Y) ?? origin.Z);
+            d.VertexLighting = false;
             d.SunDirection = l.SunDirection; d.SunColor = l.SunColor; d.SunIntensity = l.SunIntensity;
             d.AmbientColor = l.AmbientColor; d.AmbientIntensity = l.AmbientIntensity;
             d.FogColor = l.FogColor; d.FogStart = l.FogStart; d.FogEnd = l.FogEnd;

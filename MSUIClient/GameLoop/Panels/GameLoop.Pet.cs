@@ -211,6 +211,7 @@ public sealed partial class GameLoop
         byte status = r.ReadU8();
         if (status != 2) return;
         byte reason = r.ReadU8();
+        RevertPetGlobalCooldown(spellId, reason);
         string power = _spellCatalog?.TryGet(spellId, out SpellInfo spell) == true
             ? PowerName((byte)spell.PowerType) : "POWER";
         string text = SpellCastResultNames.Text(reason, power);
@@ -372,6 +373,7 @@ public sealed partial class GameLoop
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav |
             ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
         { ImGui.End(); ImGui.PopStyleVar(3); return; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         dl.PushClipRectFullScreen();
         ImGui.SetCursorScreenPos(p);
@@ -396,9 +398,11 @@ public sealed partial class GameLoop
             p + new Vector2(PetFrameUiLaw.NameLeft, PetFrameUiLaw.NameBottom) * s -
                 new Vector2(0, GameText.EmPixels(PetFrameUiLaw.NameFont, s)),
             s, UiGoldU32());
+        DrawUnitBarNumbers(dl, pet, p + new Vector2(82, 27) * s, p + new Vector2(82, 38) * s, s);
         dl.PopClipRect();
         ImGui.End();
         ImGui.PopStyleVar(3);
+        if ((leftClicked || rightClicked) && TryUnitFrameSpellClick(pet.Guid, rightClicked)) return;
         if (leftClicked)
         {
             // PetFrame_OnClick gives a held item to the pet instead of selecting it. A refusal is
@@ -417,7 +421,8 @@ public sealed partial class GameLoop
         Vector2 mainBar = GameplayBarMin(display, s);
         // MSUI's two bottom multibars are always drawn. The pet row therefore always occupies
         // their authored upper seat and the optional standalone shelf is never painted.
-        float topOffset = PetActionBarUiLaw.BaseTopOffset + PetActionBarUiLaw.BottomMultiBarStep;
+        float topOffset = PetActionBarUiLaw.BaseTopOffset + PetActionBarUiLaw.BottomMultiBarStep +
+            ActionBarStackRise;
         Vector2 p = new(mainBar.X + PetActionBarUiLaw.BaseX * s,
             display.Y - topOffset * s);
         bool proof = _uiParityArmed && _uiParityPanel == "pet-action-bar";
@@ -451,7 +456,7 @@ public sealed partial class GameLoop
         if (_pressedPetActionSlot >= 0 &&
             ActionBarLockLaw.DragGestureAllowed(Settings.Controls.LockActionBars) &&
             ImGui.IsMouseDown(_petActionPressMouseButton) &&
-            Vector2.Distance(ImGui.GetIO().MousePos, _petActionPressPosition) > 6f * s)
+            ActionDragStarted(_petActionPressPosition))
         {
             PickupPetAction(_pressedPetActionSlot, petGuid, pet);
             _pressedPetActionSlot = -1;
@@ -478,6 +483,7 @@ public sealed partial class GameLoop
             ImGui.SetNextWindowBgAlpha(0);
             if (ImGui.Begin($"##pet-action-hit-{i}", inputFlags))
             {
+                PassWheelToWorld();
                 ImGui.SetCursorScreenPos(min);
                 bool clicked = ImGui.InvisibleButton($"##pet-action-{i}", size,
                     ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -514,6 +520,7 @@ public sealed partial class GameLoop
             ImGui.PopStyleVar(3);
             return;
         }
+        PassWheelToWorld();
 
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         dl.PushClipRectFullScreen();
@@ -534,7 +541,7 @@ public sealed partial class GameLoop
 
         int hoveredSlot = -1;
         PreparedSharedSpellTooltip? hoveredSpellTooltip = null;
-        bool usable = PetActionBarUiLaw.Usable(_petState, pet?.Fields.UnitFlags ?? 0);
+        bool usable = PetTakesOrders(pet);
         double now = MovementInfo.ClientUptimeMs() / 1000.0;
         bool pickedUpOnClick = false;
         for (int i = 0; i < PetActionBarUiLaw.SlotCount; i++)
@@ -741,7 +748,7 @@ public sealed partial class GameLoop
                 {
                     hoveredSpellTooltip = PrepareSharedSpellTooltip(
                         new GameTooltipOwnerKey("pet-action", (ulong)(i + 1)),
-                        action, s, SpellTooltipPlacement.DefaultBottomRight);
+                        action, s, SpellTooltipPlacement.DefaultBottomRight, caster: _petGuid);
                 }
                 else if (hasNamedPayload && PetTokenName(action, kind) is { } tokenName)
                 {
@@ -816,12 +823,14 @@ public sealed partial class GameLoop
         if (RefuseTacticalFrozenActor(petGuid, "command it")) return;
         uint packed = _petActions[slot];
         if (!PetActionBarUiLaw.HasPayload(packed)) return;
+        if (!PetTakesOrders(pet)) return;
         uint action = PetActionBarUiLaw.Action(packed);
         byte kind = PetActionBarUiLaw.Kind(packed);
 
-        if (PetActionBarUiLaw.IsSpell(packed) &&
-            _spellCatalog?.TryGet(action, out SpellInfo spell) == true &&
-            IsPetSpellShowingActive(packed, spell, pet))
+        SpellInfo spell = default;
+        bool isSpell = PetActionBarUiLaw.IsSpell(packed);
+        if (isSpell && _spellCatalog?.TryGet(action, out spell) != true) return;
+        if (isSpell && IsPetSpellShowingActive(packed, spell, pet))
         {
             _net?.PetCancelAura(petGuid, action);
             return;
@@ -848,6 +857,7 @@ public sealed partial class GameLoop
         ulong actionTarget = PetActionBarUiLaw.ActionTarget(_selectionGuid);
         if (RefuseTacticalFrozenActor(actionTarget, "target it with a pet action")) return;
         if (_net?.PetAction(petGuid, packed, actionTarget) != true) return;
+        if (isSpell) StartPetGlobalCooldown(petGuid, spell);
         _petState = PetActionBarUiLaw.LatchPress(_petState, packed);
         if (attack) _petAttacking = true;
     }
@@ -863,6 +873,7 @@ public sealed partial class GameLoop
     {
         if (!CanAuthorControlledGameplay) return;
         if (RefuseTacticalFrozenActor(petGuid, "change its autocast")) return;
+        if (!PetTakesOrders(_entities.TryGet(petGuid, out WorldEntity pet) ? pet : null)) return;
         uint toggled = PetActionBarUiLaw.ToggleAutocast(_petActions[slot]);
         _petActions[slot] = toggled; // the server does not echo this half
         _net?.PetSetAction(petGuid, new[] { ((uint)slot, toggled) });
@@ -873,7 +884,7 @@ public sealed partial class GameLoop
         if (!CanAuthorControlledGameplay) return;
         if (RefuseTacticalFrozenActor(petGuid, "change its action bar")) return;
         uint unitFlags = pet?.Fields.UnitFlags ?? 0;
-        if (!PetActionBarUiLaw.PickupAllowed(unitFlags)) return;
+        if (!PetActionBarUiLaw.PickupAllowed(unitFlags) || !PetTakesOrders(pet)) return;
         if (_draggingPetAction.HasValue)
         {
             PlacePetAction(slot, petGuid, pet);
@@ -909,7 +920,8 @@ public sealed partial class GameLoop
             return;
         }
         uint unitFlags = pet?.Fields.UnitFlags ?? 0;
-        if (!PetActionBarUiLaw.PickupAllowed(unitFlags) || !_draggingPetAction.HasValue) return;
+        if (!PetActionBarUiLaw.PickupAllowed(unitFlags) || !PetTakesOrders(pet) ||
+            !_draggingPetAction.HasValue) return;
         uint source = _draggingPetAction.Value;
         bool sourcePassive = _draggingPetActionPassive;
         uint oldOccupant = _petActions[target];

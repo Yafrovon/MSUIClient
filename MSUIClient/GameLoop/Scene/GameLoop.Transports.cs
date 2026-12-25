@@ -31,6 +31,7 @@ public sealed partial class GameLoop
         public uint AnchorProgress;
         public long AnchorReceivedAt;
         public bool WasMoving;
+        public int SeenOnMap = -1;
     }
 
     private sealed class ControlledTransportRide
@@ -189,8 +190,17 @@ public sealed partial class GameLoop
         ulong elapsed = (ulong)Math.Max(0L, (long)now - state.AnchorReceivedAt);
         MoTransportSample sample = state.Timetable.Sample(
             (ulong)state.AnchorProgress + elapsed);
+        if (sample.MapId != unchecked((uint)Math.Max(0, _config.Start.Map)))
+        {
+            // The leg on the other map has begun. A vessel we watched sail stays at the border until the
+            // server takes it out of range or the map changes; one never seen here is not drawn at all.
+            if (state.SeenOnMap != _config.Start.Map) _offMapTransports.Add(go.Guid);
+            return;
+        }
+        state.SeenOnMap = _config.Start.Map;
         go.Position = sample.Position;
         go.TransportFacingOverride = sample.Heading;
+        _doodads?.PlayVesselProps(go.Guid, sample.PropAnimation);
         // The owner-aware deck probe runs during movement, earlier than the
         // ordinary render reconciliation. Move an already-published hull now
         // so its support mesh and the carried rider share this exact sample;
@@ -198,8 +208,6 @@ public sealed partial class GameLoop
         _wmo?.TryUpdateDynamicTransform(go.Guid,
             WmoRenderer.DynamicGameObjectTransform(go.Position,
                 go.GameObjectFacing, go.Scale));
-        if (sample.MapId != unchecked((uint)Math.Max(0, _config.Start.Map)))
-            _offMapTransports.Add(go.Guid);
         if (sample.Moving != state.WasMoving)
             Console.WriteLine($"[transport] vessel {go.Guid:x} " +
                 (sample.Moving ? "departed" : "docked"));
@@ -244,7 +252,7 @@ public sealed partial class GameLoop
                 best?.Distance ?? maxDistance, out ulong m2Guid, out RayHit m2Hit,
                 IsArmedTransport) == true)
             best = new MovingGroundHit(m2Guid, m2Hit.Distance, m2Hit.Point, m2Hit.Normal);
-        return best;
+        return best is { } deck && !DeckMayTakeUp(deck) ? null : best;
     }
 
     /// <summary>Rigidly carry the controlled mover by the platform before this
@@ -269,7 +277,7 @@ public sealed partial class GameLoop
         TransportRiderLaw.WorldPose world = TransportRiderLaw.Compose(
             transport.Position, yaw, ride.LocalPosition, 0f);
         float delta = ShortestYawDelta(yaw - ride.TransportYaw);
-        _controller.Position = world.Position;
+        if (!CarryDrivenBody(ride.Guid, world.Position)) _controlledTransportRide = null;
         _controller.Yaw = TransportRiderLaw.NormalizeOrientation(_controller.Yaw + delta);
         _window.Camera.Yaw = TransportRiderLaw.NormalizeOrientation(_window.Camera.Yaw + delta);
         ride.TransportYaw = yaw;
@@ -290,6 +298,7 @@ public sealed partial class GameLoop
             return;
         }
         ulong support = _controller.GroundOwnerGuid;
+        if (_controller.Grounded || _controller.Swimming || _controller.Flying) _lostDeck = 0;
         if (_controller.Swimming || _controller.Flying ||
             (_controller.Grounded && support == 0))
             _controlledTransportRide = null;

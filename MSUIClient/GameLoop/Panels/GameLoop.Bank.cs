@@ -48,7 +48,9 @@ public sealed partial class GameLoop
         if (!_bankOpen ||
             !TryGetInteractionBodyPose(out WorldBodyPose sessionBody)) return false;
         ulong sourceGuid = _bankSource;
-        bool sourceAvailable = _entities.TryGet(sourceGuid, out WorldEntity banker);
+        bool sourceAvailable = _entities.TryGet(sourceGuid, out WorldEntity banker) && !banker.IsDead;
+        if (sourceAvailable && NpcSessionUiLaw.RoleLost(ref _bankRoleSeen, (banker.NpcFlags & NpcBanker) != 0))
+            sourceAvailable = false;
         float distanceSquared = sourceAvailable
             ? Vector3.DistanceSquared(sessionBody.Position, banker.Position)
             : float.PositiveInfinity;
@@ -87,6 +89,7 @@ public sealed partial class GameLoop
         ulong source = _bankSource;
         _bankOpen = false;
         _bankSource = 0;
+        _bankRoleSeen = false;
         _bankPurchaseConfirmOpen = false;
         _pendingBankTransition = null;
         for (int container = InventoryUiLaw.BankBagContainerFirst;
@@ -307,16 +310,21 @@ public sealed partial class GameLoop
             Vector2 min = origin + BankFrameUiLaw.ItemSlotMin(i) * s;
             uint icon = item is null ? 0 : _gameplayArt?.Handle(item.IconPath) ?? 0;
             if (icon != 0)
-                dl.AddImage((nint)icon, min, min + BankFrameUiLaw.ItemSlotSize * s);
+                dl.AddImage((nint)icon, min, min + BankFrameUiLaw.ItemSlotSize * s, Vector2.Zero,
+                    Vector2.One, IsInventorySlotLocked(InventoryUiLaw.BankContainer, i) ? 0xff666666 : 0xffffffff);
             uint ring = _gameplayArt?.Handle(@"Interface\Buttons\UI-Quickslot2") ?? 0;
             if (ring != 0)
                 dl.AddImage((nint)ring, min + BankFrameUiLaw.SlotRingMinOffset * s,
                     min + BankFrameUiLaw.SlotRingMaxOffset * s);
+            DrawItemStackCount(dl, instance?.Fields.ItemStackCount ?? 0,
+                min + BankFrameUiLaw.ItemSlotSize * s, s);
             ImGui.SetCursorScreenPos(min);
-            ImGui.InvisibleButton($"##bank-item-{i}", BankFrameUiLaw.ItemSlotSize * s);
+            ImGui.InvisibleButton($"##bank-item-{i}", BankFrameUiLaw.ItemSlotSize * s,
+                ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             bool leftClicked = ImGui.IsItemClicked(ImGuiMouseButton.Left);
-            bool rightClicked = ImGui.IsItemClicked(ImGuiMouseButton.Right);
-            bool locked = IsInventorySlotLocked(InventoryUiLaw.BankContainer, i);
+            bool rightClicked = RightClickReleased();
+            if (LinkOrTryOnItem(item, instance, leftClicked)) leftClicked = false;
+            bool locked = IsItemLocked(guid);
             InventoryUiLaw.SlotClickAction action = InventoryUiLaw.ClickAction(
                 leftClicked, rightClicked, ImGui.GetIO().KeyShift, HasCarriedItem,
                 instance is not null, instance?.Fields.ItemStackCount ?? 0, locked,
@@ -336,9 +344,12 @@ public sealed partial class GameLoop
                     CancelStackSplit();
                     ClearCarriedItem();
                     break;
-                case InventoryUiLaw.SlotClickAction.ContextAction when instance is not null:
+                case InventoryUiLaw.SlotClickAction.ContextAction or
+                    InventoryUiLaw.SlotClickAction.ClearThenContext when instance is not null:
                     CancelStackSplit();
-                    WithdrawBankSlot(i, instance);
+                    if (HasCarriedItem) ClearCarriedItem();
+                    if (WithdrawBankSlot(i, instance))
+                        AddPendingBagLock(InventoryUiLaw.BankContainer, i, ++_pendingBagOperation);
                     break;
             }
             HandleInventoryDrag(InventoryUiLaw.BankContainer, i, guid, item);
@@ -346,8 +357,11 @@ public sealed partial class GameLoop
             {
                 uint itemCount = instance?.Fields.ItemStackCount ?? 1;
                 ItemTooltipBodySnapshot tooltipBody =
-                    PrepareItemTooltipBodySnapshot(item, itemCount);
-                OfferPreparedItemTooltip(new("item:bank-item", (ulong)i), tooltipBody);
+                    PrepareItemTooltipBodySnapshot(item, itemCount, liveInstance: instance);
+                InventoryUiLaw.TooltipSeat seat = InventoryUiLaw.ItemTooltipSeat(min,
+                    min + BankFrameUiLaw.ItemSlotSize * s, ImGui.GetIO().DisplaySize.X);
+                OfferPreparedItemTooltip(new("item:bank-item", (ulong)i), tooltipBody, seat.Position,
+                    nextWindowPivot: seat.Pivot);
             }
         }
         byte count = player.Fields.BankBagSlotCount; uint price = _bankPrices?.Price(count + 1) ?? 0;
@@ -386,6 +400,8 @@ public sealed partial class GameLoop
         }
     }
 
+
+
     private void DrawBankBagButton(ImDrawListPtr draw, Vector2 origin, float scale,
         WorldEntity player, int index, byte purchasedCount)
     {
@@ -419,11 +435,12 @@ public sealed partial class GameLoop
         ImGui.InvisibleButton($"##bank-bag-{index}", BankFrameUiLaw.ItemSlotSize * scale);
         bool clicked = ImGui.IsItemClicked(ImGuiMouseButton.Left) ||
             ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if (!HasCarriedItem &&
+            LinkOrTryOnItem(template, bag, ImGui.IsItemClicked(ImGuiMouseButton.Left))) clicked = false;
         if (clicked)
         {
             if (HasCarriedItem)
-                PickupOrPlaceItem(InventoryUiLaw.BankBagEquipmentContainer, index, guid,
-                    ignoreModifiers: true);
+                DropCarriedOnBagButton(container);
             else if (bag is not null)
                 SetBagWindowOpen(container, !IsBagWindowOpen(container));
         }
@@ -437,9 +454,16 @@ public sealed partial class GameLoop
                 draw.AddImage((nint)checkedArt, min,
                     min + BankFrameUiLaw.ItemSlotSize * scale);
         }
-        if (ImGui.IsItemHovered())
+        if (ImGui.IsItemHovered() && template is not null)
         {
-            string text = template?.Name ?? (purchased ? "Bag Slot" : "Purchasable Bag Slot");
+            BankFrameUiLaw.TooltipSeat bagSeat = BankFrameUiLaw.BankBagTooltipSeat(min, scale);
+            OfferPreparedItemTooltip(new("bank-bag-button", (ulong)index),
+                PrepareItemTooltipBodySnapshot(template, 1, liveInstance: bag), bagSeat.Anchor,
+                nextWindowPivot: bagSeat.Pivot);
+        }
+        else if (ImGui.IsItemHovered())
+        {
+            string text = (purchased ? "Bag Slot" : "Purchasable Bag Slot");
             BankFrameUiLaw.TooltipSeat tooltipSeat =
                 BankFrameUiLaw.BankBagTooltipSeat(min, scale);
             OfferPreservedSharedGameTooltipRenderer(new("bank-bag-button", (ulong)index), () =>

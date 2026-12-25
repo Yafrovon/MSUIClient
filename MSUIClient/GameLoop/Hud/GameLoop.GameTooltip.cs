@@ -287,6 +287,8 @@ public sealed partial class GameLoop
         double now,
         double fadeSeconds = GameTooltipUiLaw.WorldFadeSeconds)
     {
+        // One that follows the cursor has nowhere to stay and goes at once.
+        if (_sharedTooltipAnchor == GameTooltipAnchorKind.Cursor) fadeSeconds = 0d;
         GameTooltipLifecycleTransition transition =
             GameTooltipUiLaw.BeginFade(_sharedTooltipLifecycle, token, now, fadeSeconds);
         ApplySharedGameTooltipTransition(transition);

@@ -8,8 +8,7 @@ namespace MSUIClient;
 public sealed partial class GameLoop
 {
     private bool _helpOpen;
-    private byte _helpTicketType = 1;
-    private string _helpTicketText = "";
+    private HelpTicket _helpTicket = new();
     private string _helpTicketStatus = "No open ticket.";
     private int _helpPage;
 
@@ -21,22 +20,25 @@ public sealed partial class GameLoop
     private void ApplyHelpTicketPacket(Op opcode, byte[] body)
     {
         var r = new PacketReader(body);
+        uint result = r.ReadU32();
+        if (opcode == Op.SMSG_GMTICKET_SYSTEMSTATUS)
+        {
+            _helpTicket.ApplyStatus(result);
+            return;
+        }
         if (opcode == Op.SMSG_GMTICKET_GETTICKET)
         {
-            uint status = r.ReadU32();
-            if (status == 6 && r.Remaining > 0)
-            {
-                _helpTicketText = r.ReadCString(); _helpTicketType = r.ReadU8();
-                _helpTicketStatus = "Ticket open.";
-            }
-            else _helpTicketStatus = "No open ticket.";
+            bool open = result == HelpTicketLaw.HasText && r.Remaining > 0;
+            _helpTicket.ApplyTicket(open ? r.ReadCString() : null, open ? r.ReadU8() : (byte)0);
+            _helpTicketStatus = open ? "Ticket open." : "No open ticket.";
+            return;
         }
-        else
-        {
-            uint result = r.Remaining >= 4 ? r.ReadU32() : uint.MaxValue;
-            _helpTicketStatus = result == 0 ? "Request completed." : $"Request result: {result}";
-            if (opcode != Op.SMSG_GMTICKET_SYSTEMSTATUS) _net?.GmTicketGet();
-        }
+        HelpTicketLaw.Answer answer = opcode == Op.SMSG_GMTICKET_DELETETICKET
+            ? _helpTicket.ApplyDeleted(result) : _helpTicket.ApplyWritten(result);
+        string words = answer.Key is { } key ? InventoryGlobalString(key, answer.Text) : answer.Text;
+        if (answer.Failed) ShowUiError(words);
+        else AddChatMessage(words);
+        if (answer.AskAgain) _net?.GmTicketGet();
     }
 
     private void DrawHelpFrame()
@@ -87,9 +89,22 @@ public sealed partial class GameLoop
             DrawWrappedText(dl, descriptions[i], origin + description.Min * s,
                 description.Width, 10f * s, s, 0xffffffff);
         }
-        if (VanillaButton(dl, "##help-open-issues", "Open a Ticket",
+        if (_actions.KnownSpells.Contains(HelpTicketLaw.StuckSpell) &&
+            VanillaButton(dl, "##help-stuck", InventoryGlobalString("STUCK_BUTTON_TEXT", "Unstick me"),
+                origin + HelpFrameUiLaw.HomeStuck.Min * s, HelpFrameUiLaw.HomeStuck.Size, s))
+        {
+            _helpOpen = false;
+            TryCast(HelpTicketLaw.StuckSpell);
+        }
+        if (!_helpTicket.QueueOpen)
+            DrawCenteredText(dl, origin + HelpFrameUiLaw.HomeQueueClosedCenter * s,
+                InventoryGlobalString(HelpTicketLaw.QueueDisabledKey, HelpTicketLaw.QueueDisabledFallback),
+                12f * s, 0xffffffff);
+        if (VanillaButton(dl, "##help-open-issues", _helpTicket.Open
+                    ? InventoryGlobalString("HELP_TICKET_EDIT", "Change my ticket") : "Open a Ticket",
                 origin + HelpFrameUiLaw.HomeOpenTicket.Min * s,
-                HelpFrameUiLaw.HomeOpenTicket.Size, s)) _helpPage = 1;
+                HelpFrameUiLaw.HomeOpenTicket.Size, s, enabled: _helpTicket.QueueOpen))
+            _helpPage = _helpTicket.Open ? 2 : 1;
         if (VanillaButton(dl, "##help-home-cancel", "Cancel",
                 origin + HelpFrameUiLaw.HomeCancel.Min * s,
                 HelpFrameUiLaw.HomeCancel.Size, s)) _helpOpen = false;
@@ -99,13 +114,12 @@ public sealed partial class GameLoop
     {
         DrawCenteredText(dl, origin + HelpFrameUiLaw.CategoryHeadingCenter * s,
             "Select the category that best describes the issue", 12f * s, 0xffffffff);
-        int type = _helpTicketType;
         string[] types = ["Stuck", "Behavior / Harassment", "Guild", "Item", "Environment", "Other"];
         for (int i = 0; i < types.Length; i++)
             if (VanillaButton(dl, $"##help-category-{i}", types[i],
                     origin + HelpFrameUiLaw.CategoryButton(i).Min * s,
                     HelpFrameUiLaw.CategoryButton(i).Size, s))
-            { _helpTicketType = (byte)(i + 1); _helpPage = 2; }
+            { _helpTicket.Category = (byte)(i + 1); _helpPage = 2; }
         if (VanillaButton(dl, "##help-category-back", "Back",
                 origin + HelpFrameUiLaw.CategoryBack.Min * s,
                 HelpFrameUiLaw.CategoryBack.Size, s)) _helpPage = 0;
@@ -118,32 +132,35 @@ public sealed partial class GameLoop
     {
         string[] types = ["Stuck", "Behavior / Harassment", "Guild", "Item", "Environment", "Other"];
         GameText.DrawPlain(dl,
-            $"Category: {types[Math.Clamp(_helpTicketType - 1, 0, types.Length - 1)]}",
+            $"Category: {types[Math.Clamp(_helpTicket.Category - 1, 0, types.Length - 1)]}",
             origin + HelpFrameUiLaw.TicketCategory * s, 11f, s, 0xffffffff);
         DrawWrappedText(dl,
             "Describe the problem in detail. A Game Master can review this ticket on the server.",
             origin + HelpFrameUiLaw.TicketInstructions.Min * s,
             HelpFrameUiLaw.TicketInstructions.Width, 10f * s, s, 0xffffffff);
-        VanillaInputText(dl,"##ticket-text",ref _helpTicketText,2047,
+        VanillaInputText(dl,"##ticket-text",ref _helpTicket.Text, HelpTicketLaw.MaxTextBytes + 1,
             origin + HelpFrameUiLaw.TicketInput.Min * s,
             HelpFrameUiLaw.TicketInput.Size, s, true);
-        GameText.DrawPlain(dl, _helpTicketStatus, origin + HelpFrameUiLaw.TicketStatus * s,
+        GameText.DrawPlain(dl, _helpTicket.QueueOpen ? _helpTicketStatus : InventoryGlobalString(
+                HelpTicketLaw.QueueDisabledKey, HelpTicketLaw.QueueDisabledFallback), origin + HelpFrameUiLaw.TicketStatus * s,
             10f, s, 0xffaaaaaa);
-        bool hasText = !string.IsNullOrWhiteSpace(_helpTicketText);
+        bool ready = _helpTicket.QueueOpen && !string.IsNullOrWhiteSpace(_helpTicket.Text);
         if (VanillaButton(dl, "##ticket-back", "Back",
                 origin + HelpFrameUiLaw.TicketBack.Min * s,
                 HelpFrameUiLaw.TicketBack.Size, s)) _helpPage = 1;
         if (VanillaButton(dl, "##ticket-submit", "Submit",
                 origin + HelpFrameUiLaw.TicketSubmit.Min * s,
-                HelpFrameUiLaw.TicketSubmit.Size, s, hasText))
+                HelpFrameUiLaw.TicketSubmit.Size, s, ready))
         {
+            string text = _helpTicket.Submit();
             uint map = _net?.Player?.Map ?? 0;
             Vector3 pos = TryGetSessionBodyPose(out WorldBodyPose sessionBody)
                 ? sessionBody.Position : Vector3.Zero;
-            _net?.GmTicketCreate(_helpTicketType, map, pos, _helpTicketText);
+            if (_helpTicket.Open) _net?.GmTicketUpdate(_helpTicket.Category, text);
+            else _net?.GmTicketCreate(_helpTicket.Category, map, pos, text);
         }
         if (VanillaButton(dl, "##ticket-delete", "Delete Ticket",
                 origin + HelpFrameUiLaw.TicketDelete.Min * s,
-                HelpFrameUiLaw.TicketDelete.Size, s)) _net?.GmTicketDelete();
+                HelpFrameUiLaw.TicketDelete.Size, s, enabled: _helpTicket.Open)) _net?.GmTicketDelete();
     }
 }

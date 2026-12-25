@@ -27,6 +27,26 @@ public sealed class LogonResult
 {
     public required byte[] SessionKey { get; init; }   // 40 bytes
     public required List<RealmInfo> Realms { get; init; }
+    /// <summary>The authenticated realmd link, kept only when the caller asked for it.</summary>
+    public RealmListLink? Link { get; init; }
+}
+
+/// <summary>What a logon needs from its caller while it runs. Every member is optional.</summary>
+public sealed class LogonHooks
+{
+    /// <summary>Receives each socket before it connects, so a Cancel can close it.</summary>
+    public Action<IDisposable>? Opened { get; init; }
+    /// <summary>Given the PIN pad seed, returns the positions pressed. The array is wiped after use.</summary>
+    public Func<uint, byte[]>? Pin { get; init; }
+    /// <summary>Hand the link back in <see cref="LogonResult.Link"/> instead of closing it.</summary>
+    public bool KeepLink { get; init; }
+}
+
+/// <summary>An authenticated realmd connection that can be asked for the realm list again.</summary>
+public sealed class RealmListLink(TcpClient tcp, Stream stream) : IDisposable
+{
+    public List<RealmInfo> Request() => RealmClient.RequestRealmList(stream);
+    public void Dispose() { try { stream.Dispose(); } catch { } tcp.Dispose(); }
 }
 
 /// <summary>The server rejected the logon at the challenge or proof stage (WOW_FAIL_* code).</summary>
@@ -51,6 +71,8 @@ public static class RealmClient
     private const byte CmdAuthLogonChallenge = 0x00;
     private const byte CmdAuthLogonProof = 0x01;
     private const byte CmdRealmList = 0x10;
+    // WOW_SUCCESS_SURVEY authenticates like WOW_SUCCESS, with no SRP values behind it.
+    private const byte SuccessSurvey = 0x0E;
 
     // u32 tags, written little-endian (so the wire bytes spell the reversed tag the server expects).
     private const uint GameNameWow = 0x0057_6f57; // "WoW\0"
@@ -66,34 +88,64 @@ public static class RealmClient
         Convert.FromHexString("95EDB27C7823B363CBDDAB56A392E7CB73FCCA20");
 
     /// <summary>Full SRP6 logon against a vanilla realmd, then fetch the realm list.</summary>
-    public static LogonResult Logon(string host, int port, string username, string password, TimeSpan timeout)
+    public static LogonResult Logon(string host, int port, string username, string password, TimeSpan timeout,
+        LogonHooks? hooks = null)
     {
         string account = Srp6Client.Normalize(username); // uppercased ASCII, sent on the wire
         _ = Srp6Client.Normalize(password);               // reject invalid credentials before dialing
 
-        var dialed = DialEncodingUnambiguousChallenge(host, port, account, timeout);
-        using TcpClient tcp = dialed.Tcp;
-        using Stream s = dialed.Stream;
-        ChallengeReply challenge = dialed.Challenge;
+        var dialed = DialEncodingUnambiguousChallenge(host, port, account, timeout, hooks?.Opened);
+        var link = new RealmListLink(dialed.Tcp, dialed.Stream);
+        bool keep = false;
+        try
+        {
+            byte[] key = dialed.Challenge.Authenticated
+                ? new byte[40]
+                : ProveLogon(dialed.Stream, username, password, dialed.Challenge, hooks?.Pin);
+            var realms = link.Request();
+            keep = hooks?.KeepLink == true;
+            return new LogonResult { SessionKey = key, Realms = realms, Link = keep ? link : null };
+        }
+        finally { if (!keep) link.Dispose(); }
+    }
 
+    /// <summary>Send the proof (with the PIN block when asked for one) and return the session key.</summary>
+    private static byte[] ProveLogon(Stream s, string username, string password,
+        ChallengeReply challenge, Func<uint, byte[]>? pin)
+    {
         var srp = Srp6Client.ComputeChallenge(
             username, password, challenge.ServerPublicKey, challenge.Generator, challenge.LargeSafePrime, challenge.Salt);
 
-        WriteLogonProof(s, srp.A, srp.M1, challenge.CrcSalt);
+        if (challenge.PinSalt is { } pinSalt)
+        {
+            byte[] positions = pin?.Invoke(challenge.PinSeed) ??
+                throw new IOException("the server asked for a PIN and none was entered");
+            byte[] clientSalt = RandomNumberGenerator.GetBytes(16);
+            byte[] hash = PinLoginLaw.Hash(pinSalt, positions, clientSalt);
+            CryptographicOperations.ZeroMemory(positions);
+            WriteAll(s, PinLoginLaw.AppendTo(
+                BuildLogonProof(srp.A, srp.M1, challenge.CrcSalt), clientSalt, hash));
+        }
+        else
+            WriteLogonProof(s, srp.A, srp.M1, challenge.CrcSalt);
         s.Flush();
-        byte[] serverProof = ReadProofReply(s);
-        if (!Srp6Client.VerifyServerProof(srp.A, srp.M1, srp.SessionKey, serverProof))
+        // A survey success carries no server proof, so there is nothing to verify.
+        if (ReadProofReply(s) is { } serverProof &&
+            !Srp6Client.VerifyServerProof(srp.A, srp.M1, srp.SessionKey, serverProof))
             throw new AuthRejectException(0x04); // proof mismatch = wrong password
+        return srp.SessionKey;
+    }
 
+    internal static List<RealmInfo> RequestRealmList(Stream s)
+    {
         WriteRealmListRequest(s);
         s.Flush();
-        var realms = ReadRealmList(s);
-
-        return new LogonResult { SessionKey = srp.SessionKey, Realms = realms };
+        return ReadRealmList(s);
     }
 
     private static (TcpClient Tcp, Stream Stream, ChallengeReply Challenge)
-        DialEncodingUnambiguousChallenge(string host, int port, string account, TimeSpan timeout)
+        DialEncodingUnambiguousChallenge(string host, int port, string account, TimeSpan timeout,
+            Action<IDisposable>? opened)
     {
         for (int dial = 0; dial < RealmLogonLaw.MaximumChallengeDials; dial++)
         {
@@ -101,6 +153,7 @@ public static class RealmClient
             Stream? stream = null;
             try
             {
+                opened?.Invoke(tcp);
                 if (!tcp.ConnectAsync(host, port).Wait(timeout))
                     throw new IOException($"realmd connect to {host}:{port} timed out");
                 tcp.NoDelay = true;
@@ -111,7 +164,7 @@ public static class RealmClient
                 WriteLogonChallenge(stream, account);
                 stream.Flush();
                 ChallengeReply challenge = ReadChallengeReply(stream);
-                if (RealmLogonLaw.KeepChallenge(dial, challenge.ServerPublicKey))
+                if (challenge.Authenticated || RealmLogonLaw.KeepChallenge(dial, challenge.ServerPublicKey))
                     return (tcp, stream, challenge);
             }
             catch
@@ -158,7 +211,8 @@ public static class RealmClient
     }
 
     private readonly record struct ChallengeReply(byte[] ServerPublicKey, byte Generator,
-        byte[] LargeSafePrime, byte[] Salt, byte[] CrcSalt);
+        byte[] LargeSafePrime, byte[] Salt, byte[] CrcSalt,
+        uint PinSeed = 0, byte[]? PinSalt = null, bool Authenticated = false);
 
     private static ChallengeReply ReadChallengeReply(Stream s)
     {
@@ -167,6 +221,7 @@ public static class RealmClient
             throw new IOException($"expected CMD_AUTH_LOGON_CHALLENGE (0x00), got 0x{opcode:X2}");
         ReadU8(s); // protocol version
         byte result = ReadU8(s);
+        if (result == SuccessSurvey) return new ChallengeReply([], 0, [], [], [], Authenticated: true);
         if (result != 0) throw new AuthRejectException(result);
 
         byte[] serverPublicKey = ReadN(s, 32);
@@ -179,7 +234,11 @@ public static class RealmClient
         byte[] salt = ReadN(s, 32);
         byte[] crcSalt = ReadN(s, 16);
         byte securityFlag = ReadU8(s);
-        if ((securityFlag & 0x01) != 0) { ReadN(s, 4); ReadN(s, 16); } // PIN block (vmangos sends 0)
+        if ((securityFlag & PinLoginLaw.SecurityFlag) != 0)
+        {
+            uint seed = PinLoginLaw.Seed(ReadN(s, 4));
+            return new ChallengeReply(serverPublicKey, generator, prime, salt, crcSalt, seed, ReadN(s, 16));
+        }
 
         return new ChallengeReply(serverPublicKey, generator, prime, salt, crcSalt);
     }
@@ -218,12 +277,13 @@ public static class RealmClient
         return SHA1.HashData(input);
     }
 
-    private static byte[] ReadProofReply(Stream s)
+    private static byte[]? ReadProofReply(Stream s)
     {
         byte opcode = ReadU8(s);
         if (opcode != CmdAuthLogonProof)
             throw new IOException($"expected CMD_AUTH_LOGON_PROOF (0x01), got 0x{opcode:X2}");
         byte result = ReadU8(s);
+        if (result == SuccessSurvey) return null;
         if (result != 0) throw new AuthRejectException(result);
         byte[] serverProof = ReadN(s, 20);
         ReadN(s, 4); // hardware survey id
@@ -249,6 +309,16 @@ public static class RealmClient
         return ParseRealmListPayload(ReadN(s, size));
     }
 
+    /// <summary>Three population values are marks and not head counts: 600 recommended, 200 new and
+    /// 400 full. Each stands for a flag and an ordinary population.</summary>
+    private static (float Population, byte Flags) PopulationMark(float population, byte flags) => population switch
+    {
+        600f => (0f, (byte)(flags | 0x20)),
+        200f => (0.001f, (byte)(flags | 0x40)),
+        400f => (8f, (byte)(flags | 0x80)),
+        _ => (population, flags),
+    };
+
     public static List<RealmInfo> ParseRealmListPayload(byte[] body)
     {
         // The declared u16 frame length bounds strings and rows; malformed data cannot
@@ -263,7 +333,7 @@ public static class RealmClient
             byte flags = ReadU8(s);
             string name = ReadCStr(s);
             string address = ReadCStr(s);
-            float population = ReadF32(s);
+            (float population, flags) = PopulationMark(ReadF32(s), flags);
             byte characters = ReadU8(s);
             byte category = ReadU8(s);
             byte wireId = ReadU8(s); // This Core sends zero, so never use it as row identity.

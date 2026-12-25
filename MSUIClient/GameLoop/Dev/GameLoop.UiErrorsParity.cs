@@ -9,7 +9,11 @@ public sealed partial class GameLoop
     private readonly UiErrorsFrameState _uiErrors = new();
     private bool _uiErrorsParityOpen;
 
-    private void ResetUiErrors() => _uiErrors.Clear();
+    private void ResetUiErrors()
+    {
+        _uiErrors.Clear();
+        ResetRaidNotices();
+    }
 
     private void DrawUiErrorsParityFrame()
     {

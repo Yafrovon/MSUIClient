@@ -499,8 +499,9 @@ internal static class GuildFrameClinicalChecks
               modal.Contains("StaticPopupOrigin(visible.Slot", StringComparison.Ordinal) &&
               modal.Contains("_net?.GuildAccept();", StringComparison.Ordinal) &&
               modal.Contains("_net?.GuildDecline();", StringComparison.Ordinal) &&
-              chat.Contains("case \"/ginfo\":", StringComparison.Ordinal) &&
-              chat.Contains("_net?.GuildInfo();", StringComparison.Ordinal),
+              ClientSlashCommandLaw.Resolve("/ginfo") == ClientSlashCommand.GuildInfo &&
+              SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels", "GameLoop.ChatInput.cs"))
+                  .Contains("case ClientSlashCommand.GuildInfo: _net?.GuildInfo();", StringComparison.Ordinal),
             "guild event family or rule-owned GUILD_INVITE popup integration drift");
     }
 

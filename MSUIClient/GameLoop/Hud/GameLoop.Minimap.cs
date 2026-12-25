@@ -11,8 +11,6 @@ namespace MSUIClient;
 public sealed partial class GameLoop
 {
     private Dictionary<string, string>? _minimapTileMap;
-    private int _minimapZoom = 2;
-    private int _minimapInsideZoom = 2;
     private bool _minimapVisible = true;
     private uint _minimapAreaId;
     private uint _minimapReportedZoneId;
@@ -48,6 +46,8 @@ public sealed partial class GameLoop
 
     private void DrawMinimap()
     {
+        _minimapGroundView = null;
+        _minimapBlipNames.Clear();
         if ((_net is null && !HudPreview) || _gameplayArt is null ||
             !_entities.TryGet(ControlledGuid, out WorldEntity player))
         {
@@ -127,15 +127,12 @@ public sealed partial class GameLoop
             ? player.Orientation
             : _controller?.Yaw ?? player.Orientation;
         MinimapProjection projection = MinimapProjection.FromWorld(playerPosition);
-        // Interior membership belongs to the player, not the orbit camera. The
-        // +1.7 yd probe begins above the walking floor while still staying below
-        // any outdoor terrain shell over underground cities such as Ironforge.
-        Vector3 interiorProbe = playerPosition + new Vector3(0f, 0f, 1.7f);
-        float? terrainZ = _terrain?.SampleHeight(interiorProbe.X, interiorProbe.Y);
+        // Interior membership belongs to the player, not the orbit camera.
+        float? terrainZ = _terrain?.SampleHeight(playerPosition.X, playerPosition.Y);
         float interiorRadius = WmoMinimapProjection.ZoomRadiusYards[
             Math.Clamp(_minimapInsideZoom, 0, WmoMinimapProjection.ZoomRadiusYards.Length - 1)];
         WmoRenderer.InteriorMinimapContext? interior = ResolveMinimapInterior(
-            playerPosition, interiorProbe, interiorRadius, terrainZ);
+            playerPosition, interiorRadius, terrainZ);
         bool insideWmo = interior is not null;
         if (interior is not null)
         {
@@ -164,8 +161,6 @@ public sealed partial class GameLoop
             _minimapActiveWarmReady = false;
             DrawMovingMinimap(dl, mapMin, mapMax, projection, circular: !squareMap);
         }
-        // Area identity is a separate feet-level faces-only claim. A doorway
-        // may seed the display flood without changing the zone-text room.
         UpdateMinimapArea(projection, _minimapAreaInterior);
 
         // Command View: a GUIDE tab mortised into the square map's lower-left edge. Body play:
@@ -185,14 +180,18 @@ public sealed partial class GameLoop
                 StepMinimapZoom(zoomIn: true, insideWmo);
             else if (wheel < 0)
                 StepMinimapZoom(zoomIn: false, insideWmo);
-            // Minimap_OnClick: a left-click on the map while grouped pings the spot for the party.
-            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.GetIO().WantCaptureMouse)
+            // Minimap_OnClick: a left-click on the map while grouped pings the spot for the party,
+            // unless a ground spell is armed: then the click aims it (GameLoop.MinimapBlips.cs).
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.GetIO().WantCaptureMouse &&
+                _groundCastSpell == 0)
                 SendMinimapPing(ImGui.GetMousePos(), new Vector2(playerPosition.X, playerPosition.Y),
                     (mapMin + mapMax) * .5f, mapMax.X - mapMin.X,
                     insideWmo ? interiorRadius : MinimapUiLaw.OutdoorRadius(_minimapZoom));
         }
 
         float? interiorBlipRadius = insideWmo ? interiorRadius : null;
+        _minimapGroundView = new(mapMin, mapMax, playerPosition,
+            interiorBlipRadius ?? MinimapUiLaw.OutdoorRadius(_minimapZoom), !squareMap, insideWmo, NowSeconds());
         MinimapResourceTooltipCandidate? landmarkTooltip = DrawMinimapLandmarks(
             dl, playerPosition, mapMin, mapMax, interiorBlipRadius);
         DrawMinimapPartyArrows(dl, playerPosition, mapMin, mapMax, interiorBlipRadius);
@@ -215,9 +214,9 @@ public sealed partial class GameLoop
         MinimapResourceTooltipCandidate? questHelperTooltip =
             DrawMinimapQuestHelperPins(dl, playerPosition, mapMin, mapMax, s,
                 interiorBlipRadius);
-        UpdateAndQueueMinimapResourceTooltip(
+        UpdateAndQueueMinimapResourceTooltip(MinimapBlipTooltip(
             questHelperTooltip ?? questTooltip ?? gossipPoiTooltip ?? creatureTooltip ?? resourceTooltip ??
-            landmarkTooltip);
+            landmarkTooltip));
         if (_uiParityArmed && _uiParityPanel == "minimap")
             CollectUiParity("Minimap", "Minimap", mapMin, new Vector2(140) * s,
                 parent: "MinimapCluster", point: "CENTER", relativePoint: "TOP",
@@ -283,6 +282,7 @@ public sealed partial class GameLoop
         DrawMinimapZoneText(dl, root, player, s);
         DrawMinimapTracking(dl, root, player, s);
         DrawMinimapMail(dl, root, s);
+        DrawMinimapMeetingStone(dl, root, s);
         DrawMinimapCompanionsButton(dl, root, mapMin, mapMax, s, squareMap);
         DrawControlGuideMinimapTab(dl, guideTabMin, s);
 
@@ -548,8 +548,16 @@ public sealed partial class GameLoop
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) ToggleCompanionsPanel();
     }
 
-    private IEnumerable<Vector2> PartyMinimapPositions()
+    private IEnumerable<MinimapBlipUnit> PartyMinimapPositions()
     {
+        if (MinimapPetBlip() is { } pet) yield return pet;
+        // Driving a bot, the body left behind is a companion like the others.
+        if (ControlledGuid != LocalPlayerGuid && _partyInGroup && LocalPlayerGuid != 0 &&
+            _entities.TryGet(LocalPlayerGuid, out WorldEntity own))
+        {
+            Vector3 at = UnitWorldPosition(own);
+            yield return new(LocalPlayerGuid, ResolveUnitName(LocalPlayerGuid), new(at.X, at.Y));
+        }
         // The reference's place_party_raid_blips consumes party1..party4: own subgroup, packet
         // order, capped at four. Preserve the existing SuperUI possession projection separately;
         // that custom controlled-subject state is not a Benilla surface to normalize here.
@@ -558,15 +566,17 @@ public sealed partial class GameLoop
             : _partyMembers;
         foreach (PartyMember member in members)
         {
+            // The driven body is the arrow in the middle.
+            if (member.Guid == ControlledGuid) continue;
             if (_entities.TryGet(member.Guid, out WorldEntity unit))
             {
                 Vector3 live = UnitWorldPosition(unit);
-                yield return new(live.X, live.Y);
+                yield return new(member.Guid, member.Name, new(live.X, live.Y));
                 continue;
             }
             if (_partyStats.TryGetValue(member.Guid, out PartyMemberStatsSnapshot stats) &&
                 stats.PositionX is short x && stats.PositionY is short y)
-                yield return new(x, y);
+                yield return new(member.Guid, member.Name, new(x, y));
         }
     }
 
@@ -579,12 +589,15 @@ public sealed partial class GameLoop
         float side = mapMax.X - mapMin.X;
         Vector2 center = (mapMin + mapMax) * .5f;
         Vector2 player = new(playerPosition.X, playerPosition.Y);
-        foreach (Vector2 member in PartyMinimapPositions())
+        foreach (MinimapBlipUnit member in PartyMinimapPositions())
         {
             MinimapPartyBlip blip = MinimapUiLaw.PartyBlip(
-                player, member, center, side, radiusYards);
-            if (blip.IsArrow)
-                AddRotatedMinimapImage(dl, arrow, blip.Center, blip.Size, blip.Rotation);
+                player, member.Position, center, side, radiusYards);
+            if (!blip.IsArrow) continue;
+            AddRotatedMinimapImage(dl, arrow, blip.Center, blip.Size, blip.Rotation);
+            Vector2 half = new(blip.Size * .5f);
+            if (ImGui.IsMouseHoveringRect(blip.Center - half, blip.Center + half, false))
+                NameMinimapBlip(member.Name);
         }
     }
 
@@ -597,10 +610,10 @@ public sealed partial class GameLoop
         Vector2 player = new(playerPosition.X, playerPosition.Y);
         uint icons = _gameplayArt?.Handle(@"Interface\Minimap\ObjectIcons") ?? 0;
         dl.PushClipRect(mapMin, mapMax, true);
-        foreach (Vector2 member in PartyMinimapPositions())
+        foreach (MinimapBlipUnit member in PartyMinimapPositions())
         {
             MinimapPartyBlip blip = MinimapUiLaw.PartyBlip(
-                player, member, center, side, radiusYards);
+                player, member.Position, center, side, radiusYards);
             if (blip.IsArrow) continue;
             Vector2 half = new(blip.Size * .5f);
             if (icons != 0)
@@ -608,6 +621,8 @@ public sealed partial class GameLoop
                     MinimapUiLaw.PartyDotUvMin, MinimapUiLaw.PartyDotUvMax);
             else
                 dl.AddCircleFilled(blip.Center, MathF.Max(2f, 2.5f * s), 0xff00a5ff);
+            if (ImGui.IsMouseHoveringRect(blip.Center - half, blip.Center + half, false))
+                NameMinimapBlip(member.Name);
         }
         dl.PopClipRect();
     }
@@ -672,7 +687,10 @@ public sealed partial class GameLoop
                     new Vector2(0f, 0f), new Vector2(.25f, .25f), tint);
             else dl.AddCircleFilled(row.Dot, 3f * s, 0xff00d8ff);
             if (ImGui.IsMouseHoveringRect(row.Dot - half, row.Dot + half, false))
+            {
                 hoveredTooltip = new(row.Go.Guid, row.Template.Name);
+                NameMinimapBlip(row.Template.Name);
+            }
         }
         dl.PopClipRect();
         ReportMinimapResourceSet(mask, visible);
@@ -689,12 +707,13 @@ public sealed partial class GameLoop
         float radiusYards = radiusOverride ?? MinimapUiLaw.OutdoorRadius(_minimapZoom);
         AreaPoiSelection selection = _minimapAreaPois.Select(
             checked((uint)Math.Max(0, _config.Start.Map)),
-            new Vector2(playerPosition.X, playerPosition.Y), radiusYards);
+            new Vector2(playerPosition.X, playerPosition.Y), radiusYards, SelectedQuestPoint());
         float side = mapMax.X - mapMin.X;
         float pixelsPerYard = side / (radiusYards * 2f);
         Vector2 center = (mapMin + mapMax) * .5f;
         uint poiIcons = _gameplayArt.Handle(@"Interface\Minimap\POIIcons");
         uint arrow = _gameplayArt.Handle(@"Interface\Minimap\ROTATING-MINIMAPARROW");
+        uint guide = _gameplayArt.Handle(@"Interface\Minimap\Rotating-MinimapGuideArrow");
         MinimapResourceTooltipCandidate? hovered = null;
 
         draw.PushClipRect(mapMin, mapMax, true);
@@ -724,14 +743,17 @@ public sealed partial class GameLoop
             float size = MinimapUiLaw.LandmarkArrowSize(side);
             Vector2 half = new(size * .5f);
             float rotation = MathF.Atan2(direction.X, -direction.Y);
-            AddRotatedMinimapImage(draw, arrow, at, size, rotation);
+            AddRotatedMinimapImage(draw, row.Guide && guide != 0 ? guide : arrow, at, size, rotation);
             if (ImGui.IsMouseHoveringRect(at - half, at + half, false))
                 hovered = LandmarkTooltip(poi);
         }
         return hovered;
 
-        static MinimapResourceTooltipCandidate LandmarkTooltip(in AreaPoiInfo poi) =>
-            new(0xA000_0000_0000_0000UL | poi.Id, poi.Name);
+        MinimapResourceTooltipCandidate LandmarkTooltip(in AreaPoiInfo poi)
+        {
+            NameMinimapBlip(poi.Name);
+            return new(0xA000_0000_0000_0000UL | poi.Id, poi.Name);
+        }
     }
 
     private MinimapResourceTooltipCandidate? DrawMinimapGossipPoi(
@@ -757,9 +779,9 @@ public sealed partial class GameLoop
             draw.AddCircleFilled(center, MathF.Max(3f, 4f * scale), 0xff2020ff);
         draw.PopClipRect();
 
-        return ImGui.IsMouseHoveringRect(center - half, center + half, false)
-            ? new MinimapResourceTooltipCandidate(0, poi.Name)
-            : null;
+        if (!ImGui.IsMouseHoveringRect(center - half, center + half, false)) return null;
+        NameMinimapBlip(poi.Name);
+        return new MinimapResourceTooltipCandidate(0, poi.Name);
     }
 
     private void EnsureMinimapAreaPois()
@@ -803,7 +825,8 @@ public sealed partial class GameLoop
 
         draw.PushClipRect(mapMin, mapMax, true);
         foreach (WorldEntity unit in _entities.Entities.Values.Where(candidate =>
-                     candidate.Guid != player.Guid && (candidate.IsCreature || candidate.IsPlayer)))
+                     candidate.Guid != player.Guid && (candidate.IsCreature || candidate.IsPlayer) &&
+                     MinimapDotEligible(candidate)))
         {
             if (_questStatuses.GetValueOrDefault(unit.Guid) == MinimapUiLaw.QuestRewardStatus)
                 continue;
@@ -825,10 +848,12 @@ public sealed partial class GameLoop
                     MinimapUiLaw.TrackedCreatureDotUvMax, tint);
             else
                 draw.AddCircleFilled(dot, 3f * scale, tint == 0xffffffff ? 0xff0000ff : tint);
-            if (ImGui.IsMouseHoveringRect(dot - half, dot + half, false))
-                hovered = new(unit.Guid, unit.IsPlayer
-                    ? _playerNames.GetValueOrDefault(unit.Guid, "Player")
-                    : ResolveCreatureOrPetName(unit, $"Creature {unit.Entry}"));
+            if (!ImGui.IsMouseHoveringRect(dot - half, dot + half, false)) continue;
+            string name = unit.IsPlayer
+                ? _playerNames.GetValueOrDefault(unit.Guid, "Player")
+                : ResolveCreatureOrPetName(unit, $"Creature {unit.Entry}");
+            hovered = new(unit.Guid, name);
+            NameMinimapBlip(name);
         }
         draw.PopClipRect();
         return hovered;
@@ -919,7 +944,8 @@ public sealed partial class GameLoop
         foreach ((ulong guid, uint status) in _questStatuses)
         {
             if (!MinimapUiLaw.ShowQuestDot(status) ||
-                !_entities.TryGet(guid, out WorldEntity npc) || !npc.IsCreature) continue;
+                !_entities.TryGet(guid, out WorldEntity npc) || !npc.IsCreature ||
+                !MinimapDotEligible(npc)) continue;
             Vector3 position = UnitWorldPosition(npc);
             if (Vector3.Distance(position, playerPosition) > radiusYards) continue;
             Vector2 dot = center + new Vector2(
@@ -935,8 +961,9 @@ public sealed partial class GameLoop
                 dl.AddCircleFilled(dot, 3f * s, 0xff00d8ff);
             if (!ImGui.IsMouseHoveringRect(dot - half, dot + half, false)) continue;
             EnsureUnitNameRequested(npc);
-            hovered = new(guid,
-                _creatureNames.GetValueOrDefault(npc.Entry, $"Creature {npc.Entry}"));
+            string name = _creatureNames.GetValueOrDefault(npc.Entry, $"Creature {npc.Entry}");
+            hovered = new(guid, name);
+            NameMinimapBlip(name);
         }
         dl.PopClipRect();
         return hovered;
@@ -1093,6 +1120,7 @@ public sealed partial class GameLoop
         int next = MinimapUiLaw.StepZoom(old, zoomIn);
         if (insideWmo) _minimapInsideZoom = next;
         else _minimapZoom = next;
+        if (next != old) SettingsFile?.Save();
         if (playSound && next != old)
             PlayUiSound(zoomIn ? MinimapUiLaw.ZoomInSound : MinimapUiLaw.ZoomOutSound,
                 "ui.minimap");
@@ -1203,18 +1231,13 @@ public sealed partial class GameLoop
                 float x1 = x0 + spanX;
                 float y0 = group.LocalMin.Y + row * spanY;
                 float y1 = y0 + spanY;
-                Vector2 p00 = WmoMinimapProjection.ToScreen(
-                    Vector3.Transform(new Vector3(x0, y0, z), context.LocalToWorld),
+                // The corners run in picture order, so each keeps its plain texture coordinate below.
+                var (topLeft, topRight, bottomRight, bottomLeft) = WmoMinimapProjection.TileCorners(x0, x1, y0, y1);
+                Vector2 OnScreen(Vector2 corner) => WmoMinimapProjection.ToScreen(
+                    Vector3.Transform(new Vector3(corner, z), context.LocalToWorld),
                     playerWorld, center, pixelsPerYard);
-                Vector2 p10 = WmoMinimapProjection.ToScreen(
-                    Vector3.Transform(new Vector3(x1, y0, z), context.LocalToWorld),
-                    playerWorld, center, pixelsPerYard);
-                Vector2 p11 = WmoMinimapProjection.ToScreen(
-                    Vector3.Transform(new Vector3(x1, y1, z), context.LocalToWorld),
-                    playerWorld, center, pixelsPerYard);
-                Vector2 p01 = WmoMinimapProjection.ToScreen(
-                    Vector3.Transform(new Vector3(x0, y1, z), context.LocalToWorld),
-                    playerWorld, center, pixelsPerYard);
+                Vector2 p00 = OnScreen(topLeft), p10 = OnScreen(topRight),
+                    p11 = OnScreen(bottomRight), p01 = OnScreen(bottomLeft);
 
                 float extent = MathF.Max(spanX, spanY) * pixelsPerYard;
                 Vector2 tileCenter = (p00 + p10 + p11 + p01) * .25f;
@@ -1593,7 +1616,8 @@ public sealed partial class GameLoop
             leafFlags ?? 0, zoneFaction ?? 0,
             factionKnown ? ownFaction!.FriendGroupMask : 0,
             factionKnown ? ownFaction!.EnemyGroupMask : 0,
-            leafFlags.HasValue && zoneFaction.HasValue && factionKnown);
+            leafFlags.HasValue && zoneFaction.HasValue && factionKnown,
+            MinimapUiLaw.TerritoryShown(RealmIsPvp, _areas?.Flags(zoneArea) ?? 0));
     }
 
     private void EnsureAreaTableForMinimap()
@@ -1609,13 +1633,15 @@ public sealed partial class GameLoop
     }
 
     /// <summary>
+    /// The room is the one the zone name comes from: one floor under the feet decides both, so the
+    /// plan, the name and the blip tint change together in a doorway.
     /// WMO room containment is collision-backed and substantially more expensive
     /// than ordinary HUD projection. Resolve it at 10 Hz (and immediately after
     /// a renderer swap or zoom change), while continuing to
     /// project the cached room tiles around the player's exact per-frame pose.
     /// </summary>
     private WmoRenderer.InteriorMinimapContext? ResolveMinimapInterior(
-        Vector3 feet, Vector3 probe, float radius, float? terrainZ)
+        Vector3 feet, float radius, float? terrainZ)
     {
         double now = MovementInfo.ClientUptimeMs() / 1000.0;
         bool rendererChanged = !ReferenceEquals(_minimapInteriorRenderer, _wmo);
@@ -1632,9 +1658,9 @@ public sealed partial class GameLoop
             _minimapInteriorWmoVersion = rendererVersion;
             _minimapInteriorTerrainZ = terrainZ;
             _minimapInteriorRadius = radius;
-            _minimapInteriorContext = _wmo?.ResolveInteriorMinimapContext(
-                probe, radius, terrainZ);
-            _minimapAreaInterior = _wmo?.ResolveAreaMinimapIdentity(feet, terrainZ);
+            _minimapInteriorContext = null;
+            _minimapAreaInterior = _wmo?.ResolveAreaMinimapIdentity(feet, terrainZ, radius,
+                out _minimapInteriorContext);
             _minimapInteriorNextResolveAt = now + 0.10;
         }
         return _minimapInteriorContext;
@@ -1689,7 +1715,7 @@ public sealed partial class GameLoop
             if (_gameplayArt.IsResolved(path)) continue;
             if (!_minimapPreparedTextureTasks.TryGetValue(path, out var task))
             {
-                task = _assetWorkers.Run(() => _gameplayArt.Prepare(path));
+                task = _assetWorkers.RunCritical(() => _gameplayArt.Prepare(path)); // ahead of the scenery a teleport queues
                 _minimapPreparedTextureTasks.Add(path, task);
                 ready = false;
                 continue;

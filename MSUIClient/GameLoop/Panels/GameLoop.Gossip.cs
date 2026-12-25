@@ -225,6 +225,8 @@ public sealed partial class GameLoop
         }
         GossipOption option = _gossipMenu.Options[visualIndex];
         if (UpdateGossipLifecycle() || _gossipMenu is null) return false;
+        if (PetitionUiLaw.OwnCharacterService(option.Icon, _gossipSourceFlags) &&
+            RefuseOwnCharacterService("asking for guild services")) return false;
         if (option.Coded) return ShowGossipCode(option);
         if (RefuseTacticalFreezeLiveCommand("selecting a gossip option")) return false;
         if (RefuseTacticalFrozenActor(_gossipMenu.SourceGuid,

@@ -95,16 +95,31 @@ public sealed partial class GameLoop
                     updates[i] = (r.ReadU32(),r.ReadI32());
                     if (updates[i].Index >= 64) throw new InvalidDataException("invalid faction standing index");
                 }
+                var before = (ReputationState?[])states.Clone();
                 foreach (var update in updates)
-                    states[update.Index] = (states[update.Index] ?? new ReputationState(0,0)) with { Standing = update.Standing };
+                {
+                    ReputationState previous = states[update.Index] ?? new ReputationState(0,0);
+                    states[update.Index] = new(StandingFlags(owner, (int)update.Index, previous, update.Standing), update.Standing);
+                }
+                PostReputationChanges(owner, before, updates);
             }
             else return;
         }
         if (owner != ControlledGuid) return;
-        ResetReputationFolds();
+        if (opcode == Op.SMSG_INITIALIZE_FACTIONS) ResetReputationFolds();
         if (_selectedReputationSlot >= 0 &&
             (states[_selectedReputationSlot] is not { } selected || !ReputationFrameUiLaw.IsVisible(selected.Flags)))
         { _selectedReputationSlot = -1; _reputationDetailOpen = false; }
+    }
+
+    private byte StandingFlags(ulong owner, int slot, ReputationState previous, int standing)
+    {
+        if (_factionCatalog?.TryGetByReputationIndex(slot, out FactionInfo info) != true ||
+            !_entities.TryGet(owner, out WorldEntity body)) return previous.Flags;
+        var (race, playerClass, _, _) = body.Fields.Bytes0;
+        int start = info.BaseStanding(race, playerClass);
+        return ReputationFrameUiLaw.AfterStanding(previous.Flags,
+            ReputationRankIndex(start + previous.Standing), ReputationRankIndex(start + standing));
     }
 
     // Colors are FACTION_BAR_COLORS (ReputationFrame.lua:3-12), ABGR-packed:

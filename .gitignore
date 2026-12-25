@@ -252,3 +252,5 @@ live-runs/N2-0-2-1-unit-frames-20260801-155000/
 # In-game screenshots are local only (not tracked).
 /Screenshots/
 /shared_docs/MSUI_TBC_RAID_PROMPT.md
+# Chat and combat logs written by /chatlog and /combatlog.
+/Logs/

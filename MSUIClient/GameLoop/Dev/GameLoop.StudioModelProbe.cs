@@ -25,7 +25,7 @@ public sealed partial class GameLoop
     private int _modelClickPhase, _modelWaitFrames;
     private void ObserveModelButton(string label, bool clicked)
     {
-        if (_studioProbe != "model" || label != _modelButton) return;
+        if (_studioProbe is not ("model" or "login") || label != _modelButton) return;
         float top = ImGui.GetWindowPos().Y;
         if (!ImGui.IsItemVisible() || ImGui.GetItemRectMin().Y < top ||
             ImGui.GetItemRectMax().Y > top+ImGui.GetWindowHeight())
@@ -40,15 +40,21 @@ public sealed partial class GameLoop
         else if (_modelClickPhase == 0) _modelClickPhase = 1;
     }
 
-    private void UpdateStudioModelProbe(ref float dt)
+    private bool WaitingForStudioButton()
     {
         if (_modelButton != null)
         {
             if (++_modelWaitFrames > 180) throw new Exception("Missing button " + _modelButton);
             if (_modelClickPhase > 0) _liveGuiDown = ++_modelClickPhase % 5 == 3;
-            return;
+            return true;
         }
         _modelWaitFrames = 0;
+        return false;
+    }
+
+    private void UpdateStudioModelProbe(ref float dt)
+    {
+        if (WaitingForStudioButton()) return;
         if (_modelStatus != _modelLastStatus)
         {
             Console.WriteLine("[studio-probe] " + _modelStatus);

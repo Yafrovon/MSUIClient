@@ -6,8 +6,9 @@ namespace MSUIClient.World.Units;
 /// <summary>Authored M2 colour-alpha × transparency-weight for an attached item batch.</summary>
 public static class AttachedItemMaterialLaw
 {
-    public readonly record struct Sample(Vector3 Tint, float Alpha, Vector2 UvOffset)
+    public readonly record struct Sample(Vector3 Tint, float Alpha, ModelMaterialLaw.UvTransform Uv)
     {
+        public Vector2 UvOffset => Uv.Offset;
         public bool Visible => Alpha > 0f;
         public bool Translucent => Alpha < 1f - 0.0001f;
     }
@@ -18,11 +19,10 @@ public static class AttachedItemMaterialLaw
     /// </summary>
     public static Sample At(M2Model model, M2Batch? batch, float seconds)
     {
-        if (batch is null) return new(Vector3.One, 1f, Vector2.Zero);
+        if (batch is null) return new(Vector3.One, 1f, default);
         const int restingSequence = 0;
         Vector3 tint = Vector3.One;
         float alpha = 1f;
-        Vector2 uvOffset = Vector2.Zero;
 
         if (batch.ColorIndex >= 0 && batch.ColorIndex < model.Colors.Count)
         {
@@ -41,29 +41,19 @@ public static class AttachedItemMaterialLaw
                     restingSequence, seconds);
         }
 
-        uvOffset = UvOffsetAt(model, batch, 0, seconds);
-
         if (!float.IsFinite(alpha)) alpha = 0f;
         if (!float.IsFinite(tint.X) || !float.IsFinite(tint.Y) || !float.IsFinite(tint.Z))
             tint = Vector3.One;
-        if (!float.IsFinite(uvOffset.X) || !float.IsFinite(uvOffset.Y))
-            uvOffset = Vector2.Zero;
-        return new(Vector3.Max(tint, Vector3.Zero), Math.Clamp(alpha, 0f, 1f), uvOffset);
+        return new(Vector3.Max(tint, Vector3.Zero), Math.Clamp(alpha, 0f, 1f),
+            UvAt(model, batch, 0, seconds));
     }
 
-    /// <summary>Sample the authored UV translation for one texture unit.</summary>
-    public static Vector2 UvOffsetAt(M2Model model, M2Batch batch, int unit, float seconds)
+    /// <summary>Sample the authored texture transform for one texture unit.</summary>
+    public static ModelMaterialLaw.UvTransform UvAt(M2Model model, M2Batch batch, int unit, float seconds)
     {
         int textureTransform = model.GetTextureTransformForBatchUnit(batch, unit);
-        if (textureTransform < 0 || textureTransform >= model.TextureTransforms.Count)
-            return Vector2.Zero;
-
-        Vector3 offset = M2TrackSampling.Vector(
-            model.TextureTransforms[textureTransform].Translation, model,
-            0, seconds, Vector3.Zero);
-        return float.IsFinite(offset.X) && float.IsFinite(offset.Y)
-            ? new Vector2(offset.X, offset.Y)
-            : Vector2.Zero;
+        return textureTransform < 0 ? default
+            : ModelMaterialLaw.Sample(model.TextureTransforms[textureTransform], model, 0, seconds);
     }
 
     public static int FogPolicy(int blendMode, bool unfogged) => unfogged ? 4 : blendMode switch

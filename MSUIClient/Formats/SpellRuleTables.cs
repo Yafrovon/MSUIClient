@@ -57,7 +57,7 @@ public sealed class SpellRuleTables
         if (Parse(mpq, @"DBFilesClient\SpellRange.dbc") is { FieldCount: >= 5 } ra)
             for (int r = 0; r < ra.RecordCount; r++)
                 ranges[ra.GetUInt(r, 0)] = new Range(ra.GetUInt(r, 0), ra.GetFloat(r, 1), ra.GetFloat(r, 2),
-                    ra.GetUInt(r, 3), ra.GetString(r, 4));
+                    ra.GetUInt(r, 3), ra.GetLocalizedString(r, 4));
         t.Ranges = ranges;
 
         var radii = new Dictionary<uint, Radius>();

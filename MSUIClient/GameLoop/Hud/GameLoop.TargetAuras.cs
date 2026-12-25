@@ -11,7 +11,8 @@ public sealed partial class GameLoop
     private static GameTooltipOwnerKey TargetAuraTooltipOwner(ulong guid, byte slot) =>
         new($"target-aura-{guid:X16}", slot);
 
-    private void DrawTargetAuras(WorldEntity unit, Vector2 frameMin, float scale)
+    private void DrawTargetAuras(WorldEntity unit, Vector2 frameMin, float scale,
+        bool targetOfTarget = false)
     {
         if (_gameplayArt is null) return;
         var visible = new List<(AuraSnapshot Aura, SpellInfo? Spell, uint Icon)>();
@@ -27,14 +28,17 @@ public sealed partial class GameLoop
         }
         bool friendly = unit.Guid == ControlledGuid || ReactionPlayerToward(unit) == FactionReaction.Friendly;
         int harmfulCount = Math.Min(debuffs, TargetAuraUiLaw.HarmfulLimit);
-        float size = TargetAuraUiLaw.IconSize(harmfulCount);
+        float size = TargetAuraUiLaw.IconSize(harmfulCount,
+            Math.Min(buffs, TargetAuraUiLaw.HelpfulLimit), targetOfTarget);
+        int helpfulCount = Math.Min(buffs, TargetAuraUiLaw.HelpfulLimit);
         buffs = debuffs = 0;
         PreparedSharedSpellTooltip? hovered = null;
         foreach (var (aura, spell, icon) in visible)
         {
             bool harmful = !aura.Helpful;
             int index = harmful ? debuffs++ : buffs++;
-            Vector2 min = frameMin + TargetAuraUiLaw.IconMin(harmful, index, harmfulCount, friendly) * scale;
+            Vector2 min = frameMin + TargetAuraUiLaw.IconMin(harmful, index, harmfulCount, friendly,
+                helpfulCount, targetOfTarget) * scale;
             Vector2 max = min + new Vector2(size) * scale;
             // Individual transparent input hosts leave the spaces between icons clickable in world.
             ImGui.SetNextWindowPos(min - new Vector2(scale), ImGuiCond.Always);
@@ -49,6 +53,7 @@ public sealed partial class GameLoop
             ImGui.PopStyleVar(3);
             if (begun)
             {
+                PassWheelToWorld();
                 ImDrawListPtr dl = ImGui.GetWindowDrawList();
                 dl.AddImage((nint)icon, min, max);
                 if (harmful)
@@ -68,11 +73,11 @@ public sealed partial class GameLoop
                 ImGui.InvisibleButton("##aura-hover", max - min);
                 if (ImGui.IsItemHovered() && _skin is { } skin && _spellCatalog is { } catalog)
                 {
-                    var view = TargetAuraUiLaw.Tooltip(aura.SpellId, spell, catalog, aura.Level, harmful);
-                    (string Text, uint Color)[]? extra = aura.Stacks > 1 ? [(aura.Stacks + " stacks", 0xffffffff)] : null;
+                    var view = TargetAuraUiLaw.Tooltip(aura.SpellId, spell, catalog, aura.Level, aura.Stacks,
+                        DrivenBodyIsFemale, InventoryGlobalString);
                     hovered = new(TargetAuraTooltipOwner(unit.Guid, aura.Slot),
                         new(view, skin, scale, ImGui.GetIO().DisplaySize, SpellTooltipPlacement.OwnerRight,
-                            min, max, SupplementalRows: extra));
+                            min, max, Aura: true));
                 }
             }
             ImGui.End();

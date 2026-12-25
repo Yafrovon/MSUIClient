@@ -700,7 +700,7 @@ internal static class TacticalFreezeClinicalChecks
                   StringComparison.Ordinal) &&
               confirms.Contains("RefuseTacticalFrozenActor(_loot.Source, \"assign its loot\")",
                   StringComparison.Ordinal) &&
-              confirms.Contains("RefuseTacticalFrozenActor(candidate, \"assign loot to them\")",
+              confirms.Contains("RefuseTacticalFrozenActor(member.Guid, \"assign loot to them\")",
                   StringComparison.Ordinal),
             "a frozen corpse/source can still be opened, looted, rolled, or assigned");
 

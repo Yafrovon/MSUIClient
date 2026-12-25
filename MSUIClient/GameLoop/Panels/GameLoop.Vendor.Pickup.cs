@@ -20,7 +20,7 @@ public sealed partial class GameLoop
         return true;
     }
 
-    private bool PlaceVendorPurchase(int container, int slot)
+    private bool PlaceVendorPurchase(int container, int slot, bool anySlot = false)
     {
         if (_vendorPickup is not { } pickup) return false;
         if (pickup.Owner != ControlledGuid || _vendor?.VendorGuid != pickup.Vendor ||
@@ -31,7 +31,7 @@ public sealed partial class GameLoop
             !_vendor.Items.Any(r => r.ItemId == pickup.Item && r.Available != 0) ||
             RefuseTacticalFreezeLiveCommand("buying into a bag slot") ||
             RefuseTacticalFrozenActor(pickup.Vendor, "buy from it") ||
-            IsInventorySlotLocked(container, slot) ||
+            !anySlot && IsInventorySlotLocked(container, slot) ||
             InventoryUiLaw.ToWire(container, slot) is not { } destination) return false;
         ulong bagGuid;
         if (container == 0 || container == InventoryUiLaw.EquipmentContainer)
@@ -43,7 +43,9 @@ public sealed partial class GameLoop
                 (uint)slot >= bag.Fields.ContainerNumSlots) return false;
         }
         else return false;
-        if (!_net.BuyItemInSlot(pickup.Vendor, pickup.Item, bagGuid, destination.Slot, 1)) return false;
+        if (!_net.BuyItemInSlot(pickup.Vendor, pickup.Item, bagGuid,
+                anySlot ? BagButtonLaw.AnySlot : destination.Slot, 1)) return false;
+        _vendorLastBuy = (pickup.Item, 1);
         // The server owns stock, coin and inventory changes, including merge/equip refusal.
         _vendorPickup = null;
         EmitInterface("vendor", "buy-in-slot", "SENT", pickup.Owner,

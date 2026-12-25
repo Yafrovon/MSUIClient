@@ -25,6 +25,9 @@ uniform vec4 uBones[MAX_BONES * 3];
 uniform int uBoneCount;
 uniform vec2 uUvOffset;
 uniform vec2 uUvOffset2;
+// The transforms' rotation and scale, minus identity (ModelMaterialLaw.UvTransform).
+uniform vec4 uUvLinear;
+uniform vec4 uUvLinear2;
 uniform int uUvSet;
 uniform int uUvSet2;
 uniform int uEnvironmentMap;
@@ -82,6 +85,8 @@ void main()
     vNormal = normalize(transpose(inverse(mat3(uModel) * skinLinear)) * aNormal);
     vec2 mappedUV = uUvSet != 0 ? aUV1 : aUV;
     vec2 mappedUV2 = uUvSet2 != 0 ? aUV1 : aUV;
+    mappedUV += vec2(dot(uUvLinear.xy, mappedUV), dot(uUvLinear.zw, mappedUV));
+    mappedUV2 += vec2(dot(uUvLinear2.xy, mappedUV2), dot(uUvLinear2.zw, mappedUV2));
     if (uEnvironmentMap != 0 || uEnvironmentMap2 != 0)
     {
         // Exact build-5875 Model2 generated coordinate. The original client

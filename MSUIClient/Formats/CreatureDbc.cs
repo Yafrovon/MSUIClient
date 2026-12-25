@@ -68,6 +68,9 @@ public sealed class CreatureModelRow
     public uint Id;
     public string ModelPath = "";
     public float Scale = 1f;
+
+    /// <summary>The model's own collision box, before the unit's scale. 0 when it has none.</summary>
+    public float CollisionWidth, CollisionHeight;
 }
 
 /// <summary>CreatureModelData.dbc, indexed by model id.</summary>
@@ -96,6 +99,8 @@ public sealed class CreatureModelDataTable
                 Id = id,
                 ModelPath = path,
                 Scale = dbc.GetFloat(r, 4) is var s && s > 0 && !float.IsNaN(s) ? s : 1f,
+                CollisionWidth = dbc.FieldCount > 15 ? dbc.GetFloat(r, 14) : 0f,
+                CollisionHeight = dbc.FieldCount > 15 ? dbc.GetFloat(r, 15) : 0f,
             };
         }
         Console.WriteLine($"[dbc] CreatureModelData: {dbc.RecordCount} record(s), {dbc.RecordSize}B each, {table.Count} indexed");
@@ -206,7 +211,8 @@ public readonly record struct CreatureModelInfo(
     byte ExtFacialHair,
     uint[] ExtEquipment,     // 10 display ids: head, shoulder, shirt, chest, belt, pants, boots, wrist, gloves, tabard
     string BakeName,
-    bool IsPlayerAppearance = false);
+    bool IsPlayerAppearance = false,
+    ulong ExtGuildEmblem = 0);   // packed guild tabard design (World/Units/GuildEmblemLaw), 0 = none
 
 /// <summary>Resolves a UNIT_FIELD_DISPLAYID to a model path + scale + texture + geoset sources.</summary>
 public sealed class CreatureModelResolver

@@ -69,6 +69,7 @@ public sealed partial class GameLoop
         // The soundscape is a caller of the shared audio device, not of the spell
         // system, so these two are what it actually needs.
         if (_audioMixer is null || _soundKits is null) return;
+        _audioMixer.OutputGain = SoundscapeLaw.OutputGain(_window.IsFocused, Settings.Audio.SoundInBackground);
 
         // Device housekeeping (retiring finished one-shots) belongs to the device
         // and runs whatever the world is doing. It used to hang off the spell
@@ -112,6 +113,7 @@ public sealed partial class GameLoop
             StopCreatureBodyLoops();
             ResetWaterSplashSounds();
             _liquidAmbient?.Reset();
+            ResetScenerySounds();
             _knownMountSoundDisplays.Clear();
             _soundscape?.Reset();
             _soundscapePlaybackArmed = false;
@@ -271,6 +273,8 @@ public sealed partial class GameLoop
         }
         _soundscape.DayPhase = hours >= 5.5f && hours < 21f;   // vanilla's hard step
         _soundscape.Submerged = submerged;
+        _soundscape.Ghost = _entities.TryGet(ControlledGuid, out WorldEntity listenerBody) &&
+                            listenerBody.IsPlayer && listenerBody.Fields.PlayerIsGhost;
         _soundscape.Update(now);
         if (AudioFeaturePolicy.ExpandedWorldAudioEnabled &&
             _liquid is not null && _liquidAmbient is not null)
@@ -281,6 +285,7 @@ public sealed partial class GameLoop
             _liquidAmbient.Update(now, feet, listenerPosition, listenerYaw, nearest,
                 submerged && WmoLiquidPointLaw.IsWater(liquidType));
         }
+        UpdateScenerySounds(now, listenerPosition, listenerYaw);
         UpdateWaterSplashSounds();
     }
 
@@ -294,7 +299,7 @@ public sealed partial class GameLoop
         if (_audioMixer is null) return;
         double now = NowSeconds();
         bool glueActive = GlueAudioLaw.ShouldPlayMusic(
-            GlueFrontDoorActive, CreatorInWorld, _net?.State);
+            GlueFrontDoorActive, CreatorInWorld, _net?.State) && !GlueMovieOpen;
         if (glueActive)
         {
             _glueMusicFadeStartedAt = -1;

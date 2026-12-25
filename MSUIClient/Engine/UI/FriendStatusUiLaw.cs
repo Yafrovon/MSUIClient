@@ -3,6 +3,9 @@ namespace MSUIClient.Engine.UI;
 /// <summary>Exact GlobalStrings templates selected by SMSG_FRIEND_STATUS result.</summary>
 public static class FriendStatusUiLaw
 {
+    /// <summary>SoundEntries row the client plays with "has come online".</summary>
+    public const string OnlineSound = "FRIENDJOINGAME";
+
     public static string? Template(byte result) => result switch
     {
         0x00 => "Friend lookup database error.",

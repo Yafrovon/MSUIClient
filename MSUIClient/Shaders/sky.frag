@@ -33,6 +33,7 @@ uniform float uStopBand2;
 // by the azimuthal projection of the view ray - the exact CPU projection ported
 // from CloudField.ProjectCells so the drawn cloud and the CPU sun-glow co-locate.
 uniform int uCloudEnabled;
+uniform int uCloudsOnly;   // 1 = just the cloud layer, blended over stars, sun and moon
 uniform sampler2D uCloudTex;
 
 // Guards a divide when two stops are dragged onto each other.
@@ -83,6 +84,13 @@ void main()
     // disk (centre = zenith, rim = the 45deg-shifted horizon); the rim fade
     // (benilla's per-ring dome alphas) keeps clouds from cutting a hard edge at
     // the horizon. Straight-alpha "over": the tile RGB is the reference's colour.
+    if (uCloudsOnly == 1)
+    {
+        vec3 pr = cloudProject(vec3(dir.x, dir.z, dir.y));
+        vec4 cloud = texture(uCloudTex, pr.xy);
+        FragColor = vec4(cloud.rgb, clamp(cloud.a * (1.0 - smoothstep(0.44, 0.5, pr.z)), 0.0, 1.0));
+        return;
+    }
     if (uCloudEnabled == 1)
     {
         vec3 td = vec3(dir.x, dir.z, dir.y);            // world Z-up -> tile Y-up

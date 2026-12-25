@@ -289,7 +289,7 @@ internal static class BindingChordClinicalChecks
                   StringComparison.Ordinal) &&
               bindings.Contains("if (!typing && !super && !worldEntry)",
                   StringComparison.Ordinal) &&
-              bindings.Contains("if (typing) _bindingLatches.Clear();",
+              bindings.Contains("if (typing) ReleaseLatches(_bindingLatches, keepsHeldMovement);",
                   StringComparison.Ordinal) &&
               bindings.Contains("GameBinding.ToggleAutorun, \"Auto Run\", Key.NumLock",
                   StringComparison.Ordinal) &&

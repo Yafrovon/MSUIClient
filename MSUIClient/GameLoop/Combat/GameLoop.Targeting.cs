@@ -43,7 +43,7 @@ public sealed partial class GameLoop
     private readonly HashSet<uint> _queriedCreatureNames = [];
     private readonly HashSet<uint> _queriedPetNames = [];
     private readonly record struct UnitPickCandidate(
-        ulong Guid, bool Dead, SpellUnitPose Pose);
+        ulong Guid, bool Dead, SpellUnitPose Pose, bool Lootable = false);
 
     private void ResetTargeting()
     {
@@ -62,12 +62,14 @@ public sealed partial class GameLoop
         _selectionVitalsGuid = 0;
         _selectionWasDead = false;
         _targetFrameSoundVisible = false;
+        _swingRefusal.Clear();
         _leftTargetPressPick = default;
         _rightTargetPressPick = default;
         _targetLeftWasDown = false;
         _targetRightWasDown = false;
         CancelRtsUnitCastTargeting(silent: true);
         _targetCycleHistory.Clear();
+        ResetUnitNames();
         // Resolved hit and negative records are template identities and survive zoning/session
         // teardown. Only an unanswered writer ask must become re-askable.
         _queriedCreatureNames.Clear();
@@ -94,11 +96,10 @@ public sealed partial class GameLoop
         _queriedPlayerNames.Clear();
         _queriedPetNames.Clear();
         _chatNameQueried.Clear();
-        _pendingChatMacros.Clear();
         _pendingChatXp.Clear();
-        _pendingChatChannelNotices.Clear();
-        _chatChannels.Clear();
+        ResetChatSession();
         _chatLastTellTarget = "";
+        _lastToldTarget = "";
         CloseChatMenu();
     }
 
@@ -108,7 +109,7 @@ public sealed partial class GameLoop
 
     private string ResolveCreatureOrPetName(WorldEntity unit, string fallback)
     {
-        if (GuidInfo.PetNumber(unit.Guid) is uint petNumber)
+        if (unit.Fields.PetNameKey is uint petNumber)
         {
             EnsureUnitNameRequested(unit);
             return _petNames.GetValueOrDefault(petNumber, fallback);
@@ -154,6 +155,8 @@ public sealed partial class GameLoop
                     _attackTargetGuid != 0 ? "server-start" : _lastCombatStopCause);
         }
 
+        UpdateCombatEdges();
+
         // The alive-to-dead edge clears the target. Selecting an already-dead
         // corpse remains valid for the target frame and looting.
         if (_selectionGuid == 0)
@@ -163,7 +166,7 @@ public sealed partial class GameLoop
         }
         else if (!_entities.TryGet(_selectionGuid, out WorldEntity? selectedVitals))
         {
-            CommitSelection(0, beginAttack: false);
+            if (!KeepsFarSelection) CommitSelection(0, beginAttack: false);
             _selectionVitalsGuid = 0;
             _selectionWasDead = false;
         }
@@ -176,6 +179,7 @@ public sealed partial class GameLoop
             _selectionWasDead = dead;
             if (died)
             {
+                StopAutoRepeatOnTargetDeath();
                 CommitSelection(0, beginAttack: false);
                 _selectionVitalsGuid = 0;
                 _selectionWasDead = false;
@@ -234,6 +238,8 @@ public sealed partial class GameLoop
             if (HandleEncounterLabClick(click)) continue;
             if (TryHandleGiftWorldClick(click)) continue;
             if (TryHandleObjectSpellClick(click, pressPick)) continue;
+            if (TryHandleUnitSpellClick(click, pressPick)) continue;
+            if (TryHandleMinimapGroundClick(click)) continue;
             // A live ground cursor owns its gesture in either camera mode. In particular,
             // an item armed from the driven body's bag must not become an RTS move order.
             // Authoritative freeze entry clears this intent; queued casts use their own cursor.
@@ -250,6 +256,8 @@ public sealed partial class GameLoop
                 CancelGroundTargeting();
                 continue;
             }
+            if (click.Button == MouseButton.Left && HeldMoney != 0 && TryDropMoneyInWorld(
+                pressPick.Armed ? pressPick.UnitGuid : PickUnit(click.Position, out _))) continue;
             // Unclaimed Command View clicks are selection + RTS orders.
             if (_freeView)
             {
@@ -278,11 +286,12 @@ public sealed partial class GameLoop
                     ? pressPick.GameObjectGuid
                     : PickGameObject(click.Position, pickedUnitHit, out _)
                 : 0;
+            if (click.Button == MouseButton.Right && TryClickToMove(click.Position, picked, goClicked)) continue;
             if (goClicked != 0)
             {
                 if (_entities.TryGet(goClicked, out WorldEntity clickedGo) &&
                     GameObjectHighlightable(clickedGo))
-                    UseGameObject(goClicked);
+                    UseGameObject(goClicked, playerClick: true);
                 continue;
             }
             if (click.Button == MouseButton.Left)
@@ -295,6 +304,7 @@ public sealed partial class GameLoop
                 if (HasCarriedItem && picked == _petGuid &&
                     _entities.TryGet(picked, out WorldEntity pickedPet) && pickedPet.IsUnit)
                     TryFeedCarriedItemToPet(pickedPet);
+                if (TryTradeCarriedWith(picked)) continue;
                 RequestNpcSelectionGreeting(picked);
                 CommitSelection(TargetClickLaw.LeftClickSelection(
                     _selectionGuid, picked, Settings.Controls.StickyTargeting),
@@ -308,25 +318,14 @@ public sealed partial class GameLoop
                 if (_entities.TryGet(picked, out WorldEntity corpse) && corpse.IsDead)
                 {
                     CommitSelection(picked, beginAttack: false);
-                    if (corpse.IsCreature && corpse.Fields.Lootable) RequestLoot(picked);
+                    if (corpse.IsCreature) ClickCorpse(corpse);
                 }
                 else if (_entities.TryGet(picked, out WorldEntity npc) &&
                          WorldCursorServiceKind(npc) is { } service)
                 {
                     CommitSelection(picked, beginAttack: false);
-                    // Route from the same lowest-bit-wins classifier that chose the cursor.
-                    // This keeps a gossip+vendor on Speak/gossip and a plain vendor on pouch/list.
-                    if (service == WorldCursorKind.Pickup) RequestVendor(picked);
-                    else if (service == WorldCursorKind.Taxi) RequestTaxiMap(picked);
-                    else if (service == WorldCursorKind.Buy &&
-                             (npc.NpcFlags & NpcBanker) != 0) RequestBank(picked);
-                    // The auctioneer shares the Buy cursor with the banker (benilla
-                    // target/click.rs: Buy + AUCTIONEER => MSG_AUCTION_HELLO). Without this
-                    // arm it fell to gossip and the auction house could only be opened from
-                    // the dev console. Reported 2026-09-01.
-                    else if (service == WorldCursorKind.Buy &&
-                             (npc.NpcFlags & NpcAuctioneer) != 0) RequestAuction(picked);
-                    else RequestGossip(picked);
+                    if (TryUseOpenNpcWindow(picked)) continue;
+                    OpenNpcService(npc, service);
                 }
                 else if (_entities.TryGet(picked, out WorldEntity player) && player.IsPlayer)
                 {
@@ -371,6 +370,25 @@ public sealed partial class GameLoop
                 GameObjectBrightens(hoveredGo)
                     ? _hoveredGameObjectGuid : 0;
         UpdateInspectLifecycle();
+    }
+
+    private void OpenNpcService(WorldEntity npc, WorldCursorKind service)
+    {
+        // Route from the same lowest-bit-wins classifier that chose the cursor.
+        // This keeps a gossip+vendor on Speak/gossip and a plain vendor on pouch/list.
+        if (service == WorldCursorKind.Pickup) RequestVendor(npc.Guid);
+        else if (service == WorldCursorKind.Taxi) RequestTaxiMap(npc.Guid);
+        else if (service == WorldCursorKind.Buy &&
+                 (npc.NpcFlags & NpcBanker) != 0) RequestBank(npc.Guid);
+        // The auctioneer shares the Buy cursor with the banker (benilla
+        // target/click.rs: Buy + AUCTIONEER => MSG_AUCTION_HELLO). Without this
+        // arm it fell to gossip and the auction house could only be opened from
+        // the dev console. Reported 2026-09-01.
+        else if (service == WorldCursorKind.Buy &&
+                 (npc.NpcFlags & NpcAuctioneer) != 0) RequestAuction(npc.Guid);
+        // No gossip flag, or the cursor would be Speak: ask for the list itself.
+        else if (service == WorldCursorKind.Trainer) RequestTrainer(npc.Guid);
+        else RequestGossip(npc.Guid);
     }
 
     private void DrawSelectionRing()
@@ -419,6 +437,8 @@ public sealed partial class GameLoop
     private void CommitSelection(ulong guid, bool beginAttack)
     {
         if (_net is null && !_creatorWorldRequested) return;
+        // A party member out of range has no entity here and stays selectable.
+        if (guid != 0 && _entities.TryGet(guid, out WorldEntity? subject) && !UnitSelectable(subject)) return;
 
         bool canAuthor = CanAuthorControlledGameplay;
         bool targetFrozen = IsTacticalActorFrozen(guid);
@@ -437,13 +457,14 @@ public sealed partial class GameLoop
         if (changed)
         {
             _selectionGuid = guid;
+            CloseLootOnTargetChange(guid);
             // Selection remains useful local UI while inspecting/queue-targeting a frozen body,
             // but no live server selection mutation crosses that target-local boundary.
             if (canAuthorSelection) _net?.SetSelection(guid);
             if (guid != 0 && _net is not null && _entities.TryGet(guid, out WorldEntity identity))
             {
                 if (identity.IsPlayer && _queriedPlayerNames.Add(guid)) _net.NameQuery(guid);
-                else if (GuidInfo.PetNumber(identity.Guid) is uint petNumber)
+                else if (identity.Fields.PetNameKey is uint petNumber)
                 {
                     EnsurePetNameRequested(identity, petNumber);
                 }
@@ -462,7 +483,7 @@ public sealed partial class GameLoop
             if (RefuseTacticalFrozenActor(guid, "attack it")) return;
             if (_attackTargetGuid != guid)
             {
-                if (!ObserveAttackPrecondition(entity)) return;
+                if (!ObserveAttackPrecondition(entity) || !PrepareSwing()) return;
                 _net.AttackSwing(guid);
                 _attackTargetGuid = guid; // speculative until SMSG_ATTACKSTART/STOP
                 ObserveCombatIntent(true, guid, changed && wasAttacking ? "target-switch" : "user-start");
@@ -682,16 +703,24 @@ public sealed partial class GameLoop
          PartySightCutAway(point));
 
     /// <summary>Solid world between the eye and a point <paramref name="reach"/> along the ray,
-    /// ignoring geometry the cut plane has removed.</summary>
+    /// ignoring geometry the cut plane has removed. From behind the character a prop hides only
+    /// where its solid part is drawn (PickOcclusionLaw); the Command View keeps the plain hulls.</summary>
     private bool CommandViewOccluded(Vector3 origin, Vector3 direction, float reach)
     {
         if (_collision is null) return false;
         Vector3 from = origin;
         float remaining = reach;
+        bool propsChecked = false;
         for (int pass = 0; pass < CommandViewCutSkipPasses && remaining > 0f; pass++)
         {
             if (_collision.Raycast(from, direction, remaining) is not { } hit) return false;
-            if (!CommandViewCollisionCutAway(hit.Point, hit.Normal)) return hit.Distance < remaining;
+            bool prop = !_freeView && PickOcclusionLaw.IsProp(_collision.SourceOf(hit.Triangle));
+            if (prop && !propsChecked)
+            {
+                if (_doodads?.SolidPropOnRay(origin, direction, reach) != false) return true;
+                propsChecked = true;
+            }
+            if (!prop && !CommandViewCollisionCutAway(hit.Point, hit.Normal)) return hit.Distance < remaining;
             float advance = hit.Distance + 0.05f;
             from += direction * advance;
             remaining -= advance;
@@ -703,7 +732,8 @@ public sealed partial class GameLoop
 
     /// <summary>Same pick, plus how FAR the hit is — so the gameobject picker
     /// can lose to a unit in front of it. A nameplate rect hit reports 0 (UI
-    /// always wins); no unit reports +infinity.</summary>
+    /// always wins); no unit reports +infinity, and so does a halo hit: that is a
+    /// near miss, and an object really under the pointer goes first.</summary>
     private ulong PickUnit(Vector2 pixel, out float hitDistance)
     {
         hitDistance = float.PositiveInfinity;
@@ -737,7 +767,7 @@ public sealed partial class GameLoop
             // it must never be clickable, marquee-selectable, or orderable.
             if ((entity.Guid == ControlledGuid && !_freeView) ||
                 IsViewAnchorUnit(entity.Guid) ||
-                (entity.Fields.UnitFlags & NotSelectable) != 0)
+                !UnitSelectable(entity))
                 continue;
 
             // A pose is published only after the model actually drew. This makes the pick set
@@ -745,10 +775,12 @@ public sealed partial class GameLoop
             // cannot be targeted through a wall simply because its network row still exists.
             if (_creatures?.TryGetSpellPose(entity.Guid, out SpellUnitPose pose) != true)
                 continue;
-            _unitPickCandidates.Add(new UnitPickCandidate(entity.Guid, entity.IsDead, pose));
+            _unitPickCandidates.Add(new UnitPickCandidate(entity.Guid, entity.IsDead, pose, entity.Fields.Lootable));
             if (_creatures.TryGetMountSpellPose(entity.Guid, out SpellUnitPose mountPose))
-                _unitPickCandidates.Add(new UnitPickCandidate(entity.Guid, entity.IsDead, mountPose));
+                _unitPickCandidates.Add(new UnitPickCandidate(entity.Guid, entity.IsDead, mountPose, entity.Fields.Lootable));
         }
+
+        AddCorpsePickCandidates();
 
         // Pass one: exact posed render triangles, pure nearest-wins across every unit and mount.
         foreach (UnitPickCandidate candidate in _unitPickCandidates)
@@ -761,7 +793,8 @@ public sealed partial class GameLoop
 
         // Pass two runs only when nothing hit exactly anywhere. Its priority ladder is sticky
         // previous hover, then alive over dead, with distance breaking equal-priority ties.
-        if (picked == 0)
+        bool exact = picked != 0;
+        if (!exact)
         {
             uint bestPriority = 0;
             foreach (UnitPickCandidate candidate in _unitPickCandidates)
@@ -770,7 +803,7 @@ public sealed partial class GameLoop
                         inflated: true, out float hit))
                     continue;
                 uint priority = TargetMeshPickLaw.HaloPriority(
-                    candidate.Guid == previousPick, candidate.Dead);
+                    candidate.Guid == previousPick, candidate.Dead, candidate.Lootable);
                 if (!TargetMeshPickLaw.HaloWins(hit, priority, nearest, bestPriority)) continue;
                 nearest = hit;
                 bestPriority = priority;
@@ -784,18 +817,19 @@ public sealed partial class GameLoop
         // through the cut (owner, 2026-09-02: no loot cursor, sword half the time).
         if (picked != 0 && CommandViewOccluded(origin, direction, nearest))
             return 0;
-        if (picked != 0) hitDistance = nearest;
+        if (picked != 0) hitDistance = TargetMeshPickLaw.ObjectLimit(exact, nearest);
         return picked;
     }
 
     private void DrawTargetFrame()
     {
-        bool soundVisible = _selectionGuid != 0 &&
-            _entities.TryGet(_selectionGuid, out WorldEntity selectedUnit) && selectedUnit.IsUnit;
+        bool farTarget = !_entities.TryGet(_selectionGuid, out WorldEntity selectedUnit) && KeepsFarSelection;
+        bool soundVisible = _selectionGuid != 0 && (farTarget || selectedUnit is { IsUnit: true });
         if (soundVisible != _targetFrameSoundVisible)
         {
             _targetFrameSoundVisible = soundVisible;
             if (!soundVisible) PlayUiSound("INTERFACESOUND_LOSTTARGETUNIT", "ui.target");
+            else if (farTarget) PlayUiSound("igCharacterNPCSelect", "ui.target");
             else if (_entities.TryGet(_selectionGuid, out WorldEntity soundTarget))
                 PlayUiSound(ReactionTargetTowardPlayer(soundTarget) == FactionReaction.Hostile
                     ? "igCreatureAggroSelect"
@@ -806,6 +840,12 @@ public sealed partial class GameLoop
         // editor (the registry is rebuilt from draw sites). Edit Mode stands the controlled
         // character in as the target so the frame can be grabbed and moved regardless.
         ulong targetGuid = _selectionGuid != 0 ? _selectionGuid : _hudEditMode ? ControlledGuid : 0;
+        if (farTarget && TryFarGroupUnit(targetGuid, out WorldEntity far))
+        {
+            DrawVanillaUnitFrame(far, new Vector2(250, 4), playerFrame: false, FarGroupUnitName(targetGuid),
+                FactionReaction.Friendly, far.IsPlayer ? PartyPortraitHandle(targetGuid) : 0, _targetCombatFlash);
+            return;
+        }
         if (targetGuid == 0 || !_entities.TryGet(targetGuid, out WorldEntity target) || !target.IsUnit) return;
         FactionReaction reaction = ReactionTargetTowardPlayer(target);
         string name = target.IsPlayer

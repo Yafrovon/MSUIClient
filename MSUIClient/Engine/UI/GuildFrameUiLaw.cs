@@ -701,7 +701,9 @@ public sealed class GuildRosterSortLaw
     public int[] Order(IReadOnlyList<GuildRosterSortProjection> rows, bool showOffline)
     {
         int[] order = Enumerable.Range(0, rows.Count).ToArray();
-        Array.Sort(order, (left, right) => Compare(rows[left], rows[right], showOffline));
+        Array.Sort(order, (left, right) =>
+            Compare(rows[left], rows[right], showOffline) is var result and not 0
+                ? result : left.CompareTo(right));
         return order;
     }
 
@@ -741,7 +743,9 @@ public sealed class GuildRosterSortLaw
     private static int CompareText(string left, string right) =>
         StringComparer.OrdinalIgnoreCase.Compare(left, right);
 
-    private static int CompareResolved(string left, string right) =>
-        string.IsNullOrEmpty(left) || string.IsNullOrEmpty(right) ? 0 :
-            CompareText(left, right);
+    /// <summary>An unknown name sorts after every known one, and two unknown ones tie.</summary>
+    internal static int CompareResolved(string left, string right) =>
+        string.IsNullOrEmpty(left) || string.IsNullOrEmpty(right)
+            ? string.IsNullOrEmpty(left).CompareTo(string.IsNullOrEmpty(right))
+            : CompareText(left, right);
 }

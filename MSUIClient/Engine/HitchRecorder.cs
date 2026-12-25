@@ -733,6 +733,7 @@ public sealed class HitchRecorder
             file = new StreamWriter(
                 Path.Combine(AppContext.BaseDirectory, "msui-console.log"),
                 append: false) { AutoFlush = true };
+            CrashReport.ConsoleLogPath = ((FileStream)file.BaseStream).Name;
             file.WriteLine($"# MSUI console log - session {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         }
         catch

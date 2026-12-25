@@ -18,7 +18,9 @@ public sealed record CombatMeleeSwing(
     uint VictimState,
     uint Absorb,
     int Resist,
-    uint Blocked) : CombatEvent;
+    uint Blocked,
+    uint School = 0,
+    uint SpellId = 0) : CombatEvent;
 
 public sealed record CombatSpellDamage(
     ulong Attacker,
@@ -96,7 +98,8 @@ public sealed record CombatXpGain(
     ulong Victim,
     uint Total,
     uint Base,
-    bool Kill) : CombatEvent;
+    bool Kill,
+    float Group = 1f) : CombatEvent;
 
 public static class CombatPacketParser
 {
@@ -158,9 +161,11 @@ public static class CombatPacketParser
         byte subCount = r.ReadU8();
         uint absorb = 0;
         int resist = 0;
+        uint school = 0;
         for (int i = 0; i < subCount; i++)
         {
-            r.ReadU32(); // school
+            uint subSchool = r.ReadU32();
+            if (i == 0) school = subSchool; // the first part names the swing's school
             r.ReadF32(); // damage as float
             r.ReadU32(); // damage as integer; TotalDamage above is authoritative
             absorb = unchecked(absorb + r.ReadU32());
@@ -168,9 +173,10 @@ public static class CombatPacketParser
         }
         uint victimState = r.ReadU32();
         r.ReadU32(); // unused zero
-        r.ReadU32(); // spell id (e.g. heroic strike); not surfaced by Benilla's AttackerState
+        uint spellId = r.ReadU32(); // e.g. heroic strike
         uint blocked = r.ReadU32();
-        return new CombatMeleeSwing(attacker, victim, hitInfo, damage, victimState, absorb, resist, blocked);
+        return new CombatMeleeSwing(attacker, victim, hitInfo, damage, victimState, absorb, resist, blocked,
+            school, spellId);
     }
 
     private static CombatSpellDamage ReadSpellDamage(PacketReader r)
@@ -260,12 +266,13 @@ public static class CombatPacketParser
         uint total = r.ReadU32();
         bool kill = r.ReadU8() == 0;
         uint baseXp = total;
+        float group = 1f;
         if (kill)
         {
             baseXp = r.ReadU32();
-            r.ReadF32(); // group bonus; retained later when party UI exists
+            group = r.ReadF32(); // above 1 a group bonus, below 1 a raid penalty
         }
-        return new CombatXpGain(victim, total, baseXp, kill);
+        return new CombatXpGain(victim, total, baseXp, kill, group);
     }
 }
 

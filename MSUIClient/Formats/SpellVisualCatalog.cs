@@ -250,6 +250,10 @@ public sealed class SpellVisualCatalog
         return list.Count > 0;
     }
 
+    /// <summary>One CameraShakes row by its own id.</summary>
+    public bool TryGetCameraShakeRow(uint id, out CameraShakeInfo wave) =>
+        _cameraShakes.TryGetValue(id, out wave);
+
     /// <summary>Every SpellEffectCameraShakes id, for pickers.</summary>
     public IEnumerable<uint> SpellCameraShakeIds => _spellShakes.Keys.OrderBy(k => k);
     private readonly Dictionary<uint, string> _effects = [];

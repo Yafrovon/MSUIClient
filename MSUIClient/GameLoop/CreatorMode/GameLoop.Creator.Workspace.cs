@@ -280,6 +280,10 @@ public sealed partial class GameLoop
             SettingsFile?.Save();
         }
 
+        if (WorkspaceRailButton("login", "Login", "INV_Misc_Rune_01", railW, s, false,
+                "Return to the login screen", enabled: CanLeaveCreator))
+            _confirmLeaveCreator = true;
+
         // The big "?", anchored to the rail's bottom: every control, explained.
         float sq = railW - 12f * s;
         float bottomY = ImGui.GetWindowHeight() - sq - 14f * s;
@@ -359,6 +363,7 @@ public sealed partial class GameLoop
             Row("Fly", "Free view (Ctrl+F): the sky rig you command the raid from.");
             Row("Cust", "Character Customizer for the ONE selected friendly body - opens in the bottom deck.");
             Row("Wins", "Back to the classic floating-window layout.");
+            Row("Login", "Return to the login screen. Save any drafts you want to keep first.");
             Row("?", "This window.");
             ImGui.Spacing();
 

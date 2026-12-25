@@ -39,13 +39,17 @@ public sealed class SkyboxRenderer : IDisposable
     /// <summary>The model path currently loaded (for the probe / diagnostics), or null.</summary>
     public string? LoadedPath { get; private set; }
 
+    /// <summary>Fades the whole model and honours its parts' own weights (the star dome). Null
+    /// draws a zone's sky model at full strength.</summary>
+    public float? Opacity { get; set; }
+
     /// <summary>True once a model is loaded and drawable.</summary>
     public bool HasModel => _batches.Count > 0 && _model is not null;
 
     private M2Model? _model;
     private readonly List<Batch> _batches = new();
     private readonly Dictionary<string, Texture?> _textures = new(StringComparer.OrdinalIgnoreCase);
-    private float _modelScale = 1f;
+    private float _modelRadius = 1f;
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private double _lastMs;
@@ -57,6 +61,7 @@ public sealed class SkyboxRenderer : IDisposable
         public Texture? Tex;
         public int Blend;
         public bool TwoSided;
+        public float Weight;
         public M2AnimTrack<Vector3>? UvTrack;
     }
 
@@ -110,10 +115,7 @@ public sealed class SkyboxRenderer : IDisposable
                 float r = MathF.Sqrt(v.PosX * v.PosX + v.PosY * v.PosY + v.PosZ * v.PosZ);
                 if (r > maxR) maxR = r;
             }
-            // Scale the dome to a fixed sky radius safely inside the far plane and
-            // outside the near plane (it is camera-centred, so this is the only
-            // constraint - depth is off, so it never clips the world).
-            _modelScale = 900f / maxR;
+            _modelRadius = maxR;
 
             ushort[] indices = model.Indices.ToArray();
 
@@ -158,12 +160,13 @@ public sealed class SkyboxRenderer : IDisposable
                     Tex = LoadTexture(mpq, texPath),
                     Blend = blend,
                     TwoSided = twoSided,
+                    Weight = model.GetStaticAlphaForBatch(b),
                     UvTrack = uvTrack,
                 });
             }
 
             Console.WriteLine($"[skybox] {Path.GetFileName(path)} loaded: {_batches.Count} batch(es), " +
-                              $"{model.Vertices.Count} vert(s), scale {_modelScale:F3}");
+                              $"{model.Vertices.Count} vert(s), radius {_modelRadius:F1}");
         }
         catch (Exception e)
         {
@@ -202,8 +205,11 @@ public sealed class SkyboxRenderer : IDisposable
         if (dt > 0f && dt < 1f) _time += dt;
 
         // Camera-centred, Y-up model -> Z-up world, scaled to the sky radius.
+        // It must stay inside the far plane, which follows the fog: a fixed 900 yards was cut
+        // away wherever the fog ends nearer (death's ends at 180). Its size does not show.
+        float scale = MathF.Min(900f, camera.FarPlane * 0.9f) / _modelRadius;
         Matrix4x4 model = Matrix4x4.CreateRotationX(MathF.PI * 0.5f)
-                        * Matrix4x4.CreateScale(_modelScale)
+                        * Matrix4x4.CreateScale(scale)
                         * Matrix4x4.CreateTranslation(camera.Position);
         Matrix4x4 mvp = model * camera.View * camera.Projection;
 
@@ -240,7 +246,7 @@ public sealed class SkyboxRenderer : IDisposable
                 }
 
                 _shader.Set("uUvOffset", uv);
-                _shader.Set("uColor", new Vector4(1f, 1f, 1f, 1f));
+                _shader.Set("uColor", new Vector4(1f, 1f, 1f, Opacity is { } fade ? fade * b.Weight : 1f));
                 _shader.Set("uAlphaCut", alphaKey ? 0.5f : 0.0f);
 
                 b.Tex?.Bind(0);

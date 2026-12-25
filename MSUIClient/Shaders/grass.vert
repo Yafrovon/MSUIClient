@@ -34,6 +34,7 @@ uniform float uWindSpeed;
 out vec3  vNormal;
 out vec2  vUV;
 out float vDist;
+out float vEyeDepth;           // depth along the view: the fade is a plane, the fog a sphere
 
 void main()
 {
@@ -54,4 +55,5 @@ void main()
     vDist   = length(world.xyz);   // camera-relative -> distance from camera
 
     gl_Position = uViewProjection * world;
+    vEyeDepth   = gl_Position.w;
 }

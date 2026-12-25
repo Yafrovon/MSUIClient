@@ -81,6 +81,8 @@ public static class QuestFrameUiLaw
     public static readonly QuestLogicalRect NpcRewardPrimaryRect = new(22, 418, 120, 22);
     public static readonly QuestLogicalRect NpcRewardCancelRect = new(267, 417, 78, 22);
     public const float NpcContentInitialY = 10f;
+    /// <summary>One 18 px title line plus QuestFrame.xml's five below it.</summary>
+    public const float NpcContentTitleAdvance = 23f;
     public const float NpcContentTextX = 5f;
     public const float NpcContentBodyWidth = 270f;
     public const float NpcRewardBodyWidth = 275f;
@@ -281,6 +283,13 @@ public static class QuestFrameUiLaw
     {
         Vector2 min = QuestLogRowMin(visibleRow);
         return new(min.X, min.Y, QuestLogListWidth, QuestLogRowHeight);
+    }
+    /// <summary>The bracketed word ends two units before the right end of its row.</summary>
+    public static Vector2 QuestLogTagMin(Vector2 origin, int visibleRow, float tagWidth, float scale)
+    {
+        QuestLogicalRect row = QuestLogRowRect(visibleRow);
+        return new QuestLogicalRect(row.X + row.Width - QuestLogRowLaw.TagRightInset - tagWidth,
+            row.Y, tagWidth, row.Height).ScaledMin(origin, scale);
     }
     public static QuestLogicalRect QuestLogFoldIconRect(int visibleRow)
     {

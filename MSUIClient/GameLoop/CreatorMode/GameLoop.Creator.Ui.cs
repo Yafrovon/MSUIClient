@@ -218,6 +218,7 @@ public sealed partial class GameLoop
         DrawCreatorModelPicker();
         DrawCreatorAnimationPicker();
         DrawCreatorPanelTunePopup();
+        DrawCreatorLoginConfirmation();
         if (_creatorLayoutResetFrames > 0) _creatorLayoutResetFrames--;
 
         // Escape dismisses the transient windows, innermost first (never the
@@ -492,6 +493,9 @@ public sealed partial class GameLoop
             ImGui.SetTooltip(_freeView ? "Return to your character (Ctrl+F)"
                                        : "Rise into the command view (Ctrl+F)");
         if (clicked) ToggleFreeView();
+        if (_skin?.GlueButton("Login", size, CanLeaveCreator, captionPx) ?? (CanLeaveCreator && ImGui.Button("Login", size)))
+            _confirmLeaveCreator = true;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Return to the login screen");
         if (_skin is not null) _skin.Scale = savedScale;
         ImGui.End();
     }

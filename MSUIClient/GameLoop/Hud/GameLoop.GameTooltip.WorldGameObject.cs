@@ -8,14 +8,15 @@ namespace MSUIClient;
 // waiting on "a stable GO picker/cursor verdict"; PickGameObject in
 // Program.GameObjectRender.cs now supplies that verdict, and this adapter is
 // the world-unit adapter's shape applied to it: consume the hover, publish the
-// name, fade on leave. No live-health channel — a mailbox has no health bar —
-// and no requirement lines yet (lock/skill lines are a later slice).
+// name and the lock lines, fade on leave. No live-health channel — a mailbox has
+// no health bar.
 public sealed partial class GameLoop
 {
     private sealed record WorldGameObjectTooltipRuntime(
         ulong Guid,
         GameTooltipOwnerToken Token,
         string Name,
+        GameTooltipGameObjectLine[] Lines,
         bool Hovering);
 
     private WorldGameObjectTooltipRuntime? _worldGameObjectTooltip;
@@ -47,26 +48,28 @@ public sealed partial class GameLoop
 
         if (hovered is not null)
         {
+            GameTooltipGameObjectLine[] lines = GameObjectTooltipLines(hovered);
             GameTooltipRuntimeSnapshot shared = SharedGameTooltipSnapshot();
             bool exactOwner = _worldGameObjectTooltip is { } current &&
                 current.Guid == hovered.Guid && SharedGameTooltipIsOwned(current.Token);
             bool fading = exactOwner && shared.Lifecycle.FadeStartedAt is not null;
             bool rebuild = !exactOwner || !_worldGameObjectTooltip!.Hovering ||
-                _worldGameObjectTooltip.Name != name || fading;
+                _worldGameObjectTooltip.Name != name ||
+                !_worldGameObjectTooltip.Lines.AsSpan().SequenceEqual(lines) || fading;
 
             if (rebuild)
             {
-                // Name line only, gold, at the frozen default bottom-right
+                // Gold name and lock lines at the frozen default bottom-right
                 // anchor — the same anchor the world-unit tooltip publishes.
                 var snapshot = new GameTooltipGameObjectSnapshot(
-                    name, Lines: [], CursorAnchored: false);
+                    name, lines, CursorAnchored: false);
                 if (!TryShowWorldGameObjectGameTooltip(hovered.Guid, snapshot,
                         cursor: null, out GameTooltipOwnerToken token))
                 {
                     _worldGameObjectTooltip = null;
                     return false;
                 }
-                _worldGameObjectTooltip = new(hovered.Guid, token, name, Hovering: true);
+                _worldGameObjectTooltip = new(hovered.Guid, token, name, lines, Hovering: true);
             }
             else if (_worldGameObjectTooltip is { } retained)
             {
@@ -84,7 +87,7 @@ public sealed partial class GameLoop
 
             _worldGameObjectTooltip = departing with { Hovering = false };
             // Same leave law as the world-unit tooltip: content freezes and
-            // fades over the frozen half-second window.
+            // fades over the same two seconds.
             BeginSharedGameTooltipFade(departing.Token, now,
                 GameTooltipUiLaw.WorldFadeSeconds);
         }

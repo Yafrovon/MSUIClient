@@ -11,7 +11,7 @@ public sealed partial class GameLoop
         byte RestState, uint TalentPoints, uint Health, int Strength, int Agility, int Stamina, int Intellect, int Spirit);
 
     private RestSnapshot? _lastRestSnapshot;
-    private (uint Level, uint Health, uint[] Powers, uint[] Stats)? _lastLevelUp;
+    private (uint Level, int Health, int[] Powers, int[] Stats)? _lastLevelUp;
     private bool _restXpOpen;
 
     private static string RestStateName(byte value) => value switch
@@ -60,12 +60,12 @@ public sealed partial class GameLoop
     private void ApplyLevelUpInfo(byte[] body)
     {
         if (body.Length < 48) throw new InvalidDataException($"level-up bytes={body.Length}, expected >=48");
-        var r = new PacketReader(body); uint level = r.ReadU32(); uint health = r.ReadU32();
-        uint[] powers = Enumerable.Range(0, 5).Select(_ => r.ReadU32()).ToArray();
-        uint[] stats = Enumerable.Range(0, 5).Select(_ => r.ReadU32()).ToArray();
+        var r = new PacketReader(body); uint level = r.ReadU32(); int health = (int)r.ReadU32();
+        int[] powers = Enumerable.Range(0, 5).Select(_ => (int)r.ReadU32()).ToArray();
+        int[] stats = Enumerable.Range(0, 5).Select(_ => (int)r.ReadU32()).ToArray();
         _lastLevelUp = (level, health, powers, stats);
         foreach (string message in LevelUpChatLaw.Lines(level, health, powers[0], stats, InventoryGlobalString))
-            AddChatMessage(message, ChatFrameLaw.MsgType.System);
+            AddChatMessage(SessionPrefix() + message, ChatFrameLaw.MsgType.System);
         EmitInterface("rest-xp", "level-up-info", "DECODED", _net?.PlayerGuid ?? 0,
             $"level={level};healthGain={health};powerGains={string.Join('|', powers)};statGains={string.Join('|', stats)};bytes={body.Length}");
     }

@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace MSUIClient.Engine.UI;
 
-public enum UnitPopupWhich { Self, Pet, Party, Player, Friend, Guild, Target }
+public enum UnitPopupWhich { Self, Pet, Party, Player, Friend, Guild, Target, Raid }
 
 public enum UnitPopupSubmenu { None, LootMethod, LootThreshold, RaidTargetIcon }
 
@@ -17,6 +17,7 @@ public enum UnitPopupRow
     RaidTarget1, RaidTarget2, RaidTarget3, RaidTarget4,
     RaidTarget5, RaidTarget6, RaidTarget7, RaidTarget8, RaidTargetNone,
     Cancel,
+    RaidLeader, RaidPromote, RaidDemote, RaidRemove,
 }
 
 public readonly record struct UnitPopupWidthMeasure(
@@ -178,6 +179,22 @@ public static class UnitPopupUiLaw
             _ => true,
         }).ToArray();
 
+    /// <summary>The raid window's RAID menu: the leader hands over the lead and makes or unmakes
+    /// assistants, an assistant may only remove, and nobody touches the leader.</summary>
+    public static UnitPopupRow[] VisibleRaidRows(bool isLeader, bool isAssistant,
+        bool memberLeads, bool memberAssists) => new[]
+        {
+            UnitPopupRow.RaidLeader, UnitPopupRow.RaidPromote, UnitPopupRow.RaidDemote,
+            UnitPopupRow.RaidRemove, UnitPopupRow.Cancel,
+        }.Where(row => row switch
+        {
+            UnitPopupRow.RaidLeader => isLeader && !memberLeads,
+            UnitPopupRow.RaidPromote => isLeader && !memberLeads && !memberAssists,
+            UnitPopupRow.RaidDemote => isLeader && !memberLeads && memberAssists,
+            UnitPopupRow.RaidRemove => (isLeader || isAssistant) && !memberLeads,
+            _ => true,
+        }).ToArray();
+
     private static bool RowShown(UnitPopupRow row, UnitPopupWhich which, bool inParty,
         bool isLeader, bool isRaid, bool canCooperate, bool unitInParty, bool isAssistant,
         byte lootMethod, bool unitIsLootMaster) => row switch
@@ -202,7 +219,9 @@ public static class UnitPopupUiLaw
         bool isRaid, bool connected, float distanceSquared) => row switch
     {
         UnitPopupRow.Invite => !inParty || isLeader,
-        UnitPopupRow.Whisper => connected,
+        // The server ignores a new leader or assistant who is not online.
+        UnitPopupRow.Whisper or UnitPopupRow.RaidLeader or UnitPopupRow.RaidPromote or
+            UnitPopupRow.RaidDemote => connected,
         UnitPopupRow.Trade => distanceSquared < TradeDistanceSq,
         UnitPopupRow.Uninvite or UnitPopupRow.Promote => inParty && isLeader,
         UnitPopupRow.ClaimLead => inParty && !isLeader,

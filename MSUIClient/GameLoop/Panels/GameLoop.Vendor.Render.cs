@@ -12,15 +12,6 @@ public sealed partial class GameLoop
     private readonly record struct VendorControlInput(
         bool Hovered, bool LeftReleased, bool RightReleased, bool Active);
 
-    private readonly record struct PreparedVendorTooltipLine(
-        string Left,
-        Vector4 LeftColor,
-        string? Right = null,
-        Vector4 RightColor = default);
-
-    private readonly record struct PreparedVendorTemplateTooltip(
-        ImmutableArray<PreparedVendorTooltipLine> Lines);
-
     private void DrawVendorFrame()
     {
         if (_vendor is null || _gameplayArt is null) return;
@@ -199,19 +190,23 @@ public sealed partial class GameLoop
                 itemEstablished ? row.BuyCount : 0,
                 itemEstablished ? row.Price : 0, soldOut, usable);
 
-            if (input.LeftReleased && ImGui.GetIO().KeyCtrl) TryOnDressUp(row.ItemId);
-            else if (input.LeftReleased && !ImGui.GetIO().KeyShift) PickupVendorEntry(row.ItemId);
-            if (input.RightReleased) BuyVendorEntry(row.ItemId, 1);
+            Vector2 rowTopRight = cell + new Vector2(StackSplitUiLaw.FrameSize.X, 0) * scale;
+            NoteVendorSplitRow(row, rowTopRight);
+            bool clickTaken = LinkOrTryOnItem(item, null, input.LeftReleased);
+            if (!clickTaken && (input.LeftReleased || input.RightReleased) &&
+                ImGui.GetIO().KeyShift && !ImGui.GetIO().KeyCtrl)
+            {
+                _vendorSplitAnchor = rowTopRight;
+                clickTaken = ShiftClickVendorRow(row, input.LeftReleased);
+            }
+            if (input.LeftReleased && !clickTaken) PickupVendorEntry(row.ItemId);
+            if (input.RightReleased && !clickTaken) BuyVendorEntry(row.ItemId, 1);
             if (!input.Hovered) continue;
             _vendorHoveredRow = index;
             if (item is not null)
-            {
-                PreparedVendorTemplateTooltip tooltip =
-                    PrepareVendorTemplateTooltip(item, player);
-                OfferVendorTemplateTooltip(
+                OfferVendorItemTooltip(
                     new("item:vendor-merchant-row", (ulong)(physical - 1)),
-                    tooltip, cell + new Vector2(37, 0) * scale);
-            }
+                    item, null, cell + new Vector2(37, 0) * scale);
             if (item is not null && !_vendorRepairMode)
                 DrawBagHoverCursor(ImGui.GetIO().KeyCtrl ? "Inspect" :
                     player.Fields.Coinage >= row.Price ? "Buy" : "UnableBuy");
@@ -266,8 +261,7 @@ public sealed partial class GameLoop
             if (DrawVendorRepairButton(draw, "##vendor-repair-all", 511, allMin,
                     new Vector2(.28125f, 0), repairCost > 0, scale))
             {
-                RepairAllVendorItems(player);
-                PlayUiSound("ITEM_REPAIR", "ui.vendor");
+                if (RepairAllVendorItems(player)) PlayUiSound("ITEM_REPAIR", "ui.vendor");
                 GameTooltipOwnerToken current = CurrentSharedGameTooltipOwnerToken();
                 if (current.IsValid && current.Owner == allOwner)
                     HideSharedGameTooltip(current);
@@ -347,14 +341,15 @@ public sealed partial class GameLoop
             soldOut: false, usable: recent || VendorItemUsable(player, item),
             recent ? 37f : 44f, recent);
         bool clicked = recent ? input.LeftReleased : input.LeftReleased || input.RightReleased;
+        if (LinkOrTryOnItem(item, instance, input.LeftReleased)) clicked = false;
         if (clicked && !RefuseTacticalFreezeLiveCommand("buying back an item") &&
             !RefuseTacticalFrozenActor(_vendor!.VendorGuid, "buy back an item from it"))
             _net?.BuybackItem(_vendor!.VendorGuid, descriptor.WireInventorySlot);
         if (!input.Hovered || item is null) return;
 
-        PreparedVendorTemplateTooltip tooltip = PrepareVendorTemplateTooltip(item, player);
+
         string surface = recent ? "item:vendor-recent-buyback" : "item:vendor-buyback-row";
-        OfferVendorTemplateTooltip(new(surface, (ulong)visibleOrdinal), tooltip,
+        OfferVendorItemTooltip(new(surface, (ulong)visibleOrdinal), item, instance,
             cell + new Vector2(37, 0) * scale);
         if (!_vendorRepairMode)
             DrawBagHoverCursor(player.Fields.Coinage >= descriptor.Price
@@ -475,198 +470,15 @@ public sealed partial class GameLoop
         }
     }
 
-    private static PreparedVendorTemplateTooltip PrepareVendorTemplateTooltip(
-        ItemTemplate item,
-        WorldEntity player)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(player);
-        var lines = ImmutableArray.CreateBuilder<PreparedVendorTooltipLine>();
-        Vector4 white = Vector4.One;
-        Vector4 red = new(1f, 32f / 255f, 32f / 255f, 1f);
-        Vector4 gold = new(1f, 210f / 255f, 0f, 1f);
-        void Add(string text, Vector4? color = null) =>
-            lines.Add(new(text, color ?? white));
-        void AddPair(string left, string right) =>
-            lines.Add(new(left, white, right, white));
-
-        Add(item.Name, ItemTooltipQualityColor(item.Quality));
-        switch (item.Bonding)
-        {
-            case 1: Add("Binds when picked up"); break;
-            case 2: Add("Binds when equipped"); break;
-            case 3: Add("Binds when used"); break;
-            case 4:
-            case 5: Add("Quest Item"); break;
-        }
-        if (item.MaxCount == 1) Add("Unique");
-        else if (item.MaxCount > 1) Add($"Unique ({item.MaxCount})");
-        if (item.StartQuest != 0) Add("This Item Begins a Quest");
-
-        if (item.ContainerSlots > 0)
-        {
-            Add($"{item.ContainerSlots} Slot Bag");
-        }
-        else
-        {
-            string? slot = VendorInventoryTypeName(item.InventoryType);
-            string? type = item.InventoryType == 16
-                ? null
-                : VendorSubclassName(item.Class, item.Subclass);
-            if (slot is not null && type is not null) AddPair(slot, type);
-            else if (slot is not null) Add(slot);
-            else if (type is not null) Add(type);
-        }
-
-        ItemDamage[] damages = item.Damages
-            .Where(static damage => damage.Max > 0f)
-            .ToArray();
-        if (damages.Length > 0)
-        {
-            ItemDamage first = damages[0];
-            string damage = VendorDamageText(first, extra: false);
-            double speed = item.DelayMs / 1000d;
-            if (speed > 0d) AddPair(damage, $"Speed {speed.ToString("0.00", CultureInfo.InvariantCulture)}");
-            else Add(damage);
-            foreach (ItemDamage extra in damages.Skip(1))
-                Add(VendorDamageText(extra, extra: true));
-            if (speed > 0d && item.Class == MerchantFrameUiLaw.WeaponItemClass)
-            {
-                double average = damages.Sum(static damage =>
-                    ((double)damage.Min + damage.Max) * .5d);
-                Add($"({(average / speed).ToString("0.0", CultureInfo.InvariantCulture)} damage per second)");
-            }
-        }
-        if (item.Armor > 0) Add($"{item.Armor} Armor");
-        if (item.Block > 0) Add($"{item.Block} Block");
-
-        uint[] statOrder = [4, 3, 7, 5, 6, 1, 0];
-        foreach (uint wanted in statOrder)
-            foreach (ItemStat stat in item.Stats)
-            {
-                if (stat.Type != wanted || stat.Value == 0 ||
-                    VendorStatName(stat.Type) is not string name)
-                    continue;
-                Add($"{(stat.Value > 0 ? "+" : "-")}{Math.Abs((long)stat.Value)} {name}");
-            }
-
-        uint firstResistance = item.Resistances.Length == 0 ? 0 : item.Resistances[0];
-        if (firstResistance != 0 && item.Resistances.All(value => value == firstResistance))
-        {
-            Add($"+{firstResistance} to All Resistances");
-        }
-        else
-        {
-            string[] resistanceNames = ["Holy", "Fire", "Nature", "Frost", "Shadow", "Arcane"];
-            for (int i = 1; i < Math.Min(item.Resistances.Length, resistanceNames.Length); i++)
-                if (item.Resistances[i] != 0)
-                    Add($"+{item.Resistances[i]} {resistanceNames[i]} Resistance");
-        }
-
-        (byte race, byte @class, _, _) = player.Fields.Bytes0;
-        AddVendorMaskLine(lines, "Classes", item.AllowableClass,
-            [(1, "Warrior"), (2, "Paladin"), (3, "Hunter"), (4, "Rogue"),
-             (5, "Priest"), (7, "Shaman"), (8, "Mage"), (9, "Warlock"),
-             (11, "Druid")], @class, red);
-        AddVendorMaskLine(lines, "Races", item.AllowableRace,
-            [(1, "Human"), (2, "Orc"), (3, "Dwarf"), (4, "Night Elf"),
-             (5, "Undead"), (6, "Tauren"), (7, "Gnome"), (8, "Troll")],
-            race, red);
-        if (item.RequiredLevel > 1)
-            Add($"Requires Level {item.RequiredLevel}",
-                player.Level >= item.RequiredLevel ? white : red);
-        if (!string.IsNullOrEmpty(item.Description))
-            Add($"\"{item.Description}\"", gold);
-
-        return new(lines.ToImmutable());
-    }
-
-    private static void AddVendorMaskLine(
-        ImmutableArray<PreparedVendorTooltipLine>.Builder lines,
-        string label,
-        int mask,
-        (int Id, string Name)[] values,
-        int playerId,
-        Vector4 red)
-    {
-        int fullMask = values.Aggregate(0, static (current, value) =>
-            current | 1 << (value.Id - 1));
-        if (mask <= 0 || mask == fullMask) return;
-        string[] names = values
-            .Where(value => (mask & 1 << (value.Id - 1)) != 0)
-            .Select(static value => value.Name)
-            .ToArray();
-        if (names.Length == 0) return;
-        bool allowed = playerId > 0 && (mask & 1 << (playerId - 1)) != 0;
-        lines.Add(new($"{label}: {string.Join(", ", names)}",
-            allowed ? Vector4.One : red));
-    }
-
-    private static string VendorDamageText(in ItemDamage damage, bool extra)
-    {
-        long minimum = (long)Math.Floor(damage.Min + .5f);
-        long maximum = (long)Math.Floor(damage.Max + .5f);
-        string school = VendorDamageSchoolName(damage.School) is string name
-            ? $" {name}"
-            : "";
-        return $"{(extra ? "+ " : "")}{minimum} - {maximum}{school} Damage";
-    }
-
-    private static string? VendorInventoryTypeName(uint type) => type switch
-    {
-        1 => "Head", 2 => "Neck", 3 => "Shoulder", 4 => "Shirt",
-        5 or 20 => "Chest", 6 => "Waist", 7 => "Legs", 8 => "Feet",
-        9 => "Wrist", 10 => "Hands", 11 => "Finger", 12 => "Trinket",
-        13 => "One-Hand", 14 or 22 => "Off Hand", 15 or 26 => "Ranged",
-        16 => "Back", 17 => "Two-Hand", 19 => "Tabard", 21 => "Main Hand",
-        23 => "Held In Off-hand", 24 => "Projectile", 25 => "Thrown",
-        28 => "Relic", _ => null,
-    };
-
-    private static string? VendorSubclassName(uint itemClass, uint subclass) =>
-        (itemClass, subclass) switch
-        {
-            (2, 0) or (2, 1) => "Axe", (2, 2) => "Bow", (2, 3) => "Gun",
-            (2, 4) or (2, 5) => "Mace", (2, 6) => "Polearm",
-            (2, 7) or (2, 8) => "Sword", (2, 10) => "Staff",
-            (2, 13) => "Fist Weapon", (2, 15) => "Dagger", (2, 16) => "Thrown",
-            (2, 17) => "Spear", (2, 18) => "Crossbow", (2, 19) => "Wand",
-            (2, 20) => "Fishing Pole", (4, 1) => "Cloth", (4, 2) => "Leather",
-            (4, 3) => "Mail", (4, 4) => "Plate", (4, 6) => "Shield",
-            (6, 2) => "Arrow", (6, 3) => "Bullet", _ => null,
-        };
-
-    private static string? VendorDamageSchoolName(uint school) => school switch
-    {
-        1 => "Holy", 2 => "Fire", 3 => "Nature", 4 => "Frost",
-        5 => "Shadow", 6 => "Arcane", _ => null,
-    };
-
-    private static string? VendorStatName(uint type) => type switch
-    {
-        0 => "Mana", 1 => "Health", 3 => "Agility", 4 => "Strength",
-        5 => "Intellect", 6 => "Spirit", 7 => "Stamina", _ => null,
-    };
-
-    private bool OfferVendorTemplateTooltip(
+    /// <summary>The shared item tooltip, seated off the icon's upper right corner.</summary>
+    private bool OfferVendorItemTooltip(
         in GameTooltipOwnerKey owner,
-        in PreparedVendorTemplateTooltip tooltip,
+        ItemTemplate item,
+        WorldEntity? instance,
         Vector2 ownerTopRight)
     {
-        if (tooltip.Lines.IsDefault)
-            throw new ArgumentException("The prepared vendor tooltip is uninitialized.",
-                nameof(tooltip));
-
-        var operations = ImmutableArray.CreateBuilder<PreparedItemTooltipPaintOp>(
-            tooltip.Lines.Length);
-        foreach (PreparedVendorTooltipLine line in tooltip.Lines)
-            operations.Add(new(
-                line.Right is null
-                    ? PreparedItemTooltipPaintKind.Colored
-                    : PreparedItemTooltipPaintKind.Paired,
-                line.Left, line.LeftColor, line.Right, line.RightColor));
-
-        ItemTooltipBodySnapshot body = new(operations.ToImmutable());
+        ItemTooltipBodySnapshot body = PrepareItemTooltipBodySnapshot(item,
+            instance?.Fields.ItemStackCount ?? 1, liveInstance: instance);
         PreparedInventoryTooltipRenderer? renderer = PrepareInventoryItemTooltipRenderer(
             body, ownerTopRight, new Vector2(0, 1));
         if (renderer is null) return false;

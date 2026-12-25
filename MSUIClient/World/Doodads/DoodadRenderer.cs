@@ -76,7 +76,7 @@ public sealed partial class DoodadRenderer : IDisposable
     }
 
     /// <summary>Position(3) + Normal(3) + UV(2).</summary>
-    private const int FloatsPerVertex = 8;
+    private const int FloatsPerVertex = 10;
 
     /// <summary>Map corner offset. Identical to VmapFormat.CoordShift.</summary>
     private const float CoordShift = 32f * 533.33333f;
@@ -194,7 +194,7 @@ public sealed partial class DoodadRenderer : IDisposable
         public int FogMode;
 
         /// <summary>
-        /// The batch's animated UV translation (M2 texture transform), resolved
+        /// The batch's animated texture transform, resolved
         /// once at build via batch +22 → uvAnimLookup → uvAnimations. Null =
         /// static UVs, which is every tree, rock and fence. THIS is what makes
         /// a lavafall pour: the Blackrock falls are static wedge meshes whose
@@ -203,7 +203,19 @@ public sealed partial class DoodadRenderer : IDisposable
         /// Only X/Y of each key are UV — Z is authoring garbage (see
         /// M2TextureTransform).
         /// </summary>
-        public M2AnimTrack<Vector3>? UvTranslation;
+        public M2TextureTransform? Uv;
+
+        /// <summary>The second texture unit, multiplied into the first.</summary>
+        public Texture? Texture2;
+        public M2TextureTransform? Uv2;
+
+        /// <summary>ModelMaterialLaw.CoordinateSource per texture unit: UV0, UV1 or a reflection.</summary>
+        public int UvSource, UvSource2;
+
+        /// <summary>Nothing but still UV0 coordinates and one texture: almost everything.</summary>
+        public bool PlainCoordinates => Uv is null && Uv2 is null && Texture2 is null && UvSource == 0;
+
+        public int SubmeshIndex = -1;
 
         /// <summary>
         /// The batch's colour (M2 colour animation: rgb + alpha) and texture-weight (transparency) tracks, kept only
@@ -232,6 +244,9 @@ public sealed partial class DoodadRenderer : IDisposable
         /// (trees, rocks, fences) that have nothing to blend.
         /// </summary>
         public bool HasBlendedBatches;
+
+        /// <summary>Some batch is a plain alpha blend, whose result depends on which copy is drawn first.</summary>
+        public bool HasOrderedBatches;
 
         /// <summary>
         /// The parsed M2, retained ONLY when some batch carries a UV-translation
@@ -282,6 +297,8 @@ public sealed partial class DoodadRenderer : IDisposable
         /// <summary>Retained only when the M2 has event markers. Dynamic
         /// GameObject audio reads this parsed timeline; it never reloads the model.</summary>
         public M2Model? EventSource;
+        /// <summary>The model's own loop and one-shot marks; null for the silent majority.</summary>
+        public DoodadSoundTimeline? SoundTimeline;
         public M2Model? AttachmentSource;
         public Matrix4x4[]? AttachmentSkin;
 
@@ -299,6 +316,8 @@ public sealed partial class DoodadRenderer : IDisposable
         /// <summary>Bind-pose render positions and indices retained for exact dynamic-GO mouse picking.</summary>
         public Vector3[] PickVertices = [];
         public ushort[] PickIndices = [];
+        /// <summary>The part of <see cref="PickIndices"/> drawn solid, without cut-out or blended faces.</summary>
+        public ushort[] SolidPickIndices = [];
 
         /// <summary>The M2's own collision hull, local space, three verts per triangle.</summary>
         public Vector3[] CollisionTriangles = [];
@@ -401,6 +420,17 @@ public sealed partial class DoodadRenderer : IDisposable
         /// window and then hands back to this pose.
         /// </summary>
         public DynamicStateAnimation? StateAnimation;
+
+        /// <summary>The vessel phase this prop last answered to (<see cref="PlayVesselProps"/>); -1 = none yet.</summary>
+        public int VesselAnimation = -1;
+
+        // Own-sound state (DoodadRenderer.Sounds.cs): the loop a placement with its own clip holds,
+        // and how far its one-shots have been heard while it is in range.
+        public DoodadSoundTimeline.Loop HeldLoop;
+        public int HeldLoopClip = -1;
+        public bool FollowsCues;
+        public int CueClip = int.MinValue;
+        public double CueClock;
 
         /// <summary>
         /// Baked interior light for THIS placement. rgb is MODD.color / 255,
@@ -744,6 +774,8 @@ public sealed partial class DoodadRenderer : IDisposable
     public Vector3 SunDirection { get; set; } = Vector3.Normalize(new Vector3(0.45f, 0.35f, 0.82f));
     public Vector3 SunColor { get; set; } = new(1.00f, 0.95f, 0.85f);
     public float SunIntensity { get; set; } = 1.15f;
+    /// <summary>WorldAtmosphere.VertexLighting; the Quest Tabletop leaves it off.</summary>
+    public bool VertexLighting { get; set; }
     public Vector3 AmbientColor { get; set; } = new(0.42f, 0.50f, 0.60f);
     public float AmbientIntensity { get; set; } = 0.85f;
     public Vector3 FogColor { get; set; } = new(0.56f, 0.71f, 0.85f);
@@ -974,6 +1006,7 @@ public sealed partial class DoodadRenderer : IDisposable
         _dynamicArtKitParts.Clear();
         _dynamicByKey.Clear();   // instances died with _byModel; the GO sync re-adds via HasDynamic
         _dynamicWmoProps.Clear();
+        _departures.Clear();
         InstanceCount = 0;
         InteriorLitCount = 0;
         TotalTriangles = 0;
@@ -1424,6 +1457,36 @@ public sealed partial class DoodadRenderer : IDisposable
         return DynamicPlacement.Placed;
     }
 
+    /// <summary>
+    /// Play a vessel's phase on its props. Called every frame, so a prop whose model arrives later joins the
+    /// phase that is running. A prop without the wanted clip goes on with what it plays.
+    /// </summary>
+    public void PlayVesselProps(ulong hostGuid, int animation)
+    {
+        if (!DynamicGameObjectAnimationEnabled) return;
+        foreach (var (key, entry) in _dynamicWmoProps)
+        {
+            if (key.HostGuid != hostGuid || entry.Instance.VesselAnimation == animation) continue;
+            bool joins = entry.Instance.VesselAnimation < 0;
+            entry.Instance.VesselAnimation = animation;
+            // A lamp or a crate has no moving clip and stays in the shared idle.
+            if (entry.Model.BoneAnimator is not { } animator ||
+                animator.FindOrBake(ShipPropLaw.Moving) is null) continue;
+            // Seen for the first time in mid-phase: no start or stop clip, straight to what follows it.
+            int settled = ShipPropLaw.After(animation);
+            DynamicAnimation? once = null;
+            if (!joins && settled != animation)
+            {
+                if (animator.FindOrBake(animation) is not { DurationSeconds: > 0f } clip) continue;
+                once = new(animation, NowSeconds, clip.DurationSeconds);
+            }
+            entry.Instance.OneShot = once;
+            if (entry.Instance.StateAnimation?.AnimationId != settled &&
+                animator.FindOrBake(settled, includeStaticSequences: true) is not null)
+                entry.Instance.StateAnimation = new(settled, NowSeconds, Frozen: false);
+        }
+    }
+
     public void RemoveDynamicWmoPropsExcept(ulong hostGuid, IReadOnlySet<int> retained)
     {
         foreach (var key in _dynamicWmoProps.Keys
@@ -1461,6 +1524,15 @@ public sealed partial class DoodadRenderer : IDisposable
         float height = localHeight * scale;
         endpoint = new Vector3(instance.Transform.M41, instance.Transform.M42,
             instance.Transform.M43 + height * .5f);
+        return true;
+    }
+
+    /// <summary>The model box of one dynamic placement, with the transform that places it.</summary>
+    public bool TryGetDynamicBox(ulong key, out Vector3 min, out Vector3 max, out Matrix4x4 transform)
+    {
+        (min, max, transform) = (default, default, default);
+        if (!_dynamicByKey.TryGetValue(key, out var entry)) return false;
+        (min, max, transform) = (entry.Model.LocalMin, entry.Model.LocalMax, entry.Instance.Transform);
         return true;
     }
 
@@ -1518,9 +1590,28 @@ public sealed partial class DoodadRenderer : IDisposable
     /// </summary>
     public ulong HighlightedDynamicKey { get; set; }
 
-    /// <summary>The vanilla hover brighten — the same 64/255 additive boost the
-    /// creature/player shaders use for a hovered or selected unit.</summary>
-    private const float DynamicHighlightBoost = 64f / 255f;
+    /// <summary>Marks the placement the hover brighten applies to; its strength is the scene
+    /// ambient (uHighlightColor), as it is for units.</summary>
+    private const float HighlightOn = 1f;
+    /// <summary>Added to the same per-instance number: this one stands in the camera's rooms and
+    /// takes the building's fog (doodad.vert splits the two).</summary>
+    private const float InRoomFogOn = 2f;
+
+    public Wmo.RoomFog? RoomFog { get; set; }
+    /// <summary>Whether a building's prop is in the fogged rooms (WmoRenderer.InRoomFog).</summary>
+    public Func<int, int[], bool>? PropInRoomFog { get; set; }
+    /// <summary>The same for a server gameobject, which belongs to no building: by key and place.</summary>
+    public Func<ulong, Vector3, bool>? ObjectInRoomFog { get; set; }
+
+    private float InstanceFlags(Instance instance, Instance? highlighted)
+    {
+        float flags = ReferenceEquals(instance, highlighted) ? HighlightOn : 0f;
+        if (RoomFog is null) return flags;
+        bool fogged = instance.WmoInstanceId != 0
+            ? PropInRoomFog?.Invoke(instance.WmoInstanceId, instance.OwnerGroups) == true
+            : instance.DynamicGuid != 0 && ObjectInRoomFog?.Invoke(instance.DynamicGuid, instance.Transform.Translation) == true;
+        return fogged ? flags + InRoomFogOn : flags;
+    }
 
     /// <summary>
     /// Nearest dynamic placement (server gameobject) hit by a world ray, for
@@ -1584,11 +1675,31 @@ public sealed partial class DoodadRenderer : IDisposable
     }
 
     private static bool RayDynamicRenderMesh(Vector3 origin, Vector3 direction,
-        float maxDistance, Model model, Instance instance, out float worldDistance)
+        float maxDistance, Model model, Instance instance, out float worldDistance) =>
+        RayRenderMesh(origin, direction, maxDistance, model, model.PickIndices, instance, out worldDistance);
+
+    /// <summary>Whether the solid drawn part of any prop lies on the ray before
+    /// <paramref name="maxDistance"/>.</summary>
+    public bool SolidPropOnRay(Vector3 origin, Vector3 direction, float maxDistance)
+    {
+        foreach (var (model, instances) in _byModel)
+        {
+            if (model.SolidPickIndices.Length < 3) continue;
+            foreach (Instance instance in instances)
+                if (RayAabb(origin, direction, instance.WorldMin, instance.WorldMax, out float near) &&
+                    near < maxDistance &&
+                    RayRenderMesh(origin, direction, maxDistance, model, model.SolidPickIndices, instance, out _))
+                    return true;
+        }
+        return false;
+    }
+
+    private static bool RayRenderMesh(Vector3 origin, Vector3 direction,
+        float maxDistance, Model model, ushort[] indices, Instance instance, out float worldDistance)
     {
         worldDistance = 0f;
         if (maxDistance <= 0f || direction.LengthSquared() < 1e-12f ||
-            model.PickVertices.Length == 0 || model.PickIndices.Length < 3 ||
+            model.PickVertices.Length == 0 || indices.Length < 3 ||
             !Matrix4x4.Invert(instance.Transform, out Matrix4x4 inverse))
             return false;
 
@@ -1610,11 +1721,11 @@ public sealed partial class DoodadRenderer : IDisposable
 
         float nearestLocal = localLimit;
         bool found = false;
-        for (int i = 0; i + 2 < model.PickIndices.Length; i += 3)
+        for (int i = 0; i + 2 < indices.Length; i += 3)
         {
-            int ia = model.PickIndices[i];
-            int ib = model.PickIndices[i + 1];
-            int ic = model.PickIndices[i + 2];
+            int ia = indices[i];
+            int ib = indices[i + 1];
+            int ic = indices[i + 2];
             if ((uint)ia >= (uint)model.PickVertices.Length ||
                 (uint)ib >= (uint)model.PickVertices.Length ||
                 (uint)ic >= (uint)model.PickVertices.Length)
@@ -1772,6 +1883,7 @@ public sealed partial class DoodadRenderer : IDisposable
         bool liveCollision = false, Vector4? light = null)
     {
         RemoveDynamic(key);
+        CancelDeparture(key);
 
         var model = ResolveModel(modelPath);
         if (model is null)
@@ -1922,6 +2034,9 @@ public sealed partial class DoodadRenderer : IDisposable
         return RemoveDynamicInstance(entry.Model, entry.Instance);
     }
 
+    /// <summary>The model's file is missing or is not a model, as opposed to one with nothing to draw.</summary>
+    public bool ModelFailedToLoad(string modelPath) => _missing.Contains(modelPath);
+
     private bool RemoveDynamicInstance(Model model, Instance instance)
     {
         if (_byModel.TryGetValue(model, out var list))
@@ -2065,14 +2180,14 @@ public sealed partial class DoodadRenderer : IDisposable
             if (bytes is not null) break;
         }
 
-        if (bytes is null)
+        if (ErrorModelLaw.FailedToLoad(bytes))
         {
             _missing.Add(modelPath);
             _models[cacheKey] = null;
             return null;
         }
 
-        var m2 = M2Reader.Parse(bytes);
+        var m2 = M2Reader.Parse(bytes!);
         // HasRenderableContent, not IsValid: an emitter-only model (no render
         // mesh, just particles) is real content and must load.
         if (m2 is null || !m2.HasRenderableContent)
@@ -2099,9 +2214,9 @@ public sealed partial class DoodadRenderer : IDisposable
             if (bytes is not null) break;
         }
 
-        if (bytes is null) return new PreparedModel { Missing = true };
+        if (ErrorModelLaw.FailedToLoad(bytes)) return new PreparedModel { Missing = true };
 
-        var parsed = M2Reader.Parse(bytes);
+        var parsed = M2Reader.Parse(bytes!);
         // HasRenderableContent, not IsValid — see ResolveModel.
         if (parsed is null || !parsed.HasRenderableContent) return new PreparedModel();
 
@@ -2273,6 +2388,8 @@ public sealed partial class DoodadRenderer : IDisposable
         _gl.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride, (void*)(3 * sizeof(float)));
         _gl.EnableVertexAttribArray(2);
         _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, stride, (void*)(6 * sizeof(float)));
+        _gl.EnableVertexAttribArray(10);
+        _gl.VertexAttribPointer(10, 2, VertexAttribPointerType.Float, false, stride, (void*)(8 * sizeof(float)));
 
         uint instanceVbo = _gl.GenBuffer();
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, instanceVbo);
@@ -2336,6 +2453,7 @@ public sealed partial class DoodadRenderer : IDisposable
         BuildBatches(m2, model, indices.Length, sourcePath);
         BuildPickMesh(m2, model, indices);
         if (m2.Events.Count > 0) model.EventSource = m2;
+        if (m2.Events.Count > 0) model.SoundTimeline = DoodadSoundTimeline.Build(m2);
         if (m2.Attachments.Count > 0)
         {
             model.AttachmentSource = m2;
@@ -2386,6 +2504,8 @@ public sealed partial class DoodadRenderer : IDisposable
             vertices[o + 5] = v.NormZ;
             vertices[o + 6] = v.TexU;
             vertices[o + 7] = v.TexV;
+            vertices[o + 8] = v.TexU1;
+            vertices[o + 9] = v.TexV1;
 
             var p = new Vector3(v.PosX, v.PosY, v.PosZ);
             min = Vector3.Min(min, p);
@@ -2409,9 +2529,12 @@ public sealed partial class DoodadRenderer : IDisposable
             .ToArray();
 
         var pickIndices = new List<ushort>();
+        var solidIndices = new List<ushort>();
         var includedRanges = new HashSet<(uint Start, uint Count)>();
+        bool[]? selectable = ModelMaterialLaw.SelectableSubmeshes(m2);
         foreach (Batch batch in model.Batches)
         {
+            if (selectable is not null && batch.SubmeshIndex >= 0 && !selectable[batch.SubmeshIndex]) continue;
             var range = (batch.IndexStart, batch.IndexCount);
             if (!includedRanges.Add(range)) continue;
             int start = checked((int)batch.IndexStart);
@@ -2419,13 +2542,17 @@ public sealed partial class DoodadRenderer : IDisposable
             if (start < 0 || count < 3 || start + count > indices.Length) continue;
             for (int i = start; i < start + count; i++)
                 pickIndices.Add(indices[i]);
+            if (batch.BlendMode == 0)
+                for (int i = start; i < start + count; i++)
+                    solidIndices.Add(indices[i]);
         }
         model.PickIndices = [.. pickIndices];
+        model.SolidPickIndices = [.. solidIndices];
     }
 
     private void BuildBatches(M2Model m2, Model model, int indexCount, string sourcePath)
     {
-        for (int batchIndex = 0; batchIndex < m2.Batches.Count; batchIndex++)
+        foreach (int batchIndex in ModelMaterialLaw.DrawOrder(m2))
         {
             var batch = m2.Batches[batchIndex];
             if (batch.SubmeshIndex >= m2.Submeshes.Count) continue;
@@ -2493,13 +2620,11 @@ public sealed partial class DoodadRenderer : IDisposable
             else if (blendMode == 5) fogMode = 3;        // modulate: fog to white
             else if (blendMode == 6) fogMode = 4;        // modulate2x: fog to grey
 
-            // Animated UV translation (scrolling lava/water). A track with no
-            // keys is authored-empty and stays null so the draw loop's
-            // zero-offset fast path applies.
-            int uvAnim = m2.GetTextureTransformForBatch(batch);
-            M2AnimTrack<Vector3>? uvTrack =
-                uvAnim >= 0 ? m2.TextureTransforms[uvAnim].Translation : null;
-            if (uvTrack is not null && uvTrack.Keys.Count == 0) uvTrack = null;
+            Texture? secondTexture = null;
+            if (batch.TextureCount > 1 && batch.TextureIndex + 1 < m2.TextureLookup.Count &&
+                m2.TextureLookup[batch.TextureIndex + 1] is var second &&
+                second >= 0 && second < m2.Textures.Count)
+                secondTexture = ResolveTexture(m2.Textures[second].Filename);
 
             // Colour and texture-weight tracks (see Batch.ColorTrack): empty or all-identity tracks stay null (the
             // untinted fast path).
@@ -2528,7 +2653,12 @@ public sealed partial class DoodadRenderer : IDisposable
                 BlendMode = blendMode,
                 NoDepthWrite = material?.NoZWrite ?? false,
                 FogMode = fogMode,
-                UvTranslation = uvTrack,
+                Uv = ModelMaterialLaw.TransformFor(m2, batch, 0),
+                Texture2 = secondTexture,
+                Uv2 = secondTexture is null ? null : ModelMaterialLaw.TransformFor(m2, batch, 1),
+                UvSource = ModelMaterialLaw.CoordinateSource(m2, batch, 0),
+                UvSource2 = ModelMaterialLaw.CoordinateSource(m2, batch, 1),
+                SubmeshIndex = batch.SubmeshIndex,
                 ColorTrack = colorTrack,
                 ColorAlphaTrack = colorAlphaTrack,
                 WeightTrack = weightTrack,
@@ -2536,7 +2666,8 @@ public sealed partial class DoodadRenderer : IDisposable
         }
 
         model.HasBlendedBatches = model.Batches.Any(b => b.Blended);
-        if (model.Batches.Any(b => b.UvTranslation is not null || b.HasTint))
+        model.HasOrderedBatches = model.Batches.Any(b => b.BlendMode == 2);
+        if (model.Batches.Any(b => b.Uv is not null || b.Uv2 is not null || b.HasTint))
             model.UvAnimSource = m2;
 
         // Only synthesize a whole-mesh batch for malformed/legacy models that
@@ -2692,15 +2823,6 @@ public sealed partial class DoodadRenderer : IDisposable
     private const float BlendedAlphaCutoff = 1f / 255f;
 
     /// <summary>
-    /// Blended draws deferred from the opaque loop, replayed after ALL opaque
-    /// geometry so a lamp halo cannot be painted over by an opaque wall drawn
-    /// later. Reused every frame; a handful of entries in practice (lamps,
-    /// torches, glow planes).
-    /// </summary>
-    private readonly List<(Model Model, Instance Instance)> _deferredBlended = [];
-    private readonly List<(Model Model, uint InstanceCount)> _deferredBlendedInstanced = [];
-
-    /// <summary>
     /// Family-A GameObject models holding a live owner-local pose this frame (a
     /// retained state pose or an unfinished transition). Rebuilt each frame from
     /// <see cref="_dynamicByKey"/>. These models -- and only these -- leave the
@@ -2742,7 +2864,7 @@ public sealed partial class DoodadRenderer : IDisposable
 
     /// <summary>
     /// The batch's colour (rgb) and alpha (colour alpha × texture weight) at the world clock, on the same timeline as
-    /// <see cref="UvOffsetFor"/>: sequence 0 (Stand, which loops; the canopy eyes' 20 s blink) for a static doodad,
+    /// <see cref="UvFor"/>: sequence 0 (Stand, which loops; the canopy eyes' 20 s blink) for a static doodad,
     /// the absolute chained timeline for a bone-animated one. Null for an untinted batch (the shader's tint stays off).
     /// </summary>
     private Vector4? BatchTintFor(Model model, Batch batch)
@@ -2802,34 +2924,42 @@ public sealed partial class DoodadRenderer : IDisposable
     }
 
     /// <summary>
-    /// The batch's animated UV offset at the world clock, or zero for static
+    /// A texture unit's transform at the world clock, or identity for static
     /// UVs. Sampled against sequence 0 (Stand — the only sequence a placed
     /// doodad plays; the Blackrock falls author exactly one) on the same
     /// NowSeconds clock the appear fade uses, so all instances of a model
     /// scroll in lockstep and the loop wraps seamlessly (the authored
     /// translations are whole UV multiples per cycle). Tracks that declare a
     /// global sequence take M2TrackSampling's global-clock path automatically.
-    /// Applied as vUV = aUV + offset — the same convention GlueScene's login
-    /// scene already uses for these tracks. Z is authoring garbage; only X/Y
-    /// are UV.
     /// </summary>
-    private Vector2 UvOffsetFor(Model model, Batch batch)
+    private ModelMaterialLaw.UvTransform UvFor(Model model, M2TextureTransform? transform)
     {
-        if (batch.UvTranslation is null || model.UvAnimSource is null) return Vector2.Zero;
+        if (transform is null || model.UvAnimSource is null) return default;
         // A bone-animated doodad samples its UV tracks on the same absolute-
         // timeline clock the bones use, so the lava bubble's burst-frame UV
         // flip lands on the same frame as the scale pop. The bubble's UV keys
         // live in the CHAINED second sequence (band 3333..6667); the
         // sequence-0 sampler below never reaches them.
-        if (model.BoneAnimSource is not null)
-        {
-            var a = M2TrackSampling.AbsoluteVector(
-                batch.UvTranslation, model.UvAnimSource, NowSeconds, Vector3.Zero);
-            return new Vector2(a.X, a.Y);
-        }
-        var t = M2TrackSampling.Vector(
-            batch.UvTranslation, model.UvAnimSource, 0, NowSeconds, Vector3.Zero);
-        return new Vector2(t.X, t.Y);
+        return ModelMaterialLaw.Sample(transform, model.UvAnimSource,
+            model.BoneAnimSource is not null ? -1 : 0, NowSeconds);
+    }
+
+    /// <summary>The shader currently holds plain still UV0 coordinates, so the next plain batch sets nothing.</summary>
+    private bool _plainCoordinatesBound;
+
+    private void SetBatchCoordinates(Model model, Batch batch)
+    {
+        if (batch.PlainCoordinates && _plainCoordinatesBound) return;
+        _plainCoordinatesBound = batch.PlainCoordinates;
+        ModelMaterialLaw.UvTransform first = UvFor(model, batch.Uv), second = UvFor(model, batch.Uv2);
+        _shader!.Set("uUvOffset", first.Offset);
+        _shader.Set("uUvLinear", first.Linear);
+        _shader.Set("uUvSource", batch.UvSource);
+        _shader.Set("uHasTexture2", batch.Texture2 is null ? 0 : 1);
+        if (batch.Texture2 is null) return;
+        _shader.Set("uUvOffset2", second.Offset);
+        _shader.Set("uUvLinear2", second.Linear);
+        _shader.Set("uUvSource2", batch.UvSource2);
     }
 
     // ── Animated static doodads: classification + CPU re-skin ────────────────
@@ -3069,6 +3199,8 @@ public sealed partial class DoodadRenderer : IDisposable
             dst[o + 5] = norm.Z;
             dst[o + 6] = v.TexU;
             dst[o + 7] = v.TexV;
+            dst[o + 8] = v.TexU1;
+            dst[o + 9] = v.TexV1;
         }
 
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, model.Vbo);
@@ -3101,6 +3233,7 @@ public sealed partial class DoodadRenderer : IDisposable
         // Retained despawn placements no longer have gameplay entities, but their
         // cosmetic children still follow the parent's current animation until removal.
         UpdateDynamicArtKitPoses();
+        UpdateDepartures();
 
         // Which GameObject models hold a live owner-local pose this frame -- a
         // retained state pose or an unfinished transition. Only these leave the
@@ -3116,6 +3249,10 @@ public sealed partial class DoodadRenderer : IDisposable
                 entry.Instance.OneShot is { } oneShot &&
                 NowSeconds - oneShot.StartedAt < oneShot.DurationSeconds)
                 _perInstanceModels.Add(entry.Model);
+        foreach (var entry in _dynamicWmoProps.Values)
+            if (entry.Instance.StateAnimation is not null || entry.Instance.OneShot is not null)
+                _perInstanceModels.Add(entry.Model);
+        CollectDepartingPoses();
 
         _shader.Use();
         _shader.Set("uViewProjection", camera.RelativeViewProjection);
@@ -3135,13 +3272,21 @@ public sealed partial class DoodadRenderer : IDisposable
         _shader.Set("uSunDirection", SunDirection);
         _shader.Set("uSunColor", SunColor);
         _shader.Set("uSunIntensity", SunIntensity);
+        _shader.Set("uVertexLit", VertexLighting ? 1 : 0);
         _shader.Set("uAmbientColor", AmbientColor);
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _shader.Set("uFogStart", FogStart);
         _shader.Set("uFogEnd", FogEnd);
         _shader.Set("uFogColor", FogColor);
+        _shader.Set("uRoomFogColor", RoomFog?.Color ?? FogColor);
+        _shader.Set("uRoomFogRange", RoomFog is { } room ? new Vector2(room.Start, room.End) : new Vector2(FogStart, FogEnd));
         CarriedLightFrame.Upload(_shader, camera.Position);
         _shader.Set("uTexture", 0);
+        _shader.Set("uTexture2", 1);
+        _shader.Set("uView", camera.RelativeView);
+        _shader.Set("uHighlightColor", AmbientColor * AmbientIntensity);
+        _shader.Set("uModulate", 0);
+        _plainCoordinatesBound = false;
         _shader.Set("uVertexColorScale", VertexColorScale);
         _shader.Set("uStyleWeight", 0.42f);
         _shader.Set("uAppearFadeEnabled", AppearFade ? 1 : 0);
@@ -3165,6 +3310,7 @@ public sealed partial class DoodadRenderer : IDisposable
         float effectiveDrawDistance = MathF.Min(DrawDistance, VisibilityDistance);
         float maxDistanceSq = effectiveDrawDistance * effectiveDrawDistance;
         bool cullingOn = true;
+        _deferredBlended.Clear();
 
         if (UseInstancing)
         {
@@ -3184,6 +3330,10 @@ public sealed partial class DoodadRenderer : IDisposable
                     highlighted, _perInstanceModels, ref cullingOn);
             }
 
+            long blendedStarted = Stopwatch.GetTimestamp();
+            DrawBlendedDeferred(camera, eye, highlighted, ref cullingOn);
+            DrawMilliseconds += Stopwatch.GetElapsedTime(blendedStarted).TotalMilliseconds;
+
             if (!cullingOn) _gl.Enable(EnableCap.CullFace);
             _gl.BindVertexArray(0);
             MaybeLogCull(effectiveDrawDistance);
@@ -3195,6 +3345,7 @@ public sealed partial class DoodadRenderer : IDisposable
         _shader.Set("uUseInstancing", 0);
         RenderNonInstanced(camera, eye, maxDistanceSq, viewProjection,
             highlighted, null, ref cullingOn);
+        DrawBlendedDeferred(camera, eye, highlighted, ref cullingOn);
 
         if (!cullingOn) _gl.Enable(EnableCap.CullFace);
         _gl.BindVertexArray(0);
@@ -3234,7 +3385,6 @@ public sealed partial class DoodadRenderer : IDisposable
         }
         _shader!.Set("uPreserveAlpha", AppearFade ? 1 : 0);
 
-        _deferredBlended.Clear();
         bool depthWriteOn = true;
 
         foreach (var (model, instances) in _byModel)
@@ -3275,13 +3425,12 @@ public sealed partial class DoodadRenderer : IDisposable
                 _shader.Set("uInstanceLight",
                     InteriorLighting ? instance.Light : ExteriorLight);
                 _shader.Set("uAppearStart", instance.AppearStart);
-                _shader.Set("uHighlight", 
-                    ReferenceEquals(instance, highlighted) ? DynamicHighlightBoost : 0f);
+                _shader.Set("uHighlight", InstanceFlags(instance, highlighted));
 
                 // Blended batches (M2 blend modes 2-6) are deferred until all
                 // opaque geometry is down; only the opaque family draws here.
                 if (model.HasBlendedBatches)
-                    _deferredBlended.Add((model, instance));
+                    DeferBlended(model, instance, 0, modelTransform.Translation.LengthSquared());
 
                 foreach (var batch in model.Batches)
                 {
@@ -3317,7 +3466,8 @@ public sealed partial class DoodadRenderer : IDisposable
 
                     _shader.Set("uUnlit", batch.Unlit ? 1 : 0);
                     _shader.Set("uFogMode", batch.FogMode);
-                    _shader.Set("uUvOffset", UvOffsetFor(model, batch));
+                    batch.Texture2?.Bind(1);
+                    SetBatchCoordinates(model, batch);
                     SetBatchTint(model, batch);
 
                     _gl.DrawElements(PrimitiveType.Triangles, batch.IndexCount,
@@ -3331,32 +3481,38 @@ public sealed partial class DoodadRenderer : IDisposable
         }
 
         if (AppearFade) _gl.Disable(EnableCap.Blend);
-        if (!depthWriteOn) { _gl.DepthMask(true); depthWriteOn = true; }
-
-        DrawBlendedDeferred(camera, eye, highlighted, ref cullingOn);
+        if (!depthWriteOn) _gl.DepthMask(true);
     }
 
     /// <summary>
-    /// The BLENDED pass, non-instanced flavour: replay every deferred
-    /// (model, instance) after the whole opaque world is down. Depth TEST stays
-    /// on — a halo behind a wall is still occluded — but depth WRITE is off, so
-    /// glows never punch holes for each other. Order is the opaque pass's
-    /// iteration order, deliberately unsorted: the common modes (additive,
-    /// modulate) are order-independent, and a global depth sort is not worth
-    /// its cost for a handful of lamp halos.
+    /// The BLENDED pass: replay every deferred draw after the whole opaque world is down, far ones
+    /// first. Depth TEST stays on — a halo behind a wall is still occluded — but depth WRITE is
+    /// off, so glows never punch holes for each other. An instanced draw is one entry, placed by its
+    /// farthest copy; its InstanceVbo still holds exactly this frame's visible set, uploaded by the
+    /// opaque loop, with the copies themselves far first where that shows (HasOrderedBatches).
     /// </summary>
     private unsafe void DrawBlendedDeferred(
         Camera camera, Vector3 eye, Instance? highlighted, ref bool cullingOn)
     {
         if (_deferredBlended.Count == 0) return;
 
+        _deferredBlended.Sort(FarBlendedFirst);
         _gl.Enable(EnableCap.Blend);
         _gl.DepthMask(false);
         _shader!.Set("uBlendedBatch", 1);
 
         Model? boundModel = null;
-        foreach (var (model, instance) in _deferredBlended)
+        foreach (var (model, instance, instanceCount, _, _) in _deferredBlended)
         {
+            _shader.Set("uUseInstancing", instance is null ? 1 : 0);
+            if (instance is null)
+            {
+                _gl.BindVertexArray(model.Vao);
+                boundModel = model;
+                DrawBlendedBatches(model, instanceCount, ref cullingOn);
+                continue;
+            }
+
             if (model.BoneAnimSource is not null)
                 UpdateAnimatedVertices(model, instance, camera);
             if (!ReferenceEquals(model, boundModel))
@@ -3376,46 +3532,19 @@ public sealed partial class DoodadRenderer : IDisposable
             _shader.Set("uInstanceLight",
                 InteriorLighting ? instance.Light : ExteriorLight);
             _shader.Set("uAppearStart", instance.AppearStart);
-            _shader.Set("uHighlight",
-                ReferenceEquals(instance, highlighted) ? DynamicHighlightBoost : 0f);
+            _shader.Set("uHighlight", InstanceFlags(instance, highlighted));
 
             DrawBlendedBatches(model, 0, ref cullingOn);
         }
 
         _shader.Set("uBlendedBatch", 0);
+        _shader.Set("uModulate", 0);
         _gl.DepthMask(true);
         // Leave the engine-default straight-alpha func behind, not whatever
         // additive/modulate func the last batch selected.
         _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
         _gl.Disable(EnableCap.Blend);
         _deferredBlended.Clear();
-    }
-
-    /// <summary>
-    /// The BLENDED pass, instanced flavour. Each deferred model's InstanceVbo
-    /// still holds exactly this frame's visible set — uploaded by the opaque
-    /// loop, and nothing touches it in between — so this pass re-binds the VAO
-    /// and issues only the blended batches over the same instances.
-    /// </summary>
-    private unsafe void DrawBlendedDeferredInstanced(ref bool cullingOn)
-    {
-        if (_deferredBlendedInstanced.Count == 0) return;
-
-        _gl.Enable(EnableCap.Blend);
-        _gl.DepthMask(false);
-        _shader!.Set("uBlendedBatch", 1);
-
-        foreach (var (model, instanceCount) in _deferredBlendedInstanced)
-        {
-            _gl.BindVertexArray(model.Vao);
-            DrawBlendedBatches(model, instanceCount, ref cullingOn);
-        }
-
-        _shader.Set("uBlendedBatch", 0);
-        _gl.DepthMask(true);
-        _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
-        _gl.Disable(EnableCap.Blend);
-        _deferredBlendedInstanced.Clear();
     }
 
     /// <summary>
@@ -3441,12 +3570,13 @@ public sealed partial class DoodadRenderer : IDisposable
             }
 
             SetBatchBlendFunc(batch.BlendMode);
+            int modulate = ModelMaterialLaw.ModulateClass(batch.BlendMode);
 
             if (batch.Texture is not null)
             {
                 batch.Texture.Bind(0);
                 _shader!.Set("uHasTexture", 1);
-                _shader.Set("uAlphaCutoff", BlendedAlphaCutoff);
+                _shader.Set("uAlphaCutoff", modulate != 0 ? 0f : BlendedAlphaCutoff);
             }
             else
             {
@@ -3456,7 +3586,9 @@ public sealed partial class DoodadRenderer : IDisposable
 
             _shader.Set("uUnlit", batch.Unlit ? 1 : 0);
             _shader.Set("uFogMode", batch.FogMode);
-            _shader.Set("uUvOffset", UvOffsetFor(model, batch));
+            _shader.Set("uModulate", modulate);
+            batch.Texture2?.Bind(1);
+            SetBatchCoordinates(model, batch);
             SetBatchTint(model, batch);
 
             if (instanceCount > 0)
@@ -3548,7 +3680,6 @@ public sealed partial class DoodadRenderer : IDisposable
         // two seconds after a tile streams in and none at all thereafter.
         bool blendOn = false;
         bool depthWriteOn = true;
-        _deferredBlendedInstanced.Clear();
 
         foreach (var (model, instances) in _byModel)
         {
@@ -3597,8 +3728,7 @@ public sealed partial class DoodadRenderer : IDisposable
                         Transform = transform,
                         Light = InteriorLighting ? instance.Light : ExteriorLight,
                         AppearStart = instance.AppearStart,
-                        Highlight = ReferenceEquals(instance, highlighted)
-                            ? DynamicHighlightBoost : 0f,
+                        Highlight = InstanceFlags(instance, highlighted),
                     });
                 }
             }
@@ -3628,8 +3758,7 @@ public sealed partial class DoodadRenderer : IDisposable
                         Transform = transform,
                         Light = InteriorLighting ? instance.Light : ExteriorLight,
                         AppearStart = instance.AppearStart,
-                        Highlight = ReferenceEquals(instance, highlighted)
-                            ? DynamicHighlightBoost : 0f,
+                        Highlight = InstanceFlags(instance, highlighted),
                     });
                 }
             }
@@ -3646,6 +3775,9 @@ public sealed partial class DoodadRenderer : IDisposable
 
             _drawnThisFrame.Add(model);
             if (!_drawnPreviousFrame.Contains(model)) firstTouch++;
+
+            if (model.HasOrderedBatches && _visibleInstances.Count > 1)
+                _visibleInstances.Sort(FarInstanceFirst);
 
             long uploadStarted = Stopwatch.GetTimestamp();
             _gl.BindVertexArray(model.Vao);
@@ -3669,7 +3801,8 @@ public sealed partial class DoodadRenderer : IDisposable
                 float fadeSecs = MathF.Max(AppearFadeSeconds, 0.0001f);
                 foreach (var visible in _visibleInstances)
                 {
-                    if (visible.AppearStart > 0f && NowSeconds - visible.AppearStart < fadeSecs)
+                    if (visible.AppearStart < 0f ||
+                        visible.AppearStart > 0f && NowSeconds - visible.AppearStart < fadeSecs)
                     {
                         wantBlend = true;
                         break;
@@ -3698,7 +3831,12 @@ public sealed partial class DoodadRenderer : IDisposable
             // model.InstanceVbo until next frame, so the deferred pass only
             // needs the model and the count.
             if (model.HasBlendedBatches)
-                _deferredBlendedInstanced.Add((model, instanceCount));
+            {
+                float farthest = 0f;
+                foreach (ref readonly InstanceData visible in instanceData)
+                    farthest = MathF.Max(farthest, EyeDistanceSquared(visible));
+                DeferBlended(model, null, instanceCount, farthest);
+            }
 
             foreach (var batch in model.Batches)
             {
@@ -3734,7 +3872,8 @@ public sealed partial class DoodadRenderer : IDisposable
 
                 _shader.Set("uUnlit", batch.Unlit ? 1 : 0);
                 _shader.Set("uFogMode", batch.FogMode);
-                _shader.Set("uUvOffset", UvOffsetFor(model, batch));
+                batch.Texture2?.Bind(1);
+                SetBatchCoordinates(model, batch);
                 SetBatchTint(model, batch);
 
                 _gl.DrawElementsInstanced(PrimitiveType.Triangles, batch.IndexCount,
@@ -3750,10 +3889,6 @@ public sealed partial class DoodadRenderer : IDisposable
 
         if (blendOn) _gl.Disable(EnableCap.Blend);
         if (!depthWriteOn) _gl.DepthMask(true);
-
-        long deferredStarted = Stopwatch.GetTimestamp();
-        DrawBlendedDeferredInstanced(ref cullingOn);
-        drawTicks += Stopwatch.GetTimestamp() - deferredStarted;
 
         double perTick = 1000.0 / Stopwatch.Frequency;
         CullMilliseconds = cullTicks * perTick;

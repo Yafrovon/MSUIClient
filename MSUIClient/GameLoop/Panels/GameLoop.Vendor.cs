@@ -66,8 +66,17 @@ public sealed partial class GameLoop
     private void ApplyVendorBuyFailure(byte[] body)
     {
         VendorBuyFailure failure = VendorPackets.ParseBuyFailure(body);
-        string text = VendorPackets.BuyFailureText(failure.Reason);
-        ShowUiError(text);
+        string text = VendorPriceLaw.BuyRefusalKey(failure.Reason) is { } key
+            ? InventoryGlobalString(key, "You can't buy that.") : "";
+        if (text.Length > 0) ShowUiError(text, RefusalSpeechLaw.VendorBuyKey(failure.Reason));
+        // Refused although only one lot was asked for: there is none left to sell.
+        if (failure.Reason == 1 && _vendorLastBuy == (failure.ItemEntry, (byte)1) &&
+            _vendor?.VendorGuid == failure.VendorGuid)
+            _vendor = _vendor with
+            {
+                Items = [.. _vendor.Items.Select(row => row.ItemId == failure.ItemEntry &&
+                    row.Available != uint.MaxValue ? row with { Available = 0 } : row)],
+            };
         EmitInterface("vendor", "buy-failed", "ERROR", failure.VendorGuid,
             $"item={failure.ItemEntry};reason={failure.Reason};" +
             $"text={SanitizeEvidence(text)}");
@@ -76,8 +85,10 @@ public sealed partial class GameLoop
     private void ApplyVendorSellFailure(byte[] body)
     {
         VendorSellFailure failure = VendorPackets.ParseSellFailure(body);
-        string text = VendorPackets.SellFailureText(failure.Reason);
-        ShowUiError(text);
+        string text = VendorPriceLaw.SellRefusalKey(failure.Reason) is { } key
+            ? InventoryGlobalString(key, "You can't sell that.") : "";
+        _pendingBagLocks.Remove(failure.ItemGuid);
+        if (text.Length > 0) ShowUiError(text);
         EmitInterface("vendor", "sell-failed", "ERROR", failure.VendorGuid,
             $"itemGuid=0x{failure.ItemGuid:X16};reason={failure.Reason};" +
             $"text={SanitizeEvidence(text)}");
@@ -94,6 +105,7 @@ public sealed partial class GameLoop
         if (RefuseTacticalFreezeLiveCommand("buying from a vendor")) return false;
         if (RefuseTacticalFrozenActor(_vendor.VendorGuid, "buy from it")) return false;
         bool sent = _net?.BuyItem(_vendor.VendorGuid, entry, count) == true;
+        _vendorLastBuy = (entry, count);
         EmitInterface("vendor", "buy", sent ? "SENT" : "SEND_FAILED",
             _vendor.VendorGuid,
             $"item={entry};count={count};body=" +

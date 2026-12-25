@@ -85,7 +85,7 @@ public sealed partial class GameLoop
                 ? MovementFlags.Root
                 : MovementFlags.None;
             ack = _movementSender.SnapshotForAck(
-                _controller!, _config.Movement.JumpVelocity, rootFlag);
+                _controller!, rootFlag);
             return true;
         }
 

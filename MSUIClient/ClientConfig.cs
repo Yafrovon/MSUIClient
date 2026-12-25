@@ -556,6 +556,7 @@ public sealed partial class ClientConfig
         if (mpqs.Length == 0)
             throw new InvalidDataException(
                 $"No .MPQ files in {ClientDataPath} — is this really the client Data folder?");
+        Formats.MpqMount.RequireBaseArchives(ClientDataPath, mpqs.Select(Path.GetFileName));
 
         Console.WriteLine($"[config] {mpqs.Length} MPQ archive(s) in {ClientDataPath}");
 

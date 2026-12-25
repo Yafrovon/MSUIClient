@@ -80,6 +80,7 @@ public sealed partial class GameLoop
         if (_taxiOpen) return _taxiMasterGuid;
         if (_auctionOpen) return _auctioneerGuid;
         if (_tabardOpen) return _tabardVendorGuid;
+        if (_registrar is { } registrar) return registrar.Npc;
         if (_binderConfirmOpen) return _binderGuid;
         if (_mailOpen) return _mailboxGuid;
         if (_tradeOpen) return _tradePartnerGuid;

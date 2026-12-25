@@ -58,23 +58,29 @@ internal static class RemoteMovementClinicalChecks
         {
             Flags = (uint)MovementFlags.Forward,
             Position = Vector3.Zero,
-            Orientation = 1f,
+            Orientation = 0f,
+            Timestamp = 5_100,
         }, nowMs: 100);
         store.ApplyRemotePlayerMove(guid, new MovementInfo
         {
             Flags = (uint)MovementFlags.Forward,
             Position = new Vector3(5, 0, 0),
             Orientation = 1.5f,
+            Timestamp = 5_600,
         }, nowMs: 600);
+        // This once pinned a glide that trailed one packet behind (x = 2.5 here). The body stands where
+        // the packet put it and walks on from there at run speed, along the aim the sender reported.
         store.TickSplines(850);
-        Check(MathF.Abs(player.Position.X - 2.5f) < .001f &&
+        Check(Vector3.Distance(player.Position, new Vector3(
+                  5f + 1.75f * MathF.Cos(1.5f), 1.75f * MathF.Sin(1.5f), 0f)) < .001f &&
               MathF.Abs(player.Orientation - 1.5f) < .001f && player.IsMoving,
-            "remote player relay did not interpolate position while preserving authoritative aim");
+            "remote player relay was not carried on from the reported pose and aim");
         store.ApplyRemotePlayerMove(guid, new MovementInfo
         {
             Flags = 0,
             Position = new Vector3(5, 0, 0),
             Orientation = 2f,
+            Timestamp = 6_100,
         }, nowMs: 1_100);
         Check(player.Position == new Vector3(5, 0, 0) && player.Orientation == 2f &&
               !player.IsMoving,

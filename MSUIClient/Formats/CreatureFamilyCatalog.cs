@@ -1,6 +1,6 @@
 namespace MSUIClient.Formats;
 
-public sealed record CreatureFamilyInfo(uint Id, string Name, uint FoodMask);
+public sealed record CreatureFamilyInfo(uint Id, string Name, uint FoodMask, string Icon = "");
 
 /// <summary>Build-5875 CreatureFamily/ItemPetFood display columns used by the pet paper doll.</summary>
 public sealed class CreatureFamilyCatalog
@@ -35,14 +35,14 @@ public sealed class CreatureFamilyCatalog
         for (int row = 0; row < family.RecordCount; row++)
         {
             uint id = family.GetUInt(row, 0);
-            string name = family.GetString(row, 8);
+            string name = family.GetLocalizedString(row, 8);
             if (id != 0 && name.Length > 0)
-                result._families[id] = new(id, name, family.GetUInt(row, 7));
+                result._families[id] = new(id, name, family.GetUInt(row, 7), family.GetString(row, 17));
         }
         for (int row = 0; row < food.RecordCount; row++)
         {
             uint id = food.GetUInt(row, 0);
-            string name = food.GetString(row, 1);
+            string name = food.GetLocalizedString(row, 1);
             if (id != 0 && name.Length > 0) result._foods[id] = name;
         }
         return result;

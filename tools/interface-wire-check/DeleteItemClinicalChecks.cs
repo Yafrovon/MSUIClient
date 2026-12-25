@@ -61,7 +61,7 @@ internal static class DeleteItemClinicalChecks
         string inventory = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.Inventory.cs"));
         Check(flow.Split("DeleteItemUiLaw.CanDestroy(item.Flags)", StringSplitOptions.None).Length == 3 &&
-              flow.Contains("ShowUiError(InventoryGlobalString(\"ERR_DROP_BOUND_ITEM\"))", StringComparison.Ordinal) &&
+              flow.Contains("ShowUiError(InventoryGlobalString(\"ERR_ITEM_CANT_BE_DESTROYED\"))", StringComparison.Ordinal) &&
               flow.IndexOf("DeleteItemUiLaw.CanDestroy(item.Flags)", StringComparison.Ordinal) <
                   flow.IndexOf("new(_carriedContainer", StringComparison.Ordinal) &&
               flow.LastIndexOf("DeleteItemUiLaw.CanDestroy(item.Flags)", StringComparison.Ordinal) <

@@ -57,6 +57,13 @@ public static class PetActionBarUiLaw
     public static bool PickupAllowed(uint unitFlags) => (unitFlags & UnitFlagPossessed) == 0;
     public static bool Usable(uint state, uint unitFlags) =>
         (state & BarDisabled) == 0 && (unitFlags & UnitFlagUnusable) == 0;
+    /// <summary>
+    /// The one answer the bar's look, a press, an autocast toggle, a drag and the pet spellbook
+    /// share. <paramref name="unitFlags"/> is null while the pet is not in view, and a pet that is
+    /// not in view takes no orders. A dead pet still counts as usable, as in 1.12.
+    /// </summary>
+    public static bool Usable(uint state, uint? unitFlags) =>
+        unitFlags is { } flags && Usable(state, flags);
     public static byte Reaction(uint state) => (byte)state;
     public static uint Command(uint state) => state >> 8;
 

@@ -11,4 +11,13 @@ public static class GameplayInputLaw
         _ = wantsKeyboard;
         return wantsTextInput || settingsModalOpen || bindingCaptureActive;
     }
+
+    /// <summary>
+    /// Whether the movement keys held before the interface took the keyboard stay held. Stock 1.12
+    /// lets a text box take new key presses only, so a running character keeps running while its
+    /// player types. The settings window and a key capture own the keyboard outright.
+    /// </summary>
+    public static bool KeepsHeldMovement(bool wantsTextInput, bool settingsModalOpen,
+        bool bindingCaptureActive) =>
+        wantsTextInput && !settingsModalOpen && !bindingCaptureActive;
 }

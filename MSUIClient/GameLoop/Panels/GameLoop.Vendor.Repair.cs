@@ -33,15 +33,25 @@ public sealed partial class GameLoop
             item.Fields.ItemDurability, item.Fields.ItemMaxDurability));
     }
 
-    private uint ComputeVendorRepairAllCost(WorldEntity player)
+    private uint ComputeVendorRepairAllCost(WorldEntity player) =>
+        ComputeVendorRepairAllCost(player, out _, out _);
+
+    private uint ComputeVendorRepairAllCost(WorldEntity player, out uint undiscounted, out int damaged)
     {
-        ulong total = 0;
+        ulong total = 0, plain = 0;
+        int count = 0;
+        float multiplier = 1f;
+        if (_vendor is { } open) TryNpcPriceMultiplier(open.VendorGuid, taxi: false, out multiplier);
         var seen = new HashSet<ulong>();
         void Add(ulong guid)
         {
             if (guid == 0 || !seen.Add(guid) || !_entities.TryGet(guid, out WorldEntity item))
                 return;
-            total += MerchantRepairItemCost(item);
+            uint cost = MerchantRepairItemCost(item);
+            if (cost == 0) return;
+            count++;
+            plain += cost;
+            total += Math.Max(1u, VendorPriceLaw.Apply(cost, multiplier));
         }
 
         for (int slot = 0; slot < 19; slot++) Add(player.Fields.PlayerInventorySlot(slot));
@@ -53,6 +63,8 @@ public sealed partial class GameLoop
             int slots = (int)Math.Min(36u, bag.Fields.ContainerNumSlots);
             for (int slot = 0; slot < slots; slot++) Add(bag.Fields.ContainerSlot(slot));
         }
+        undiscounted = (uint)Math.Min(plain, uint.MaxValue);
+        damaged = count;
         return (uint)Math.Min(total, uint.MaxValue);
     }
 
@@ -68,18 +80,23 @@ public sealed partial class GameLoop
         if (RefuseTacticalFreezeLiveCommand("repairing an item")) return true;
         if (RefuseTacticalFrozenActor(_vendor.VendorGuid, "repair an item through it"))
             return true;
-        _net?.RepairItem(_vendor.VendorGuid, itemGuid);
+        uint cost = _entities.TryGet(itemGuid, out WorldEntity item) ? MerchantRepairItemCost(item) : 0;
+        TryNpcPriceMultiplier(_vendor.VendorGuid, taxi: false, out float multiplier);
+        if (cost != 0 && RefuseUnaffordableRepair(cost, VendorPriceLaw.Apply(cost, multiplier), 1)) return true;
+        if (_net?.RepairItem(_vendor.VendorGuid, itemGuid) == true && cost != 0)
+            PlayUiSound("ITEM_REPAIR", "ui.vendor");
         return true;
     }
 
     private bool RepairAllVendorItems(WorldEntity player)
     {
-        if (_vendor is null || _net is null || !VendorCanRepair() ||
-            ComputeVendorRepairAllCost(player) == 0)
-            return false;
+        if (_vendor is null || _net is null || !VendorCanRepair()) return false;
+        uint cost = ComputeVendorRepairAllCost(player, out uint undiscounted, out int damaged);
+        if (cost == 0) return false;
         if (RefuseTacticalFreezeLiveCommand("repairing items")) return false;
         if (RefuseTacticalFrozenActor(_vendor.VendorGuid, "repair items through it"))
             return false;
+        if (RefuseUnaffordableRepair(undiscounted, cost, damaged)) return false;
         return _net.RepairItem(_vendor.VendorGuid, 0);
     }
 }

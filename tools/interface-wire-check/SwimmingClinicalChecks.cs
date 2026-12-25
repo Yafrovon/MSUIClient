@@ -43,7 +43,7 @@ internal static class SwimmingClinicalChecks
               sender.Contains("Op.MSG_MOVE_START_SWIM", StringComparison.Ordinal) &&
               sender.Contains("Op.MSG_MOVE_STOP_SWIM", StringComparison.Ordinal) &&
               sender.Contains("info.Pitch = controller.SwimPitch", StringComparison.Ordinal) &&
-              program.Contains("Pitch = -_window.Camera.Pitch", StringComparison.Ordinal) &&
+              program.Contains("Pitch = swimAim", StringComparison.Ordinal) &&
               program.Contains("_controller.LiquidSurfaceZ = movementLiquidZ",
                   StringComparison.Ordinal) &&
               program.Contains("_controller.CollisionHeight = controlledCollisionHeight",

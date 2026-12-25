@@ -56,12 +56,79 @@ VerifySwimSteepFaceIsNeverAFloorLift();
 VerifySwimmerUnderOpenGroundIsLifted();
 VerifySwimmerKeepsRoofedInteriorBelowTerrain();
 
+VerifyRunningJumpIgnoresTheKeys();
+VerifyStandingJumpDriftsOnce();
+VerifyWalkOffKeepsItsTravel();
+
 VerifySlowFrameMovement();
 VerifySlowFrameWall();
 VerifyKnockbackSlidesDownSteepGeometry();
 
 Console.WriteLine("character-controller clinical checks passed");
 return 0;
+
+// 1.12 fixes a jump's direction and speed at take-off: keys and facing wait for the ground.
+static void VerifyRunningJumpIgnoresTheKeys()
+{
+    static Vector3 Land(Func<int, MovementInput> keys)
+    {
+        CharacterController body = CreateController(CreateEmptyTerrain(), CreateFloor(0f));
+        body.TerrainAbsentByDesign = true;
+        body.Teleport(-5f, 0f, 0.05f);
+        for (int i = 0; i < 60 && !body.Grounded; i++) body.Update(1f / 60f, default);
+        body.Update(1f / 60f, new MovementInput { Forward = 1f, Jump = true });
+        Require(!body.Grounded && body.LaunchSpeed > 0f, "the running jump did not leave the ground");
+        for (int i = 0; i < 200 && !body.Grounded; i++) body.Update(1f / 60f, keys(i));
+        Require(body.Grounded, "the running jump never landed");
+        return body.Position;
+    }
+
+    Vector3 held = Land(_ => new MovementInput { Forward = 1f });
+    Require(held.X > 0f, $"the running jump went nowhere (X={held.X:F2})");
+    foreach ((string what, MovementInput keys) in new (string, MovementInput)[]
+             {
+                 ("letting go", default), ("backing up", new MovementInput { Forward = -1f }),
+                 ("strafing", new MovementInput { Strafe = 1f }),
+                 ("turning round", new MovementInput { Forward = 1f, Yaw = MathF.PI }),
+             })
+    {
+        Vector3 other = Land(_ => keys);
+        Require(Vector3.Distance(held, other) < 0.001f, $"{what} in the air moved the landing ({held} / {other})");
+    }
+}
+
+static void VerifyStandingJumpDriftsOnce()
+{
+    CharacterController body = CreateController(CreateEmptyTerrain(), CreateFloor(0f));
+    body.TerrainAbsentByDesign = true;
+    body.Teleport(0f, 0f, 0.05f);
+    for (int i = 0; i < 60 && !body.Grounded; i++) body.Update(1f / 60f, default);
+    body.Update(1f / 60f, new MovementInput { Jump = true });
+    body.Update(1f / 60f, new MovementInput { Forward = 1f });
+    float drift = body.HorizontalVelocity.Length();
+    Require(drift > 0f && drift <= body.EffectiveWalkSpeed + 0.001f, $"a standing jump drifts at {drift:F2}");
+    body.Update(1f / 60f, new MovementInput { Forward = -1f });
+    Require(body.HorizontalVelocity.X > 0f, "a standing jump could be turned back");
+    body.Update(1f / 60f, new MovementInput { Anchored = true });
+    Require(body.HorizontalVelocity == Vector3.Zero, "a rooted body kept drifting");
+}
+
+static void VerifyWalkOffKeepsItsTravel()
+{
+    var collision = new CollisionWorld();
+    AddFloor(collision, -5f, 0f, -5f, 5f, 10f);
+    AddFloor(collision, -5f, 40f, -5f, 5f, 0f);
+    collision.Build();
+    CharacterController body = CreateController(CreateEmptyTerrain(), collision);
+    body.TerrainAbsentByDesign = true;
+    body.Teleport(-2f, 0f, 10.05f);
+    for (int i = 0; i < 120 && body.Position.X < 1f; i++)
+        body.Update(1f / 60f, new MovementInput { Forward = 1f });
+    Require(!body.Grounded && body.LaunchSpeed == 0f, "a walk-off reads as a launch");
+    float speed = body.HorizontalVelocity.X;
+    body.Update(1f / 60f, default);
+    Require(speed > 6f && MathF.Abs(body.HorizontalVelocity.X - speed) < 0.001f, "a walk-off stopped in the air");
+}
 
 static void VerifySwimCannotDiveThroughTerrain()
 {

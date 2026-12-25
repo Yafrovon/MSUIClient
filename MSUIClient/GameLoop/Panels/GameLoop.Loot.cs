@@ -20,7 +20,6 @@ public sealed partial class GameLoop
     private Vector3 _lootOpenedAt;
     private bool _lootOpenedAtKnown;
     private int _lootPage = 1;
-    private readonly List<(uint Entry, uint Count, int TriesLeft)> _pendingReceives = new();
     private uint _lootMoneyBefore;
     private uint _lootMoneyExpected;
     private bool _lootMoneyPending;
@@ -38,20 +37,21 @@ public sealed partial class GameLoop
         RefreshLootKneel();
         _lootPage = 1;
         _pendingReceives.Clear();
+        ClearLootSession();
         _lootMoneyPending = false;
         _previousCoinage = null;
     }
 
     /// <summary>Right-click on a dead, lootable corpse. The kneel plays optimistically at the
     /// send (the reference arms its loot latch at the CMSG_LOOT send site, 0x5df253).</summary>
-    private bool _lootAutoAllArmed;
+    private (ulong Source, bool Auto)? _lootAutoAllArmed;
 
     private bool RequestLoot(ulong guid)
     {
         if (RefuseTacticalFreezeLiveCommand("looting")) return false;
         if (RefuseTacticalFrozenActor(guid, "loot it")) return false;
         // Auto Loot (Interface Options): decided at request time, Shift inverts.
-        _lootAutoAllArmed = Settings.Controls.AutoLoot != ImGui.GetIO().KeyShift;
+        _lootAutoAllArmed = (guid, AutoLootWanted);
         // [SUI] Loot acts as the DRIVEN body: the server's LootHandler runs as
         // GetSuiActor() and mirrors the bot's loot frames back (SMSG_SUI_PROXY), so a
         // possessed bot kneels, takes into ITS bags and releases. Range gates at that
@@ -71,12 +71,13 @@ public sealed partial class GameLoop
                 $"interactionBody=false;controlled=0x{ControlledGuid:X}");
             return false;
         }
+        if (RefuseLootPosture(guid, sessionPlayer)) return false;
         float distanceSquared = Vector3.DistanceSquared(sessionBody.Position, source.Position);
         float reachSquared = WorldCursorUiLaw.UnitMeleeReachSquared(
             sessionPlayer.Fields.CombatReach, source.Fields.CombatReach);
         if (distanceSquared > reachSquared)
         {
-            ShowUiError("You are too far away!");
+            ShowUiError("You are too far away!", "ERR_LOOT_TOO_FAR");
             EmitInterface("loot", "request", "REFUSED_RANGE", guid,
                 $"distanceSquared={distanceSquared:R};reachSquared={reachSquared:R}");
             return false;
@@ -148,13 +149,14 @@ public sealed partial class GameLoop
         _lootPendingGuid = 0;
         _lootOpenedAtKnown = false;
         _lootMoneyPending = false;
-        _lootAutoAllArmed = false;
+        ClearLootSession();
         RefreshLootKneel();
     }
 
     private void ApplyLootResponse(byte[] body)
     {
         var (guid, lootType, error, gold, items) = LootPackets.ParseResponse(body);
+        _pendingBagLocks.Remove(guid);   // an opened item: answered, and locked by its window from here
         if (_gameObjectGuid == guid || (_entities.TryGet(guid, out WorldEntity gameObject) && gameObject.IsGameObject))
             EmitInterface("gameobject", "response", lootType == 0 ? "REFUSED" : "LOOT_OPEN", guid,
                 $"lootType={lootType};error={error};money={gold};items={items.Count}");
@@ -163,12 +165,18 @@ public sealed partial class GameLoop
             // A walk-then-loot still retrying (Command View): a range/facing refusal is the race
             // being retried, not news for the player.
             bool retrying = _cvPendingInteractGuid == guid && error is 4 or 5;
-            // The error shape. Refusals surface as the red error text the 1.12 client shows.
-            if (!retrying) ShowUiError(LootPackets.ErrorText(error));
+            // The error shape. Refusals surface as the red error text the 1.12 client shows; an
+            // answer about a body we did not ask for is silent. The refusals about one row (the
+            // master looter's) leave the window and its latch as they are.
+            (string refusal, bool keepsWindow) = LootInteractionLaw.Refusal(error);
+            bool ours = _lootPendingGuid == guid;
+            if (ours && !retrying)
+                ShowUiError(InventoryGlobalString(refusal, "You don't have permission to loot that corpse."));
             if (_cvPendingInteractGuid == guid && !retrying) _cvPendingInteractGuid = 0;
-            if (_lootPendingGuid == guid) _lootPendingGuid = 0;
+            if (ours && !keepsWindow) _lootPendingGuid = 0;
             RefreshLootKneel();
-            EmitInterface("loot", "response", "REFUSED", guid, $"error={error};text={SanitizeEvidence(LootPackets.ErrorText(error))}");
+            EmitInterface("loot", "response", "REFUSED", guid,
+                $"error={error};key={refusal};latched={ours};keepsWindow={keepsWindow}");
             return;
         }
         LootLatchLaw.ResponsePlan admission = LootLatchLaw.AdmitResponse(
@@ -186,11 +194,7 @@ public sealed partial class GameLoop
         RefreshLootKneel();
         _loot.Open(guid, lootType, gold, items);
         if (_cvPendingInteractGuid == guid) _cvPendingInteractGuid = 0;   // walk-then-loot delivered
-        if (_lootAutoAllArmed)
-        {
-            _lootAutoAllArmed = false;
-            TakeAllLoot();
-        }
+        BeginLootSession(guid);
         LootFrameUiLaw.OpenPresentation openPresentation =
             LootFrameUiLaw.OnShow(lootType, items.Count, gold);
         if (openPresentation.SoundCue is { } cue)
@@ -207,6 +211,7 @@ public sealed partial class GameLoop
         if (_items is not null && _net is not null)
             foreach (LootItem item in items)
                 _items.Require(item.ItemId, guid, _net);
+        TryLootSweep();
     }
 
     private void ApplyLootRemoved(byte[] body)
@@ -233,6 +238,7 @@ public sealed partial class GameLoop
         {
             PredictGameObjectAnimationState(guid, GameObjectAnimationLaw.StateReady);
             _loot.Clear();
+            DropLootedTarget(guid);
         }
         _lootPendingGuid = LootLatchLaw.ClearFor(_lootPendingGuid, guid);
         RefreshLootKneel();
@@ -247,8 +253,9 @@ public sealed partial class GameLoop
         var r = new PacketReader(body);
         ulong player = r.ReadU64();
         // The driven bot's pushes arrive mirrored with ITS guid (the server skips the
-        // commander's direct group-broadcast copy while possessing).
-        if (player != _net.PlayerGuid && player != ControlledGuid) return;
+        // commander's direct group-broadcast copy while possessing). A group member's push is
+        // broadcast to us too: it only owes a chat line.
+        bool self = player == _net.PlayerGuid || player == ControlledGuid;
         uint received = r.ReadU32();
         uint created = r.ReadU32();
         uint showInChat = r.ReadU32();
@@ -261,8 +268,10 @@ public sealed partial class GameLoop
         if (entry == 0) return;
         uint actualCount = Math.Max(1, count);
         if (_items is not null) _items.Require(entry, 0, _net);
+        _pendingReceives.Add(new(player, self, received != 0, created != 0, showInChat != 0,
+            entry, randomProperty, actualCount));
+        if (!self) return;
         TriggerItemPushAnimation(bagSlot, itemSlot, entry);
-        _pendingReceives.Add((entry, actualCount, 120));
         EmitInterface("loot", "item", "RECEIVED", player,
             $"item={entry};count={actualCount};received={received};created={created};show={showInChat};" +
             $"bag={bagSlot};slot={itemSlot};suffix={suffixFactor};random={randomProperty};bytes={body.Length}");
@@ -289,6 +298,7 @@ public sealed partial class GameLoop
         _loot.Clear(); // optimistic; SMSG_LOOT_RELEASE_RESPONSE clears again idempotently
         _lootPendingGuid = LootLatchLaw.ClearFor(_lootPendingGuid, source);
         RefreshLootKneel();
+        DropLootedTarget(source);
     }
 
     private bool TakeLootMoney()
@@ -323,8 +333,15 @@ public sealed partial class GameLoop
         if (_net is null || !_loot.IsOpen) return false;
         if (RefuseTacticalFrozenActor(_loot.Source, "take loot from it")) return false;
         bool sent = true;
-        if (_loot.Gold > 0) sent &= TakeLootMoney();
-        foreach (LootItem item in _loot.Items.ToArray())
+        if (_loot.Gold > 0)
+        {
+            sent &= TakeLootMoney();
+            if (_lootMoneyPending) ShowSoloLootMoney(_loot.Gold);
+        }
+        // Rows held by a roll, a master looter or a lock are not ours to ask for. The first row
+        // that binds on pickup is asked about; any later one stays in the window.
+        var (take, ask) = LootInteractionLaw.Sweep(_loot.Items, LootRowAsksToBind);
+        foreach (LootItem item in take)
         {
             PlayItemPickupSound(item.DisplayInfoId);
             bool itemSent = _net.AutostoreLootItem(item.Slot);
@@ -333,7 +350,8 @@ public sealed partial class GameLoop
                 $"slot={item.Slot};body={Convert.ToHexString(WorldSession.BuildAutostoreLootBody(item.Slot))};batch=all");
         }
         EmitInterface("loot", "take-all", sent ? "SENT" : "SEND_FAILED", _loot.Source,
-            $"money={_loot.Gold};items={_loot.Items.Count}");
+            $"money={_loot.Gold};items={_loot.Items.Count};taken={take.Count};asked={ask?.Slot ?? 255}");
+        if (ask is { } binds) ShowLootBind(binds);
         return sent;
     }
 
@@ -353,20 +371,21 @@ public sealed partial class GameLoop
     /// <summary>Per-frame loot upkeep, called from the HUD pass.</summary>
     private void UpdateLoot()
     {
-        // Resolve queued "You receive loot" lines as their templates land (~2 s budget).
-        for (int i = _pendingReceives.Count - 1; i >= 0; i--)
+        // Write queued item lines as their templates and names land.
+        for (int i = 0; i < _pendingReceives.Count;)
         {
-            var (entry, count, tries) = _pendingReceives[i];
-            if (_items?.TryGet(entry, out ItemTemplate? template) == true && template is not null)
+            PendingReceive line = _pendingReceives[i];
+            if (_items?.TryGet(line.Entry, out ItemTemplate? template) != true || template is null ||
+                !TryShowReceiveLine(line, template))
             {
-                string suffix = count > 1 ? $" x{count}" : "";
-                if (Settings.Controls.ShowLootAcquisitionText)
-                    PushCenterText($"You receive loot: [{template.Name}]{suffix}.",
-                        CenterCombatTextStyle.Heal);
-                _pendingReceives.RemoveAt(i);
+                i++;
+                continue;
             }
-            else if (tries <= 0) _pendingReceives.RemoveAt(i);
-            else _pendingReceives[i] = (entry, count, tries - 1);
+            string suffix = line.Count > 1 ? $" x{line.Count}" : "";
+            if (line.Self && Settings.Controls.ShowLootAcquisitionText)
+                PushCenterText($"You receive loot: [{template.Name}]{suffix}.",
+                    CenterCombatTextStyle.Heal);
+            _pendingReceives.RemoveAt(i);
         }
 
         if (_lootMoneyPending && _net is not null && _entities.TryGet(ControlledGuid, out WorldEntity player) &&
@@ -383,15 +402,29 @@ public sealed partial class GameLoop
         // in HandleLootReleaseOpcode; the client is the one that decides the window is done).
         if (_loot.TakeAutoRelease()) { ReleaseLoot(); return; }
 
-        // Corpse despawned under us, or the player walked away: release. The real client
-        // stands you up and closes on movement; distance is our movement proxy.
+        // Corpse despawned under us: release.
         if (!_entities.TryGet(_loot.Source, out _)) { ReleaseLoot(); return; }
-        if (_lootOpenedAtKnown && TryGetInteractionBodyPose(out WorldBodyPose sessionBody) &&
+        TryLootSweep();
+        bool item = LootSourceIsItem;
+        bool driven = DrivesInteractionBody;
+        if (LootInteractionLaw.ClosesOnMovement(driven, _movementSender.LastFlags, item))
+        {
+            ReleaseLoot();
+            return;
+        }
+        // A body this client only watches (the Command View) reports no movement of ours, so
+        // distance stays its rule: its own steps beside the corpse must not cut the loot.
+        if (!driven && !item && _lootOpenedAtKnown &&
+            TryGetInteractionBodyPose(out WorldBodyPose sessionBody) &&
             Vector3.DistanceSquared(sessionBody.Position, _lootOpenedAt) > 2.25f)
             ReleaseLoot();
     }
 
-    private void ShowUiError(string text) => _uiErrors.Push(text, UiMessageKind.Error, NowSeconds());
+    private void ShowUiError(string text, string? key = null)
+    {
+        _uiErrors.Push(text, UiMessageKind.Error, NowSeconds());
+        SpeakRefusal(text, key);
+    }
     private void ShowUiInfo(string text) => _uiErrors.Push(text, UiMessageKind.Info, NowSeconds());
 
     private void ApplyFishingVerdict(byte[] body, bool escaped)
@@ -485,11 +518,9 @@ public sealed partial class GameLoop
         var rows = new List<LootRow>(_loot.Items.Count + 1);
         if (_loot.Gold > 0)
         {
-            // Coin icon by the highest non-zero denomination; white name (COIN_QUALITY 1).
-            string coinIcon = _loot.Gold >= 10000 ? @"Interface\Icons\INV_Misc_Coin_01"
-                : _loot.Gold >= 100 ? @"Interface\Icons\INV_Misc_Coin_03"
-                : @"Interface\Icons\INV_Misc_Coin_05";
-            rows.Add(new LootRow(true, 0, 0, FormatMoney(_loot.Gold), coinIcon, 1, Vector4.One));
+            rows.Add(new LootRow(true, 0, 0, FormatMoney(_loot.Gold),
+                LootInteractionLaw.CoinIcon(_loot.Gold), 1,
+                ItemQualityColor(LootInteractionLaw.CoinQuality)));
         }
         foreach (LootItem item in _loot.Items)
         {
@@ -572,7 +603,8 @@ public sealed partial class GameLoop
             }
         }
         string itemLink = rowTemplate is null ? "" :
-            LootFrameUiLaw.ItemLink(row.ItemId, rowTemplate.Name, rowTemplate.Quality);
+            LootFrameUiLaw.ItemLink(row.ItemId, _itemRandomProperties?.ItemName(rowTemplate.Name,
+                unchecked((int)row.RandomPropertyId)) ?? rowTemplate.Name, rowTemplate.Quality, row.RandomPropertyId);
         switch (LootFrameUiLaw.ClickAction(clicked, ImGui.GetIO().KeyCtrl,
                     ImGui.GetIO().KeyShift, ImGui.GetIO().KeyAlt, _chatEditOpen,
                     !row.IsCoin, itemLink.Length > 0))
@@ -592,9 +624,9 @@ public sealed partial class GameLoop
         if (row.IsCoin) TakeLootMoney();
         else
         {
-            uint displayInfoId = 0; byte slotType = 0;
+            byte slotType = 0; LootItem clickedRow = default;
             foreach (LootItem item in _loot.Items)
-                if (item.Slot == row.WireSlot) { displayInfoId = item.DisplayInfoId; slotType = item.SlotType; break; }
+                if (item.Slot == row.WireSlot) { clickedRow = item; slotType = item.SlotType; break; }
             // LOOT_SLOT_MASTER (2): the master looter ASSIGNS this row rather than taking it —
             // the candidate menu (SMSG_LOOT_MASTER_LIST) picks who, then CMSG_LOOT_MASTER_GIVE.
             // A plain take on a master row was refused by the server without a word.
@@ -622,7 +654,7 @@ public sealed partial class GameLoop
             // roll window is the only way to claim it; a take is refused without a word.
             if (slotType == 1)
             {
-                ShowUiError("A roll is already in progress for that item.");
+                ShowUiError(InventoryGlobalString("ERR_LOOT_ROLL_PENDING", "That item is still being rolled for"));
                 EmitInterface("loot", "row", "ROLL-ONGOING", _loot.Source, $"slot={row.WireSlot}");
                 return;
             }
@@ -633,10 +665,8 @@ public sealed partial class GameLoop
                 EmitInterface("loot", "row", "LOCKED", _loot.Source, $"slot={row.WireSlot}");
                 return;
             }
-            if (displayInfoId != 0) PlayItemPickupSound(displayInfoId);
-            bool sent = _net.AutostoreLootItem(row.WireSlot);
-            EmitInterface("loot", "item", sent ? "SENT" : "SEND_FAILED", _loot.Source,
-                $"slot={row.WireSlot};body={Convert.ToHexString(WorldSession.BuildAutostoreLootBody(row.WireSlot))}");
+            if (LootRowAsksToBind(row.ItemId)) ShowLootBind(clickedRow);
+            else TakeLootRow(clickedRow);
         }
     }
 

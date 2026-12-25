@@ -67,6 +67,8 @@ internal static class WmoLiquidPointClinicalChecks
         string footsteps = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
             "GameLoop.Footsteps.cs"));
         string runtime = SourceText.Read(Path.Combine(root, "MSUIClient", "Program.cs"));
+        string medium = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
+            "GameLoop.SceneMedium.cs"));
         string sound = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
             "GameLoop.Sound.cs"));
         string portal = SourceText.Read(Path.Combine(root, "MSUIClient", "World", "Portals",
@@ -83,7 +85,7 @@ internal static class WmoLiquidPointClinicalChecks
               splash.Contains("height = float.MaxValue;", StringComparison.Ordinal) &&
               footsteps.Contains("TryGetWmoSurface(feet, wmoInstanceId", StringComparison.Ordinal) &&
               runtime.Contains("TryGetBodyLiquidSurface(_controller.Position", StringComparison.Ordinal) &&
-              runtime.Contains("TryGetEyeLiquidSurface(eye", StringComparison.Ordinal) &&
+              medium.Contains("TryGetEyeLiquidSurface(eye", StringComparison.Ordinal) &&
               sound.Contains("TryGetEyeLiquidSurface(eye", StringComparison.Ordinal) &&
               portal.Contains("room.InstanceId", StringComparison.Ordinal),
             "placed-owner/floor/lowest-winner WMO liquid production wiring drifted");

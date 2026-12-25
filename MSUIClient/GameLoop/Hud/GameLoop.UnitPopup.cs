@@ -97,6 +97,7 @@ public sealed partial class GameLoop
             return UnitPopupUiLaw.VisibleGuildRows(unitInPartyNow,
                 CurrentGuildRank() == 0, guid == LocalPlayerGuid);
         }
+        if (which == UnitPopupWhich.Raid) return RaidPopupRows(guid);
         bool inParty = _partyInGroup;
         bool isLeader = inParty && _net is not null && _partyLeaderGuid == _net.PlayerGuid;
         bool isRaid = inParty && _partyGroupType == 1;
@@ -224,7 +225,7 @@ public sealed partial class GameLoop
         {
             bool checkable = !hasTitle;
             measures.Add(new(GameText.MeasureWidth("GameFontHighlightSmall",
-                    UnitPopupUiLaw.RowText(row, _partyLootMethod, _partyLootThreshold), scale) /
+                    UnitPopupRowText(row), scale) /
                     scale,
                 !checkable, UnitPopupUiLaw.HasArrow(row, isLeader),
                 UnitPopupUiLaw.HasRaidIcon(row)));
@@ -319,7 +320,7 @@ public sealed partial class GameLoop
                     ? ImGui.ColorConvertFloat4ToU32(color) : null
                 : FontObjectLaw.Get("GameFontDisableSmall").Color;
             GameText.Draw(dl, "GameFontHighlightSmall",
-                UnitPopupUiLaw.RowText(row, _partyLootMethod, _partyLootThreshold),
+                UnitPopupRowText(row),
                 origin + UnitPopupUiLaw.RowTextOrigin(i, hasTitle, checkable) * scale,
                 scale, textColor);
         }
@@ -405,10 +406,19 @@ public sealed partial class GameLoop
                     _net?.GroupInvite(name);
                 break;
             case UnitPopupRow.Uninvite:
+            case UnitPopupRow.RaidRemove:
                 if (!RefuseTacticalFreezeLiveCommand("removing a party member") &&
                     !RefuseTacticalFrozenActor(guid, "remove them from the party") &&
                     !TryPartyTestUninvite(guid))
                     _net?.GroupUninviteGuid(guid);
+                break;
+            case UnitPopupRow.RaidLeader:
+            case UnitPopupRow.Promote when InRaidGroup:
+                AskRaidLeaderChange(guid, name);
+                break;
+            case UnitPopupRow.RaidPromote:
+            case UnitPopupRow.RaidDemote:
+                SetRaidAssistant(guid, assistant: row == UnitPopupRow.RaidPromote);
                 break;
             case UnitPopupRow.Promote:
                 if (!RefuseTacticalFreezeLiveCommand("promoting a party member") &&

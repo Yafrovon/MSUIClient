@@ -1,5 +1,6 @@
 using System.Numerics;
 using ImGuiNET;
+using MSUIClient.Net;
 
 namespace MSUIClient;
 
@@ -15,6 +16,11 @@ public sealed partial class GameLoop
             _loginFailureDismissed = false;
             CloseDeleteConfirm();
             CancelPendingWorldCurtain();
+        }
+        if (_net?.TryTakeNotice(out LoginNotice notice) == true)
+        {
+            _characterLoginFailureMessage = GlueString(notice.Key, notice.Text);
+            _loginFailureDismissed = false;
         }
         return _characterLoginFailureMessage is not null;
     }

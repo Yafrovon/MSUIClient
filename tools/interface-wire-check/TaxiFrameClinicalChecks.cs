@@ -62,21 +62,7 @@ internal static class TaxiFrameClinicalChecks
               "F0DEBC9A785634120000000000000000",
             "CMSG_ACTIVATETAXIEXPRESS body drift");
 
-        var known = new HashSet<uint> { 1, 2, 4 };
-        var graph = new Dictionary<uint, IReadOnlyList<TaxiPathInfo>>
-        {
-            [1] = new TaxiPathInfo[] { new(10, 1, 4, 10), new(11, 1, 2, 5) },
-            [2] = new TaxiPathInfo[] { new(12, 2, 4, 20) },
-        };
-        var distances = new Dictionary<(uint, uint), float>
-        {
-            [(1, 4)] = 150, [(1, 2)] = 40, [(2, 4)] = 60,
-        };
-        TaxiResolvedRoute? route = TaxiRoutePlanner.ShortestRoute(known,
-            node => graph.GetValueOrDefault(node, Array.Empty<TaxiPathInfo>()),
-            (from, to) => distances[(from, to)], 1, 4);
-        Check(route is { Fare: 25 } && route.Value.Chain.SequenceEqual(new uint[] { 1, 2, 4 }),
-            "taxi geographic route metric/fare carry drift");
+        CheckRoutes();
 
         TaxiContinentInfo nonSquare = new(0, Vector2.Zero, new Vector2(100, 50));
         Check(nonSquare.Project(new Vector3(50, 0, 0)) == new Vector2(.5f, 1f) &&
@@ -123,6 +109,56 @@ internal static class TaxiFrameClinicalChecks
               !runtime.Contains("_taxiStart = move.Points[0]; _taxiOpen = true",
                   StringComparison.Ordinal),
             "taxi production wiring drift");
+    }
+
+    private static void CheckRoutes()
+    {
+        var price = new Dictionary<(uint, uint), uint> { [(1, 4)] = 10, [(1, 2)] = 5, [(2, 4)] = 20 };
+        TaxiResolvedRoute? Route(Dictionary<(uint, uint), float> lengths, uint blocked = 0) =>
+            TaxiRoutePlanner.Search([1, 2, 4], 1,
+                (from, to) => price.TryGetValue((from, to), out uint cost) ? cost : null,
+                (from, to) => lengths.GetValueOrDefault((from, to), TaxiRoutePlanner.NoPoints),
+                id => id == blocked)[2];
+        // Lengths are those of the way back. The way out would favour the direct flight here.
+        var back = new Dictionary<(uint, uint), float>
+        {
+            [(4, 1)] = 150, [(2, 1)] = 40, [(4, 2)] = 60, [(1, 4)] = 1, [(1, 2)] = 500, [(2, 4)] = 500,
+        };
+        Check(Route(back) is { Fare: 25 } far && far.Chain.SequenceEqual(new uint[] { 1, 2, 4 }),
+            "taxi route is chosen by the length of the way back");
+        Check(Route(back, blocked: 2) is { Fare: 10 } direct && direct.Chain.SequenceEqual(new uint[] { 1, 4 }),
+            "taxi route flew through the other side's stop");
+        back[(4, 1)] = 100;
+        Check(Route(back) is { } tie && tie.Chain.SequenceEqual(new uint[] { 1, 2, 4 }),
+            "an equal taxi route replaced the first one found");
+
+        Check(TaxiRoutePlanner.PathLength([Vector3.Zero, new(3, 4, 0), new(3, 4, 12)]) == 17 &&
+              TaxiRoutePlanner.OtherSideOnly(1, 2224, 0) && !TaxiRoutePlanner.OtherSideOnly(2, 2224, 0) &&
+              TaxiRoutePlanner.OtherSideOnly(2, 0, 541) && !TaxiRoutePlanner.OtherSideOnly(1, 2224, 541),
+            "taxi path length or a stop of the other side");
+        // The server's rule: every leg is discounted and rounded by itself, so 2 x 5 x 0.9 is 10, not 9.
+        var legs = new TaxiPathCatalog([new(1, 1, 2, 5), new(2, 2, 4, 5), new(3, 4, 5, 1000)]);
+        Check(TaxiRoutePlanner.ShownFare(legs, [1, 2, 4], .9f) == 10 &&
+              TaxiRoutePlanner.ShownFare(legs, [4, 5], 1f) == 1000 &&
+              TaxiRoutePlanner.ShownFare(legs, [4, 5], .8f) == 800 &&
+              TaxiRoutePlanner.ShownFare(legs, [1], .9f) == 0,
+            "taxi fare discount");
+
+        using var mpq = new MpqMount(Path.Combine(ClientConfig.FindRepoRoot(), "GameData", "Data"));
+        TaxiNodeCatalog nodes = TaxiNodeCatalog.Load(mpq)!;
+        TaxiPathCatalog paths = TaxiPathCatalog.Load(mpq)!;
+        TaxiContinentCatalog continents = TaxiContinentCatalog.Load(mpq)!;
+        Check(continents.TryGet(1, out TaxiContinentInfo kalimdor), "no Kalimdor taxi map");
+        uint Node(string name, uint horde) => nodes.Nodes.First(node => node.MapId == 1 &&
+            node.Name.StartsWith(name, StringComparison.Ordinal) &&
+            (node.FirstMount == horde || node.SecondMount == horde)).Id;
+        uint start = Node("Gadgetzan", 2224), freewind = Node("Freewind", 2224),
+            crossroads = Node("Crossroads", 2224), sunRock = Node("Sun Rock", 2224);
+        var stops = new HashSet<uint> { start, freewind, crossroads, sunRock };
+        TaxiRouteView view = TaxiRoutePlanner.BuildVisible(nodes, paths, TaxiPathNodeCatalog.Load(mpq),
+            kalimdor, stops, start, race: 2).Single(stop => stop.Node.Id == sunRock);
+        Check(view.Chain.SequenceEqual(new[] { start, freewind, crossroads, sunRock }) && view.Fare == 1070,
+            $"Gadgetzan to Sun Rock flew {string.Join('-', view.Chain)} for {view.Fare}");
     }
 
     private static void Check(bool condition, string message)

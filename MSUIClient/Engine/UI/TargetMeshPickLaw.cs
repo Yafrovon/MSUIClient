@@ -15,9 +15,17 @@ public static class TargetMeshPickLaw
 {
     public const float HaloModelUnits = 1f;
 
-    /// <summary>Reference pass-two priority: sticky previous pick, then alive, then dead.</summary>
-    public static uint HaloPriority(bool previousPick, bool dead) =>
-        previousPick ? uint.MaxValue : dead ? 2u : 3u;
+    /// <summary>Reference pass-two priority: sticky previous pick, then alive, then a corpse with
+    /// loot, then any other corpse. (1 is the reference's rank for an object.)</summary>
+    public static uint HaloPriority(bool previousPick, bool dead, bool lootable) =>
+        previousPick ? uint.MaxValue : !dead ? 3u : lootable ? 2u : 0u;
+
+    /// <summary>
+    /// How near an object must be hit to take the pointer from the picked unit. Objects are only ever
+    /// hit exactly, so they compete on distance with an exact unit hit and beat any halo.
+    /// </summary>
+    public static float ObjectLimit(bool unitHitExact, float unitDistance) =>
+        unitHitExact ? unitDistance : float.PositiveInfinity;
 
     public static bool HaloWins(float distance, uint priority,
         float bestDistance, uint bestPriority) =>
@@ -53,11 +61,16 @@ public static class TargetMeshPickLaw
                 world[i] = placed;
             }
 
-            if (pose.VisibleGeosets is { } visible && model.Submeshes.Count > 0)
+            bool[]? selectable = ModelMaterialLaw.SelectableSubmeshes(model);
+            if ((pose.VisibleGeosets is not null || selectable is not null) && model.Submeshes.Count > 0)
             {
-                foreach (M2Submesh submesh in model.Submeshes)
-                    if (visible.Contains(submesh.Id))
+                for (int i = 0; i < model.Submeshes.Count; i++)
+                {
+                    M2Submesh submesh = model.Submeshes[i];
+                    if (selectable?[i] != false &&
+                        (pose.VisibleGeosets is not { } shown || CharacterGeosets.Shows(shown, submesh.Id)))
                         TestRange(submesh.IndexStart, submesh.IndexCount);
+                }
             }
             else
             {

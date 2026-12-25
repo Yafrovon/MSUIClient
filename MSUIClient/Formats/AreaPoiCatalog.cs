@@ -16,7 +16,8 @@ public readonly record struct AreaPoiInfo(
     string Description,
     uint WorldStateId);
 
-public readonly record struct AreaPoiArrow(float Distance, AreaPoiInfo Poi);
+/// <param name="Guide">The arrow of a quest's point, with the gold guide art.</param>
+public readonly record struct AreaPoiArrow(float Distance, AreaPoiInfo Poi, bool Guide = false);
 
 public readonly record struct AreaPoiSelection(
     IReadOnlyList<AreaPoiInfo> Icons,
@@ -58,17 +59,20 @@ public sealed class AreaPoiCatalog
                 dbc.GetUInt(row, 7),
                 dbc.GetUInt(row, 8),
                 dbc.GetUInt(row, 9),
-                dbc.GetString(row, 10),
-                dbc.GetString(row, 19),
+                dbc.GetLocalizedString(row, 10),
+                dbc.GetLocalizedString(row, 19),
                 dbc.GetUInt(row, 28)));
         return result;
     }
 
-    public AreaPoiSelection Select(uint mapId, Vector2 player, float radiusYards) =>
-        Select(_rows, mapId, player, radiusYards);
+    public AreaPoiSelection Select(uint mapId, Vector2 player, float radiusYards,
+        AreaPoiInfo? questPoint = null) =>
+        Select(_rows, mapId, player, radiusYards, questPoint);
 
+    /// <summary>The selected quest's point competes for the three rim arrows by its own rank, and
+    /// has no icon once it is in range.</summary>
     public static AreaPoiSelection Select(IEnumerable<AreaPoiInfo> rows, uint mapId,
-        Vector2 player, float radiusYards)
+        Vector2 player, float radiusYards, AreaPoiInfo? questPoint = null)
     {
         var icons = new List<AreaPoiInfo>();
         var arrows = new List<AreaPoiArrow>();
@@ -86,6 +90,12 @@ public sealed class AreaPoiCatalog
             {
                 arrows.Add(new(distance, poi));
             }
+        }
+
+        if (questPoint is { } quest)
+        {
+            float distance = Vector2.Distance(player, new Vector2(quest.Position.X, quest.Position.Y));
+            if (distance > edge && distance <= RankRadiusYards) arrows.Add(new(distance, quest, Guide: true));
         }
 
         arrows.Sort((left, right) =>

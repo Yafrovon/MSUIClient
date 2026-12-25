@@ -387,6 +387,9 @@ public sealed partial class GameLoop
             }
         }
 
+        failed = held && !rewarded && (QuestLogState(
+            (complete ? 1u << 24 : 0) | (failed ? 2u << 24 : 0), timer) & QuestLogRowLaw.Failed) != 0;
+
         var killProgress = new uint[QuestFactsWire.ObjectivesPerQuest];
         var itemProgress = new uint[QuestFactsWire.ObjectivesPerQuest];
         int done = 0, total = 0;
@@ -433,6 +436,11 @@ public sealed partial class GameLoop
                 total++;
                 if (complete) done++;
             }
+            if (QuestReputationLine(guid, template, complete) is { } standing)
+            {
+                total++;
+                if (standing.Finished) done++;
+            }
         }
         return new PartyQuestCell(held, complete, failed, overflow, rewarded,
             timer, killProgress, itemProgress, done, total) { OwnerGuid = guid };
@@ -442,6 +450,11 @@ public sealed partial class GameLoop
         PartyQuestCell cell, QuestTemplate template)
     {
         bool any = false;
+        if (!string.IsNullOrWhiteSpace(template.EndText))
+        {
+            any = true;
+            yield return (ExpandQuestTextForOwner(template.EndText, cell.OwnerGuid), cell.Complete);
+        }
         for (int i = 0; i < template.Objectives.Count && i < QuestFactsWire.ObjectivesPerQuest; i++)
         {
             QuestLogObjective objective = template.Objectives[i];
@@ -451,6 +464,8 @@ public sealed partial class GameLoop
                 uint current = Math.Min(cell.KillProgress.Length > i ? cell.KillProgress[i] : 0u,
                     objective.RequiredCount);
                 string label = objective.Text.Length > 0 ? objective.Text
+                    : (objective.CreatureOrGo & 0x8000_0000) != 0
+                    ? QuestGameObjectName(objective.CreatureOrGo & 0x7fff_ffff) ?? "..."
                     : QuestCreatureKillLabel(
                         _creatureNames.GetValueOrDefault(objective.CreatureOrGo & 0x7fff_ffff,
                             $"Creature {objective.CreatureOrGo & 0x7fff_ffff}"),
@@ -475,10 +490,10 @@ public sealed partial class GameLoop
                     current >= objective.ItemCount);
             }
         }
-        if (!string.IsNullOrWhiteSpace(template.EndText))
+        if (QuestReputationLine(cell.OwnerGuid, template, cell.Complete) is { } standing)
         {
             any = true;
-            yield return (ExpandQuestTextForOwner(template.EndText, cell.OwnerGuid), cell.Complete);
+            yield return standing;
         }
         if (!any)
             yield return (cell.Complete ? "Ready to turn in." : "No counted objectives.",

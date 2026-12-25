@@ -66,7 +66,7 @@ internal static class ViewSubjectClinicalChecks
                   StringComparison.Ordinal) &&
               host.Contains("_entities.TryGet(anchor", StringComparison.Ordinal) &&
               program.Contains("_window.Camera.Target = _freeView", StringComparison.Ordinal) &&
-               program.Contains(": _controller.Position;\n        UpdateViewSubject();",
+               program.Contains(": _tagCameraTarget ?? _controller.Position;\n        UpdateViewSubject();",
                    StringComparison.Ordinal) &&
               sound.Contains("SpatialAudioLaw.CharacterListener(_controller.Position)",
                   StringComparison.Ordinal),

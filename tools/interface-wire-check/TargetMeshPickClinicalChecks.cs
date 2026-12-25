@@ -56,14 +56,19 @@ internal static class TargetMeshPickClinicalChecks
                   -Vector3.UnitZ, inflated: false, out _),
             "hidden character geosets must not remain clickable");
 
-        uint dead = TargetMeshPickLaw.HaloPriority(previousPick: false, dead: true);
-        uint alive = TargetMeshPickLaw.HaloPriority(previousPick: false, dead: false);
-        uint sticky = TargetMeshPickLaw.HaloPriority(previousPick: true, dead: true);
-        Check(sticky == uint.MaxValue && alive > dead &&
+        uint dead = TargetMeshPickLaw.HaloPriority(previousPick: false, dead: true, lootable: false);
+        uint loot = TargetMeshPickLaw.HaloPriority(previousPick: false, dead: true, lootable: true);
+        uint alive = TargetMeshPickLaw.HaloPriority(previousPick: false, dead: false, lootable: false);
+        uint sticky = TargetMeshPickLaw.HaloPriority(previousPick: true, dead: true, lootable: false);
+        Check(sticky == uint.MaxValue && alive > loot && loot > dead &&
+              TargetMeshPickLaw.HaloWins(20f, loot, 2f, dead) &&
               TargetMeshPickLaw.HaloWins(20f, alive, 2f, dead) &&
               !TargetMeshPickLaw.HaloWins(20f, dead, 2f, alive) &&
               TargetMeshPickLaw.HaloWins(2f, alive, 3f, alive),
-            "halo sticky/alive/dead/distance priority ladder drifted");
+            "halo sticky/alive/lootable/dead/distance priority ladder drifted");
+        Check(TargetMeshPickLaw.ObjectLimit(unitHitExact: true, 7f) == 7f &&
+              float.IsPositiveInfinity(TargetMeshPickLaw.ObjectLimit(unitHitExact: false, 7f)),
+            "an object under the pointer must beat a unit's halo, and compete with an exact hit");
 
         string root = ClientConfig.FindRepoRoot();
         string targeting = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop",

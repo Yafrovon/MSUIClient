@@ -20,7 +20,13 @@ public readonly record struct UiTextMarkupLine(IReadOnlyList<UiTextColorRun> Run
 /// <summary>Build-5875 FontString inline-color, line-break, escaped-pipe and hyperlink grammar.</summary>
 public static class UiTextMarkupLaw
 {
-    public static string ItemLink(uint itemId, string name, uint quality)
+    /// <summary>A craft with no product is linked by its spell, in white; the server checks the name.</summary>
+    public static string EnchantLink(uint spellId, string name) =>
+        spellId == 0 || name.Length == 0 ? "" : $"|cffffffff|Henchant:{spellId}|h[{name}]|h|r";
+
+    /// <summary>The one item link: entry, permanent enchant, random suffix and its seed.</summary>
+    public static string ItemLink(uint itemId, string name, uint quality, uint randomProperty = 0,
+        uint enchant = 0, uint seed = 0)
     {
         if (itemId == 0 || string.IsNullOrEmpty(name)) return "";
         string rgb = quality switch
@@ -33,7 +39,7 @@ public static class UiTextMarkupLaw
             6 => "e6cc80",
             _ => "ffffff",
         };
-        return $"|cff{rgb}|Hitem:{itemId}:0:0:0|h[{name}]|h|r";
+        return $"|cff{rgb}|Hitem:{itemId}:{enchant}:{randomProperty}:{seed}|h[{name}]|h|r";
     }
 
     public static IReadOnlyList<UiTextMarkupLine> Parse(string input, Vector4 baseColor)

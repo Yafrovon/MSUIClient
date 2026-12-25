@@ -41,6 +41,21 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec4 vColor;
 
+// Daylight on a building, per vertex: (ambient + sun) times the authored colour plus the window
+// glow, saturated ONCE and interpolated. Clamping per pixel, or before the product, keeps colour
+// 1.12 burns out and smooths large faces it does not. Both faces of a two-sided wall light from
+// the authored normal. Same uniforms as wmo.frag.
+uniform int   uVertexLit;
+uniform int   uUseColor;
+uniform int   uBatchType;
+uniform vec3  uSidn;
+uniform vec3  uSunDirection;
+uniform vec3  uSunColor;
+uniform float uSunIntensity;
+uniform vec3  uAmbientColor;
+uniform float uAmbientIntensity;
+out vec3 vSunLit;
+
 void main()
 {
     // System.Numerics rows arrive as four vertex attributes. A GLSL mat4
@@ -60,6 +75,15 @@ void main()
 
     vUV = aUV;
     vColor = aColor;
+    vSunLit = vec3(0.0);
+    if (uVertexLit == 1)
+    {
+        vec3 sum = uAmbientColor * uAmbientIntensity
+            + uSunColor * uSunIntensity * max(dot(vNormal, uSunDirection), 0.0);
+        if (uBatchType != 1 && uBatchType != 2)
+            sum = (uUseColor == 1 ? aColor.rgb : vec3(1.0)) * sum + uSidn;
+        vSunLit = clamp(sum, vec3(0.0), vec3(1.0));
+    }
 
     gl_ClipDistance[0] = dot(uWorldClipPlane, world);
     gl_ClipDistance[1] = dot(uBoardClip1, world);

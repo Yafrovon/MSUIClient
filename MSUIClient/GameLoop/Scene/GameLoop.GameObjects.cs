@@ -13,7 +13,8 @@ public sealed partial class GameLoop
     // distant bobber. Cursor/channel ownership and server ownership still apply.
     private float GameObjectUseDistance(WorldEntity go) => go.GameObjectType == 17
         ? 100f : IsRealPortalEntry(go.Entry)
-            ? MagePortalClickInteractDistance : GameObjectInteractDistance;
+            ? MagePortalClickInteractDistance
+            : GameObjectUseLaw.Range(go.GameObjectType, GameObjectOpenerRange(go));
     private ulong _gameObjectGuid;
     private uint _gameObjectAnimation;
     private readonly List<(uint Id, string Text, uint Next)> _gameObjectPages = [];
@@ -33,6 +34,12 @@ public sealed partial class GameLoop
             10 => unchecked((uint)Math.Max(0, Data[9])),
             _ => 0,
         };
+        public uint PageLanguage => Type switch
+        {
+            9 => unchecked((uint)Math.Max(0, Data[1])),
+            10 => unchecked((uint)Math.Max(0, Data[8])),
+            _ => 0,
+        };
         public uint LockId => Type switch
         {
             0 or 1 => unchecked((uint)Math.Max(0, Data[1])),
@@ -48,7 +55,8 @@ public sealed partial class GameLoop
 
     private readonly record struct GameObjectInteractionFacts(
         int Type, uint Flags, uint DynamicFlags, int? HighlightColumn,
-        bool? HostileTowardPlayer, bool FishingChannelOwned, bool MeetingStoneQueued);
+        bool? HostileTowardPlayer, bool FishingChannelOwned, bool MeetingStoneQueued,
+        bool TrapOffered);
 
     private GameObjectInteractionFacts ResolveGameObjectInteractionFacts(WorldEntity go)
     {
@@ -63,11 +71,13 @@ public sealed partial class GameLoop
         };
         bool channelOwned = _entities.TryGet(ControlledGuid, out WorldEntity player) &&
             player.Fields.ChannelObject == go.Guid;
-        // Current Benilla carries no meeting-stone queue; the reference global is therefore zero.
         bool meetingQueued = type == 23 && template is not null && template.Data.Length > 2 &&
-            template.Data[2] == 0;
+            unchecked((uint)template.Data[2]) == _meetingStoneArea;
+        bool trapOffered = type != GameObjectUseLaw.Trap || GameObjectUseLaw.TrapOffered(template?.LockId,
+            go.Fields.GameObjectCreatedBy is { } layer && _entities.TryGet(layer, out WorldEntity owner) &&
+            owner.IsPlayer ? owner.Fields.UnitFlags : null);
         return new(type, go.Fields.GameObjectFlags, go.Fields.GameObjectDynamicFlags, highlight,
-            GameObjectHostileTowardPlayer(go), channelOwned, meetingQueued);
+            GameObjectHostileTowardPlayer(go), channelOwned, meetingQueued, trapOffered);
     }
 
     private bool? GameObjectHostileTowardPlayer(WorldEntity go)
@@ -94,7 +104,7 @@ public sealed partial class GameLoop
     {
         GameObjectInteractionFacts f = ResolveGameObjectInteractionFacts(go);
         return WorldCursorUiLaw.HighlightableGameObject(f.Type, f.Flags, f.DynamicFlags,
-            f.HostileTowardPlayer, f.FishingChannelOwned, f.MeetingStoneQueued);
+            f.HostileTowardPlayer, f.FishingChannelOwned, f.MeetingStoneQueued, f.TrapOffered);
     }
 
     private static bool GameObjectBrightens(WorldEntity go) =>
@@ -190,7 +200,40 @@ public sealed partial class GameLoop
         2 => "herb", 3 => "mineral", _ => "none"
     };
 
-    private bool UseGameObject(ulong guid)
+    private (ulong Guid, double At) _openCastSent;
+
+    /// <summary>The longest reach of the known spell that opens this object's lock, else 0.</summary>
+    private float GameObjectOpenerRange(WorldEntity go) =>
+        FindKnownOpenLockSpell(go) is var opener and not 0 && _spellCatalog is not null &&
+        _spellCatalog.TryGet(opener, out SpellInfo spell) &&
+        _spellCatalog.TryGetRange(spell.RangeIndex, out SpellRangeRow range) ? range.Max : 0f;
+
+    /// <summary>The distance the use range is held against: to the object's centre or to its
+    /// drawn box, whichever is nearer. A mailbox counts from its centre, like its window, and so
+    /// does a Real Portal, whose range is its own.</summary>
+    private float GameObjectReach(WorldEntity go, Vector3 body)
+    {
+        float reach = Vector3.Distance(body, go.Position);
+        if (go.GameObjectType == GameObjectUseLaw.Mailbox || IsRealPortalEntry(go.Entry)) return reach;
+        if (_doodads?.TryGetDynamicBox(go.Guid, out Vector3 min, out Vector3 max, out Matrix4x4 placed) == true ||
+            _wmo?.TryGetDynamicBox(go.Guid, out min, out max, out placed) == true)
+            reach = MathF.Min(reach, GameObjectUseLaw.BoxDistance(body, min, max, placed));
+        return reach;
+    }
+
+    private bool GameObjectInReach(WorldEntity go, Vector3 body) =>
+        GameObjectReach(go, body) <= GameObjectUseDistance(go);
+
+    /// <summary>Whether a chair has a seat near enough to sit on. True for everything else.</summary>
+    private bool GameObjectSeatInReach(WorldEntity go, Vector3 body) =>
+        go.GameObjectType != GameObjectUseLaw.Chair ||
+        !_gameObjectTemplates.TryGetValue(go.Entry, out GameObjectTemplate? chair) ||
+        GameObjectUseLaw.SeatDistance(go.Position, go.GameObjectFacing, chair.Data[0], go.Fields.Scale, body)
+            <= GameObjectUseLaw.SeatRange;
+
+    /// <param name="playerClick">The player's own right-click. It says why nothing happens.
+    /// A Command View order walks up first and stays silent.</param>
+    private bool UseGameObject(ulong guid, bool playerClick = false)
     {
         WorldEntity? go = null;
         float distance = float.PositiveInfinity;
@@ -217,8 +260,33 @@ public sealed partial class GameLoop
                 interactDistance = GameObjectUseDistance(go);
                 if (!sessionScoped && !CanAuthorControlledGameplay)
                     outcome = "REFUSED_OBSERVER";
-                else if (distance > interactDistance)
+                else if (DeadActorCannotUse(go))
+                {
+                    ShowUiError(InventoryGlobalString("ERR_PLAYER_DEAD", "You are dead."));
+                    outcome = "REFUSED_DEAD";
+                }
+                else if (_entities.TryGet(ControlledGuid, out WorldEntity user) &&
+                    _gameObjectTemplates.TryGetValue(go.Entry, out GameObjectTemplate? template) &&
+                    GameObjectUseLaw.RefusesImmune(go.GameObjectType, template.Data, user.Fields.UnitFlags))
+                {
+                    outcome = "REFUSED_IMMUNE";
+                    if (playerClick)
+                        ShowUiError(InventoryGlobalString("ERR_USE_CANT_IMMUNE",
+                            "You can't do that while you are immune."));
+                }
+                else if (GameObjectReach(go, actorBody.Position) > interactDistance ||
+                    playerClick && !GameObjectSeatInReach(go, actorBody.Position))
+                {
                     outcome = "REFUSED_RANGE";
+                    if (playerClick)
+                        ShowUiError(InventoryGlobalString("ERR_USE_TOO_FAR", "You are too far away."));
+                }
+                else if (go.GameObjectType == MeetingStoneLaw.ObjectType)
+                {
+                    outcome = JoinMeetingStone(go);
+                    // The refusal is told once; a Command View order would ask again and again.
+                    if (_cvPendingInteractGuid == guid) _cvPendingInteractGuid = 0;
+                }
                 else if (go.GameObjectType == 19)
                 {
                     // Mailbox use is a local panel open. The mail window's CheckInbox equivalent owns the
@@ -235,19 +303,28 @@ public sealed partial class GameLoop
                 else
                 {
                     GameObjectLockOutcome lockOutcome = ResolveGameObjectLock(go);
-                    if (lockOutcome.Kind == GameObjectLockOutcomeKind.OpenBySpell)
+                    if (lockOutcome.Kind == GameObjectLockOutcomeKind.OpenBySpell &&
+                        LootInteractionLaw.RepeatsOpen(
+                            _castBarPhase is CastBarPhase.Casting or CastBarPhase.Channel,
+                            _openCastSent.Guid == guid && _pendingCastSpell == lockOutcome.Id,
+                            NowSeconds() - _openCastSent.At))
+                        outcome = "REFUSED_ALREADY_OPENING";
+                    else if (lockOutcome.Kind == GameObjectLockOutcomeKind.OpenBySpell)
                     {
                         uint opener = lockOutcome.Id;
+                        _lootAutoAllArmed = (guid, AutoLootWanted);
                         outcome = _net.CastSpellOnGameObject(opener, guid) ? "SENT_OPEN_LOCK_SPELL" : "SEND_FAILED";
-                        if (outcome.StartsWith("SENT", StringComparison.Ordinal)) _pendingCastSpell = opener;
+                        if (outcome.StartsWith("SENT", StringComparison.Ordinal))
+                        { _pendingCastSpell = opener; _openCastSent = (guid, NowSeconds()); }
                     }
                     else if (lockOutcome.Kind == GameObjectLockOutcomeKind.Unmet)
                     {
-                        ShowUiError("Locked.");
+                        ShowUiError("Locked.", "ERR_USE_LOCKED");
                         outcome = "REFUSED_LOCK";
                     }
                     else
                     {
+                        _lootAutoAllArmed = (guid, AutoLootWanted);
                         bool sent = _net.GameObjectUse(guid);
                         outcome = sent ? "SENT" : "SEND_FAILED";
                         // Arm only after a READY portal's ordinary authoritative use
@@ -272,8 +349,15 @@ public sealed partial class GameLoop
             outcome is "OPENED_MAIL" or "OPENED_ITEM_TEXT";
     }
 
-    private GameObjectLockOutcome ResolveGameObjectLock(WorldEntity go)
+    /// <summary>The dead use nothing but a Real Portal, which carries a ghost like any traveller.</summary>
+    private bool DeadActorCannotUse(WorldEntity go) =>
+        ActorIsDeadOrGhost && _serverGmMode != true && !IsRealPortalEntry(go.Entry);
+
+    private GameObjectLockOutcome ResolveGameObjectLock(WorldEntity go) => ResolveGameObjectLock(go, out _);
+
+    private GameObjectLockOutcome ResolveGameObjectLock(WorldEntity go, out GameObjectLockMatch? tried)
     {
+        tried = null;
         if (!_gameObjectTemplates.TryGetValue(go.Entry, out GameObjectTemplate? template) ||
             template.LockId == 0 || _spellCatalog is null)
             return new(GameObjectLockOutcomeKind.Unlocked, 0);
@@ -301,9 +385,9 @@ public sealed partial class GameLoop
             return false;
         }
         return GameObjectLockLaw.Resolve(_locks.Slots(template.LockId), _actions.KnownSpells,
-            Spell, Skill, Holds, go.Fields.GameObjectState,
-            (go.Fields.GameObjectFlags & WorldCursorUiLaw.GameObjectLocked) != 0,
-            go.Fields.GameObjectLevel);
+            Spell, Skill, Holds, slot => slot.Available(go.Fields.GameObjectState,
+                (go.Fields.GameObjectFlags & WorldCursorUiLaw.GameObjectLocked) != 0),
+            go.Fields.GameObjectLevel, out tried);
     }
 
     private uint FindKnownOpenLockSpell(WorldEntity go)
@@ -384,6 +468,22 @@ public sealed partial class GameLoop
             $"animationData={GameObjectAnimationLaw.DespawnAnimationId};bytes={body.Length}");
     }
 
+    /// <summary>The server takes back whatever this client showed: the object returns to the state
+    /// its own fields hold, dropping a predicted lid or door.</summary>
+    private void ApplyGameObjectResetState(byte[] body)
+    {
+        if (body.Length != 8)
+            throw new InvalidDataException($"reset state bytes={body.Length}");
+        ulong guid = new PacketReader(body).ReadU64();
+        _gameObjectDespawnAnimations.Remove(guid);
+        if (_gameObjectAnimationStates.TryGetValue(guid, out var state) &&
+            _entities.TryGet(guid, out WorldEntity go))
+            (state.LastWire, state.ClientState, state.Shown) =
+                GameObjectAnimationLaw.Reset(go.Fields.GameObjectState, state.ClientState, state.Shown);
+        EmitInterface("gameobject", "reset-state", state is null ? "UNSEEN" : "REAPPLIED", guid,
+            $"state={state?.ClientState.ToString() ?? "NONE"}");
+    }
+
     private void ApplyDestroyObject(byte[] body)
     {
         if (body.Length != 8)
@@ -404,7 +504,7 @@ public sealed partial class GameLoop
             _gameObjectRetainedDestroys[guid] = GameObjectAnimationLaw.RetainedUntil(
                 _doodads?.NowSeconds ?? 0, duration);
         else if (placementPresent)
-            RemoveGameObjectPlacement(guid);
+            RemoveGameObjectPlacement(guid, fade: true);
         _entities.Remove(guid);
         _spellChainBeams?.ClearUnit(guid);
         EmitInterface("gameobject", "destroy", retained ? "RETAINED_ANIMATION" : "REMOVED",

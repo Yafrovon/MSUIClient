@@ -58,6 +58,92 @@ public sealed partial class GameLoop
     /// <summary>True once the creator sandbox owns the world (load armed, running or done).</summary>
     internal bool CreatorInWorld => _creatorWorldRequested;
 
+    private bool _confirmLeaveCreator, _leaveCreatorRequested;
+    private bool CanLeaveCreator => CreatorInWorld && !_worldLoading && !_travelInProgress &&
+        _wbOps.Count == 0 && _wbSculptSaveTask is null;
+
+    private void DrawCreatorLoginConfirmation()
+    {
+        const string id = "Leave Creator Mode?";
+        if (_confirmLeaveCreator)
+        {
+            _confirmLeaveCreator = false;
+            ImGui.OpenPopup(id);
+        }
+        bool open = true;
+        if (!ImGui.BeginPopupModal(id, ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings)) return;
+        ImGui.TextUnformatted("Unsaved drafts will be lost. Your location and saved work will be kept.");
+        ImGui.Spacing();
+        ImGui.BeginDisabled(!CanLeaveCreator);
+        bool leave = CreatorButton("Return to Login");
+        ObserveModelButton("Leave", leave);
+        if (leave)
+        {
+            _leaveCreatorRequested = true;
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        bool cancel = CreatorButton("Cancel");
+        ObserveModelButton("Stay", cancel);
+        if (cancel || ImGui.IsKeyPressed(ImGuiKey.Escape))
+        {
+            _escapePressed = false;
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndPopup();
+    }
+
+    // Consume between frames. The current ImGui draw lists may still reference world textures.
+    private bool ConsumeCreatorLoginRequest()
+    {
+        if (!_leaveCreatorRequested) return false;
+        _leaveCreatorRequested = false;
+        if (!CanLeaveCreator) return false;
+
+        if (_ttOpen) CloseTabletop();
+        if (_freeView) ToggleFreeView();
+        UpdateCreatorLocationPersist(force: true);
+        ConsumeWorldBuilderEscape();
+        EndLesson();
+        if (_encounterLabOpen) ToggleEncounterLab();
+        ClearEncounterPuppets();
+        TagShow(null);
+        ApplyModelTagBackdrop();
+        SetCreatorStageActive(false);
+        SetXrayActive(false);
+
+        // Remove local overrides while the offline player and preview targets still exist.
+        if (_modelOpen) FinishStudioModel(keep: true);
+        if (_voicePanel) ToggleStudioVoice();
+        SetCreatorClockPaused(false);
+        if (_creatorLoopOn) ToggleCreatorLoop();
+        StopStudioCannon();
+        EndStudioInfusion();
+        ReapPresentedEffect();
+        ClearCreatorSpellOverrides();
+        _spellEffects?.ReleaseUnit(CreatorLocalGuid);
+        _spellParticles?.ResetPools();
+        _creatorBodyAuraLive = _creatorClockStarted = false;
+        _creatorSpell = null;
+        _designCommittedDoc = null;
+        _designCommitted = null;
+        _designUndo.Clear();
+        _designRedo.Clear();
+        _creatorUndo.Clear();
+        while (_creatorSpawns.Count > 0) DespawnCreatorCreature(_creatorSpawns[^1].Guid);
+        _creatorPanel = CreatorPanel.None;
+        _studioOpen = _sketchOpen = _creatorGroundPickArmed = _creatorUiOptionsOpen = false;
+        _creatorSectionDefs.Clear();
+        _creatorWorldRequested = false;
+        ResetWorldSession("leaving creator mode");
+        RestoreGlueScenes();
+        _loginInit = false;
+        _launchMenuOpen = false;
+        Console.WriteLine("[creator] returned to the login screen");
+        return true;
+    }
+
     /// <summary>Enter the creator sandbox world from the glue screen. Restores the
     /// persisted look AND the persisted location (map + position + facing) so a
     /// session picks up exactly where the last one ended.</summary>

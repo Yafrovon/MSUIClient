@@ -82,6 +82,10 @@ public static class BuffUiLaw
                max.X <= windowMax.X && max.Y <= windowMax.Y;
     }
 
+    /// <summary>SMSG_UPDATE_AURA_DURATION's milliseconds are signed: -1 (and 0) means the aura has
+    /// no end, so it carries no countdown.</summary>
+    public static bool HasCountdown(uint wireMilliseconds) => unchecked((int)wireMilliseconds) > 0;
+
     /// <summary>
     /// The duration packet is slot-keyed and may lead its descriptor by one frame.  Accept it
     /// only when it is no more than the measured slack older than the aura appearance; this

@@ -8,7 +8,8 @@ public static class TradePackets
         ulong Partner = 0,
         uint Result = 0,
         uint ItemLimitCategory = 0,
-        byte Slot = 0);
+        byte Slot = 0,
+        byte Side = 0);
 
     public readonly record struct Item(
         uint Entry,
@@ -42,8 +43,9 @@ public static class TradePackets
         Status result = code switch
         {
             1 => new(code, Partner: r.ReadU64()),
-            12 => new(code, Result: r.ReadU32(),
-                ItemLimitCategory: ReadCloseWindowTail(r)),
+            // The byte says whose bags the result speaks of: 0 for the partner's.
+            12 => new(code, Result: r.ReadU32(), Side: r.ReadU8(),
+                ItemLimitCategory: r.ReadU32()),
             22 => new(code, Slot: r.ReadU8()),
             _ => new(code),
         };
@@ -77,11 +79,5 @@ public static class TradePackets
             if (index < slots.Length && item.Entry != 0) slots[index] = item;
         }
         return new Extended(theirWindow, gold, enchantSpellId, slots);
-    }
-
-    private static uint ReadCloseWindowTail(PacketReader r)
-    {
-        r.ReadU8(); // vmangos writes this byte; it carries no player-trade state
-        return r.ReadU32();
     }
 }

@@ -1,5 +1,6 @@
 using MSUIClient.Formats;
 using System.Numerics;
+using MSUIClient.Net;
 
 namespace MSUIClient.Engine.UI;
 
@@ -38,5 +39,65 @@ public static class BattlefieldScoreUiLaw
         return new(countTemplate.Replace("%d", number, StringComparison.Ordinal),
             column.Icon + (rowTeam == RaceTeam.Horde ? "0" : "1"));
     }
+    // ── Order, sides and names ──────────────────────────────────────────────────────────────
+
+    /// <summary>The columns a click sorts by; an objective column is Objective plus its index.</summary>
+    public const int ByStanding = -1, ByName = 0, ByKillingBlows = 1, ByDeaths = 2,
+        ByHonorableKills = 3, ByBonusHonor = 4, Objective = 5;
+
+    public readonly record struct Sort(int Column, bool Reversed)
+    {
+        public static readonly Sort Standing = new(ByStanding, false);
+        public Sort Click(int column) => new(column, column == Column && !Reversed);
+    }
+
+    /// <summary>The rows of one side (null: both) in order. The board opens in 1.12's standing:
+    /// killing blows, then fewer deaths, then honor, then name. A column puts its highest numbers
+    /// first, names from A, and leaves its ties in that standing; reversed turns the column only.</summary>
+    public static BattlefieldScoreRow[] Order(IEnumerable<BattlefieldScoreRow> rows, Sort sort,
+        RaceTeam? side, Func<ulong, RaceTeam?> team, Func<ulong, string> name)
+    {
+        int Names(BattlefieldScoreRow a, BattlefieldScoreRow b) =>
+            GuildRosterSortLaw.CompareResolved(name(a.Guid), name(b.Guid));
+        int Standing(BattlefieldScoreRow a, BattlefieldScoreRow b)
+        {
+            int order = b.KillingBlows.CompareTo(a.KillingBlows);
+            if (order == 0) order = a.Deaths.CompareTo(b.Deaths);
+            if (order == 0) order = b.BonusHonor.CompareTo(a.BonusHonor);
+            return order == 0 ? Names(a, b) : order;
+        }
+        uint Value(BattlefieldScoreRow row) => sort.Column switch
+        {
+            ByKillingBlows => row.KillingBlows,
+            ByDeaths => row.Deaths,
+            ByHonorableKills => row.HonorableKills,
+            ByBonusHonor => row.BonusHonor,
+            >= Objective when sort.Column - Objective < row.Objectives.Count =>
+                row.Objectives[sort.Column - Objective],
+            _ => 0,
+        };
+        return rows.Where(row => side is null || team(row.Guid) == side)
+            .Order(Comparer<BattlefieldScoreRow>.Create((a, b) =>
+            {
+                int order = sort.Column == ByName ? Names(a, b) : Value(b).CompareTo(Value(a));
+                return order == 0 ? Standing(a, b) : sort.Reversed ? -order : order;
+            })).ToArray();
+    }
+
+    /// <summary>1.12 colours a name by its side and the reader's own gold (ImGui ABGR).</summary>
+    public static uint NameColor(RaceTeam? team, bool self) => self ? 0xff00d1ffu : team switch
+    {
+        RaceTeam.Horde => 0xff1a1affu,
+        RaceTeam.Alliance => 0xfff0ad00u,
+        _ => 0xffffffffu,
+    };
+
+    public static readonly (string Key, string Text, RaceTeam? Side)[] Sides =
+    [
+        ("ALL", "All", null),
+        ("FACTION_ALLIANCE", "Alliance", RaceTeam.Alliance),
+        ("FACTION_HORDE", "Horde", RaceTeam.Horde),
+    ];
+
     public static int ClampScroll(int scroll, int rows) => Math.Clamp(scroll, 0, Math.Max(0, rows - VisibleRows));
 }

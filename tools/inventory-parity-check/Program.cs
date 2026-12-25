@@ -66,7 +66,7 @@ Require(InventoryUiLaw.ClickAction(true, false, true, false, true, 5, false, fal
         InventoryUiLaw.ClickAction(true, false, true, false, true, 1, false, false) ==
             InventoryUiLaw.SlotClickAction.PickupOrPlace &&
         InventoryUiLaw.ClickAction(false, true, false, true, true, 5, false, false) ==
-            InventoryUiLaw.SlotClickAction.ClearCarried &&
+            InventoryUiLaw.SlotClickAction.ClearThenContext &&
         InventoryUiLaw.ClickAction(false, true, false, false, true, 5, false, false) ==
             InventoryUiLaw.SlotClickAction.ContextAction,
     "inventory click routing drift");

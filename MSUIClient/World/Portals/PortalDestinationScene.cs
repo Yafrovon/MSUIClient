@@ -217,6 +217,8 @@ public sealed class PortalDestinationScene : IDisposable
     /// briefly differ from TargetSize while a resize replacement is in flight.</summary>
     public Vector2 PublishedSize => new(_target.Width, _target.Height);
     public string? Failure { get; private set; }
+    /// <summary>What the far side's eye was inside of when it was last drawn.</summary>
+    public EyeLiquid EyeLiquid { get; private set; }
     public bool Retiring => _phase == Phase.Retiring;
     public bool RetirementComplete => _phase == Phase.Idle;
     public bool IsActive => PrewarmHint is not null && !Retiring;
@@ -674,14 +676,13 @@ public sealed class PortalDestinationScene : IDisposable
             _target.Begin(new Vector4(atmosphere.SkyColor, 1f));
             try
             {
-                _sky.Render(_camera, atmosphere);
+                if (EyeLiquid == EyeLiquid.None) _sky.Render(_camera, atmosphere);
                 // The virtual eye is behind the synthetic destination doorway.
                 // Clip all destination-world geometry to the forward half-space
                 // so enclosing walls/terrain behind that exit cannot leak into
                 // the oval as angle-dependent triangles or exterior shells.
                 // PortalRenderTarget also snapshots this capability, but keep
-                // the local scope explicit so the underwater full-screen shader
-                // (which has no clip output) never observes it enabled.
+                // the local scope explicit.
                 try
                 {
                     _gl.Enable(EnableCap.ClipDistance0);
@@ -713,8 +714,10 @@ public sealed class PortalDestinationScene : IDisposable
                 else
                     hasSurface = _liquid.TryGetWmoSurface(_camera.Position, room.InstanceId,
                         out surfaceZ, out liquidType);
-                if (hasSurface && _camera.Position.Z < surfaceZ)
-                    _liquid.RenderUnderwater(surfaceZ - _camera.Position.Z, liquidType);
+                // The next frame's light and fog follow from it.
+                EyeLiquid = hasSurface && _camera.Position.Z < surfaceZ
+                    ? SceneLightLaw.Classify(liquidType, terrainWater: _wmo.CameraGroup is not { IsExterior: false })
+                    : EyeLiquid.None;
                 publish = true;
                 return true;
             }
@@ -960,6 +963,7 @@ public sealed class PortalDestinationScene : IDisposable
         _liquid.FogColor = atmosphere.FogColor;
         _liquid.FogStart = atmosphere.ShaderFogStart;
         _liquid.FogEnd = atmosphere.ShaderFogEnd;
+        _liquid.VisibilityDistance = atmosphere.VisibilityDistance;
         _liquid.UseAuthoredColors = atmosphere.AuthoredWaterReady;
         _liquid.HasAuthoredColors = atmosphere.AuthoredWaterReady;
         _liquid.OceanClose = atmosphere.OceanCloseColor;
@@ -986,6 +990,7 @@ public sealed class PortalDestinationScene : IDisposable
 
         void ApplyWmo(WmoRenderer renderer)
         {
+            renderer.VertexLighting = atmosphere.VertexLighting;
             renderer.SunDirection = atmosphere.SunDirection;
             renderer.SunColor = atmosphere.SunColor;
             renderer.SunIntensity = atmosphere.SunIntensity;
@@ -999,6 +1004,7 @@ public sealed class PortalDestinationScene : IDisposable
 
         void ApplyDoodads(DoodadRenderer renderer)
         {
+            renderer.VertexLighting = atmosphere.VertexLighting;
             renderer.SunDirection = atmosphere.SunDirection;
             renderer.SunColor = atmosphere.SunColor;
             renderer.SunIntensity = atmosphere.SunIntensity;

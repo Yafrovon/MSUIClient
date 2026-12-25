@@ -221,8 +221,7 @@ public sealed partial class GameLoop
         {
             if (_modelTest is { IsCompleted: true })
             {
-                _modelTest.GetAwaiter().GetResult();
-                StopStudioModel("Connected. The model answered.");
+                StopStudioModel(_modelTest.GetAwaiter().GetResult());
             }
             else if (_modelAnswer is { IsCompleted: true })
             {

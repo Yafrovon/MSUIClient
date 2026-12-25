@@ -164,11 +164,11 @@ internal static class MailFrameClinicalChecks
               source.Contains("MailUiLaw.InboxSenderBox", StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.InboxSubjectBox", StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.InboxExpiryBox", StringComparison.Ordinal) &&
-              source.Contains("GameText.EllipsizeToBox(\"GameFontHighlightSmall\", row.Subject",
+              source.Contains("GameText.EllipsizeToBox(\"GameFontHighlightSmall\", MailSubject(row)",
                   StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.OpenMailSenderLabelBox", StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.OpenMailSubjectBox", StringComparison.Ordinal) &&
-              source.Contains("GameText.EllipsizeToBox(\"GameFontNormalSmall\", row.Subject",
+              source.Contains("GameText.EllipsizeToBox(\"GameFontNormalSmall\", MailSubject(row)",
                   StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.ComposeRecipient", StringComparison.Ordinal) &&
               source.Contains("MailUiLaw.ComposeAttachment", StringComparison.Ordinal) &&

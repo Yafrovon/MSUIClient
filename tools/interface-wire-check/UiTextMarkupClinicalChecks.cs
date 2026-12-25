@@ -105,7 +105,15 @@ internal static class UiTextMarkupClinicalChecks
             "GameLoop.Social.cs"));
         string guild = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.Guild.cs"));
-        Check(chat.Contains("UiTextMarkupLaw.Wrap", StringComparison.Ordinal) &&
+        // Chat wraps its lines in ChatHistory: a stored link must come back as one, not as markup.
+        var chatHistory = new ChatHistory(1, 8);
+        chatHistory.Add("Got |cffffffff|Hitem:25:0:0:0|h[Worn Shortsword]|h|r.", ChatFrameLaw.MsgType.Loot,
+            (_, _) => true);
+        var chatRows = new List<UiTextMarkupLine>();
+        chatHistory.Rows(0, 1, 1000, _ => true, ChatFrameLaw.Color, text => text.Length, chatRows);
+        Check(chatRows.Count == 1 && chatRows[0].VisibleText == "Got [Worn Shortsword]." &&
+              chatRows[0].Runs.Any(run => run.Link is { Markup.Length: > 0 }) &&
+              chat.Contains("_chat.Rows(", StringComparison.Ordinal) &&
               chat.Contains("ActivateChatLink", StringComparison.Ordinal) &&
               !chat.Contains("text.Replace('|', ' ')", StringComparison.Ordinal) &&
               itemRef.Contains("ItemRefTooltipUiLaw.Origin", StringComparison.Ordinal) &&
@@ -113,7 +121,7 @@ internal static class UiTextMarkupClinicalChecks
               itemRef.Contains("ItemRefTooltipUiLaw.ItemAction", StringComparison.Ordinal) &&
               itemRef.Contains("ItemRefTooltipUiLaw.PlayerAction", StringComparison.Ordinal) &&
               itemRef.Contains("OpenFriendPopup", StringComparison.Ordinal) &&
-              itemRef.Contains("InsertChatText(itemMarkup)", StringComparison.Ordinal) &&
+              itemRef.Contains("InsertChatLink(itemMarkup)", StringComparison.Ordinal) &&
               itemRef.Contains("InsertChatText(name)", StringComparison.Ordinal) &&
               !itemRef.Contains("_chatInput +=", StringComparison.Ordinal) &&
               !itemRef.Contains("BeginVanillaWindow(\"##item-ref-tooltip\", new Vector2",

@@ -333,8 +333,8 @@ internal static class ProfessionFrameClinicalChecks
 
         string catalog = SourceText.Read(Path.Combine(root, "MSUIClient", "Formats",
             "ItemSubClassCatalog.cs"));
-        Check(catalog.Contains("dbc.GetString(row, 19)", StringComparison.Ordinal) &&
-              catalog.Contains("dbc.GetString(row, 10)", StringComparison.Ordinal),
+        Check(catalog.Contains("dbc.GetLocalizedString(row, 19)", StringComparison.Ordinal) &&
+              catalog.Contains("dbc.GetLocalizedString(row, 10)", StringComparison.Ordinal),
             "TradeSkill header vocabulary no longer resolves verbose-first");
     }
 

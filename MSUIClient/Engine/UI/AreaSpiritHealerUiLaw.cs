@@ -6,6 +6,25 @@ public static class AreaSpiritHealerUiLaw
 {
     public const string PopupType = "AREA_SPIRIT_HEAL";
     public const uint WaitingAura = 2584;
+    public const float PickupRange = 20f;
+    /// <summary>A guide once picked up is kept a little beyond the distance that finds one.</summary>
+    public const float KeepRange = 22f;
+
+    /// <summary>
+    /// The guide a ghost belongs to: the one it has while that is in reach, else one that is near
+    /// enough, else none (0). The caller asks for the wave time when the answer is a new guide.
+    /// </summary>
+    public static ulong Guide(ulong held, IEnumerable<(ulong Guid, float DistanceSquared)> guides)
+    {
+        ulong near = 0;
+        foreach ((ulong guid, float distanceSquared) in guides)
+        {
+            if (guid == held && distanceSquared <= KeepRange * KeepRange) return held;
+            if (distanceSquared <= PickupRange * PickupRange) near = guid;
+        }
+        return near;
+    }
+
     public static StaticPopupCoordinatorLaw.Definition Definition(uint remainingMilliseconds) => new(
         PopupType, WhileDead: true, HideOnEscape: true, HasAccept: true,
         HasOnShow: true, HasOnHide: true, TimeoutSeconds: remainingMilliseconds / 1000d);

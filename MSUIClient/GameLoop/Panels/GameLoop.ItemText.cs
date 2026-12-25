@@ -20,6 +20,7 @@ public sealed partial class GameLoop
         public uint MaterialId { get; set; }
         public uint PageHead { get; set; }
         public ulong WorldOwnerGuid { get; set; }
+        public uint Language { get; set; }
         public List<uint> Visited { get; } = [];
     }
 
@@ -64,7 +65,8 @@ public sealed partial class GameLoop
             $"entry={instance.Entry};text={textId};creator={creator};wire=ITEM_TEXT_QUERY_ONLY");
     }
 
-    private void OpenItemTextPages(ulong guid, string title, uint pageHead, uint materialId, bool toggle = true)
+    private void OpenItemTextPages(ulong guid, string title, uint pageHead, uint materialId, bool toggle = true,
+        uint language = 0)
     {
         _pendingItemRead = null;
         if (toggle && _itemTextRead?.ObjectGuid == guid)
@@ -80,6 +82,7 @@ public sealed partial class GameLoop
             Title = title,
             PageHead = pageHead,
             MaterialId = materialId,
+            Language = language,
         };
         if (pageHead != 0) session.Visited.Add(pageHead);
         _itemTextRead = session;
@@ -94,7 +97,8 @@ public sealed partial class GameLoop
     {
         _gameObjectGuid = go.Guid;
         if (_gameObjectTemplates.TryGetValue(go.Entry, out GameObjectTemplate? template))
-            OpenItemTextPages(go.Guid, template.Name, template.PageHead, template.PageMaterial, toggle);
+            OpenItemTextPages(go.Guid, template.Name, template.PageHead, template.PageMaterial, toggle,
+                template.PageLanguage);
         else
         {
             OpenItemTextPages(go.Guid, "...", 0, 0, toggle);
@@ -109,7 +113,7 @@ public sealed partial class GameLoop
         if (owner == 0 || owner != ControlledGuid ||
             !_entities.TryGet(guid, out WorldEntity go) || go.Type != ObjectTypeId.GameObject ||
             go.GameObjectType is not (9 or 10) || !TryGetInteractionBodyPose(out WorldBodyPose actor) ||
-            Vector3.Distance(actor.Position, go.Position) > GameObjectInteractDistance) return;
+            !GameObjectInReach(go, actor.Position)) return;
         OpenGameObjectText(go, toggle: false);
     }
 
@@ -132,6 +136,7 @@ public sealed partial class GameLoop
             !_entities.TryGet(read.ObjectGuid, out WorldEntity go) || go.Entry != template.Entry) return;
         read.Title = template.Name;
         read.MaterialId = template.PageMaterial;
+        read.Language = template.PageLanguage;
         read.PageHead = template.PageHead;
         if (read.Visited.Count == 0 && read.PageHead != 0) read.Visited.Add(read.PageHead);
         QueryItemTextPageIfMissing(read.PageHead, read.ObjectGuid);
@@ -178,7 +183,7 @@ public sealed partial class GameLoop
             (worldRead.WorldOwnerGuid != ControlledGuid ||
              !_entities.TryGet(worldRead.ObjectGuid, out WorldEntity go) ||
              !TryGetInteractionBodyPose(out WorldBodyPose actor) ||
-             Vector3.Distance(actor.Position, go.Position) > GameObjectInteractDistance))
+             !GameObjectInReach(go, actor.Position)))
             CloseItemText(playSound: false);
         if (_itemTextRead is not { } read || _gameplayArt is null) return;
         if (!BeginVanillaWindow("##item-text", ItemTextFrameUiLaw.FrameOrigin(1f),
@@ -231,7 +236,7 @@ public sealed partial class GameLoop
 
         var lines = new List<ItemTextFrameUiLaw.TextBlock>();
         foreach (ItemTextFrameUiLaw.TextBlock block in
-                 ItemTextFrameUiLaw.ComposeBlocks(ExpandQuestText(source), creator))
+                 ItemTextFrameUiLaw.ComposeBlocks(ItemTextInReadersLanguage(read, ExpandQuestText(source)), creator))
         {
             string[] wrapped = WrapTooltipText(block.Text, "ItemTextFontNormal", scale,
                 ItemTextFrameUiLaw.Body.Width * scale).ToArray();

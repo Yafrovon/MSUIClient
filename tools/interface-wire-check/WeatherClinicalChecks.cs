@@ -121,10 +121,10 @@ internal static class WeatherClinicalChecks
               program.Contains("_weatherPrecipitation?.Update", StringComparison.Ordinal) &&
               program.Contains("_weatherPrecipitation.Render", StringComparison.Ordinal),
             "precipitation assets, portal-aware freeze, or frame wiring drift");
-        Check(soundscape.Contains("if (!Interior && WeatherAmbienceKit != 0) return WeatherAmbienceKit;",
-                  StringComparison.Ordinal) &&
-              soundscape.Contains("if (Submerged) return UnderwaterLoopKit;",
-                  StringComparison.Ordinal) &&
+        Check(MSUIClient.World.Sound.SoundscapeLaw.AmbienceKit(false, 1, false, 2, false, 3, 4) == 3 &&
+              MSUIClient.World.Sound.SoundscapeLaw.AmbienceKit(false, 1, false, 2, true, 3, 4) == 4 &&
+              MSUIClient.World.Sound.SoundscapeLaw.AmbienceKit(false, 1, true, 2, false, 3, 4) == 2 &&
+              soundscape.Contains("Interior, WeatherAmbienceKit, zoneKit)", StringComparison.Ordinal) &&
               soundscape.Contains("AmbienceFadeSeconds = 5.0f", StringComparison.Ordinal),
             "weather/underwater/indoor ambience selector or crossfade drift");
 

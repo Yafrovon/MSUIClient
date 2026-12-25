@@ -40,6 +40,13 @@ public sealed partial class GameLoop
             DrawBagHoverCursor(new WorldCursorState(WorldCursorKind.Cast, Unable: !valid).Stem);
             return;
         }
+        if (_unitCastSpell != 0)
+        {
+            bool valid = pointerOverUi ? _hovercastFrameHover != 0 && UnitCursorAccepts(_hovercastFrameHover)
+                : UnitCursorAccepts(_hoveredGuid);
+            DrawBagHoverCursor(new WorldCursorState(WorldCursorKind.Cast, Unable: !valid).Stem);
+            return;
+        }
         if (_rtsUnitCastSpellId != 0)
         {
             bool valid = !pointerOverUi && _hoveredGuid != 0 &&
@@ -66,7 +73,7 @@ public sealed partial class GameLoop
         string stem = WorldCursorKind.Point.ToString();
         if (_hoveredGameObjectGuid != 0 &&
             _entities.TryGet(_hoveredGameObjectGuid, out WorldEntity hoveredGo) &&
-            hoveredGo.IsGameObject)
+            hoveredGo.IsGameObject && !DeadActorCannotUse(hoveredGo))
         {
             RequireGameObjectTemplate(hoveredGo);
             EnsureLockCatalog();
@@ -84,15 +91,15 @@ public sealed partial class GameLoop
             bool goBodyAvailable = goSessionScoped
                 ? TryGetInteractionBodyPose(out goActorBody)
                 : TryGetControlledBodyPose(out goActorBody);
-            float goDistanceSquared = goBodyAvailable &&
-                (goSessionScoped || CanAuthorControlledGameplay)
-                    ? Vector3.DistanceSquared(goActorBody.Position, hoveredGo.Position)
-                    : float.PositiveInfinity;
+            bool goInReach = goBodyAvailable &&
+                (goSessionScoped || CanAuthorControlledGameplay) &&
+                GameObjectInReach(hoveredGo, goActorBody.Position) &&
+                GameObjectSeatInReach(hoveredGo, goActorBody.Position);
             WorldCursorState? goState = WorldCursorUiLaw.GameObject(
                 unchecked((int)hoveredGo.GameObjectType), hoveredGo.Fields.GameObjectFlags,
                 hoveredGo.Fields.GameObjectDynamicFlags, firstLockType,
                 facts.FishingChannelOwned, facts.MeetingStoneQueued,
-                facts.HostileTowardPlayer, lockMet, goDistanceSquared);
+                facts.HostileTowardPlayer, lockMet, goInReach, facts.TrapOffered);
             if (goState is not null) stem = goState.Value.Stem;
             DrawBagHoverCursor(stem);
             return;
@@ -132,12 +139,10 @@ public sealed partial class GameLoop
         float distanceSquared = hasActorPose
             ? Vector3.DistanceSquared(actorPose.Position, unit.Position)
             : float.PositiveInfinity;
-        PlayerActions skinningActions = unit.IsDead ? OwnActions : _actions;
-        bool knowsSkinning = _skillLines is not null && skinningActions.KnownSpells
-            .Any(spell => _skillLines.SpellLine(spell) == 393);
+        bool knowsSkinning = KnownSkinningSpell() != 0;   // the acting body's, as the click casts it
         WorldCursorState? state = WorldCursorUiLaw.Unit(unit.IsPlayer, unit.IsDead,
             unit.Fields.Lootable, (unit.Fields.UnitFlags & WorldCursorUiLaw.Skinnable) != 0,
-            knowsSkinning, CanAttack(unit),
+            knowsSkinning, !ActorIsDeadOrGhost && CanAttack(unit),
             serviceKind is not null,
             unit.NpcFlags, questStatus, distanceSquared, actor.Fields.CombatReach,
             unit.Fields.CombatReach, autoLoot: Settings.Controls.AutoLoot, ImGui.GetIO().KeyShift);

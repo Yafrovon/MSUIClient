@@ -68,7 +68,12 @@ public sealed partial class GameLoop
         if (_inspectHonorPending && NowSeconds() > _inspectHonorDeadline)
         { _inspectHonorPending = false; _inspectHonorError = "Honor information is unavailable."; }
         if (_inspectHonor is { } packet)
-            DrawHonorStatisticsPage(draw, origin, scale, packet.Statistics);
+        {
+            _entities.TryGet(packet.Guid, out WorldEntity target);
+            DrawHonorStatisticsPage(draw, origin, scale, packet.Statistics, new(
+                target?.Fields.PlayerHonorRank ?? 0, packet.HighestRank, packet.RankProgress,
+                target?.Fields.Bytes0.Race ?? 0));
+        }
         else
             GameText.DrawCentered(draw, "GameFontNormalSmall", _inspectHonorPending ? "Loading honor information..." : _inspectHonorError,
                 origin + new Vector2(184, 170) * scale, scale);

@@ -92,9 +92,24 @@ public sealed partial class GameLoop
             GameTooltipTextTone.Red => new(1f, 32f / 255f, 32f / 255f, 1f),
             GameTooltipTextTone.Green => new(0f, 1f, 0f, 1f),
             GameTooltipTextTone.LockOpen => new(64f / 255f, 192f / 255f, 64f / 255f, 1f),
+            GameTooltipTextTone.SkillGray => new(128f / 255f, 128f / 255f, 128f / 255f, 1f),
+            GameTooltipTextTone.SkillYellow => new(1f, 1f, 0f, 1f),
+            GameTooltipTextTone.SkillOrange => new(1f, 128f / 255f, 64f / 255f, 1f),
             GameTooltipTextTone.OwnerColor => Vector4.One,
             _ => Vector4.One,
         };
+    }
+
+    private UiParentManagedState CurrentUiParentManagedState()
+    {
+        return new UiParentManagedState(
+            BottomLeftShown: ExtraBarVisible((int)BottomMultiActionBar.Left),
+            BottomRightShown: ExtraBarVisible((int)BottomMultiActionBar.Right),
+            RightLeftShown: ExtraBarVisible((int)BottomMultiActionBar.SideLeft),
+            RightRightShown: ExtraBarVisible((int)BottomMultiActionBar.SideRight),
+            PetOrStanceShown: PetOrStanceActionBarVisible,
+            ReputationShown: ReputationRailStacked,
+            MaxLevelShown: false);
     }
 
     /// <summary>The frozen UIParent-managed default BOTTOMRIGHT seat.</summary>
@@ -207,16 +222,7 @@ public sealed partial class GameLoop
         Vector2 size = new(widths.Max() + GameTooltipUiLaw.Padding * 2f * scale,
             cursor + GameTooltipUiLaw.Padding * scale);
 
-        bool rightLeftShown = Enumerable.Range(36, 12).Any(slot => _actions[slot] is not null);
-        bool rightRightShown = Enumerable.Range(24, 12).Any(slot => _actions[slot] is not null);
-        var managed = new UiParentManagedState(
-            BottomLeftShown: true,
-            BottomRightShown: true,
-            RightLeftShown: rightLeftShown,
-            RightRightShown: rightRightShown,
-            PetOrStanceShown: PetOrStanceActionBarVisible,
-            ReputationShown: false,
-            MaxLevelShown: false);
+        UiParentManagedState managed = CurrentUiParentManagedState();
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector2 position = snapshot.Anchor == GameTooltipAnchorKind.OwnerRight
             ? ownerAnchor!.Value - size * (ownerPivot ?? Vector2.UnitY)

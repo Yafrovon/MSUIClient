@@ -40,7 +40,10 @@ internal static class ChatMenuClinicalChecks
               chat.Contains("ImGui.GetForegroundDrawList()", StringComparison.Ordinal) &&
               chat.Contains("_skin!.DrawBackdrop", StringComparison.Ordinal) &&
               chat.Contains("You have nobody to reply to yet.", StringComparison.Ordinal) &&
-              chat.Contains("case \"/e\" or \"/em\" or \"/emote\"", StringComparison.Ordinal),
+              ChatInputLaw.SendType("/e") == ChatFrameLaw.MsgType.Emote &&
+              ChatInputLaw.SendType("/em") == ChatFrameLaw.MsgType.Emote &&
+              ChatInputLaw.SendType("/emote") == ChatFrameLaw.MsgType.Emote &&
+              chat.Contains("ChatInputLaw.SendType(cmd) is { } type", StringComparison.Ordinal),
             "law-positioned ChatMenu drawing, reply, or freeform emote wiring is absent");
     }
 

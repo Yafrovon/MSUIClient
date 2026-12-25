@@ -30,8 +30,18 @@ public sealed partial class GameLoop
     {
         if (RefuseTacticalFreezeLiveCommand("starting a trade")) return false;
         if (RefuseTacticalFrozenActor(guid, "start a trade with them")) return false;
+        if (_tradeOpen) return false;   // the live partner is never replaced
+        if (_entities.TryGet(ControlledGuid, out WorldEntity self) && self.IsDead)
+        {
+            ShowUiError(InventoryGlobalString("ERR_PLAYER_DEAD"));
+            return false;
+        }
         bool sent = _net?.InitiateTrade(guid) == true;
-        if (sent) { _tradeInitiateInFlight = true; _tradePartnerGuid = guid; }
+        if (sent)
+        {
+            _tradeInitiateInFlight = true; _tradePartnerGuid = _tradeAskedLineFor = guid;
+            if (!_playerNames.ContainsKey(guid)) _net?.NameQuery(guid);
+        }
         return sent;
     }
 
@@ -39,12 +49,12 @@ public sealed partial class GameLoop
     {
         TradePackets.Status wire = TradePackets.ParseStatus(body);
         uint status = wire.Code;
-        string statusPartner = _playerNames.GetValueOrDefault(_tradePartnerGuid, "That player");
-        if (TradeFrameUiLaw.ErrorForStatus(status) is { } statusError)
-            ShowUiError(TradeFrameUiLaw.FormatStatusError(statusError, statusPartner,
-                InventoryGlobalString));
-        if (TradeFrameUiLaw.StatusCloses(status))
+        ShowTradeStatusLine(wire);
+        // Without a window every refusal ends the request; with one, only the closing statuses do.
+        if (TradeFrameUiLaw.StatusCloses(status) ||
+            !_tradeOpen && TradeFrameUiLaw.ErrorForStatus(status) is not null)
         {
+            if (_tradeOpen && TradeOfferLaw.AnswerWithCancel(status)) _net?.CancelTrade();
             ResetTrade();
         }
         else switch (status)
@@ -54,9 +64,13 @@ public sealed partial class GameLoop
                 break;
             case 2:
                 _tradeOpen = true; _tradeAccepted = _tradePartnerAccepted = false;
+                OfferDroppedItem();
+                OfferDroppedMoney();
                 break;
             case 4: _tradePartnerAccepted = true; break;
             case 7: _tradeAccepted = _tradePartnerAccepted = false; break;
+            case 9: _tradePartnerAccepted = false; break;
+            case 22: TakeBackTradeOffer(wire.Slot); break;
         }
         EmitInterface("trade", "status", "DECODED", _tradePartnerGuid,
             $"status={status};open={_tradeOpen};bytes={body.Length}");
@@ -66,6 +80,13 @@ public sealed partial class GameLoop
     {
         TradePackets.Extended wire = TradePackets.ParseExtended(body);
         bool partner = wire.TheirWindow;
+        if (!partner && _tradeOfferTouched)
+        {
+            // Our column is kept here (see PlaceTradeItem); the server's copy may be a click behind.
+            _tradeMineEnchantSpell = wire.EnchantSpellId;
+            _tradeAccepted = _tradePartnerAccepted = false;
+            return;
+        }
         TradeItem?[] target = partner ? _tradeTheirs : _tradeMine;
         Array.Clear(target);
         for (int i = 0; i < wire.Slots.Length; i++)
@@ -134,6 +155,14 @@ public sealed partial class GameLoop
                 $"reply=CMSG_BUSY_TRADE;dead={selfDead};authorable={CanAuthorControlledOrSelf};auction={_auctionOpen}");
             return;
         }
+        if (Settings.Controls.BlockTrades)
+        {
+            _net?.BusyTrade();
+            ShowUiError(ChatNoticeLaw.Printf(InventoryGlobalString("ERR_TRADE_BLOCKED_S",
+                "%s has requested to trade. You have refused."), ResolveUnitName(initiator)));
+            EmitInterface("trade", "request", "BLOCKED", initiator, "reply=CMSG_BUSY_TRADE");
+            return;
+        }
         if (RefuseTacticalFreezeLiveCommand("accepting a trade request") ||
             RefuseTacticalFrozenActor(initiator, "accept a trade from them"))
         {
@@ -150,7 +179,7 @@ public sealed partial class GameLoop
 
     private void ResetTrade()
     {
-        _tradeInitiateInFlight = false;
+        _tradeInitiateInFlight = _tradeOfferTouched = false; _tradeDropOffer = null; _tradeDropMoney = default;
         _tradeOpen = false; _tradePartnerGuid = 0;
         _tradeMoney = 0; _tradePartnerMoney = 0; _tradePlaceSlot = -1;
         _tradeMineEnchantSpell = _tradePartnerEnchantSpell = 0;
@@ -162,6 +191,10 @@ public sealed partial class GameLoop
         if (!_tradeOpen || _tradePlaceSlot is < 0 or > 6 || _net is null) return false;
         if (RefuseTacticalFreezeLiveCommand("offering an item in trade")) return false;
         if (RefuseTacticalFrozenActor(_tradePartnerGuid, "change a trade with them"))
+            return false;
+        // The server ends the whole trade over an item it will not take, or takes twice.
+        if (instance is not null && (IsItemLocked(instance.Guid) || RefuseItemOffer(
+                ItemOfferLaw.Window.Trade, instance, _tradePlaceSlot == TradeOfferLaw.EnchantSlot)))
             return false;
         bool sent = _net.SetTradeItem((byte)_tradePlaceSlot, bag, slot);
         if (sent)
@@ -176,6 +209,7 @@ public sealed partial class GameLoop
                     unchecked((uint)instance.Fields.ItemRandomProperty), instance.Fields.ItemEnchantmentId(0),
                     instance.Fields.ItemSpellCharges(0),
                     (instance.Fields.ItemFlags & InventoryUiLaw.ItemDynamicWrapped) != 0, instance);
+            _tradeOfferTouched = true;
             _tradeAccepted = _tradePartnerAccepted = false;
             _tradePlaceSlot = -1;
         }
@@ -247,6 +281,7 @@ public sealed partial class GameLoop
             @"Interface\Buttons\UI-Panel-MinimizeButton-Up", @"Interface\Buttons\UI-Panel-MinimizeButton-Down",
             @"Interface\Buttons\UI-Panel-MinimizeButton-Highlight");
         if (ImGui.IsItemClicked()) { _net?.CancelTrade(); ResetTrade(); }
+        if (MoneyDroppedOnWindow()) OfferHeldMoney();
         ImGui.End();
     }
 
@@ -276,10 +311,11 @@ public sealed partial class GameLoop
             TradeFrameUiLaw.PlayerCopperInput.Size, s);
         DrawTradeCoin(dl, 2, origin + TradeFrameUiLaw.PlayerCopperCoin * s, s);
         if (!changed) return;
-        int offeredMoney = TradeFrameUiLaw.ComposeMoney(gold, silver, copper);
+        int offeredMoney = TradeOfferLaw.OfferedMoney(TradeFrameUiLaw.ComposeMoney(gold, silver, copper),
+            _entities.TryGet(ControlledGuid, out WorldEntity purse) ? purse.Fields.Coinage : 0);
         if (RefuseTacticalFreezeLiveCommand("changing a trade offer")) return;
         if (RefuseTacticalFrozenActor(_tradePartnerGuid, "change a trade with them")) return;
-        _tradeMoney = offeredMoney;
+        _tradeMoney = offeredMoney; _tradeOfferTouched = true;
         if (_net?.SetTradeGold((uint)_tradeMoney) == true)
             _tradeAccepted = _tradePartnerAccepted = false;   // any change un-accepts both sides
     }
@@ -346,7 +382,8 @@ public sealed partial class GameLoop
             uint icon = _gameplayArt?.Handle(item.IconPath) ?? 0;
             if (icon != 0) dl.AddImage((nint)icon, min, max);
             bool enchantSlot = slot == TradeFrameUiLaw.SlotCount - 1;
-            uint enchantSpell = mine ? _tradeMineEnchantSpell : _tradePartnerEnchantSpell;
+            uint enchantSpell = TradeOfferLaw.EnchantOnColumn(mine, _tradeMineEnchantSpell,
+                _tradePartnerEnchantSpell);
             string? enchantName = enchantSlot && enchantSpell != 0 &&
                 _spellCatalog?.TryGet(enchantSpell, out SpellInfo proposed) == true
                 ? proposed.Name : null;
@@ -381,16 +418,21 @@ public sealed partial class GameLoop
                     row.Durability, row.MaxDurability, liveInstance: row.LiveInstance ?? RemoteTooltipInstance(
                         unchecked((int)row.RandomPropertyId), row.PermanentEnchant, row.Charges, row.Wrapped)));
         }
-        if (mine && ImGui.IsItemClicked())
+        bool slotClicked = ImGui.IsItemClicked();
+        if (slotClicked && HeldMoney != 0)
         {
-            if (row is null) _tradePlaceSlot = slot;
-            else if (_net?.ClearTradeItem((byte)slot) == true)
-            {
-                _tradeMine[slot] = null;
-                _tradeAccepted = _tradePartnerAccepted = false;
-                _tradePlaceSlot = -1;
-            }
+            OfferHeldMoney();   // coins go to the offer wherever the window is clicked
+            slotClicked = false;
         }
+        if (LinkOrTryOnItem(item, row is null ? null : row.LiveInstance ?? RemoteTooltipInstance(
+                unchecked((int)row.RandomPropertyId), row.PermanentEnchant, row.Charges, row.Wrapped), slotClicked))
+            slotClicked = false;
+        if (mine)
+        {
+            if (slotClicked) ClickOwnTradeSlot(slot);
+            AcceptTradeDrop(slot);
+        }
+        else if (slot == TradeOfferLaw.EnchantSlot && slotClicked) ClickPartnerEnchantSlot(row);
     }
 
 }

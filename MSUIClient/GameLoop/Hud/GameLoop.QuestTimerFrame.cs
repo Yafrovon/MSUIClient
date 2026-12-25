@@ -48,6 +48,7 @@ public sealed partial class GameLoop
             ImGui.End();
             return;
         }
+        PassWheelToWorld();
 
         ImDrawListPtr draw = ImGui.GetBackgroundDrawList();
         _skin.DrawBackdrop(draw, origin, origin + size, WowSkin.Dialog);

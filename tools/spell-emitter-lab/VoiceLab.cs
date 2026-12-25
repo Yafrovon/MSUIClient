@@ -4,6 +4,7 @@ using System.Numerics;
 using MSUIClient.Creator;
 using MSUIClient.Creator.Sketch;
 using MSUIClient.Creator.Voice;
+using MSUIClient.Engine;
 using MSUIClient.Engine.UI;
 using MSUIClient.World.Units;
 
@@ -106,6 +107,21 @@ internal static class VoiceLab
             SpellVoiceTools.Invoke(JsonSerializer.Serialize(new { name, arguments }),current);
         static SpellVoiceTools.Result Say(string text,StudioPlan? current = null) =>
             SpellVoiceTools.Invoke(StudioVoiceLaw.Suggest(text,current).ToJsonString(),current);
+
+        var home = LocalModel.HomeAiVision();
+        home.Validate();
+        Test(home.Vision && home.DisableThinking && home.KeyVariable == "" && home.KeyFile == "",
+            "HomeAI starts in vision mode without a key");
+        foreach (var invalid in new[] {
+            home with { KeyVariable = "TOKEN" }, home with { KeyFile = "token.txt" },
+            home with { Endpoint = home.Endpoint + "/other" },
+            home with { Endpoint = "http://192.168.0.202:5300/v1" },
+            home with { Endpoint = "http://192.168.0.201:5301/v1" }
+        })
+        {
+            try { invalid.Validate(); Test(false, "Only the exact keyless HomeAI LAN route is allowed"); }
+            catch (ArgumentException) { count++; }
+        }
 
         var recipe = new ModelSpell { Name="Test", Intent="Check asymmetric arcs", Delivery="Ground",
             Palette="Sun", CastMs=1000, Impact="Sparks", Origin=[-2,4], Paths=[[2,1],[-3,4]] };

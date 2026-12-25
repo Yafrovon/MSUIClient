@@ -143,33 +143,53 @@ internal static class GroupProtocolClinicalChecks
 
         PartyRosterWire first = new(0, 0,
             [new("Alice", 1, 1, 0), new("Bob", 2, 1, 0)], 99, 3, 0, 2);
-        Check(GroupUiLaw.RosterLines(0, [], first).SequenceEqual(
-                  ["Alice joins the party.", "Bob joins the party."]),
-            "first roster must announce every existing other member");
+        const ulong own = 50;
+        // The client's order of business: a list that seats us in someone's group names nobody, and
+        // a group we lead names the member who founded it with us.
+        Check(Lines(0, [], first, own).Length == 0 &&
+              Lines(0, [], first with { Members = [first.Members[0]], LeaderGuid = own }, own)
+                  .SequenceEqual(["Alice joins the party."]),
+            "a first roster must name only the founder of a group we lead");
         PartyRosterWire changed = new(0, 0,
             [new("Bob", 2, 1, 0), new("Carol", 3, 1, 0)], 99, 3, 0, 2);
-        Check(GroupUiLaw.RosterLines(0, first.Members, changed).SequenceEqual(
+        Check(Lines(0, first.Members, changed, own).SequenceEqual(
                   ["Carol joins the party.", "Alice leaves the party."]),
             "roster diff additions-before-removals/order drift");
-        Check(GroupUiLaw.RosterLines(0, changed.Members, empty).SequenceEqual(
-                  ["Bob leaves the party.", "Carol leaves the party."]),
-            "empty roster must emit one stale-member leave line");
+        Check(Lines(0, changed.Members, empty, own).Length == 0,
+            "our own exit from a party is not everybody else leaving");
         PartyRosterWire converted = changed with { GroupType = 1 };
-        Check(GroupUiLaw.RosterLines(0, changed.Members, converted).SequenceEqual(
+        Check(Lines(0, changed.Members, converted, own).SequenceEqual(
                   ["You have joined a raid group"]),
             "party-to-raid conversion line drift");
         PartyRosterWire raidAdd = converted with
         {
             Members = [.. converted.Members, new("Dave", 4, 1, 0)]
         };
-        Check(GroupUiLaw.RosterLines(1, converted.Members, raidAdd).SequenceEqual(
+        Check(Lines(1, converted.Members, raidAdd, own).SequenceEqual(
                   ["Dave has joined the raid group"]),
             "raid roster wording drift");
-        Check(GroupUiLaw.RosterLines(1, raidAdd.Members, empty).SequenceEqual(
-                  ["Bob has left the raid group", "Carol has left the raid group",
-                      "Dave has left the raid group"]),
-            "raid leave-reset wording drift");
+        Check(Lines(1, raidAdd.Members, converted, own).SequenceEqual(
+                  ["Dave has left the raid group"]) &&
+              Lines(1, raidAdd.Members, empty, own).SequenceEqual(["You have left the raid group"]),
+            "raid leave wording drift");
+        Check(GroupUiLaw.RosterChimes(0, [], first) && GroupUiLaw.RosterChimes(0, first.Members, changed) &&
+              !GroupUiLaw.RosterChimes(0, changed.Members, changed) &&
+              !GroupUiLaw.RosterChimes(1, converted.Members, raidAdd) &&
+              !GroupUiLaw.RosterChimes(0, changed.Members, empty),
+            "the join chime belongs to a new party seat, not to a raid arrival or an exit");
+
+        PartyRosterWire master = changed with { LootMethod = 2, MasterLooterGuid = 2, LootThreshold = 3 };
+        Check(GroupUiLaw.LootLines(3, 0, 2, master, "Bob").Select(line => line.Key).SequenceEqual(
+                  ["ERR_SET_LOOT_MASTER", "ERR_NEW_LOOT_MASTER_S", "ERR_SET_LOOT_THRESHOLD_S"]) &&
+              GroupUiLaw.LootLines(2, 2, 3, master, "Bob").Count == 0 &&
+              GroupUiLaw.LootLines(3, 0, 2, empty, null).Count == 0,
+            "a changed loot rule must print its own line, an unchanged one none");
     }
+
+    private static string[] Lines(byte type, IReadOnlyList<PartyRosterWireMember> previous,
+        PartyRosterWire current, ulong own) =>
+        GroupUiLaw.RosterLines(type, previous, current, own)
+            .Select(line => GroupUiLaw.Text(line, (_, fallback) => fallback)).ToArray();
 
     private static void CheckNotificationWireAndLines()
     {
@@ -411,7 +431,7 @@ internal static class GroupProtocolClinicalChecks
         Check(confirms.Contains("PartyFramePacketLaw.ParseMinimapPing(body)", StringComparison.Ordinal) &&
               confirms.Contains("PartyFramePacketLaw.ParseReadyCheck(body)", StringComparison.Ordinal),
             "group confirmation handlers lost their wire parsers");
-        Check(runtime.Contains("GroupUiLaw.RosterLines(_partyGroupType, previous, wire)",
+        Check(runtime.Contains("GroupUiLaw.RosterLines(_partyGroupType, previous, wire,",
                   StringComparison.Ordinal) &&
               runtime.Contains("_partyLootThreshold = wire.LootThreshold;",
                   StringComparison.Ordinal) &&

@@ -37,6 +37,12 @@ public sealed partial class GameLoop
         ImGui.CloseCurrentPopup();
         PlayUiSound(quitting ? "igMainMenuQuit" : "igMainMenuLogout");
 
+        if (!quitting && CreatorInWorld)
+        {
+            _confirmLeaveCreator = true;
+            return;
+        }
+
         if (_net?.LogoutRequest() == true)
         {
             _logoutAwaitingResponse = true;
@@ -125,17 +131,32 @@ public sealed partial class GameLoop
 
     private void ReturnToCharacterSelectAfterLogout()
     {
+        ResetWorldSession("logout returned to character select");
+        RestoreGlueScenes();
+    }
+
+    /// <summary>
+    /// Everything that belongs to one character's stay in the world. The clean logout and the
+    /// dropped connection (GameLoop.SessionReset.cs) both leave through here, so the next login
+    /// starts from the same state whichever way the last one ended.
+    /// </summary>
+    private void ResetWorldSession(string reason)
+    {
         SaveCameraPoseForSession(forgetIdentity: true);
         ResetViewSubject();
         ResetVanillaClientControl();
-        CancelRealPortalHandoff("logout returned to character select");
+        CancelRealPortalHandoff(reason);
         TearDownWorldContent();
+        // The next character may stand anywhere on the same map; a kept centre would stream the
+        // old character's surroundings around the new one.
+        _residentCentre = null;
         _entities.Clear();
         _spellChainBeams?.Clear();
         ClearChatBubbles();
         _combat.Clear();
-        _actions.Clear();
+        ResetActionStores();
         ResetPetActionBar();
+        ResetPetInfoRefresh();
         ResetPlayerAuras();
         ResetTargeting();
         ResetParty();
@@ -143,33 +164,70 @@ public sealed partial class GameLoop
         ResetCommanderState();
         ResetPlayerIdentitySession();
         ResetWeatherSession();
+        ResetBattlefieldSession();
         ResetReputationSession();
+        _forcedReactions.Clear();
         ResetCombatFeedback();
+        ResetControlledHardLandingArc();
+        ResetUiErrors();
+        ResetSceneMedium();
+        _heldServerLines.Clear();
         ResetPendingInventoryOps();
         ResetLoot();
         ResetGameObjects();
         ResetRestXp();
         ResetDeathRez();
+        _deathAtLogin = true;
+        _helpTicket = new();
+        ResetMirrorTimers();
         ResetHearth();
         ResetTaxi();
         ResetSkillRankWatch();
         ResetGossip();
+        ResetGossipPoi();
+        ResetVendor();
+        ResetTrade();
+        ResetConfirms();
+        ResetZoneChannels();
         ResetQuestSession(clearStatusStore: true);
         _tutorialFlags?.ResetSession();
         ResetMail();
         ResetAuction();
         ResetGuild();
         ResetTabard();
+        ResetPetitions();
+        ResetGuildEmblems();
+        DiscardPendingNetApplicationState();
         _settingsOpen = false;
-        _worldEntryTransitionStage = 0;
+        _logoutAwaitingResponse = false;
+        _logoutQuitting = false;
+        SetLogoutDialog(LogoutDialogKind.None);
+        _logoutDeadline = 0;
+        _worldportAckPending = false;
+        _pendingWorldportMapId = 0;
         _worldLoadStarted = false;
         _worldLoading = false;
+        _worldLoadingMapId = null;
+        _worldLoadedOnce = false;
+        _worldShown = false;
+        _loadPhase = WorldLoadPhase.Done;
         _loadScreen?.Dispose();
         _loadScreen = null;
+        _loadScreenMapId = null;
+        _gameTip = null;
+        _worldSessionHeld = false;
         if (_character is not null) _character.Enabled = false;
+    }
 
-        // The entry hand-off consumes the booth avatar and disposes the booth. A clean logout
-        // recreates that glue-owned renderer so the refreshed roster has its native background.
+    /// <summary>The entry hand-off consumes the booth avatar and disposes both glue scenes. Leaving
+    /// the world recreates them so login and character select have their native backgrounds.</summary>
+    private void RestoreGlueScenes()
+    {
+        if (_glue is null && _gl is not null && _mpq is not null)
+        {
+            try { _glue = new GlueScene(_gl, _mpq, _config); }
+            catch (Exception ex) { Console.WriteLine($"[logout] login scene recreation failed: {ex.Message}"); }
+        }
         _booth?.Dispose();
         _booth = null;
         try

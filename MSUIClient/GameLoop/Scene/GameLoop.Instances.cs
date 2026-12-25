@@ -614,6 +614,7 @@ public sealed partial class GameLoop
     /// </summary>
     private void TearDownWorldContent(bool preserveWorldBundle = false)
     {
+        ResetSceneMedium();
         // Renderer promotion keeps the same authenticated SUI session. Drop
         // source apertures/correlations, but retain the negotiated portal-v1
         // capability so the destination can prepare its own portals immediately.
@@ -782,6 +783,8 @@ public sealed partial class GameLoop
         // Do not latch the volume while frozen/draining: after the authoritative plan completes,
         // remaining inside must still be able to produce the first live CMSG_AREATRIGGER.
         if (TacticalFreezeBlocksLiveCommands) return;
+        // A body with no health enters nothing. A ghost has health again and does.
+        if (_entities.TryGet(ControlledGuid, out var triggerBody) && triggerBody.IsDead) return;
 
         // Area triggers are server-owned gameplay volumes for the body the session
         // acts as: the driven bot while possessing (the server runs the handler as
@@ -818,6 +821,7 @@ public sealed partial class GameLoop
                 ? $"{dest.Name} (vanilla requires level {dest.RequiredLevel})"
                 : dest.Name;
         }
+        ReportDrivenBodyPose();
         bool triggerSent = _net?.AreaTrigger((uint)reportId) == true;
         EmitInterface("portal", "area-trigger", triggerSent ? "SENT" : "SEND_FAILED", 0,
             FormattableString.Invariant($"trigger={reportId};map={mapId};name={label}"));

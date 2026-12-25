@@ -12,6 +12,8 @@ in vec3 vWorldPos;
 in vec3 vNormal;
 in vec2 vUV;
 in vec4 vColor;
+in vec3 vSunLit;         // wmo.vert: per-vertex daylight, with an exterior batch's window glow
+uniform int uVertexLit;  // 0 = the older per-pixel light
 
 
 // Command View interior cut (Engine/WorldCut.cs): camera-relative footprint (minX, minY, maxX,
@@ -221,6 +223,7 @@ void main()
     float lambert = max(dot(normal, uSunDirection), 0.0);
     vec3 light = uAmbientColor * uAmbientIntensity
         + uSunColor * lambert * uSunIntensity;
+    if (uVertexLit == 1) light = vSunLit;
 
     // Vanilla interiors are not lit at runtime at all. Their lighting was baked
     // per vertex by the artist into MOCV - lantern pools, the dark back of a
@@ -255,7 +258,8 @@ void main()
     // The window/glass law: SIDN glow is a material EMISSION added inside the lit sum
     // (tex × (lit + sidn·night)) — warm panes overnight, nothing by day; UNLIT draws the
     // texture as authored (lamp heads, glow panes) regardless of the scene light.
-    lighting += uSidn;
+    if (uVertexLit == 0 || uBatchType == 1 || uBatchType == 2) lighting += uSidn;
+    else lighting = min(lighting, vec3(1.0));
     if (uUnlit == 1) lighting = vec3(1.0);
 
     vec3 lit = albedo.rgb * lighting;

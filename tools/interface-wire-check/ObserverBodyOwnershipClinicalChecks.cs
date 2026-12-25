@@ -208,7 +208,7 @@ internal static class ObserverBodyOwnershipClinicalChecks
             "stale Escape/profession UI must not cancel a body's cast from observer mode");
         Check(chat.Contains("if (!CanAuthorControlledGameplay)", Ordinal) &&
               AppearsBefore(chat, "if (!CanAuthorControlledGameplay)",
-                  "_net?.SendTextEmote((uint)id, _selectionGuid);"),
+                  "_net?.SendTextEmote((uint)id, named.Length == 0 ? _selectionGuid"),
             "observer-local selection must never become a text-emote body target");
         Check(pet.Contains("private void TogglePetAutocast", Ordinal) &&
               pet.Contains("private void PickupPetAction", Ordinal) &&

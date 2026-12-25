@@ -46,11 +46,6 @@ public sealed partial class GameLoop
     // SMSG_GROUP_LIST or session reset clears it, so synthetic rows can never outrank the wire.
     private bool _partyTestSandbox;
     private int _partyRosterRevision;
-    // False until the first roster of a session has been seen. That first one is a relog into a
-    // group you were already in, not a join, and must not sound the drum. Every later roster is a
-    // real membership change — including the one you caused by accepting an invite, because
-    // ResetParty (and therefore this flag) only runs on session teardown, never mid-session.
-    private bool _partyRosterCueArmed;
     private StaticPopupCoordinatorLaw.Slots _staticPopupSlots =
         StaticPopupCoordinatorLaw.Slots.Empty;
     private long _staticPopupLastUpdateTicks = Stopwatch.GetTimestamp();
@@ -141,7 +136,6 @@ public sealed partial class GameLoop
         _partyLootThreshold = 0;
         if (_partyTestSandbox) ClearPartyTestNames();
         _partyTestSandbox = false;
-        _partyRosterCueArmed = false;
         if (rosterChanged) _partyRosterRevision++;
         // PartyMemberFrame objects retain flashTimer while their unit token is absent. Session
         // teardown pauses the four slot timers; it does not recreate the frames.
@@ -164,7 +158,13 @@ public sealed partial class GameLoop
             .Select(member => new PartyRosterWireMember(member.Name, member.Guid, member.Status,
                 (byte)(member.Subgroup | member.Flags)))
             .ToArray();
-        string[] systemLines = GroupUiLaw.RosterLines(_partyGroupType, previous, wire);
+        List<GroupUiLaw.Notice> systemLines =
+        [
+            .. GroupUiLaw.RosterLines(_partyGroupType, previous, wire, _net?.PlayerGuid ?? 0),
+            .. GroupUiLaw.LootLines(_partyLootMethod, _partyMasterLooterGuid, _partyLootThreshold, wire,
+                PartyRosterName(wire, wire.MasterLooterGuid)),
+        ];
+        bool chimes = GroupUiLaw.RosterChimes(_partyGroupType, previous, wire);
         bool leaving = PartyFrameUiLaw.IsLeaveRoster(wire);
         // The all-zero leave reply clears GroupState. Its retained feed edge hides any pending
         // PARTY_INVITE popup, which closes first and then emits the OnHide decline intent.
@@ -194,9 +194,8 @@ public sealed partial class GameLoop
         _partyLootMethod = wire.LootMethod;
         _partyMasterLooterGuid = wire.MasterLooterGuid;
         _partyLootThreshold = wire.LootThreshold;
-        // SMSG_GROUP_LIST is the ONLY thing the server says about loot rules - 1.12 ships
-        // ERR_SET_LOOT_MASTER but no FrameXML prints it and vmangos sends no chat line - so this
-        // trace is how a change is provable without reading pixels off the player frame.
+        // SMSG_GROUP_LIST is the only thing the server says about loot rules; the engine, not
+        // FrameXML, prints the ERR_SET_LOOT_* lines composed above from what changed.
         if (lootRulesChanged && !leaving)
             EmitInterface("party", "loot-rules", "APPLIED", wire.LeaderGuid,
                 $"method={wire.LootMethod};master=0x{wire.MasterLooterGuid:X16};" +
@@ -208,23 +207,21 @@ public sealed partial class GameLoop
         HashSet<ulong> retained = next.Select(x => x.Guid).ToHashSet();
         foreach (ulong guid in _partyStats.Keys.Where(x => !retained.Contains(x)).ToArray())
             _partyStats.Remove(guid);
-        foreach (PartyMember member in next)
-            if (PartyFrameUiLaw.Has(member.Status, PartyFrameUiLaw.Online) &&
-                !_entities.TryGet(member.Guid, out _))
-                _net?.RequestPartyMemberStats(member.Guid);
-        foreach (string line in systemLines) AddChatMessage(line);
+        RequestUnseenPartyStats();
+        foreach (GroupUiLaw.Notice line in systemLines)
+            AddChatMessage(GroupUiLaw.Text(line, InventoryGlobalString));
 
-        bool anyoneJoined = wire.Members.Any(member =>
-            !previous.Any(old => old.Guid == member.Guid));
-        if (_partyRosterCueArmed && !leaving && anyoneJoined)
-            PlayUiSound(PartyFrameUiLaw.MemberJoinedSound, "ui.party");
-        _partyRosterCueArmed = true;
+        if (chimes) PlayUiSound(PartyFrameUiLaw.MemberJoinedSound, "ui.party");
 
         // Icons set before this client joined are never re-announced; the board only ever fills
         // from a live delta. iconId 0xFF is the server's pull (GroupHandler.cpp:438 ->
         // Group::SendTargetIconList), and it is the only way to learn the existing marks.
         if (!leaving) _net?.RequestRaidTargets();
     }
+
+    private string? PartyRosterName(PartyRosterWire wire, ulong guid) =>
+        wire.Members.FirstOrDefault(member => member.Guid == guid).Name ??
+        (TryAutoFollowName(guid, out string name) ? name : null);
 
     private void ApplyPartyTestRoster(bool lead)
     {
@@ -247,7 +244,8 @@ public sealed partial class GameLoop
                 member.Status, 0)).ToArray(),
             lead ? (_net?.PlayerGuid ?? LocalPlayerGuid) : PartyTestSandboxLaw.AliceGuid,
             2, PartyTestSandboxLaw.CarolGuid, 3);
-        string[] lines = GroupUiLaw.RosterLines(_partyGroupType, previous, wire);
+        IReadOnlyList<GroupUiLaw.Notice> lines = GroupUiLaw.RosterLines(
+            _partyGroupType, previous, wire, _net?.PlayerGuid ?? LocalPlayerGuid);
 
         _partyMembers.Clear();
         _partyStats.Clear();
@@ -267,7 +265,8 @@ public sealed partial class GameLoop
         _partyLootThreshold = wire.LootThreshold;
         _partyTestSandbox = true;
         _partyRosterRevision++;
-        foreach (string line in lines) AddChatMessage(line);
+        foreach (GroupUiLaw.Notice line in lines)
+            AddChatMessage(GroupUiLaw.Text(line, InventoryGlobalString));
     }
 
     private void ShowPartyTestInvite()
@@ -328,6 +327,41 @@ public sealed partial class GameLoop
         _partyStats[wire.Guid] = PartyFrameUiLaw.MergeStats(previous, wire.Snapshot, fullSnapshot);
     }
 
+    /// <summary>
+    /// A party or raid member went out of sight. The server only reports what CHANGES from here on,
+    /// so 1.12 keeps what it last saw and asks once for the full record (0x4e8646). Without the ask
+    /// a member who was beside us at the last roster shows empty bars until something about them changes.
+    /// </summary>
+    private void PartyMemberLeftSight(WorldEntity gone)
+    {
+        if (!gone.IsPlayer || _partyTestSandbox ||
+            !_partyMembers.Any(member => member.Guid == gone.Guid)) return;
+        _partyStats.TryGetValue(gone.Guid, out PartyMemberStatsSnapshot previous);
+        _partyStats[gone.Guid] = previous with
+        {
+            Health = ClampStat(gone.Fields.Health),
+            MaxHealth = ClampStat(gone.Fields.MaxHealth),
+            PowerType = gone.Fields.PowerType,
+            Power = ClampStat(gone.Fields.ActivePower),
+            MaxPower = ClampStat(gone.Fields.ActiveMaxPower),
+            Level = ClampStat(gone.Fields.Level),
+            PositionX = unchecked((short)gone.Position.X),
+            PositionY = unchecked((short)gone.Position.Y),
+        };
+        _net?.RequestPartyMemberStats(gone.Guid);
+    }
+
+    /// <summary>A change of map drops every object at once, so ask for everyone after the arrival.</summary>
+    private void RequestUnseenPartyStats()
+    {
+        foreach (PartyMember member in _partyMembers)
+            if (PartyFrameUiLaw.Has(member.Status, PartyFrameUiLaw.Online) &&
+                !_entities.TryGet(member.Guid, out _))
+                _net?.RequestPartyMemberStats(member.Guid);
+    }
+
+    private static ushort ClampStat(uint value) => (ushort)Math.Min(value, ushort.MaxValue);
+
     private void ApplyPartyInvite(byte[] body)
     {
         string inviter = PartyFramePacketLaw.ParseInvite(body);
@@ -344,8 +378,11 @@ public sealed partial class GameLoop
             dataToken: inviter));
     }
 
-    private void ApplyPartyDecline(byte[] body) =>
+    private void ApplyPartyDecline(byte[] body)
+    {
         AddChatMessage(GroupUiLaw.DeclinedLine(PartyFramePacketLaw.ParseDecline(body)));
+        PlayUiSound("igPlayerInviteDecline", "ui.party");
+    }
 
     private void ApplyPartyUninvited(byte[] body)
     {
@@ -398,6 +435,16 @@ public sealed partial class GameLoop
                 ApplyGossipCodePopupEffect(effect);
                 continue;
             }
+            if (effect.Type == PetitionUiLaw.RenamePopupType)
+            {
+                ApplyPetitionRenamePopupEffect(effect);
+                continue;
+            }
+            if (effect.Type == ChatWindowBook.NamePopupType)
+            {
+                ApplyChatNamePopupEffect(effect);
+                continue;
+            }
             if (IsBattlefieldInvite(effect.Type))
             {
                 ApplyBattlefieldPopupEffect(effect);
@@ -421,6 +468,7 @@ public sealed partial class GameLoop
                     StaticPopupCoordinatorLaw.EffectKind.CancelTimeout) _trainerConfirmation = null;
                 continue;
             }
+            if (BindConfirmUiLaw.IsType(effect.Type)) { HandleBindConfirmEffect(effect.Kind); continue; }
             if (EquipBindingUiLaw.IsType(effect.Type))
             {
                 if (effect.Kind == StaticPopupCoordinatorLaw.EffectKind.Accept) AcceptEquipBinding();
@@ -605,6 +653,9 @@ public sealed partial class GameLoop
         var gossipCode = ConfirmPopupUiLaw.Visible(_staticPopupSlots, GossipCodeUiLaw.PopupType);
         if (_gossipCodeEditFocused && gossipCode is { } codeFocused)
             plan = StaticPopupCoordinatorLaw.EditBoxEscape(_staticPopupSlots, codeFocused.Slot);
+        else if (_petitionRenameEditFocused &&
+                 ConfirmPopupUiLaw.Visible(_staticPopupSlots, PetitionUiLaw.RenamePopupType) is { } renameFocused)
+            plan = StaticPopupCoordinatorLaw.EditBoxEscape(_staticPopupSlots, renameFocused.Slot);
         else if (_petRenameEditFocused && petRename is { } petFocused)
             plan = StaticPopupCoordinatorLaw.EditBoxEscape(_staticPopupSlots,
                 petFocused.Slot);
@@ -666,7 +717,8 @@ public sealed partial class GameLoop
     private Vector2 _partyFramesOrigin = new(PartyFrameUiLaw.FirstX, PartyFrameUiLaw.FirstY);
 
     private Vector2 PartyMemberLogicalOrigin(int index) =>
-        _partyFramesOrigin + new Vector2(0f, PartyFrameUiLaw.PetlessStride * index);
+        _partyFramesOrigin + new Vector2(0f, PartyAuraLaw.Stride(_partyPetRows, index,
+            Settings.Controls.RtsCommands));
 
     private void DrawPartyFrames()
     {
@@ -685,10 +737,11 @@ public sealed partial class GameLoop
 
         bool capture = _uiParityArmed && _uiParityPanel == "party-frame";
         float s = GameplayUiScale();
+        float petRows = PreparePartyPetRows(members);
         HudFrameResult partyFrame = HudFrame("party-frames", "Party frames",
             HudPlacement.At(HudAnchor.TopLeft, PartyFrameUiLaw.FirstX, PartyFrameUiLaw.FirstY),
             new Vector2(PartyFrameUiLaw.FrameWidth,
-                PartyFrameUiLaw.PetlessStride * (PartyFrameUiLaw.MemberCount - 1) + PartyFrameUiLaw.FrameHeight));
+                PartyFrameUiLaw.PetlessStride * (PartyFrameUiLaw.MemberCount - 1) + PartyFrameUiLaw.FrameHeight + petRows));
         _partyFramesOrigin = partyFrame.LogicalOrigin;
         if (partyFrame.Hidden)
         {
@@ -715,10 +768,11 @@ public sealed partial class GameLoop
         _partyChainRoster = members;
         int hoveredIndex = -1;
         PartyMemberView? hoveredView = null;
+        bool auraTooltip = false;
         for (int i = 0; i < members.Length; i++)
         {
             PartyMemberView view = BuildPartyMemberView(members[i]);
-            if (DrawPartyMemberFrame(i, view, dt, capture))
+            if (DrawPartyMemberFrame(i, view, dt, capture, ref auraTooltip))
             {
                 hoveredIndex = i;
                 hoveredView = view;
@@ -731,10 +785,12 @@ public sealed partial class GameLoop
         ClassifyUiParity("PartyMemberFrame5", "Button", "UIParent", "NOT-DRAWN",
             "reference-caps-party-slots-at-four");
 
+        DrawPartyPets(members);
         DrawRtsCommandStrips(members);
         DrawPartyDragFeedback(members);
         ResolvePartyPointerRelease(hoveredIndex, members);
-        bool tooltipQueued = UpdateAndQueuePartyTooltip(hoveredIndex, hoveredView, now, capture);
+        bool tooltipQueued = UpdateAndQueuePartyTooltip(auraTooltip ? -1 : hoveredIndex,
+            auraTooltip ? null : hoveredView, now, capture);
         if (capture && !tooltipQueued) MarkUiParityFrameComplete();
     }
 
@@ -783,12 +839,22 @@ public sealed partial class GameLoop
             hoveredIndex < members.Length)
         {
             PartyMember member = members[hoveredIndex];
+            if (TryUnitFrameSpellClick(member.Guid, _partyPressButton == PartyPointerButton.Right))
+            {
+                ClearPartyPress();
+                return;
+            }
             if (_rtsUnitCastSpellId != 0)
             {
                 if (_partyPressButton == PartyPointerButton.Right)
                     CancelRtsUnitCastTargeting(silent: false);
                 else
                     TryCommitRtsUnitCastTarget(member.Guid);
+                ClearPartyPress();
+                return;
+            }
+            if (action == PartyPointerAction.Target && TryTradeCarriedWith(member.Guid))
+            {
                 ClearPartyPress();
                 return;
             }
@@ -816,7 +882,8 @@ public sealed partial class GameLoop
         _partyPressIndex = -1;
     }
 
-    private bool DrawPartyMemberFrame(int index, PartyMemberView view, float dt, bool capture)
+    private bool DrawPartyMemberFrame(int index, PartyMemberView view, float dt, bool capture,
+        ref bool auraTooltip)
     {
         if (_gameplayArt is null) return false;
         float s = GameplayUiScale();
@@ -833,6 +900,7 @@ public sealed partial class GameLoop
         bool begun = ImGui.Begin($"##vanilla-party-member-{index + 1}", flags);
         ImGui.PopStyleVar(2);
         if (!begun) { ImGui.End(); return false; }
+        PassWheelToWorld();
         ImDrawListPtr dl = ImGui.GetWindowDrawList();
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector4 fullClip = new(0, 0, display.X, display.Y);
@@ -1055,6 +1123,7 @@ public sealed partial class GameLoop
             p + new Vector2(-9, 15) * s, new Vector2(32) * s, pvpIconVisible,
             fullClip, pvpHiddenReason);
         DrawPartyChainLinks(dl, index);
+        auraTooltip |= DrawPartyMemberExtras(index, view, p, hovered);
         dl.PopClipRect();
         ImGui.End();
         return hovered;
@@ -1105,7 +1174,10 @@ public sealed partial class GameLoop
                 Vector4 reaction = PartyFrameUiLaw.TooltipNameColor;
                 _partyTooltip = new(PartyFrameUiLaw.Tooltip(hovered.Member.Name, hovered.Level,
                     race, @class, hovered.Dead,
-                    pvp, hovered.Health, hovered.MaxHealth), reaction);
+                    pvp, hovered.Health, hovered.MaxHealth) with
+                {
+                    PvpLine = PartyTooltipStatusLine(hovered, pvp),
+                }, reaction);
                 _partyTooltipSlot = hoveredSlot;
                 _partyTooltipOwnerToken = ClaimSharedGameTooltip(
                     PartyFrameUiLaw.TooltipOwner(hoveredSlot));
@@ -1238,15 +1310,14 @@ public sealed partial class GameLoop
         float width = layout.Width;
         float height = layout.Height;
         Vector2 display = ImGui.GetIO().DisplaySize;
-        bool multiBarLeftVisible = Enumerable.Range(36, 12).Any(slot => _actions[slot] is not null);
-        bool multiBarRightVisible = Enumerable.Range(24, 12).Any(slot => _actions[slot] is not null);
+        bool multiBarLeftVisible = ExtraBarVisible((int)BottomMultiActionBar.SideLeft);
+        bool multiBarRightVisible = ExtraBarVisible((int)BottomMultiActionBar.SideRight);
         float tooltipRightOffset = PartyFrameUiLaw.TooltipRightOffset(
             multiBarLeftVisible, multiBarRightVisible);
-        // Both bottom multibar frames are always present in MSUI. No normal-runtime reputation
-        // watch exists; the parity-only fixture is not allowed to move an observational tooltip.
+        // The bottom multibars keep their room even when switched off.
         float tooltipBottomOffset = PartyFrameUiLaw.TooltipBottomOffset(
             bottomLeftVisible: true, bottomRightVisible: true,
-            petOrStanceVisible: PetOrStanceActionBarVisible, reputationVisible: false);
+            petOrStanceVisible: PetOrStanceActionBarVisible, reputationVisible: ReputationRailStacked);
         Vector2 pos = new(display.X + tooltipRightOffset * s - width,
             display.Y - tooltipBottomOffset * s - height);
         Vector2 size = new(width, height);

@@ -17,10 +17,8 @@ public sealed partial class GameLoop
     private bool _chatEditJustOpened, _chatEditActivated;
     // Sender GUIDs already NAME_QUERY'd, so an unresolved sender is asked once.
     private readonly HashSet<ulong> _chatNameQueried = [];
-    private readonly List<ChatMessagePacket> _pendingChatMacros = [];
     private readonly List<CombatXpGain> _pendingChatXp = [];
-    private readonly List<ChannelNoticePacket> _pendingChatChannelNotices = [];
-    private readonly List<string?> _chatChannels = [];
+    private List<string?> _chatChannels => _channelSlots.Names;
     private bool _chatMenuOpen, _chatMenuOpenedThisFrame;
     private ChatMenuLevel _chatMenuSubmenu;
     private double _chatMenuCloseAt;
@@ -30,22 +28,14 @@ public sealed partial class GameLoop
     private ChatLanguageCatalog? _chatLanguages;
     private bool _chatLanguageLoadAttempted;
 
-    // One buffered line: the cleaned text plus its 1.12 message type (the type
-    // picks the colour through ChatFrameLaw). Ring-buffered at MaxLines.
-    private readonly List<(string Text, ChatFrameLaw.MsgType Type)> _chat = [];
-    private int _chatScroll;
+    // The cleaned lines with their 1.12 message types (the type picks the colour through
+    // ChatFrameLaw), MaxLines of them for each tab.
+    private readonly ChatHistory _chat = new(ChatWindowBook.Slots, ChatFrameLaw.MaxLines);
+    private readonly List<UiTextMarkupLine> _chatRows = [];
 
-    // Hover reveal (FloatingChatFrame.lua): the chrome + tabs sit at alpha 0 and
-    // fade in only when the cursor rests on the frame. _chatReveal is 0..1.
-    private float _chatReveal, _chatRevealTarget, _chatHoverTime;
     private bool _chatEditOpen;                       // edit box shown (Enter) - wired in a later stage
     private ChatFrameLaw.MsgType _chatSendType = ChatFrameLaw.MsgType.Say;
-    private int _chatSelectedTab;                     // 0 = General, 1 = Combat Log
-
-    // The docked tabs. General + Combat Log always exist in 1.12; Guild/Raid tabs
-    // appear only in a guild/raid (that membership state isn't tracked yet, so
-    // they're omitted rather than shown empty).
-    private static readonly string[] ChatTabs = ["General", "Combat Log"];
+    private int _chatSelectedTab;                     // the docked window in front, by slot
 
     // ── right-click tab settings menu ───────────────────────────────────────
     // Per-tab visible-type allowlist. A tab with no entry falls back to
@@ -76,6 +66,14 @@ public sealed partial class GameLoop
             ? set.Contains(type)
             : ChatFrameLaw.VisibleInTab(type, tab);
 
+    /// <summary>Whether any tab shows this type; a line no tab shows need not be composed.</summary>
+    private bool ChatTypeShown(ChatFrameLaw.MsgType type)
+    {
+        foreach (ChatWindow window in _chatWindows.Open)
+            if (ChatTypeVisible(type, window.Slot)) return true;
+        return false;
+    }
+
     private uint ChatTypeColor(ChatFrameLaw.MsgType type) =>
         _chatColorOverrides.TryGetValue(type, out uint c) ? c : ChatFrameLaw.Color(type);
 
@@ -94,13 +92,16 @@ public sealed partial class GameLoop
 
     private void ToggleChatTypeVisible(ChatFrameLaw.MsgType type, int tab)
     {
+        if (type == ChatFrameLaw.MsgType.Channel) { ToggleAllChatChannels(tab); return; }
         var set = EnsureVisibilitySeeded(tab);
         if (!set.Remove(type)) set.Add(type);
+        SaveChatLook();
     }
 
     private void AddChatMessage(string text) => AddChatMessage(text, ChatFrameLaw.MsgType.System);
 
-    private void AddChatMessage(string text, ChatFrameLaw.MsgType type)
+    /// <param name="channel">The channel the line belongs to; a window can leave it out.</param>
+    private void AddChatMessage(string text, ChatFrameLaw.MsgType type, string channel = "")
     {
         // A multi-line MOTD (or any server string carrying a raw \r/\n) must not
         // survive into the stored line: the markup-aware wrapper owns pixel width,
@@ -110,9 +111,16 @@ public sealed partial class GameLoop
         string cleaned = string.Join(' ', text.Replace('\r', ' ')
             .Replace('\n', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim();
         if (cleaned.Length == 0) return;
-        if (_chat.Count == ChatFrameLaw.MaxLines) _chat.RemoveAt(0);
-        _chat.Add((cleaned, type));
-        _chatScroll = 0;
+        StoreChatLine(cleaned, type, channel);
+    }
+
+    /// <summary>One clean single-row text into the tabs that show its type, and the log file.</summary>
+    private void StoreChatLine(string text, ChatFrameLaw.MsgType type, string channel = "")
+    {
+        EnsureChatLook();
+        _chat.Add(text, type, (kind, slot) => _chatWindows.Get(slot) is { } window &&
+            ChatTypeVisible(kind, slot) && window.ShowsChannel(channel));
+        WriteChatLog(text, type);
     }
 
     private void ApplyPlayTimeWarning(byte[] body)
@@ -143,7 +151,7 @@ public sealed partial class GameLoop
         if (area.Length == 0) return;
         ShowUiInfo(ChatFrameLaw.FormatExplorationToast(area));
         if (packet.Experience > 0)
-            AddChatMessage(ChatFrameLaw.FormatExplorationLine(area, packet.Experience),
+            AddChatMessage(SessionPrefix() + ChatFrameLaw.FormatExplorationLine(area, packet.Experience),
                 ChatFrameLaw.MsgType.System);
     }
 
@@ -161,24 +169,32 @@ public sealed partial class GameLoop
         ChatMessagePacket packet = ChatPackets.ParseMessage(body);
         ChatFrameLaw.IgnoredSenderAction ignored = ChatFrameLaw.IgnoredSender(
             _ignored.Contains(packet.SenderGuid), (ChatFrameLaw.MsgType)packet.Type,
-            packet.Language);
+            packet.Language, packet.ChatTag);
         if (ignored == ChatFrameLaw.IgnoredSenderAction.DropAndNotify)
             _net?.ChatIgnored(packet.SenderGuid);
         if (ignored != ChatFrameLaw.IgnoredSenderAction.Continue) return;
-        if (!TryPostWireChat(packet)) _pendingChatMacros.Add(packet);
+        _pendingChat.PostOrHold(force => TryPostWireChat(packet, force), NowSeconds());
     }
 
-    /// <summary>Compose one decoded line. False means its macro subject name is still in flight;
-    /// the caller retains the raw packet and retries when the name/creature query answers.</summary>
-    private bool TryPostWireChat(ChatMessagePacket packet)
+    /// <summary>Compose one decoded line. False means a name in it is still in flight; the line is
+    /// held and tried again when a name or creature query answers. With <paramref name="force"/>
+    /// the wait is over and it is written with what is known.</summary>
+    private bool TryPostWireChat(ChatMessagePacket packet, bool force)
     {
         var type = (ChatFrameLaw.MsgType)packet.Type;
         string message = packet.Text;
+        string sender = packet.SenderName;
+        if (sender.Length == 0 && !ChatFrameLaw.IsVerbatim(type) &&
+            !TryNamePlayer(packet.SenderGuid, force, out sender)) return false;
         if (ChatFrameLaw.MacroExpanded(type))
         {
             ulong subjectGuid = packet.TargetGuid != 0 ? packet.TargetGuid : packet.SenderGuid;
             if (!TryResolveChatMacroSubject(subjectGuid, out QuestTextMacroLaw.Subject? subject))
-                return false;
+            {
+                if (!force) return false;
+                string unknown = InventoryGlobalString("UNKNOWN", "Unknown");
+                subject = new QuestTextMacroLaw.Subject(unknown, unknown, unknown, 0);
+            }
             QuestTextMacroLaw.Expansion expansion =
                 QuestTextMacroLaw.ExpandChecked(message, subject, _questWorldStates);
             if (!expansion.Clean) return true; // the reference drops a known-unexpandable line
@@ -187,10 +203,9 @@ public sealed partial class GameLoop
 
         message = ApplyChatLanguage(type, packet.Language, message,
             out uint effectiveLanguage, out uint defaultLanguage);
+        if (FilterIncomingChat(type, packet.SenderGuid, message) is not { } filtered) return true;
+        message = filtered;
 
-        string sender = packet.SenderName.Length > 0
-            ? packet.SenderName
-            : ResolveChatName(packet.SenderGuid);
         if (type == ChatFrameLaw.MsgType.Whisper && sender.Length > 0)
             _chatLastTellTarget = sender;
         if (type == ChatFrameLaw.MsgType.Whisper)
@@ -205,8 +220,10 @@ public sealed partial class GameLoop
         if (type == ChatFrameLaw.MsgType.System) UpdateGmModeFrom(message);
         string channel = packet.Channel.Length == 0 ? "" :
             ChatChannelLaw.DisplayName(_chatChannels, packet.Channel);
-        AddChatMessage(ChatFrameLaw.FormatLine(type, sender, channel, message, packet.ChatTag,
-            effectiveLanguage, defaultLanguage), type);
+        string line = ChatFrameLaw.FormatLine(type, sender, channel, message, packet.ChatTag,
+            effectiveLanguage, defaultLanguage);
+        AddChatMessage(line, type, packet.Channel);
+        PushRaidNotice(type, message, line);
         TrySpawnChatBubble(packet.SenderGuid, type, message);
         return true;
     }
@@ -286,27 +303,16 @@ public sealed partial class GameLoop
         return false;
     }
 
-    private void FlushPendingChatMacros(ulong guid = 0)
-    {
-        for (int i = _pendingChatMacros.Count - 1; i >= 0; i--)
-        {
-            ChatMessagePacket packet = _pendingChatMacros[i];
-            ulong subjectGuid = packet.TargetGuid != 0 ? packet.TargetGuid : packet.SenderGuid;
-            if (guid != 0 && subjectGuid != guid) continue;
-            if (TryPostWireChat(packet)) _pendingChatMacros.RemoveAt(i);
-        }
-    }
-
     private void PostCombatXpGain(CombatXpGain xp)
     {
         // Non-kill awards use the unnamed global string. A named kill follows
         // Benilla's ask-and-defer route so the feed never invents a placeholder.
         if (!xp.Kill || xp.Victim == 0)
         {
-            AddChatMessage(ChatFrameLaw.FormatXpGain(null, xp.Total, 0),
-                ChatFrameLaw.MsgType.CombatXpGain);
+            PostXpLine(null, xp);
             return;
         }
+        CombatLog?.NoteAward(xp.Victim, NowSeconds());
 
         if (!TryResolveCombatXpVictim(xp.Victim, out string name))
         {
@@ -315,10 +321,14 @@ public sealed partial class GameLoop
             return;
         }
 
-        uint bonus = xp.Total >= xp.Base ? xp.Total - xp.Base : 0;
-        AddChatMessage(ChatFrameLaw.FormatXpGain(name, xp.Total, bonus),
-            ChatFrameLaw.MsgType.CombatXpGain);
+        PostXpLine(name, xp);
     }
+
+    private void PostXpLine(string? victim, CombatXpGain xp) => AddChatMessage(
+        SessionPrefix() + ChatFrameLaw.FormatXpGain(victim, xp.Total,
+            victim is not null && xp.Total >= xp.Base ? xp.Total - xp.Base : 0,
+            xp.Group, InventoryGlobalString),
+        ChatFrameLaw.MsgType.CombatXpGain);
 
     private bool TryResolveCombatXpVictim(ulong guid, out string name)
     {
@@ -362,57 +372,71 @@ public sealed partial class GameLoop
 
     private void FlushPendingChatXp(ulong guid = 0)
     {
-        for (int i = _pendingChatXp.Count - 1; i >= 0; i--)
+        foreach (CombatXpGain xp in _pendingChatXp.ToArray())
         {
-            CombatXpGain xp = _pendingChatXp[i];
             if (guid != 0 && xp.Victim != guid) continue;
             if (!TryResolveCombatXpVictim(xp.Victim, out string name)) continue;
-            uint bonus = xp.Total >= xp.Base ? xp.Total - xp.Base : 0;
-            AddChatMessage(ChatFrameLaw.FormatXpGain(name, xp.Total, bonus),
-                ChatFrameLaw.MsgType.CombatXpGain);
-            _pendingChatXp.RemoveAt(i);
+            PostXpLine(name, xp);
+            _pendingChatXp.Remove(xp);
         }
     }
 
     private void HandleChannelNotice(byte[] body)
     {
         ChannelNoticePacket packet = ChannelPackets.ParseNotice(body);
-        if (!TryPostChannelNotice(packet)) _pendingChatChannelNotices.Add(packet);
+        _pendingChat.PostOrHold(force => TryPostChannelNotice(packet, force), NowSeconds());
     }
 
-    private bool TryPostChannelNotice(ChannelNoticePacket packet)
+    private bool TryPostChannelNotice(ChannelNoticePacket packet, bool force)
     {
-        // MODE_CHANGE has no GlobalStrings notice in 1.12.
-        if (packet.Notice == ChannelNotice.ModeChange) return true;
-
         string first = packet.Name;
-        string second = "";
-        if (packet.FirstGuid != 0 && !TryResolveChannelPlayer(packet.FirstGuid, out first))
-            return false;
-        if (packet.SecondGuid != 0 && !TryResolveChannelPlayer(packet.SecondGuid, out second))
-            return false;
+        if (packet.FirstGuid != 0 && !TryNamePlayer(packet.FirstGuid, force, out first)) return false;
+        if (!TryNamePlayer(packet.SecondGuid, force, out string second)) return false;
 
-        // The confirmation owns numbering. Claim before YOU_JOINED is composed;
-        // free only after YOU_LEFT is composed, preserving the leaving line's slot.
+        // ChannelSlotBook owns the numbers: a join of ours takes one before its line is composed,
+        // a leave gives it back after, and a border keeps it.
+        bool renamed = false;
         if (packet.Notice == ChannelNotice.YouJoined)
-            ChatChannelLaw.ClaimSlot(_chatChannels, packet.Channel);
+        {
+            renamed = _channelSlots.Confirm(packet.Channel);
+            if (_channelSlots.RowOf(packet.Channel) == 0) SaveCustomChannel(packet.Channel, joined: true);
+        }
         string display = ChatChannelLaw.DisplayName(_chatChannels, packet.Channel);
+        if (packet.Notice == ChannelNotice.YouLeft)
+        {
+            SaveCustomChannel(packet.Channel, joined: false);
+            if (_channelSlots.Leave(packet.Channel) is not { } left) return true;
+            display = left;
+        }
+        else if (packet.Notice == ChannelNotice.NotMember &&
+            _channelSlots.WalkLeaveRefused(packet.Channel)) return true;
+        if (renamed)
+        {
+            AddChatMessage(ChatNoticeLaw.Printf(InventoryGlobalString("CHAT_YOU_CHANGED_NOTICE",
+                "Channel is now: [%s]"), display), ChatFrameLaw.MsgType.ChannelNotice, packet.Channel);
+            return true;
+        }
+        if (packet.Notice == ChannelNotice.ModeChange)
+        {
+            foreach ((string key, string fallback) in
+                     ChatChannelLaw.ModeChangeLines(packet.OldFlags, packet.NewFlags))
+                AddChatMessage(ChatNoticeLaw.Printf(InventoryGlobalString(key, fallback), display, first),
+                    ChatFrameLaw.MsgType.ChannelNotice, packet.Channel);
+            return true;
+        }
 
         if (packet.Notice is ChannelNotice.Joined or ChannelNotice.Left)
         {
             AddChatMessage(ChatChannelLaw.FormatMember(display, first,
                     packet.Notice == ChannelNotice.Joined),
                 packet.Notice == ChannelNotice.Joined
-                    ? ChatFrameLaw.MsgType.ChannelJoin : ChatFrameLaw.MsgType.ChannelLeave);
+                    ? ChatFrameLaw.MsgType.ChannelJoin : ChatFrameLaw.MsgType.ChannelLeave, packet.Channel);
         }
         else if (ChatChannelLaw.FormatNotice(packet.Notice, display, first, second) is { } line)
         {
             AddChatMessage(line, packet.Notice == ChannelNotice.Invite
-                ? ChatFrameLaw.MsgType.ChannelNoticeUser : ChatFrameLaw.MsgType.ChannelNotice);
+                ? ChatFrameLaw.MsgType.ChannelNoticeUser : ChatFrameLaw.MsgType.ChannelNotice, packet.Channel);
         }
-
-        if (packet.Notice == ChannelNotice.YouLeft)
-            ChatChannelLaw.FreeSlot(_chatChannels, packet.Channel);
         return true;
     }
 
@@ -433,23 +457,11 @@ public sealed partial class GameLoop
         return false;
     }
 
-    private void FlushPendingChatChannelNotices(ulong guid = 0)
-    {
-        for (int i = _pendingChatChannelNotices.Count - 1; i >= 0; i--)
-        {
-            ChannelNoticePacket packet = _pendingChatChannelNotices[i];
-            if (guid != 0 && packet.FirstGuid != guid && packet.SecondGuid != guid) continue;
-            if (!TryPostChannelNotice(packet)) continue;
-            _pendingChatChannelNotices.RemoveAt(i);
-        }
-    }
-
     private void HandleChannelList(byte[] body)
     {
         ChannelListPacket packet = ChannelPackets.ParseList(body);
         string display = ChatChannelLaw.DisplayName(_chatChannels, packet.Channel);
-        AddChatMessage(ChatChannelLaw.FormatList(display, packet.Members.Count),
-            ChatFrameLaw.MsgType.ChannelList);
+        _pendingChat.PostOrHold(force => TryPostChannelList(packet, display, force), NowSeconds());
     }
 
     /// <summary>SMSG_NOTIFICATION is a lone cstring - post it as a system line.</summary>
@@ -476,6 +488,7 @@ public sealed partial class GameLoop
         r.ReadU32();                                   // emoteNum - unused, see above
         r.ReadU32();                                   // namlen - ReadCString doesn't need it
         string targetName = r.ReadCString();
+        if (_ignored.Contains(sourceGuid)) return;
 
         bool hasTarget = targetName.Length > 0;
         bool viewerIsEmoter = sourceGuid == LocalPlayerGuid;
@@ -483,14 +496,13 @@ public sealed partial class GameLoop
             string.Equals(targetName, _net?.PlayerName, StringComparison.OrdinalIgnoreCase);
         bool emoterIsFemale = _entities.TryGet(sourceGuid, out WorldEntity emoter) &&
             emoter.Fields.Bytes0.Gender == 1;
-        string emoterName = ResolveChatName(sourceGuid);
 
         // SMSG_TEXT_EMOTE is also the receive-side voice trigger. Race/sex are
         // descriptor data, never inferred from the name or display; absent race
         // stays silent. The server echo routes our own emotes through this same path.
         if (World.Sound.AudioFeaturePolicy.ExpandedWorldAudioEnabled &&
             _soundscapePlaybackArmed && emoter is not null && _spellSounds is not null &&
-            _controller is not null)
+            _controller is not null && EmoteVoiceAudible(sourceGuid))
         {
             var traits = emoter.Fields.Bytes0;
             if (traits.Race != 0 && _emoteTextSounds?.TryGet(
@@ -499,28 +511,19 @@ public sealed partial class GameLoop
                 Vector3 source = TryGetWorldBodyPose(sourceGuid, out WorldBodyPose bodyPose)
                     ? bodyPose.Position
                     : emoter.Position;
-                _spellSounds.Play(voiceKit, sourceGuid, source, _controller.Position,
-                    forceLoop: false, trackHold: false, category: "sfx");
+                KeepOneEmoteVoice(sourceGuid, _spellSounds.Play(voiceKit, sourceGuid, source,
+                    _controller.Position, forceLoop: false, trackHold: false, category: "sfx"));
             }
         }
 
-        string? line = EmotesTextLaw.Resolve((int)textEmote, hasTarget, viewerIsEmoter,
-            viewerIsTarget, emoterIsFemale, emoterName, targetName);
-        if (line is not null) AddChatMessage(line, ChatFrameLaw.MsgType.TextEmote);
-    }
-
-    /// <summary>A sender GUID to a name via the shared cache; query once if unknown.</summary>
-    private string ResolveChatName(ulong guid)
-    {
-        if (guid == 0) return "";
-        if (_playerNames.TryGetValue(guid, out string? n) && n.Length > 0) return n;
-        // The client already knows its own name from char-select/login (NetworkClient.PlayerName)
-        // - _playerNames only ever gets seeded by a NAME_QUERY round-trip, so without this the
-        // player's own very first chat line always showed the GUID placeholder (same fallback
-        // OwnCharacterPartyRow already uses for the party frame).
-        if (guid == LocalPlayerGuid && _net?.PlayerName is { Length: > 0 } own) return own;
-        if (_chatNameQueried.Add(guid)) _net?.NameQuery(guid);
-        return $"Player-{guid & 0xffff:X4}";           // placeholder until the response lands
+        _pendingChat.PostOrHold(force =>
+        {
+            if (!TryNamePlayer(sourceGuid, force, out string emoterName)) return false;
+            string? line = EmotesTextLaw.Resolve((int)textEmote, hasTarget, viewerIsEmoter,
+                viewerIsTarget, emoterIsFemale, emoterName, targetName);
+            if (line is not null) AddChatMessage(line, ChatFrameLaw.MsgType.TextEmote);
+            return true;
+        }, NowSeconds());
     }
 
     // The GM-mode flag the combat dev-tools read used to be scraped from server
@@ -534,6 +537,7 @@ public sealed partial class GameLoop
     private void DrawChatFrame()
     {
         if (_gameplayArt is null) return;
+        EnsureChatLook();
         float s = GameplayUiScale();
         Vector2 logicalDisplay = ImGui.GetIO().DisplaySize / s;
         // Authored BOTTOMLEFT (32, 85) - what ChatFrameLaw.FrameOrigin(logicalDisplay) says - and
@@ -557,7 +561,9 @@ public sealed partial class GameLoop
             return;
         }
 
-        UpdateChatReveal(root, s);
+        UpdateChatTabDrag(root, logicalDisplay, s);
+        // Typing and a tab on its way to the dock keep it revealed.
+        StepChatReveal(ref _chatReveals[0], root, s, hold: _chatEditOpen || _chatDragging);
 
         if (_uiParityArmed && _uiParityPanel == "chat-frame")
         {
@@ -576,8 +582,8 @@ public sealed partial class GameLoop
                 texture: ChatFrameLaw.Background, layer: "BACKGROUND", strata: "BACKGROUND");
         }
 
-        DrawChatChrome(dl, root, s);
-        DrawChatMessages(dl, root, s);
+        DrawChatChrome(dl, root, s, _chatReveals[0].Value);
+        DrawChatMessages(dl, root, s, _chatSelectedTab);
         // The left button column is always visible; all four seats come from the FrameXML anchor
         // chain frozen in ChatFrameLaw rather than an ImGui-derived ladder.
         DrawChatMenuButton(dl, root + ChatFrameLaw.MenuButtonRect.Min);
@@ -587,7 +593,8 @@ public sealed partial class GameLoop
             () => _chatScroll = Math.Max(0, _chatScroll - 1));
         DrawChatScrollButton(dl, root + ChatFrameLaw.ScrollEndButtonRect.Min,
             "ScrollEnd", () => _chatScroll = 0);
-        DrawChatTabs(dl, root, s);
+        DrawChatTabs(dl, root, s, _chatReveals[0].Value);
+        DrawFloatingChatWindows(dl, logicalDisplay, s);
         DrawChatMenu(root + ChatFrameLaw.MenuButtonRect.Min);
         DrawChatTabMenu();
 
@@ -602,7 +609,7 @@ public sealed partial class GameLoop
     /// leaving disarms it. The reveal eases toward its target over FadeTime, and
     /// every chrome alpha is (its target × reveal).
     /// </summary>
-    private void UpdateChatReveal(Vector2 root, float s)
+    private static void StepChatReveal(ref ChatReveal reveal, Vector2 root, float s, bool hold)
     {
         float dt = ImGui.GetIO().DeltaTime;
         ChatFrameLaw.ScreenRect hover = ChatFrameLaw.HoverScreenRect(root, s);
@@ -611,27 +618,27 @@ public sealed partial class GameLoop
 
         if (over)
         {
-            _chatHoverTime = moved ? 0f : _chatHoverTime + dt;
-            if (_chatHoverTime > ChatFrameLaw.RevealDelay) _chatRevealTarget = 1f;
+            reveal.Hover = moved ? 0f : reveal.Hover + dt;
+            if (reveal.Hover > ChatFrameLaw.RevealDelay) reveal.Target = 1f;
         }
         else
         {
-            _chatRevealTarget = 0f;
-            _chatHoverTime = 0f;
+            reveal.Target = 0f;
+            reveal.Hover = 0f;
         }
-        if (_chatEditOpen) _chatRevealTarget = 1f;   // typing keeps it revealed
+        if (hold) reveal.Target = 1f;
 
         float span = dt / ChatFrameLaw.FadeTime;
-        if (_chatReveal < _chatRevealTarget) _chatReveal = MathF.Min(_chatRevealTarget, _chatReveal + span);
-        else if (_chatReveal > _chatRevealTarget) _chatReveal = MathF.Max(_chatRevealTarget, _chatReveal - span);
+        if (reveal.Value < reveal.Target) reveal.Value = MathF.Min(reveal.Target, reveal.Value + span);
+        else if (reveal.Value > reveal.Target) reveal.Value = MathF.Max(reveal.Target, reveal.Value - span);
     }
 
     /// <summary>Background + 8-slice border, both white art vertex-tinted BLACK
     /// (FCF_SetWindowColor ships 0,0,0), at ChromeAlpha × reveal.</summary>
-    private void DrawChatChrome(ImDrawListPtr dl, Vector2 root, float s)
+    private void DrawChatChrome(ImDrawListPtr dl, Vector2 root, float s, float reveal)
     {
-        if (_chatReveal <= 0.001f) return;
-        uint tint = BlackAlpha(ChatFrameLaw.ChromeAlpha * _chatReveal);
+        if (reveal <= 0.001f) return;
+        uint tint = BlackAlpha(ChatFrameLaw.ChromeAlpha * reveal);
 
         // Background stretches -2/+2 in x, +3/-6 in y past the frame rect.
         DrawChatTexture(dl, root + ChatFrameLaw.BackgroundRect.Min,
@@ -651,7 +658,7 @@ public sealed partial class GameLoop
             ChatFrameLaw.BorderUvMin(slice), ChatFrameLaw.BorderUvMax(slice), tint);
     }
 
-    private void DrawChatMessages(ImDrawListPtr dl, Vector2 root, float s)
+    private void DrawChatMessages(ImDrawListPtr dl, Vector2 root, float s, int tab)
     {
         // Font size (menu-configurable, default 14pt matching ChatFontNormal) scales
         // glyph rendering/measurement/pitch independently of the frame's own size —
@@ -661,19 +668,15 @@ public sealed partial class GameLoop
         float pitch = GameText.LinePitch(ChatFrameLaw.ChatFont, sChat);
         if (pitch <= 0f) return;
 
-        var lines = new List<UiTextMarkupLine>();
-        foreach (var (text, type) in _chat)
-        {
-            if (!ChatTypeVisible(type, _chatSelectedTab)) continue;
-            uint color = ChatTypeColor(type);
-            Vector4 baseColor = ImGui.ColorConvertU32ToFloat4(color);
-            lines.AddRange(UiTextMarkupLaw.Wrap(text, baseColor,
-                glyph => GameText.MeasureWidth(ChatFrameLaw.ChatFont, glyph, sChat), wrapPx));
-        }
-
+        List<UiTextMarkupLine> lines = _chatRows;
+        int newRows = _chat.Rows(tab, sChat, wrapPx,
+            type => ChatTypeVisible(type, tab), ChatTypeColor,
+            glyph => GameText.MeasureWidth(ChatFrameLaw.ChatFont, glyph, sChat), lines);
+        ref int scroll = ref _chatScrolls[tab];
+        if (newRows > 0) scroll = ChatFrameLaw.HoldScroll(scroll, newRows);
         int maxVisible = Math.Max(1, (int)(ChatFrameLaw.FrameHeight * s / pitch));
-        _chatScroll = Math.Clamp(_chatScroll, 0, Math.Max(0, lines.Count - maxVisible));
-        int bottom = lines.Count - _chatScroll;
+        scroll = Math.Clamp(scroll, 0, Math.Max(0, lines.Count - maxVisible));
+        int bottom = lines.Count - scroll;
         int top = Math.Max(0, bottom - maxVisible);
 
         for (int i = bottom - 1, row = 0; i >= top; i--, row++)
@@ -754,47 +757,70 @@ public sealed partial class GameLoop
     /// - selected at 1.0 × reveal, unselected at 0.5 × reveal. Label and highlight
     /// both sit below the tab centre (FrameXML y=-5 / -7, screen-down).
     /// </summary>
-    private void DrawChatTabs(ImDrawListPtr dl, Vector2 root, float s)
+    private void DrawChatTabs(ImDrawListPtr dl, Vector2 root, float s, float reveal)
     {
-        if (_chatReveal <= 0.001f) return;
-        int em = GameText.EmPixels(ChatFrameLaw.TabFont, s);
-        float x = 0f;   // logical x from root
-
-        for (int t = 0; t < ChatTabs.Length; t++)
+        if (reveal <= 0.001f) return;
+        float Natural(ChatWindow window) =>
+            GameText.MeasureWidth(ChatFrameLaw.TabFont, ChatWindowName(window), s) / s + 5f;
+        float total = 0;
+        int docked = 0;
+        foreach (ChatWindow window in _chatWindows.Open)
         {
-            string label = ChatTabs[t];
-            bool selected = t == _chatSelectedTab;
-            float midW = GameText.MeasureWidth(ChatFrameLaw.TabFont, label, s) / s + 5f;
-            ChatFrameLaw.TabLayout tab = ChatFrameLaw.TabGeometry(root, x, midW, s, em);
-            float alpha = (selected ? ChatFrameLaw.TabSelectedAlpha : ChatFrameLaw.TabUnselectedAlpha) * _chatReveal;
-            uint tint = WhiteAlpha(alpha);
-
-            DrawChatTexture(dl, tab.Left.Min, tab.Left.Size, ChatFrameLaw.Tab,
-                ChatFrameLaw.TabLeftUvMin, ChatFrameLaw.TabLeftUvMax, tint);
-            DrawChatTexture(dl, tab.Middle.Min, tab.Middle.Size, ChatFrameLaw.Tab,
-                ChatFrameLaw.TabMiddleUvMin, ChatFrameLaw.TabMiddleUvMax, tint);
-            DrawChatTexture(dl, tab.Right.Min, tab.Right.Size, ChatFrameLaw.Tab,
-                ChatFrameLaw.TabRightUvMin, Vector2.One, tint);
-
-            if (ImGui.IsMouseHoveringRect(tab.Hit.Min * s,
-                    (tab.Hit.Min + tab.Hit.Size) * s, false))
-            {
-                uint hl = _gameplayArt?.AdditiveHandle(ChatFrameLaw.TabHighlight) ?? 0;
-                if (hl != 0)
-                    dl.AddImage((nint)hl,
-                        tab.Highlight.Min * s,
-                        (tab.Highlight.Min + tab.Highlight.Size) * s,
-                        Vector2.Zero, Vector2.One, WhiteAlpha(_chatReveal));
-                if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _chatSelectedTab = t;
-                else if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
-                    OpenChatTabMenu(t, tab.Hit.Min * s);
-            }
-
-            uint labelColor = WithAlpha(FontObjectLaw.Get(ChatFrameLaw.TabFont).Color, alpha);
-            GameText.Draw(dl, ChatFrameLaw.TabFont, label, tab.LabelPosition, s, labelColor);
-
-            x += tab.Width;
+            if (!window.Docked) continue;
+            total += Natural(window) + ChatFrameLaw.TabCap * 2;
+            docked++;
         }
+        _chatDockTabs.Clear();
+        float x = 0f;   // logical x from root
+        foreach (ChatWindow window in _chatWindows.Open)
+        {
+            if (!window.Docked) continue;
+            int slot = window.Slot;
+            _chatDockTabs.Add((slot, x));
+            float middle = ChatWindowBook.TabMiddle(Natural(window), total, docked);
+            x += DrawChatTab(dl, root, x, middle, ChatWindowName(window), slot,
+                slot == _chatSelectedTab ? ChatFrameLaw.TabSelectedAlpha : ChatFrameLaw.TabUnselectedAlpha,
+                reveal, s);
+        }
+    }
+
+    private float DrawChatTab(ImDrawListPtr dl, Vector2 root, float x, float midW, string label, int slot,
+        float strength, float reveal, float s)
+    {
+        ChatFrameLaw.TabLayout tab = ChatFrameLaw.TabGeometry(root, x, midW, s,
+            GameText.EmPixels(ChatFrameLaw.TabFont, s));
+        float alpha = strength * reveal;
+        uint tint = WhiteAlpha(alpha);
+
+        DrawChatTexture(dl, tab.Left.Min, tab.Left.Size, ChatFrameLaw.Tab,
+            ChatFrameLaw.TabLeftUvMin, ChatFrameLaw.TabLeftUvMax, tint);
+        DrawChatTexture(dl, tab.Middle.Min, tab.Middle.Size, ChatFrameLaw.Tab,
+            ChatFrameLaw.TabMiddleUvMin, ChatFrameLaw.TabMiddleUvMax, tint);
+        DrawChatTexture(dl, tab.Right.Min, tab.Right.Size, ChatFrameLaw.Tab,
+            ChatFrameLaw.TabRightUvMin, Vector2.One, tint);
+
+        if (ImGui.IsMouseHoveringRect(tab.Hit.Min * s,
+                (tab.Hit.Min + tab.Hit.Size) * s, false))
+        {
+            uint hl = _gameplayArt?.AdditiveHandle(ChatFrameLaw.TabHighlight) ?? 0;
+            if (hl != 0)
+                dl.AddImage((nint)hl,
+                    tab.Highlight.Min * s,
+                    (tab.Highlight.Min + tab.Highlight.Size) * s,
+                    Vector2.Zero, Vector2.One, WhiteAlpha(reveal));
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            {
+                if (_chatWindows.Get(slot) is { Docked: true }) SelectChatTab(slot);
+            }
+            else if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                OpenChatTabMenu(slot, tab.Hit.Min * s);
+        }
+
+        uint labelColor = WithAlpha(FontObjectLaw.Get(ChatFrameLaw.TabFont).Color, alpha);
+        GameText.Draw(dl, ChatFrameLaw.TabFont, ChatWindowBook.FitLabel(label, midW * s,
+            text => GameText.MeasureWidth(ChatFrameLaw.TabFont, text, s)), tab.LabelPosition, s, labelColor);
+        CatchChatTab(slot, tab.Hit, s);
+        return tab.Width;
     }
 
     /// <summary>The speech-bubble ChatFrameMenuButton, always visible.</summary>
@@ -845,6 +871,10 @@ public sealed partial class GameLoop
         _chatColorPickerType = null;
     }
 
+    /// <summary>A row's own word, or 1.12's name for it from the player's archives.</summary>
+    private string ChatTabMenuLabel(ChatTabMenuRow row) => row.LabelKey is { } key
+        ? InventoryGlobalString(key, row.Label) : row.Label;
+
     private static float MeasureMenuLabel(string label, float s) =>
         GameText.MeasureWidth("GameFontNormal", label, s) / s;
 
@@ -859,6 +889,7 @@ public sealed partial class GameLoop
     private void DrawChatTabMenu()
     {
         if (!_chatTabMenuOpen) return;
+        if (_chatWindows.Get(_chatTabMenuTab) is null) { CloseChatTabMenu(); return; }
         float s = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize / s;
         Vector2 mouse = ImGui.GetIO().MousePos / s;
@@ -873,9 +904,10 @@ public sealed partial class GameLoop
         {
             if (_chatTabMenuStack[depth] == ChatTabMenuLevel.None) break;
             depths = depth + 1;
-            IReadOnlyList<ChatTabMenuRow> rows = ChatTabMenuUiLaw.Rows(_chatTabMenuStack[depth]);
+            IReadOnlyList<ChatTabMenuRow> rows = ChatTabMenuRows(_chatTabMenuStack[depth]);
             rowSets[depth] = rows;
-            float width = ChatTabMenuUiLaw.ContentWidth(rows, label => MeasureMenuLabel(label, s));
+            float width = ChatTabMenuUiLaw.ContentWidth(rows,
+                row => MeasureMenuLabel(ChatTabMenuLabel(row), s));
             widths[depth] = width;
             origins[depth] = depth == 0
                 ? ChatTabMenuUiLaw.RootOrigin(_chatTabMenuAnchor / s, rows.Count, width, display)
@@ -931,6 +963,7 @@ public sealed partial class GameLoop
                 {
                     case ChatTabMenuRowKind.FontSize:
                         _chatFontSizePt = row.FontPt;
+                        SaveChatLook();
                         CloseChatTabMenu();
                         break;
                     case ChatTabMenuRowKind.LockWindow:
@@ -938,6 +971,15 @@ public sealed partial class GameLoop
                         // Save & Exit. One mover for every frame, not a chat-only handle.
                         if (_hudEditMode) ExitHudEditMode(save: true);
                         else EnterHudEditMode(HudLayoutLaw.ChatFrameId);
+                        CloseChatTabMenu();
+                        break;
+                    case ChatTabMenuRowKind.Channel when row.Channel is { } channel:
+                        ToggleChatChannel(channel, _chatTabMenuTab);
+                        break;
+                    case ChatTabMenuRowKind.RenameWindow or ChatTabMenuRowKind.NewWindow or
+                        ChatTabMenuRowKind.CloseWindow or ChatTabMenuRowKind.UndockWindow or
+                        ChatTabMenuRowKind.DockWindow:
+                        RunChatWindowRow(row.Kind, _chatTabMenuTab);
                         CloseChatTabMenu();
                         break;
                     case ChatTabMenuRowKind.MsgType when row.Type is { } type:
@@ -988,9 +1030,9 @@ public sealed partial class GameLoop
                 : hovered ? "GameFontHighlight" : "GameFontNormal";
             Vector2 textPos = (logicalOrigin + ChatTabMenuUiLaw.TextOrigin(i, contentWidth)) * s;
             if (row.Kind == ChatTabMenuRowKind.Header)
-                GameText.Draw(dl, font, row.Label, textPos, s, ImGui.ColorConvertFloat4ToU32(WowSkin.Gold));
+                GameText.Draw(dl, font, ChatTabMenuLabel(row), textPos, s, ImGui.ColorConvertFloat4ToU32(WowSkin.Gold));
             else
-                GameText.Draw(dl, font, row.Label, textPos, s);
+                GameText.Draw(dl, font, ChatTabMenuLabel(row), textPos, s);
 
             if (row.Kind == ChatTabMenuRowKind.FontSize)
             {
@@ -1005,9 +1047,15 @@ public sealed partial class GameLoop
                     GameText.Draw(dl, font, "X",
                         (logicalOrigin + ChatTabMenuUiLaw.CheckOrigin(i, contentWidth)) * s, s);
             }
+            else if (row.Channel is { } channel)
+            {
+                if (ChatChannelTicked(channel, _chatTabMenuTab))
+                    GameText.Draw(dl, font, "X",
+                        (logicalOrigin + ChatTabMenuUiLaw.CheckOrigin(i, contentWidth)) * s, s);
+            }
             else if (row.Kind == ChatTabMenuRowKind.MsgType && row.Type is { } type)
             {
-                if (ChatTypeVisible(type, _chatTabMenuTab))
+                if (ChatTypeTicked(type, _chatTabMenuTab))
                     GameText.Draw(dl, font, "X",
                         (logicalOrigin + ChatTabMenuUiLaw.CheckOrigin(i, contentWidth)) * s, s);
 
@@ -1041,6 +1089,7 @@ public sealed partial class GameLoop
         else
         {
             _chatColorPickerType = null;
+            SaveChatLook();
         }
     }
 
@@ -1225,6 +1274,12 @@ public sealed partial class GameLoop
             active = ImGui.IsItemActive();
             if (active) _chatEditActivated = true;
             if (submit) SubmitChat();
+            else if (_chatEditActivated && !active && ChatInputLaw.KeepsLineOpen(ImGui.GetIO().KeyShift,
+                         ImGui.IsMouseClicked(ImGuiMouseButton.Left)))
+            {
+                // A Shift-click elsewhere is about to link something into this line.
+                (_chatEditJustOpened, _chatEditActivated, _chatEditCursorToEnd) = (true, false, true);
+            }
             else if (_chatEditActivated && !active) CloseChatEdit();   // escape / click-away
         }
         ImGui.End();
@@ -1253,7 +1308,8 @@ public sealed partial class GameLoop
         _chatEditJustOpened = true;
         _chatEditActivated = false;
         _chatInput = "";
-        _chatSendType = ChatFrameLaw.MsgType.Say;
+        _chatSendType = _chatBaseType = ChatTypeOnOpen();
+        _chatHistory.Rewind();
     }
 
     /// <summary>ChatFrame_SendTell: open the edit box pre-filled (e.g. "/w Name ").</summary>
@@ -1284,6 +1340,7 @@ public sealed partial class GameLoop
             data->SelectionEnd = data->BufTextLen;
             _chatEditCursorToEnd = false;
         }
+        RecallChatLine(data);
         _chatInputCursorPos = data->CursorPos;
         return 0;
     }
@@ -1297,12 +1354,14 @@ public sealed partial class GameLoop
 
     private void SubmitChat()
     {
-        SubmitChatLine(_chatInput);
+        SubmitTypedChatLine(_chatInput);
         CloseChatEdit();
     }
 
-    /// <summary>Shared ChatFrame submission path for typed input and EXECUTE_CHAT_LINE macros.</summary>
-    private void SubmitChatLine(string input)
+    /// <summary>Shared ChatFrame submission path for typed input and EXECUTE_CHAT_LINE macros.
+    /// Returns the chat type of a line that was chat; a macro's unprefixed line is always Say.</summary>
+    private ChatFrameLaw.MsgType? SubmitChatLine(string input,
+        ChatFrameLaw.MsgType baseType = ChatFrameLaw.MsgType.Say)
     {
         string raw = input.Trim();
         if (raw.StartsWith('/'))
@@ -1314,7 +1373,7 @@ public sealed partial class GameLoop
                 if (_chatLastTellTarget.Length == 0)
                 {
                     AddChatMessage("You have nobody to reply to yet.");
-                    return;
+                    return null;
                 }
                 string text = split < 0 ? "" : raw[(split + 1)..].TrimStart();
                 raw = $"/w {_chatLastTellTarget} {text}";
@@ -1322,19 +1381,19 @@ public sealed partial class GameLoop
         }
         if (raw.Length > 0 && !TrySubmitClientSlashCommand(raw) && !TrySubmitTextEmote(raw))
         {
-            if (ParseChatCommand(raw) is not { } parsed)
+            if (ParseChatCommand(raw, baseType) is not { } parsed)
             {
                 AddChatMessage(InventoryGlobalString("HELP_TEXT_SIMPLE",
                     "Type '/help' for a listing of a few commands."));
-                return;
+                return null;
             }
             (ChatFrameLaw.MsgType type, string? target, string message) = parsed;
             // The server echoes our own line back as SMSG_MESSAGECHAT, so there is
             // no local echo here - it appears when the round-trip lands.
-            // A bare /afk or /dnd is a TOGGLE with an empty message; everything else needs text.
-            if (message.Length > 0 || type is ChatFrameLaw.MsgType.Afk or ChatFrameLaw.MsgType.Dnd)
-                _net?.SendChat((uint)type, target, message);
+            SendChatLine(type, target, message);
+            return type;
         }
+        return null;
     }
 
     /// <summary>Client-owned slash verbs that send a non-chat opcode.</summary>
@@ -1365,15 +1424,22 @@ public sealed partial class GameLoop
             }
             return true;
         }
+        if (ClientSlashCommandLaw.Resolve(command) is { } verb)
+        {
+            RunClientSlashCommand(verb, args);
+            return true;
+        }
         // The shipped 1.12 verbs that had no arm at all (2026-09-01): each routes to the same
         // action its FrameXML slash handler runs.
         switch (command)
         {
             case "/macro" or "/m":
                 OpenMacros(); return true;
-            case "/help" or "/h" or "/?":
+            case "/help" or "/h" or "/?" or "/chat" or "/chathelp" or "/macrohelp":
                 AddChatMessage("Chat: /say, /party, /raid, /guild, /whisper <name> <message>, /reply.");
                 AddChatMessage("Players: /who, /friend <name>, /ignore <name>, /inspect, /trade, /duel.");
+                AddChatMessage("Combat: /target <name>, /assist <name>, /follow, /cast <spell>, /use <item>.");
+                AddChatMessage("Guild: /ginvite, /gremove, /gpromote, /gdemote, /gmotd, /groster, /gquit.");
                 AddChatMessage("Character: /played, /logout, /quit. Interface: /editui.");
                 return true;
             case "/logout" or "/camp":
@@ -1386,28 +1452,21 @@ public sealed partial class GameLoop
                 return HandleKartSlash(args);
             case "/quit" or "/exit":
                 RequestLogout(quitting: true); return true;
-            case "/inspect":
+            case "/inspect" or "/ins":
                 if (_selectionGuid != 0) RequestInspect(_selectionGuid);
                 return true;
-            case "/trade":
+            case "/trade" or "/tr":
                 if (_selectionGuid != 0 && _selectionGuid != ControlledGuid) RequestTradeWith(_selectionGuid);
                 return true;
             case "/duel":
                 if (_selectionGuid != 0) StartDuelWith(_selectionGuid);
                 return true;
-            case "/friend" or "/addfriend":
-                if (args.Trim().Length > 0) _net?.AddFriend(args.Trim());
-                else { _socialOpen = true; _socialPage = 0; }
-                return true;
-            case "/ignore" or "/addignore":
-                if (args.Trim().Length > 0) _net?.AddIgnore(args.Trim());
-                return true;
             case "/who":
-                _socialOpen = true; _socialPage = 1;
-                SendWhoFilter(args.Trim());
+                if (args.Trim().Length > 0) ChatWho(args.Trim());
+                else if (!_socialOpen || _socialPage != 1) ToggleSocialTab(1);
                 return true;
             case "/readycheck" or "/rc":
-                _net?.StartReadyCheck(); return true;
+                StartReadyCheckFromChat(); return true;
             case "/convertraid" or "/raidconvert":
                 if (!RefuseTacticalFreezeLiveCommand("converting the party to a raid"))
                     _net?.GroupRaidConvert();
@@ -1487,13 +1546,6 @@ public sealed partial class GameLoop
             }
             return true;
         }
-        if (args.Length == 0 && StandStateUiLaw.ResolveCommand(command) is { } standState)
-        {
-            // SetStandState is client-volunteered in 1.12: commit locally now so the body reacts
-            // on this frame, then send the u32 for the server to relay to nearby observers.
-            TrySetLocalStandState(standState);
-            return true;
-        }
         if (args.Length == 0 && PartyLeadCommandLaw.IsClaimLead(command))
         {
             RequestPartyLeadClaim();
@@ -1551,6 +1603,7 @@ public sealed partial class GameLoop
                     PartyMember? member = _partyMembers.FirstOrDefault(member =>
                         member.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
                     if (member is null) AddChatMessage($"{name} is not in your party.");
+                    else if (InRaidGroup) AskRaidLeaderChange(member.Guid, member.Name);
                     else if (!RefuseTacticalFreezeLiveCommand("promoting a party member") &&
                         !RefuseTacticalFrozenActor(member.Guid, "promote them") &&
                         !TryPartyTestPromote(member.Guid))
@@ -1568,7 +1621,7 @@ public sealed partial class GameLoop
                 if (name.Length == 0) return true;
                 SpellInfo? spell = _spellCatalog?.FindKnownByName(name, _actions.KnownSpells);
                 if (spell is { } found) TryCast(found.Id);
-                else AddChatMessage($"Unknown spell: {name}");
+                else if (!TryCastPetSpellByName(name)) AddChatMessage($"Unknown spell: {name}");
                 return true;
             }
             case "/use":
@@ -1581,7 +1634,8 @@ public sealed partial class GameLoop
                 return true;
             }
             case "/startattack":
-                if (_selectionGuid != 0) CommitSelection(_selectionGuid, beginAttack: true);
+                if (!_freeView) StartAttackCommand();
+                else if (_selectionGuid != 0) CommitSelection(_selectionGuid, beginAttack: true);
                 return true;
             case "/stopattack":
                 StopAttack("slash-command");
@@ -1604,8 +1658,11 @@ public sealed partial class GameLoop
             case "/join" or "/channel" or "/chan":
             {
                 string[] words = args.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-                if (words.Length > 0)
-                    _net?.JoinChannel(words[0], words.Length > 1 ? words[1].Trim() : "");
+                if (words.Length == 0 || TryJoinZoneChannel(words[0])) return true;
+                string password = words.Length > 1 ? words[1].Trim() : "";
+                if (password.Length > 0) _unsavedChannels.Add(words[0]);
+                else _unsavedChannels.Remove(words[0]);
+                _net?.JoinChannel(words[0], password);
                 return true;
             }
             case "/leave" or "/chatleave" or "/chatexit":
@@ -1613,7 +1670,7 @@ public sealed partial class GameLoop
                 string selector = args.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .FirstOrDefault() ?? "";
                 string name = ResolveChannelSelector(selector);
-                if (name.Length > 0) _net?.LeaveChannel(name);
+                if (name.Length > 0 && !RememberLeftChannel(selector, name)) _net?.LeaveChannel(name);
                 return true;
             }
             case "/chatlist" or "/chatwho" or "/chatinfo":
@@ -1622,6 +1679,8 @@ public sealed partial class GameLoop
                     .FirstOrDefault() ?? "";
                 string name = ResolveChannelSelector(selector);
                 if (name.Length > 0) _net?.ChannelList(name);
+                else if (selector.Length == 0)
+                    AddChatMessage(ChatChannelLaw.FormatOwn(_chatChannels), ChatFrameLaw.MsgType.ChannelList);
                 return true;
             }
             case "/pvp":
@@ -1630,9 +1689,6 @@ public sealed partial class GameLoop
                 return true;
             case "/played":
                 _net?.PlayedTime();
-                return true;
-            case "/ginfo":
-                _net?.GuildInfo();
                 return true;
             case "/random" or "/rand" or "/rnd" or "/roll":
             {
@@ -1657,23 +1713,42 @@ public sealed partial class GameLoop
     {
         if (!CanAuthorControlledGameplay ||
             !StandStateUiLaw.IsClientState(standState) ||
-            _net?.StandStateChange(standState) != true ||
-            !_entities.TryGet(ControlledGuid, out WorldEntity self)) return false;
+            !_entities.TryGet(ControlledGuid, out WorldEntity self) ||
+            StandStateUiLaw.Refused(PostureGate(self), standState) ||
+            _net?.StandStateChange(standState) != true) return false;
+        bool changed = self.Fields.UnitStandState != standState;
         self.Fields.SetUnitStandState(standState);
+        CloseLootOnStandState(standState, requested: true);
+        // Leaving one's feet ends the swing and puts a drawn weapon away (0x5f07e7, 0x6127cc).
+        if (changed && standState != StandStateUiLaw.Stand)
+        {
+            StopAttack("sit-down");
+            SetVisualSheath(0);
+        }
         return true;
     }
+
+    private StandStateUiLaw.Gate PostureGate(WorldEntity body) => new(
+        Mounted: body.Fields.MountDisplayId != 0,
+        OnTaxi: (body.Fields.UnitFlags & UnitFlagTaxi) != 0,
+        ReadsDead: body.Fields.ReadsDead,
+        Channelling: body.Fields.ChannelSpell != 0,
+        Casting: _castBarPhase is CastBarPhase.Casting,
+        Translating: IsMoving(),
+        Turning: BindingDown(GameBinding.TurnLeft) || BindingDown(GameBinding.TurnRight),
+        Swimming: ControllerOwnsControlledBodyPose && _controller is { Swimming: true });
 
     private void ApplyStandStateUpdate(byte[] body, ulong actorGuid)
     {
         if (body.Length != 1) throw new InvalidDataException("Stand state update requires one byte");
         if (_entities.TryGet(actorGuid, out WorldEntity actor)) actor.Fields.SetUnitStandState(body[0]);
+        if (actorGuid == ControlledGuid) CloseLootOnStandState(body[0], requested: false);
     }
 
     private string ResolveChannelSelector(string selector)
     {
-        if (int.TryParse(selector, out int number))
-            return ChatChannelLaw.NameOf(_chatChannels, number) ?? "";
-        return selector;
+        if (ChatChannelLaw.Find(_chatChannels, selector) is { } joined) return joined;
+        return int.TryParse(selector, out _) ? "" : selector;
     }
 
     private string? ResolveGroupSlashTarget(string args)
@@ -1697,43 +1772,54 @@ public sealed partial class GameLoop
     private void HandleRandomRoll(byte[] body)
     {
         ChatPackets.RandomRoll roll = ChatPackets.ParseRandomRoll(body);
-        AddChatMessage(ChatFrameLaw.FormatRandomRoll(ResolveChatName(roll.Guid), roll.Result,
-            roll.Minimum, roll.Maximum));
+        _pendingChat.PostOrHold(force =>
+        {
+            if (!TryNamePlayer(roll.Guid, force, out string name)) return false;
+            AddChatMessage(ChatFrameLaw.FormatRandomRoll(name, roll.Result, roll.Minimum, roll.Maximum));
+            return true;
+        }, NowSeconds());
     }
 
     /// <summary>
     /// One of the 169 numbered text emotes (/wave, /dance, ...)? Sends
-    /// CMSG_TEXT_EMOTE against the current target (untargeted if none) and
-    /// returns true. Runs before ordinary chat/slash parsing. Extra words (for example
-    /// "/e is thinking") belong to freeform CHAT_MSG_EMOTE, not these numbered emotes.
+    /// CMSG_TEXT_EMOTE against the named player ("/wave Bob"; untargeted if nobody by
+    /// that name is known), else the current target, and returns true. Runs before
+    /// ordinary chat/slash parsing; a verb that is also a chat type ("/e is thinking")
+    /// with words after it is chat, not an emote.
     /// </summary>
     private bool TrySubmitTextEmote(string raw)
     {
-        if (!raw.StartsWith('/') || raw.Contains(' ')) return false;
-        string lower = raw.ToLowerInvariant();
-        if (EmoteCommandLaw.Resolve(lower) is not { } id) return false;
+        if (!raw.StartsWith('/')) return false;
+        int space = raw.IndexOf(' ');
+        string command = (space < 0 ? raw : raw[..space]).ToLowerInvariant();
+        string named = space < 0 ? "" : raw[(space + 1)..].Trim();
+        if (EmoteCommandLaw.Resolve(command) is not { } id) return false;
+        if (named.Length > 0 && (ChatInputLaw.SendType(command) is not null ||
+                ChatInputLaw.IsWhisperCommand(command))) return false;
         if (!CanAuthorControlledGameplay)
         {
             ShowUiError("Cannot emote while in Free View.");
             return true;
         }
 
-        if (MovementGatedCommands.Contains(lower) && IsMoving())
+        if (IsMoving() && _emotes?.TryGetTextEmote((uint)id, out EmoteInfo emote) == true &&
+            (emote.Flags & World.Units.ActionAnimationLaw.EmoteNeedsStandingStill) != 0)
         {
-            // Real client rejects these outright client-side, no round trip -
-            // Cam confirmed from 1.12 play: /sit /kneel /stand /dance /sleep
-            // /lie all refuse while moving with this exact message, unlike
-            // ordinary emotes and instant casts, which DO play while moving
-            // (masked to the upper body - see CharacterRenderer.ChooseClip's
-            // "KNOWN WRONG, not yet fixed" comment for that still-unbuilt half).
-            // Nothing is sent: not the chat-text emote, not a stand-state change.
-            AddChatMessage("You cannot do this while moving.", ChatFrameLaw.MsgType.System);
+            // The client rejects these itself, with no round trip: Emotes.dbc marks the emotes that
+            // need the feet still (/sit, /kneel, /dance, /beg...), unlike ordinary ones, which play
+            // while moving. Nothing is sent: not the chat-text emote, not a stand-state change.
+            ShowUiError(InventoryGlobalString("ERR_NOEMOTEWHILERUNNING",
+                "You can't do that while moving!"));
             return true;
         }
 
-        _net?.SendTextEmote((uint)id, _selectionGuid);
-        if (StandStateCommands.TryGetValue(lower, out UnitStandState requested))
-            SubmitStandStateChange(requested);
+        byte? pose = StandStateUiLaw.ResolveCommand(command);
+        // The server emotes as the logged-in character. A pose belongs to the driven body, so while
+        // that is a companion the pose goes out alone: the character standing by did not sit down.
+        if (pose is null || ControlledGuid == LocalPlayerGuid)
+            _net?.SendTextEmote((uint)id, named.Length == 0 ? _selectionGuid
+                : SlashTokenGuid(named) ?? FindUnitByName(named, playersOnly: true));
+        if (pose is { } requested) SubmitStandStateChange((UnitStandState)requested);
         return true;
     }
 
@@ -1742,29 +1828,6 @@ public sealed partial class GameLoop
     /// server-confirmed velocity. Real client validation is instant and
     /// client-only, so this matches it rather than waiting on a spline.</summary>
     private bool IsMoving() => MathF.Abs(_moveForward) > 0.01f || MathF.Abs(_moveStrafe) > 0.01f;
-
-    /// <summary>The stand-state/state-emote commands the real client refuses
-    /// outright while moving ("You cannot do this while moving."), rather than
-    /// letting them fly and masking them to the upper body like ordinary
-    /// emotes. Laydown's aliases are included even though this client doesn't
-    /// render its pose yet (see StandStateCommands) - the refusal is real
-    /// regardless of whether the pose itself is built.</summary>
-    private static readonly HashSet<string> MovementGatedCommands = new()
-    {
-        "/sit", "/kneel", "/stand", "/dance", "/sleep",
-        "/lay", "/laydown", "/lie", "/liedown",
-    };
-
-    /// <summary>The text-emote commands that are ALSO a real pose change, not
-    /// just a chat line. See SubmitStandStateChange's doc comment for why the
-    /// text emote above can never carry this on its own.</summary>
-    private static readonly Dictionary<string, UnitStandState> StandStateCommands = new()
-    {
-        ["/sit"] = UnitStandState.Sit,
-        ["/kneel"] = UnitStandState.Kneel,
-        ["/sleep"] = UnitStandState.Sleep,
-        ["/stand"] = UnitStandState.Stand,
-    };
 
     /// <summary>
     /// /sit and /kneel toggle like the real client: asking for the state you
@@ -1777,73 +1840,47 @@ public sealed partial class GameLoop
         UnitStandState current = _entities.TryGet(ControlledGuid, out WorldEntity self)
             ? (UnitStandState)self.Fields.StandState : UnitStandState.Stand;
         bool togglesOff = requested is UnitStandState.Sit or UnitStandState.Kneel && current == requested;
-        TrySetLocalStandState((byte)(togglesOff ? UnitStandState.Stand : requested));
+        // SetStandState is client-volunteered in 1.12: commit locally now so the body reacts
+        // on this frame, then send the u32 for the server to relay to nearby observers.
+        byte standState = (byte)(togglesOff ? UnitStandState.Stand : requested);
+        TrySetLocalStandState(standState);
     }
 
     /// <summary>
     /// Split a typed line into (type, target, message). A leading /slash picks the
     /// channel (/s /y /g /o /p /raid, and /w Name for a whisper); anything else is
-    /// Say. Unknown slashes fall through to Say verbatim.
+    /// <paramref name="baseType"/>. Null for an unknown slash.
     /// </summary>
-    private (ChatFrameLaw.MsgType, string?, string)? ParseChatCommand(string raw)
+    private (ChatFrameLaw.MsgType, string?, string)? ParseChatCommand(string raw,
+        ChatFrameLaw.MsgType baseType)
     {
-        if (!raw.StartsWith('/')) return (ChatFrameLaw.MsgType.Say, null, raw);
+        if (!raw.StartsWith('/')) return (baseType, null, raw);
         int sp = raw.IndexOf(' ');
         string cmd = (sp < 0 ? raw : raw[..sp]).ToLowerInvariant();
         string rest = sp < 0 ? "" : raw[(sp + 1)..].TrimStart();
         if (ChatChannelLaw.TryResolveSend(_chatChannels, cmd, rest,
                 out string channel, out string channelMessage))
             return (ChatFrameLaw.MsgType.Channel, channel, channelMessage);
-        switch (cmd)
-        {
-            case "/s" or "/say": return (ChatFrameLaw.MsgType.Say, null, rest);
-            case "/y" or "/yell": return (ChatFrameLaw.MsgType.Yell, null, rest);
-            case "/g" or "/guild": return (ChatFrameLaw.MsgType.Guild, null, rest);
-            case "/o" or "/officer": return (ChatFrameLaw.MsgType.Officer, null, rest);
-            case "/p" or "/party": return (ChatFrameLaw.MsgType.Party, null, rest);
-            case "/raid" or "/ra": return (ChatFrameLaw.MsgType.Raid, null, rest);
-            // SLASH_RAID_WARNING / SLASH_EMOTE4 / SLASH_AFK / SLASH_DND — shipped 1.12 verbs that
-            // had no send arm (the inbound AFK/DND lines rendered, but nothing could set them).
-            case "/rw" or "/raidwarning": return (ChatFrameLaw.MsgType.RaidWarning, null, rest);
-            case "/e" or "/em" or "/emote" or "/me":
-                return (ChatFrameLaw.MsgType.Emote, null, rest);
-            case "/afk" or "/away": return (ChatFrameLaw.MsgType.Afk, null, rest);
-            case "/dnd" or "/busy": return (ChatFrameLaw.MsgType.Dnd, null, rest);
-            case "/bg" or "/battleground":
-                return (ChatFrameLaw.MsgType.Battleground, null, rest);
-            case "/w" or "/whisper" or "/tell" or "/t":
-            {
-                int sp2 = rest.IndexOf(' ');
-                string target = sp2 < 0 ? rest : rest[..sp2];
-                string msg = sp2 < 0 ? "" : rest[(sp2 + 1)..].TrimStart();
-                return (ChatFrameLaw.MsgType.Whisper, target.Length > 0 ? target : null, msg);
-            }
-            default: return null;
-        }
+        if (ChatInputLaw.SendType(cmd) is { } type) return (type, null, rest);
+        if (!ChatInputLaw.IsWhisperCommand(cmd)) return null;
+        int sp2 = rest.IndexOf(' ');
+        string target = sp2 < 0 ? rest : rest[..sp2];
+        string msg = sp2 < 0 ? "" : rest[(sp2 + 1)..].TrimStart();
+        return (ChatFrameLaw.MsgType.Whisper, target.Length > 0 ? target : null, msg);
     }
 
     /// <summary>The send type implied by a leading /slash, for the header display.</summary>
     private ChatFrameLaw.MsgType PeekChatType(string input)
     {
         string raw = input.TrimStart();
-        if (!raw.StartsWith('/')) return ChatFrameLaw.MsgType.Say;
+        if (!raw.StartsWith('/')) return _chatBaseType;
         int sp = raw.IndexOf(' ');
         string cmd = (sp < 0 ? raw : raw[..sp]).ToLowerInvariant();
         string rest = sp < 0 ? "" : raw[(sp + 1)..].TrimStart();
         if (ChatChannelLaw.TryResolveSend(_chatChannels, cmd, rest, out _, out _))
             return ChatFrameLaw.MsgType.Channel;
-        return cmd switch
-        {
-            "/y" or "/yell" => ChatFrameLaw.MsgType.Yell,
-            "/g" or "/guild" => ChatFrameLaw.MsgType.Guild,
-            "/o" or "/officer" => ChatFrameLaw.MsgType.Officer,
-            "/p" or "/party" => ChatFrameLaw.MsgType.Party,
-            "/raid" or "/ra" => ChatFrameLaw.MsgType.Raid,
-            "/bg" or "/battleground" => ChatFrameLaw.MsgType.Battleground,
-            "/e" or "/em" or "/emote" => ChatFrameLaw.MsgType.Emote,
-            "/w" or "/whisper" or "/tell" or "/t" => ChatFrameLaw.MsgType.Whisper,
-            _ => ChatFrameLaw.MsgType.Say,
-        };
+        return ChatInputLaw.IsWhisperCommand(cmd) ? ChatFrameLaw.MsgType.Whisper
+            : ChatInputLaw.SendType(cmd) ?? _chatBaseType;
     }
 
     private void DrawChatTexture(ImDrawListPtr dl, Vector2 logicalMin, Vector2 logicalSize,

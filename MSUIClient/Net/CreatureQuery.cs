@@ -12,7 +12,12 @@ public sealed record CreatureQueryInfo(
     uint PetFamily,
     uint Rank,
     bool Civilian,
-    bool RacialLeader);
+    bool RacialLeader,
+    uint DisplayId = 0)
+{
+    /// <summary>CreatureSpellData.dbc row of the abilities a tamed one knows.</summary>
+    public uint PetSpellList { get; init; }
+}
 
 /// <summary>
 /// A decoded creature-query response. Info is null when the server returned the
@@ -52,8 +57,8 @@ public static class CreatureQueryPacket
         uint petFamily = r.ReadU32();
         uint rank = r.ReadU32();
         r.ReadU32(); // unknown
-        r.ReadU32(); // pet spell-list id
-        r.ReadU32(); // display id
+        uint petSpellList = r.ReadU32();
+        uint displayId = r.ReadU32();
         bool civilian = r.ReadU8() != 0;
         bool racialLeader = r.ReadU8() != 0;
         if (r.Remaining != 0)
@@ -62,6 +67,9 @@ public static class CreatureQueryPacket
 
         return new(entry, new CreatureQueryInfo(name,
             subname.Length == 0 ? null : subname,
-            typeFlags, creatureType, petFamily, rank, civilian, racialLeader));
+            typeFlags, creatureType, petFamily, rank, civilian, racialLeader, displayId)
+        {
+            PetSpellList = petSpellList,
+        });
     }
 }

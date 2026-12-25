@@ -2,6 +2,7 @@ using MSUIClient.Engine.UI;
 using MSUIClient.Formats;
 using MSUIClient.Net;
 using MSUIClient.World.Sound;
+using MSUIClient.World.Units;
 
 namespace MSUIClient;
 
@@ -17,6 +18,16 @@ public sealed partial class GameLoop
     private int ResolveEmoteAnim(uint emoteId) =>
         _emotes is not null && _emotes.TryGet(emoteId, out EmoteInfo info) ? (int)info.AnimationId : 0;
 
+    /// <summary>What the streamed-unit renderer has to ask about a unit when it picks an animation.</summary>
+    private void WireUnitActions(CreatureRenderer creatures)
+    {
+        creatures.UnitFor = guid => _entities.TryGet(guid, out WorldEntity unit) ? unit : null;
+        creatures.EmoteFlagsResolver = id =>
+            _emotes is not null && _emotes.TryGet(id, out EmoteInfo info) ? info.Flags : 0;
+        creatures.OpenInteractionNpc = ActiveInteractionGuid;
+        creatures.HeadClipsOnly = () => _creatorWorldRequested;
+    }
+
     private void ApplyEmote(EmotePacket packet)
     {
         if (_emotes?.TryGet(packet.EmoteId, out EmoteInfo emote) != true ||
@@ -24,10 +35,12 @@ public sealed partial class GameLoop
             !_entities.TryGet(packet.UnitGuid, out WorldEntity unit)) return;
 
         // The receive-side client gate is deliberately EmoteFlags-blind. Sleep and swim suppress
-        // every unit; channel/combat are the common one-shot player gate used by the reference.
-        if (unit.Fields.UnitStandState == StandStateUiLaw.Sleep ||
-            (unit.MoveFlags & (uint)MovementFlags.Swimming) != 0 ||
-            unit.Fields.ChannelSpell != 0 || unit.InCombat) return;
+        // every unit; channel/combat are the common one-shot gate used by the reference. A dragon's
+        // take-off and landing pass the combat test, since that is where they are sent.
+        if (!ActionAnimationLaw.EmotePlays((int)emote.AnimationId,
+                asleep: unit.Fields.UnitStandState == StandStateUiLaw.Sleep,
+                swimming: (unit.MoveFlags & (uint)MovementFlags.Swimming) != 0,
+                casting: unit.Fields.ChannelSpell != 0, inCombat: unit.InCombat)) return;
 
         if (packet.UnitGuid == ControlledGuid && !ControlledBodyIsStreamed)
         {
@@ -36,15 +49,38 @@ public sealed partial class GameLoop
         }
         else
             _creatures?.TriggerOneShot(packet.UnitGuid, (int)emote.AnimationId);
+        // No sound here: SMSG_EMOTE is mute in 1.12. The voice comes with SMSG_TEXT_EMOTE, and the
+        // row's event sound belongs to a held state (PlayHeldEmoteSound).
+    }
 
-        if (AudioFeaturePolicy.ExpandedWorldAudioEnabled &&
-            emote.EventSoundId != 0 && _spellSounds is not null && _controller is not null)
-        {
-            var source = TryGetWorldBodyPose(packet.UnitGuid, out WorldBodyPose bodyPose)
-                ? bodyPose.Position
-                : unit.Position;
-            _spellSounds.Play(emote.EventSoundId, packet.UnitGuid, source, _controller.Position,
-                forceLoop: false, trackHold: false, category: "creature");
-        }
+    /// <summary>The $ESD mark in the clip of a unit that is holding an emote state (a smith's
+    /// hammer, a dancer): the state's own sound.</summary>
+    private void PlayHeldEmoteSound(ulong guid, System.Numerics.Vector3 position)
+    {
+        if (!_soundscapePlaybackArmed || _spellSounds is null ||
+            !_entities.TryGet(guid, out WorldEntity unit) ||
+            _emotes?.TryGet(unit.Fields.NpcEmoteState, out EmoteInfo emote) != true) return;
+        uint kit = EmoteVoiceLaw.StateSound(emote.SpecProc, emote.EventSoundId);
+        if (kit != 0)
+            _spellSounds.Play(kit, guid, position, _controller?.Position ?? position,
+                forceLoop: false, trackHold: false, category: "sfx");
+    }
+
+    private readonly Dictionary<ulong, long> _emoteVoices = [];
+
+    private bool EmoteVoiceAudible(ulong emoter) => EmoteVoiceLaw.Audible(emoter, LocalPlayerGuid,
+        ControlledGuid, _partyMembers.Any(member => member.Guid == emoter &&
+            (member.Subgroup & 0x7f) == (_partyOwnFlags & 0x7f)), _ignored.Contains(emoter));
+
+    /// <summary>A unit has one emote voice: the new one ends the old, but only once it has a voice
+    /// of its own.</summary>
+    private void KeepOneEmoteVoice(ulong emoter, long voice)
+    {
+        if (voice == 0 || _spellSounds is null) return;
+        if (_emoteVoices.Remove(emoter, out long previous) && previous != voice)
+            _audioMixer?.Stop(previous);
+        foreach (ulong done in _emoteVoices.Where(pair => _audioMixer?.IsLive(pair.Value) != true)
+                     .Select(pair => pair.Key).ToArray()) _emoteVoices.Remove(done);
+        _emoteVoices[emoter] = voice;
     }
 }

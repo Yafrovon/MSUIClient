@@ -36,6 +36,15 @@ public static class ProfessionFrameUiLaw
     public const string RequiresLabel = "Requires:";
     public const string TitleFont = "GameFontNormal";
     public const uint CraftTypeBeastTraining = 1;
+
+    /// <summary>The word on a craft window's button, by what its opener teaches.</summary>
+    public static (string Key, string Fallback) CraftButton(uint craftType) => craftType switch
+    {
+        CraftTypeBeastTraining => ("TRAIN", "Train"),
+        2 => ("DISGUISE", "Disguise"),
+        3 => ("ENSCRIBE", "Enchant"),
+        _ => ("USE", "Use"),
+    };
     public static bool IsCraftSkillLine(uint line) => line is
         40 or 129 or 164 or 165 or 171 or 185 or 186 or 197 or 202 or 261 or 333;
     public const uint SpellAttributeTradeSkill = 0x20;
@@ -420,7 +429,7 @@ public static class ProfessionFrameUiLaw
                 group.Key.ItemClass,
                 Name = group.Key.GroupName,
                 Entries = group.OrderBy(node => node.DifficultyTier)
-                    .ThenBy(node => node.ItemLevel)
+                    .ThenByDescending(node => node.ItemLevel)
                     .ThenBy(node => node.Name, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(node => node.Name, StringComparer.Ordinal).ToArray(),
             })

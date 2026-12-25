@@ -20,8 +20,11 @@ internal static class GameplayImguiPolicyClinicalChecks
     private static readonly string[] EnrolledCleanFiles =
     [
         "MSUIClient/GameLoop/Scene/GameLoop.GameObjects.cs",
+        "MSUIClient/GameLoop/Scene/GameLoop.Cinematic.cs",
+        "MSUIClient/GameLoop/Scene/GameLoop.GlueMedia.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.PartyQuestLog.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.RaidInfoPanel.cs",
+        "MSUIClient/GameLoop/Panels/GameLoop.Raid.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.PartyTactics.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.CommanderRaid.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.StablePanel.cs",

@@ -16,7 +16,7 @@ public sealed partial class GameLoop
     private void InitTabard() { }
     private void ResetTabard()
     {
-        _tabardVendorGuid = 0; _tabardOpen = false; _tabardDesign = null;
+        _tabardVendorGuid = 0; _tabardOpen = false; _tabardDesign = null; _tabardSaveSentAt = 0;
         _tabardStyle = _tabardColor = _tabardBorderStyle = _tabardBorderColor = _tabardBackgroundColor = 0;
     }
 
@@ -52,6 +52,8 @@ public sealed partial class GameLoop
     {
         if (!_tabardOpen ||
             !TryGetSessionBodyPose(out WorldBodyPose sessionBody)) return false;
+        // The server designs for your own character only, and the preview would show the driven one.
+        if (ControlledGuid != LocalPlayerGuid) return CloseTabard();
         ulong sourceGuid = _tabardVendorGuid;
         bool sourceAvailable = _entities.TryGet(sourceGuid, out WorldEntity vendor) &&
             vendor.IsCreature && !vendor.IsDead &&
@@ -61,7 +63,7 @@ public sealed partial class GameLoop
             : float.PositiveInfinity;
         if (!NpcSessionUiLaw.ShouldClose(true, true, sourceAvailable, distanceSquared))
             return false;
-        _tabardOpen = false;
+        CloseTabard();
         _tabardVendorGuid = 0;
         EmitInterface("tabard", "lifecycle-close", "CLOSED", sourceGuid,
             sourceAvailable
@@ -78,7 +80,8 @@ public sealed partial class GameLoop
         bool eligible = TabardDesignerEligible(
             guid, out WorldEntity? npc, out float distanceSquared);
         _tabardVendorGuid = eligible ? guid : 0;
-        _tabardOpen = eligible;
+        if (eligible) OpenTabard();
+        else CloseTabard();
         EmitInterface("tabard", "activate", eligible ? "OPEN" : "REFUSED", guid,
             $"distanceSquared={distanceSquared:R};npcFlags=0x{npc?.NpcFlags ?? 0:X8};" +
             $"body={Convert.ToHexString(body)}");
@@ -89,22 +92,35 @@ public sealed partial class GameLoop
         if (RefuseTacticalFreezeLiveCommand("saving a guild emblem")) return false;
         if (RefuseTacticalFrozenActor(_tabardVendorGuid, "save an emblem through it"))
             return false;
-        bool range = style <= 99 && color <= 16 && borderStyle <= 5 && borderColor <= 16 && backgroundColor <= 50;
+        if (RefuseOwnCharacterService("designing a guild tabard") ||
+            TabardFrameUiLaw.Waiting(_tabardSaveSentAt, NowSeconds())) return false;
+        uint[] design = [style, color, borderStyle, borderColor, backgroundColor];
+        bool range = GuildEmblemLaw.InRange(design);
+        if (TabardFrameUiLaw.SaveProblem(design, CurrentGuildId(), CurrentGuildRank(),
+                _guildEmblems.GetValueOrDefault(CurrentGuildId()),
+                _entities.TryGet(LocalPlayerGuid, out WorldEntity self) ? self.Fields.Coinage : 0) is { } problem)
+        {
+            ShowUiError(TabardText(problem));
+            EmitInterface("tabard", "save-send", range ? "REFUSED-RULE" : "REFUSED-RANGE", _tabardVendorGuid, $"reason={problem}");
+            return false;
+        }
         float distanceSquared = float.PositiveInfinity;
         bool eligible = _tabardOpen && TabardDesignerEligible(
             _tabardVendorGuid, out _, out distanceSquared);
         byte[] body = WorldSession.BuildSaveGuildEmblemBody(_tabardVendorGuid, style, color,
             borderStyle, borderColor, backgroundColor);
-        bool sent = range && eligible && _net?.SaveGuildEmblem(_tabardVendorGuid, style, color,
+        bool sent = eligible && _net?.SaveGuildEmblem(_tabardVendorGuid, style, color,
             borderStyle, borderColor, backgroundColor) == true;
-        EmitInterface("tabard", "save-send", sent ? "SENT" : !range ? "REFUSED-RANGE" : !eligible ? "REFUSED-NPC" : "SEND_FAILED",
+        EmitInterface("tabard", "save-send", sent ? "SENT" : !eligible ? "REFUSED-NPC" : "SEND_FAILED",
             _tabardVendorGuid, $"style={style};color={color};border={borderStyle};" +
             $"borderColor={borderColor};background={backgroundColor};" +
             $"distanceSquared={distanceSquared:R};body={Convert.ToHexString(body)}");
         if (sent)
         {
+            _tabardSaveSentAt = NowSeconds();
             _tabardStyle = style; _tabardColor = color; _tabardBorderStyle = borderStyle;
             _tabardBorderColor = borderColor; _tabardBackgroundColor = backgroundColor;
+            _tabardSent = TabardValues();
         }
         return sent;
     }
@@ -114,12 +130,14 @@ public sealed partial class GameLoop
         if (body.Length != 4) { EmitInterface("tabard", "save-result", "MALFORMED", _tabardVendorGuid, $"bytes={body.Length}"); return; }
         var r = new PacketReader(body); uint error = r.ReadU32();
         string outcome = error == 0 ? "SUCCESS" : $"FAILED-{error}";
+        _tabardSaveSentAt = 0;
         if (error == 0)
         {
-            _tabardDesign = new(_tabardStyle, _tabardColor, _tabardBorderStyle, _tabardBorderColor, _tabardBackgroundColor);
-            if (_character is not null) { _character.Equipment.GuildEmblem = _tabardDesign; _character.Reload(); }
-            _paperDollDirty = true;
+            // The emblem belongs to the guild: every member in sight repaints from the same record.
+            StoreGuildEmblem(CurrentGuildId(), _tabardSent);
+            AddChatMessage(TabardText(TabardFrameUiLaw.ResultKey(0)));
         }
+        else ShowUiError(TabardText(TabardFrameUiLaw.ResultKey(error)));
         EmitInterface("tabard", "save-result", outcome, _tabardVendorGuid,
             $"error={error};style={_tabardStyle};color={_tabardColor};border={_tabardBorderStyle};borderColor={_tabardBorderColor};background={_tabardBackgroundColor};body={Convert.ToHexString(body)}");
     }
@@ -153,48 +171,60 @@ public sealed partial class GameLoop
         DrawArt(dl, @"Interface\TabardFrame\TabardFrameBackground",
             origin + TabardFrameUiLaw.Background.Min * s,
             TabardFrameUiLaw.Background.Size, s);
-        DrawCenteredText(dl, origin + TabardFrameUiLaw.TitleCenter * s,
-            "Guild Tabard", 14f * s, VanillaGold);
-        DrawCenteredText(dl, origin + TabardFrameUiLaw.SubtitleCenter * s,
-            "Choose your guild emblem", 11f * s, 0xffffffff);
+        _entities.TryGet(_tabardVendorGuid, out WorldEntity? vendor);
+        GameText.DrawCentered(dl, "GameFontNormal", vendor is null ? "" : _creatureNames.GetValueOrDefault(vendor.Entry, ""),
+            origin + TabardFrameUiLaw.TitleCenter * s, s);
+        bool leader = CurrentGuildId() != 0 && CurrentGuildRank() == 0;
+        DrawQuestWrappedText(dl, TabardText(leader ? "TABARDVENDORGREETING" : "TABARDVENDORNOGUILDGREETING"),
+            origin + TabardFrameUiLaw.Greeting * s, TabardFrameUiLaw.GreetingWidth,
+            "GameFontHighlightSmall", s, 0xffffffff);
 
-        string[] labels = ["Emblem Symbol", "Emblem Color", "Border", "Border Color", "Background"];
-        uint[] values = [_tabardStyle, _tabardColor, _tabardBorderStyle, _tabardBorderColor, _tabardBackgroundColor];
-        uint[] maxima = [99, 16, 5, 16, 50];
-        for (int i = 0; i < labels.Length; i++)
+        if (_tabardPreviewUsable && _tabardTarget is not null)
+            dl.AddImage((nint)_tabardTarget.TextureHandle, origin + TabardFrameUiLaw.Model.Min * s,
+                origin + (TabardFrameUiLaw.Model.Min + TabardFrameUiLaw.Model.Size) * s,
+                DressUpFrameUiLaw.PortraitUvMin, DressUpFrameUiLaw.PortraitUvMax);
+        DrawTabardRotate(dl, origin, s, left: true);
+        DrawTabardRotate(dl, origin, s, left: false);
+
+        uint[] values = TabardValues();
+        for (int i = 0; i < values.Length; i++)
         {
             TabardFrameUiLaw.SelectorLayout selector = TabardFrameUiLaw.Selector(i);
-            DrawCenteredText(dl, origin + selector.LabelCenter * s,
-                labels[i], 9f * s, 0xffffffff);
-            if (TabardArrow(dl, $"##tabard-prev-{i}", origin,
-                    selector.Previous, false, s))
-                values[i] = values[i] == 0 ? maxima[i] : values[i] - 1;
-            if (TabardArrow(dl, $"##tabard-next-{i}", origin,
-                    selector.Next, true, s))
-                values[i] = values[i] >= maxima[i] ? 0 : values[i] + 1;
-            DrawCenteredText(dl, origin + selector.ValueCenter * s,
-                values[i].ToString(), 10f * s, VanillaGold);
+            GameText.DrawCentered(dl, "GameFontHighlightSmall", TabardText(TabardFrameUiLaw.SelectorKeys[i]),
+                origin + selector.LabelCenter * s, s);
+            bool previous = TabardArrow(dl, $"##tabard-prev-{i}", origin, selector.Previous, false, s);
+            if (TabardArrow(dl, $"##tabard-next-{i}", origin, selector.Next, true, s) || previous)
+            {
+                values[i] = GuildEmblemLaw.Cycle(i, values[i], next: !previous);
+                SetTabardValues(values);
+                _tabardTouched = true;
+                PlayUiSound("gsCharacterCreationLook", "ui.tabard");
+            }
+            GameText.DrawCentered(dl, "GameFontNormalSmall", $"{values[i] + 1} / {GuildEmblemLaw.Counts[i]}",
+                origin + selector.ValueCenter * s, s);
         }
-        (_tabardStyle, _tabardColor, _tabardBorderStyle, _tabardBorderColor, _tabardBackgroundColor) =
-            (values[0], values[1], values[2], values[3], values[4]);
 
-        GameText.DrawPlain(dl, "Cost: 10 gold", origin + TabardFrameUiLaw.Cost * s,
-            10f, s, 0xffffffff);
-        if (VanillaButton(dl, "##tabard-accept", "Accept",
+        string cost = TabardText("TABARDVENDORCOST");
+        GameText.Draw(dl, "GameFontNormalSmall", cost, origin + TabardFrameUiLaw.Cost * s, s, VanillaGold);
+        DrawMoneyFromLeft(dl, origin + TabardFrameUiLaw.Cost * s + Vector2.UnitX *
+            (GameText.MeasureWidth("GameFontNormalSmall", cost, s) + TabardFrameUiLaw.CostMoneyGap * s),
+            TabardFrameUiLaw.Price, s);
+        if (VanillaButton(dl, "##tabard-accept", TabardText("ACCEPT"),
                 origin + TabardFrameUiLaw.Accept.Min * s,
-                TabardFrameUiLaw.Accept.Size, s))
+                TabardFrameUiLaw.Accept.Size, s,
+                leader && !TabardFrameUiLaw.Waiting(_tabardSaveSentAt, NowSeconds())))
             SaveTabardDesign(_tabardStyle, _tabardColor, _tabardBorderStyle,
                 _tabardBorderColor, _tabardBackgroundColor);
-        if (VanillaButton(dl, "##tabard-cancel", "Cancel",
-                origin + TabardFrameUiLaw.Cancel.Min * s,
-                TabardFrameUiLaw.Cancel.Size, s)) _tabardOpen = false;
+        bool close = VanillaButton(dl, "##tabard-cancel", TabardText("CANCEL"),
+            origin + TabardFrameUiLaw.Cancel.Min * s, TabardFrameUiLaw.Cancel.Size, s);
         DrawImageButton(dl, "##tabard-close", origin + TabardFrameUiLaw.Close.Min * s,
             TabardFrameUiLaw.Close.Size * s,
             @"Interface\Buttons\UI-Panel-MinimizeButton-Up",
             @"Interface\Buttons\UI-Panel-MinimizeButton-Down",
             @"Interface\Buttons\UI-Panel-MinimizeButton-Highlight");
-        if (ImGui.IsItemClicked()) _tabardOpen = false;
+        close |= ImGui.IsItemClicked();
         ImGui.End();
+        if (close) CloseTabard();
     }
 
     private bool TabardArrow(ImDrawListPtr dl, string id, Vector2 origin,

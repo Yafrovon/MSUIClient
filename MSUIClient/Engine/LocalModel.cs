@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SkiaSharp;
 
 namespace MSUIClient.Engine;
 
@@ -7,6 +8,15 @@ namespace MSUIClient.Engine;
 // never serialized into settings, spell sessions, prompts or diagnostics.
 public sealed record LocalModel
 {
+    // HomeAI serves this exact unauthenticated LAN route. Keep all other HTTP
+    // endpoints loopback-only, and never let a saved key follow this preset.
+    public const string HomeAiEndpoint = "http://192.168.0.201:5300/v1";
+    public static LocalModel HomeAiVision() => new()
+    {
+        Endpoint = HomeAiEndpoint, Model = "qwen4-35b-a3b-vision",
+        Vision = true, DisableThinking = true, TimeoutSeconds = 600
+    };
+
     public string Endpoint { get; set; } = "http://127.0.0.1:8080/v1";
     public string Model { get; set; } = "local-model";
     public string KeyVariable { get; set; } = "";
@@ -26,14 +36,50 @@ public sealed record LocalModel
 
     public void Validate()
     {
+        bool homeAi = Endpoint?.TrimEnd('/') == HomeAiEndpoint;
         if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") ||
-            !string.IsNullOrEmpty(u.UserInfo + u.Query + u.Fragment) || !u.IsLoopback && u.Scheme != "https")
-            throw new ArgumentException("Use an HTTP loopback or HTTPS API base URL without credentials or query.");
+            !string.IsNullOrEmpty(u.UserInfo + u.Query + u.Fragment) || !u.IsLoopback && u.Scheme != "https" && !homeAi)
+            throw new ArgumentException("Use HomeAI, HTTP loopback or HTTPS without credentials or query.");
+        if (homeAi && (KeyFile != "" || KeyVariable != ""))
+            throw new ArgumentException("HomeAI uses plain HTTP. Clear both key fields.");
         if (string.IsNullOrWhiteSpace(Model) || KeyFile == null || KeyVariable == null ||
             KeyVariable.Length > 0 && KeyFile.Length > 0)
             throw new ArgumentException("Specify a model and at most one key source.");
         if (TimeoutSeconds is < 10 or > 900 || !float.IsFinite(Temperature) || Temperature is < 0 or > 2 || Takes is < 1 or > 4)
             throw new ArgumentException("Check timeout, temperature and takes.");
+    }
+
+    public async Task<string> TestConnection(CancellationToken token)
+    {
+        if (!Vision)
+        {
+            await Chat("Reply with OK only.", "Connection test", null, token);
+            return "Connected. The model answered.";
+        }
+
+        // Same blind five-square check as the external Studio runner. A text
+        // reply alone cannot establish that a backend processed the pixels.
+        (string Name, SKColor Color)[] palette = [
+            ("red", new(236,21,21)), ("blue", new(20,56,255)), ("green", new(0,172,52)),
+            ("yellow", new(255,230,0)), ("black", new(16,16,16)), ("purple", new(134,34,207))
+        ];
+        Random.Shared.Shuffle(palette);
+        using var bitmap = new SKBitmap(850, 200);
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint();
+        canvas.Clear(SKColors.White);
+        for (int i = 0; i < 5; i++)
+        {
+            paint.Color = palette[i].Color;
+            canvas.DrawRect(170*i + 15, 30, 140, 140, paint);
+        }
+        using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 95);
+        string reply = await Chat("Return only the five English color words separated by spaces.",
+            "Name the colors of the five squares in order from left to right.", jpeg.ToArray(), token);
+        string[] colors = reply.Split([' ', ',', '.', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        if (!colors.SequenceEqual(palette.Take(5).Select(c => c.Name), StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Connected, but the image check failed. Check the vision model and retry.");
+        return "Connected. Vision verified with five colors.";
     }
 
     public async Task<string> Chat(string instructions, string prompt, byte[]? jpeg, CancellationToken token)

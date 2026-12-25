@@ -38,6 +38,9 @@ public sealed class PlayerActions
     private readonly record struct CooldownSample(double StartedAt, double DurationSeconds,
         double RemainingSeconds, bool Enabled);
 
+    /// <summary>SMSG_INITIAL_SPELLS category-duration bit: the cooldown is parked on its event.</summary>
+    public const uint InitialCooldownHeld = 0x8000_0000u;
+
     private readonly ActionSlot?[] _slots = new ActionSlot?[120];
     private readonly HashSet<uint> _knownSpells = new();
     private readonly List<CooldownRecord> _cooldowns = [];
@@ -88,9 +91,13 @@ public sealed class PlayerActions
             uint itemEntry = r.ReadU16();
             uint category = r.ReadU16() & 0x7fffu;
             uint spellMs = r.ReadU32();
-            uint categoryMs = r.ReadU32();
+            uint categoryWord = r.ReadU32();
+            // Bit 31 marks a cooldown that is still waiting for its event (Stealth, Nature's
+            // Swiftness): it is parked until SMSG_COOLDOWN_EVENT instead of counting from login.
             AddRecord(spell, itemEntry, category, categoryWildcard: false,
-                spellMs, categoryMs, onHold: false, gcdCategory: 0, gcdMs: 0, nowSeconds);
+                spellMs, categoryWord & ~InitialCooldownHeld,
+                onHold: (categoryWord & InitialCooldownHeld) != 0,
+                gcdCategory: 0, gcdMs: 0, nowSeconds);
         }
     }
 
@@ -102,21 +109,56 @@ public sealed class PlayerActions
     }
 
     public void Learn(uint spell) => _knownSpells.Add(spell);
-    public void Remove(uint spell)
+    /// <summary>Forget a spell; returns the bar slots it emptied so the owner can save them.</summary>
+    public IReadOnlyList<int> Remove(uint spell)
     {
         _knownSpells.Remove(spell);
-        for (int i = 0; i < _slots.Length; i++)
-            if (_slots[i] is { Kind: ActionSlot.Spell, ActionId: var id } && id == spell)
-                _slots[i] = null;
+        return ReplaceSpellSlots(spell, null);
     }
 
-    public void Supercede(uint oldSpell, uint newSpell)
+    /// <summary>Trained rank; returns the bar slots it rewrote so the owner can save them.</summary>
+    public IReadOnlyList<int> Supercede(uint oldSpell, uint newSpell)
     {
         _knownSpells.Remove(oldSpell);
         _knownSpells.Add(newSpell);
+        return ReplaceSpellSlots(oldSpell, new ActionSlot(ActionSlot.Spell, newSpell));
+    }
+
+    /// <summary>
+    /// Move bar slots that still hold an outgrown rank onto the rank the spellbook knows.
+    /// <paramref name="nextRank"/> is one SkillLineAbility forward step (0 = end of the chain).
+    /// A slot whose own spell is known is a rank the player chose and is never moved; a chain
+    /// with no known rank is left alone. An empty spellbook proves nothing and changes nothing.
+    /// </summary>
+    public IReadOnlyList<int> CorrectOutgrownRanks(Func<uint, uint> nextRank)
+    {
+        var changed = new List<int>();
+        if (_knownSpells.Count == 0) return changed;
         for (int i = 0; i < _slots.Length; i++)
-            if (_slots[i] is { Kind: ActionSlot.Spell, ActionId: var id } && id == oldSpell)
-                _slots[i] = new ActionSlot(ActionSlot.Spell, newSpell);
+        {
+            if (_slots[i] is not { Kind: ActionSlot.Spell, ActionId: var id } ||
+                id == 0 || _knownSpells.Contains(id)) continue;
+            uint best = 0;
+            var visited = new HashSet<uint> { id };
+            for (uint next = nextRank(id); next != 0 && visited.Add(next); next = nextRank(next))
+                if (_knownSpells.Contains(next)) best = next;
+            if (best == 0) continue;
+            _slots[i] = new ActionSlot(ActionSlot.Spell, best);
+            changed.Add(i);
+        }
+        return changed;
+    }
+
+    private List<int> ReplaceSpellSlots(uint spell, ActionSlot? value)
+    {
+        var changed = new List<int>();
+        for (int i = 0; i < _slots.Length; i++)
+            if (_slots[i] is { Kind: ActionSlot.Spell, ActionId: var id } && id == spell)
+            {
+                _slots[i] = value;
+                changed.Add(i);
+            }
+        return changed;
     }
 
     public void Set(int wireSlot, ActionSlot? value)
@@ -233,6 +275,10 @@ public sealed class PlayerActions
         {
             record.RecoveryStartedAt = nowSeconds;
             record.CategoryStartedAt = nowSeconds;
+            // Build 5875 keeps one start for all three legs, so the global cooldown the cast
+            // carried runs again from the event. Shadowform and Ritual of Doom are the player's two;
+            // Stealth carries no global cooldown and only starts its own.
+            record.GcdStartedAt = nowSeconds;
             record.OnHold = false;
         }
     }

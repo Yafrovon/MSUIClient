@@ -67,7 +67,7 @@ public sealed class WmoAreaCatalog
                 dbc.GetUInt(row, 7),
                 dbc.GetUInt(row, 8),
                 dbc.GetUInt(row, 10),
-                dbc.GetString(row, 11));
+                dbc.GetLocalizedString(row, 11));
 
             if (groupId == uint.MaxValue)
                 catalog._defaults[(wmoId, nameSetId)] = value;

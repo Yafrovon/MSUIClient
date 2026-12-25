@@ -81,7 +81,7 @@ public enum WmoReasonCode
 /// transformed, and a wrong rotation shows up as a mismatch immediately —
 /// printed at load, no walking around required.
 /// </summary>
-public sealed class WmoRenderer : IDisposable
+public sealed partial class WmoRenderer : IDisposable
 {
     /// <summary>Quest Tabletop view transform (relief + board cut); set only on the tabletop's own instance.</summary>
     public TabletopViewTransform? Tabletop { get; set; }
@@ -145,6 +145,7 @@ public sealed class WmoRenderer : IDisposable
         public uint GroupFlags;
         public uint GroupWmoId;
         public uint GroupLiquid = 0x0fu;
+        public byte[] FogIndices = [];
         public int VertexCount;
 
         // The run of MOPR entries that belong to this group (MOGP +0x24/+0x26):
@@ -220,6 +221,8 @@ public sealed class WmoRenderer : IDisposable
         public List<(float x, float y, float z)> PortalVertices = [];
         public List<WmoPortal> Portals = [];
         public List<WmoPortalRef> PortalRefs = [];
+        public WmoPortalFlood.Graph? Flood;
+        public List<WmoFog> Fogs = [];
 
         /// <summary>MOHD's portal count, for the cross-check in PLAN_10 §7 step 2.</summary>
         public uint DeclaredPortalCount;
@@ -437,7 +440,76 @@ public sealed class WmoRenderer : IDisposable
     /// slices in opposite directions.
     /// </summary>
     private readonly record struct InstanceSlice(
-        Matrix4x4 Model, float AppearAlpha, bool Fading, int GroupStart, int GroupCount);
+        Matrix4x4 Model, float AppearAlpha, bool Fading, int GroupStart, int GroupCount,
+        bool RoomFog);
+
+    /// <summary>The fog of the camera's own rooms, or null for the scene's everywhere.</summary>
+    public RoomFog? RoomFog { get; set; }
+    private HashSet<int>? _roomFogGroups;
+
+    /// <summary>Whether this room shares the camera's interior this frame, and so its fog.</summary>
+    public bool InRoomFog(int instanceId, int group) =>
+        RoomFog is { } fog && fog.InstanceId == instanceId && _roomFogGroups?.Contains(group) == true;
+
+    /// <summary>A prop belongs to the fog while any of its rooms does.</summary>
+    public bool InRoomFog(int instanceId, int[] groups)
+    {
+        if (RoomFog is not { } fog || fog.InstanceId != instanceId || _roomFogGroups is null) return false;
+        foreach (int group in groups)
+            if (_roomFogGroups.Contains(group)) return true;
+        return false;
+    }
+
+    /// <summary>The building fog the camera's room asks for; null outdoors, in a street or porch, and
+    /// in every building without fog of its own.</summary>
+    public WmoFogLaw.Fog? CameraRoomFog(Vector3 eye, out int instanceId)
+    {
+        instanceId = CameraGroup?.InstanceId ?? 0;
+        int id = instanceId;
+        if (!UsePortalCulling || CameraGroup is null || !_cameraSeeds.TryGetValue(id, out int[]? seeds)) return null;
+        Instance? instance = _instances.Find(i => i.Id == id);
+        if (instance is null || instance.Model.Fogs.Count < 2 ||
+            !Matrix4x4.Invert(instance.Transform, out Matrix4x4 inverse)) return null;
+        foreach (int seed in seeds)
+            if (instance.Model.Groups.Find(g => g.GroupIndex == seed) is { } group &&
+                WmoPortalFlood.IsInterior(group.GroupFlags))
+                return WmoFogLaw.Select(instance.Model.Fogs, group.FogIndices, Vector3.Transform(eye, inverse));
+        return null;
+    }
+
+    /// <summary>The room whose floor is under these feet, by the same verdict as the camera's.</summary>
+    public (int InstanceId, int Group)? RoomUnder(Vector3 feet, float? terrainWorldZ)
+    {
+        Vector3 probe = feet + new Vector3(0f, 0f, InteriorLightProbeHeight);
+        (int, int)? best = null;
+        float bestDrop = float.MaxValue;
+        foreach (var instance in _instances)
+        {
+            if (!AreaProbeInsideBounds(probe, instance) ||
+                !Matrix4x4.Invert(instance.Transform, out var inverse)) continue;
+            float? terrainLocalZ = terrainWorldZ is float tz
+                ? Vector3.Transform(new Vector3(probe.X, probe.Y, tz), inverse).Z : null;
+            int[] seeds = FindCameraSeeds(instance.Model, Vector3.Transform(probe, inverse), terrainLocalZ,
+                out float drop, out _);
+            if (seeds.Length == 0 || drop >= bestDrop) continue;
+            bestDrop = drop;
+            best = (instance.Id, seeds[0]);
+        }
+        return best;
+    }
+
+    private void SetFogUniforms(bool room)
+    {
+        bool own = room && RoomFog is not null;
+        _shader!.Set("uFogStart", own ? RoomFog!.Value.Start : FogStart);
+        _shader.Set("uFogEnd", own ? RoomFog!.Value.End : FogEnd);
+        _shader.Set("uFogColor", own ? RoomFog!.Value.Color : FogColor);
+    }
+
+    /// <summary>Whether a pool's room is in this frame's view. Fails open, as for props.</summary>
+    public bool IsPoolVisible(int instanceId, int group) =>
+        !UsePortalCulling || !_portalVisible.TryGetValue(instanceId, out var visible) || visible is null ||
+        visible.Contains(group);
 
     private readonly List<InstanceSlice> _instanceSlices = [];
     private readonly List<GroupMesh> _flatGroups = [];
@@ -782,7 +854,7 @@ public sealed class WmoRenderer : IDisposable
 
     /// <summary>WMOAreaTable join keys from the position-cast zone-text ray.</summary>
     public readonly record struct AreaMinimapIdentity(
-        uint RootWmoId, uint NameSetId, uint GroupWmoId);
+        uint RootWmoId, uint NameSetId, uint GroupWmoId, uint GroupFlags = 0);
 
     /// <summary>
     /// Read-only WMO membership for the PLAYER rather than the render camera.
@@ -1307,26 +1379,26 @@ public sealed class WmoRenderer : IDisposable
             bestLocal = local;
         }
 
-        if (bestInstance is null || bestGroup is null) return null;
-
-        var groups = SelectInteriorMinimapGroups(bestInstance, bestGroup.GroupIndex, world, radius);
-
-        return new InteriorMinimapContext(
-            bestInstance.Id,
-            bestInstance.Path,
-            bestGroup.GroupIndex,
-            bestGroup.GroupName,
-            bestGroup.GroupFlags,
-            bestInstance.Model.WmoId,
-            bestInstance.NameSetId,
-            bestGroup.GroupWmoId,
-            bestLocal,
-            bestGroup.AuthoredLocalMin,
-            bestGroup.AuthoredLocalMax,
-            bestInstance.Transform,
-            bestWorldToLocal,
-            groups);
+        return bestInstance is null || bestGroup is null ? null
+            : BuildInteriorMinimapContext(bestInstance, bestGroup, world, bestLocal, bestWorldToLocal, radius);
     }
+
+    private InteriorMinimapContext BuildInteriorMinimapContext(Instance instance, GroupMesh group,
+        Vector3 world, Vector3 local, Matrix4x4 worldToLocal, float radius) => new(
+        instance.Id,
+        instance.Path,
+        group.GroupIndex,
+        group.GroupName,
+        group.GroupFlags,
+        instance.Model.WmoId,
+        instance.NameSetId,
+        group.GroupWmoId,
+        local,
+        group.AuthoredLocalMin,
+        group.AuthoredLocalMax,
+        instance.Transform,
+        worldToLocal,
+        SelectInteriorMinimapGroups(instance, group.GroupIndex, world, radius));
 
     /// <summary>
     /// Resolve the archived CurrentAreaInterior claim without changing render,
@@ -1336,14 +1408,22 @@ public sealed class WmoRenderer : IDisposable
     /// strictly nearer terrain and an EXTERIOR (0x08) winning group mean outdoors.
     /// </summary>
     public AreaMinimapIdentity? ResolveAreaMinimapIdentity(
-        Vector3 feetWorld, float? terrainWorldZ = null)
+        Vector3 feetWorld, float? terrainWorldZ = null) =>
+        ResolveAreaMinimapIdentity(feetWorld, terrainWorldZ, 0f, out _);
+
+    /// <summary>The same claim, with the minimap plan of the claimed room when a radius is given.</summary>
+    public AreaMinimapIdentity? ResolveAreaMinimapIdentity(
+        Vector3 feetWorld, float? terrainWorldZ, float planRadius, out InteriorMinimapContext? plan)
     {
+        plan = null;
         if (!float.IsFinite(feetWorld.X) || !float.IsFinite(feetWorld.Y) ||
             !float.IsFinite(feetWorld.Z)) return null;
 
         Vector3 probeWorld = feetWorld + new Vector3(0f, 0f, 0.1f);
         Instance? bestInstance = null;
         GroupMesh? bestGroup = null;
+        Matrix4x4 bestWorldToLocal = default;
+        Vector3 bestLocal = default;
         float bestDrop = float.MaxValue;
 
         foreach (var instance in _instances)
@@ -1362,12 +1442,17 @@ public sealed class WmoRenderer : IDisposable
             bestDrop = drop;
             bestInstance = instance;
             bestGroup = group;
+            bestWorldToLocal = worldToLocal;
+            bestLocal = probeLocal;
         }
 
         if (bestInstance is null || bestGroup is null ||
             (bestGroup.GroupFlags & 0x08u) != 0) return null;
+        if (planRadius > 0f && float.IsFinite(planRadius))
+            plan = BuildInteriorMinimapContext(bestInstance, bestGroup, feetWorld, bestLocal,
+                bestWorldToLocal, planRadius);
         return new AreaMinimapIdentity(
-            bestInstance.Model.WmoId, bestInstance.NameSetId, bestGroup.GroupWmoId);
+            bestInstance.Model.WmoId, bestInstance.NameSetId, bestGroup.GroupWmoId, bestGroup.GroupFlags);
     }
 
     /// <summary>
@@ -1467,6 +1552,24 @@ public sealed class WmoRenderer : IDisposable
             terrainType = types[face];
         }
         return true;
+    }
+
+    /// <summary>Whether the surface holding these feet up belongs to a building, not the terrain.</summary>
+    public bool StandsOnBuilding(Vector3 feetWorld, float? terrainWorldZ)
+    {
+        Vector3 probeWorld = feetWorld + new Vector3(0f, 0f, 0.5f);
+        foreach (var instance in _instances)
+        {
+            if (!AreaProbeInsideBounds(probeWorld, instance) ||
+                !Matrix4x4.Invert(instance.Transform, out var worldToLocal)) continue;
+            float? terrainLocalZ = terrainWorldZ is float terrainZ
+                ? Vector3.Transform(new Vector3(probeWorld.X, probeWorld.Y, terrainZ), worldToLocal).Z
+                : null;
+            if (FindAreaFace(instance.Model, Vector3.Transform(probeWorld, worldToLocal), terrainLocalZ,
+                    out float drop) is not null && drop < 2f)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -1800,12 +1903,6 @@ public sealed class WmoRenderer : IDisposable
     /// <summary>Interior groups the last portal flood reached (diagnostic).</summary>
     public int PortalReachedLastFrame { get; private set; }
 
-    private const int PortalDepthCap = 64;       // benilla DEPTH_CAP
-    private const int PortalMaxIters = 1 << 16;  // benilla MAX_ITERS
-    private const float PortalRectEps = 0.001f;  // benilla RECT_EPS
-    private const float PortalWClampBand = 0.001f;
-    private const float PortalWClampSub = 1.0e-5f;
-
     /// <summary>
     /// View-independent portal flood for the SUI free-view cutaway: every group
     /// reachable from the subject's cell WITHOUT ever entering a pure-EXTERIOR
@@ -1844,167 +1941,19 @@ public sealed class WmoRenderer : IDisposable
         return reachable;
     }
 
-    /// <summary>
-    /// The set of group FILE indices reachable from <paramref name="seedGroupIndex"/>
-    /// through portals whose doorway stays inside the running screen rect. Depth-
-    /// and iteration-capped; the shrinking rect kills cycles even without a visited
-    /// set (benilla relies on the same three guards).
-    /// </summary>
-    private HashSet<int> ComputeReachableGroups(
-        Instance instance, IReadOnlyList<int> seedGroupIndices, Vector3 cameraPosition, Matrix4x4 relVp)
+    /// <summary>The walk's fixed input for one model: groups with their real mesh bounds.</summary>
+    private static WmoPortalFlood.Graph FloodGraph(Model model)
     {
-        var reachable = new HashSet<int>();
-        var model = instance.Model;
-
-        // Model.Groups is NOT file-index-aligned (empty / antiportal groups are
-        // dropped at load); MOPR refs and CameraGroup speak file indices.
-        var byFile = new Dictionary<int, GroupMesh>(model.Groups.Count);
-        foreach (var g in model.Groups) byFile[g.GroupIndex] = g;
-
-        if (!Matrix4x4.Invert(instance.Transform, out var inv)) return reachable;
-        var eyeLocal = Vector3.Transform(cameraPosition, inv);
-
-        // (group, came-from, rect x0,y0,x1,y1, depth). Full screen = [-1,-1,1,1].
-        // Multiple seeds (benilla mod.rs:355-372): one when the camera is inside a
-        // cell, or every EXTERIOR group full-screen when the camera is outside.
-        var stack = new Stack<(int g, int came, float x0, float y0, float x1, float y1, int depth)>();
-        foreach (int seed in seedGroupIndices)
-            if (byFile.ContainsKey(seed))
-                stack.Push((seed, -1, -1f, -1f, 1f, 1f, 0));
-        if (stack.Count == 0) return reachable;   // nothing seedable -> D6 fallback
-
-        int iters = 0;
-        while (stack.Count > 0)
+        if (model.Flood is { } ready && ready.Groups.Length == model.Groups.Count &&
+            ReferenceEquals(ready.Portals, model.Portals)) return ready;
+        var groups = new WmoPortalFlood.Group[model.Groups.Count];
+        for (int i = 0; i < groups.Length; i++)
         {
-            var (g, came, rx0, ry0, rx1, ry1, depth) = stack.Pop();
-            if (++iters > PortalMaxIters) break;
-            reachable.Add(g);
-            if (depth >= PortalDepthCap) continue;
-            if (!byFile.TryGetValue(g, out var gm)) continue;   // no mesh -> dead end
-
-            int start = gm.PortalStart;
-            int end = Math.Min(gm.PortalStart + gm.PortalCount, model.PortalRefs.Count);
-            for (int i = start; i < end; i++)
-            {
-                if (i < 0) break;
-                var r = model.PortalRefs[i];
-                int nb = r.GroupIndex;
-                if (nb == 0xFFFF || nb == came) continue;              // sentinel / entry portal
-                if (r.PortalIndex < 0 || r.PortalIndex >= model.Portals.Count) continue;
-                var p = model.Portals[r.PortalIndex];
-
-                // D3 front-side test: signed distance of the eye (LOCAL space) to
-                // the portal plane, oriented by Side. Enter only from the front.
-                float d = p.NormalX * eyeLocal.X + p.NormalY * eyeLocal.Y
-                          + p.NormalZ * eyeLocal.Z + p.PlaneDistance;
-                if (r.Side < 0) d = -d;
-                if (d < 0f) continue;
-
-                float rawPlaneDistance = p.NormalX * eyeLocal.X + p.NormalY * eyeLocal.Y
-                    + p.NormalZ * eyeLocal.Z + p.PlaneDistance;
-                bool eyeOnPortal = MathF.Abs(rawPlaneDistance) <= 0.01f && PointInPortal(model, p, eyeLocal);
-                float px0, py0, px1, py1;
-                if (eyeOnPortal)
-                {
-                    // WoW's doorway crossing special case: projection is
-                    // singular while the eye intersects the portal plane, so
-                    // use the full screen for this edge. Without this the room
-                    // ahead collapses out of the PVS for exactly one frame.
-                    px0 = py0 = -1f;
-                    px1 = py1 = 1f;
-                }
-                else if (!PortalScreenRect(model, p, instance.Transform, cameraPosition, relVp,
-                             out px0, out py0, out px1, out py1))
-                {
-                    continue;   // doorway fully off-screen / behind
-                }
-
-                float ix0 = MathF.Max(rx0, px0), iy0 = MathF.Max(ry0, py0);
-                float ix1 = MathF.Min(rx1, px1), iy1 = MathF.Min(ry1, py1);
-                if (ix1 - ix0 < PortalRectEps || iy1 - iy0 < PortalRectEps) continue;  // collapsed
-
-                stack.Push((nb, g, ix0, iy0, ix1, iy1, depth + 1));
-            }
+            var g = model.Groups[i];
+            groups[i] = new WmoPortalFlood.Group(g.GroupIndex, g.GroupFlags, g.PortalStart, g.PortalCount,
+                g.LocalMin, g.LocalMax);
         }
-
-        // Deferred exterior (benilla wmo_portal/mod.rs:453-459): if the flood
-        // reached ANY pure-EXTERIOR (0x08) group, the whole exterior shell is
-        // visible - you can see the sky/skyline through that doorway, so every
-        // outer-wall/tower/roof group draws. If it reached NONE (deep inside, no
-        // line to the outdoors) the exterior groups stay unreached and get culled -
-        // which is exactly how the trade-district roof and outer shell disappear
-        // once you are inside. (Outdoors this is a no-op: the seed already pushed
-        // every 0x08 group, so one is always reached.)
-        bool reachedExterior = false;
-        foreach (int gi in reachable)
-            if (byFile.TryGetValue(gi, out var xg) && (xg.GroupFlags & 0x08u) != 0) { reachedExterior = true; break; }
-        if (reachedExterior)
-            foreach (var g in model.Groups)
-                if ((g.GroupFlags & 0x08u) != 0) reachable.Add(g.GroupIndex);
-
-        return reachable;
-    }
-
-    /// <summary>
-    /// Project a portal polygon to an NDC bounding rect, Sutherland-Hodgman-clipped
-    /// against the four side planes of the frustum (no near plane, so a straddling
-    /// doorway opens wide instead of collapsing - benilla's w-clamp does the same).
-    /// Camera-relative + RelativeViewProjection, matching Camera.BoxInFrustum's
-    /// row-vector convention. Returns false when fewer than three vertices survive.
-    /// </summary>
-    private static bool PortalScreenRect(
-        Model model, WmoPortal p, Matrix4x4 instanceTransform, Vector3 cameraPosition, Matrix4x4 relVp,
-        out float minX, out float minY, out float maxX, out float maxY)
-    {
-        minX = minY = maxX = maxY = 0f;
-        int s = p.StartVertex, n = p.VertexCount;
-        if (n < 3 || s < 0 || s + n > model.PortalVertices.Count) return false;
-
-        // f >= 0 keeps the vertex. k: 0 = w+x, 1 = w-x, 2 = w+y, 3 = w-y.
-        static float Plane(Vector4 v, int k) => k switch
-        {
-            0 => v.W + v.X,
-            1 => v.W - v.X,
-            2 => v.W + v.Y,
-            _ => v.W - v.Y,
-        };
-
-        var cur = new List<Vector4>(n + 4);
-        for (int i = 0; i < n; i++)
-        {
-            var vv = model.PortalVertices[s + i];
-            var world = Vector3.Transform(new Vector3(vv.x, vv.y, vv.z), instanceTransform);
-            cur.Add(Vector4.Transform(new Vector4(world - cameraPosition, 1f), relVp));
-        }
-
-        for (int k = 0; k < 4; k++)
-        {
-            var next = new List<Vector4>(cur.Count + 1);
-            for (int i = 0; i < cur.Count; i++)
-            {
-                Vector4 a = cur[i], b = cur[(i + 1) % cur.Count];
-                float fa = Plane(a, k), fb = Plane(b, k);
-                if (fa >= 0f) next.Add(a);
-                if ((fa >= 0f) != (fb >= 0f))
-                {
-                    float t = fa / (fa - fb);
-                    next.Add(a + (b - a) * t);
-                }
-            }
-            cur = next;
-            if (cur.Count < 3) return false;
-        }
-
-        minX = minY = float.MaxValue;
-        maxX = maxY = float.MinValue;
-        foreach (var c in cur)
-        {
-            float w = MathF.Abs(c.W) < PortalWClampBand ? PortalWClampSub : c.W;
-            float x = c.X / w, y = c.Y / w;
-            if (x < minX) minX = x; if (x > maxX) maxX = x;
-            if (y < minY) minY = y; if (y > maxY) maxY = y;
-        }
-        return true;
+        return model.Flood = new WmoPortalFlood.Graph(groups, model.Portals, model.PortalRefs, model.PortalVertices);
     }
 
     /// <summary>
@@ -2239,6 +2188,8 @@ public sealed class WmoRenderer : IDisposable
     public Vector3 SunDirection { get; set; } = Vector3.Normalize(new Vector3(0.45f, 0.35f, 0.82f));
     public Vector3 SunColor { get; set; } = new(1.00f, 0.95f, 0.85f);
     public float SunIntensity { get; set; } = 1.15f;
+    /// <summary>WorldAtmosphere.VertexLighting; the Quest Tabletop leaves it off.</summary>
+    public bool VertexLighting { get; set; }
     /// <summary>1 overnight, 0 by day: scales the SIDN window glow (WorldAtmosphere.NightFraction).</summary>
     public float NightFraction { get; set; }
     public Vector3 AmbientColor { get; set; } = new(0.42f, 0.50f, 0.60f);
@@ -2300,6 +2251,7 @@ public sealed class WmoRenderer : IDisposable
                 var model = warmedOnly
                     ? _models.GetValueOrDefault(w.ModelPath)
                     : ResolveModel(w.ModelPath);
+                NoteAwaited(key, w, waiting: model is null && !_models.ContainsKey(w.ModelPath));
                 if (model is null) continue;
                 if (!_placed.Add(key)) continue;
 
@@ -2433,6 +2385,15 @@ public sealed class WmoRenderer : IDisposable
         Matrix4x4.CreateTranslation(position);
 
     public bool HasDynamic(ulong guid) => _dynamicByGuid.ContainsKey(guid);
+
+    /// <summary>The world box of one WMO GameObject, already placed (identity transform).</summary>
+    public bool TryGetDynamicBox(ulong guid, out Vector3 min, out Vector3 max, out Matrix4x4 transform)
+    {
+        (min, max, transform) = (default, default, Matrix4x4.Identity);
+        if (!_dynamicByGuid.TryGetValue(guid, out Instance? instance)) return false;
+        (min, max) = (instance.WorldMin, instance.WorldMax);
+        return true;
+    }
 
     /// <summary>Publish one WMO-display server GameObject by GUID. Missing
     /// resident models queue on the ordinary WMO streaming lane and retry on a
@@ -2624,6 +2585,7 @@ public sealed class WmoRenderer : IDisposable
         _instances.Clear();
         _dynamicByGuid.Clear();
         _placed.Clear();
+        _awaited.Clear();
         _cameraSeeds.Clear();
         _portalVisible.Clear();
         CameraGroup = null;
@@ -3377,6 +3339,7 @@ public sealed class WmoRenderer : IDisposable
         job.Model.PortalVertices = ready.Root.PortalVertices;
         job.Model.Portals = ready.Root.Portals;
         job.Model.PortalRefs = ready.Root.PortalRefs;
+        job.Model.Fogs = ready.Root.Fogs;
         job.Model.DeclaredPortalCount = ready.Root.NPortals;
         job.Model.WmoId = ready.Root.WmoId;
 
@@ -4010,6 +3973,7 @@ public sealed class WmoRenderer : IDisposable
             GroupWmoId = group.GroupWmoId,
             GroupLiquid = group.GroupLiquid,
             PortalStart = group.PortalStart,
+            FogIndices = group.FogIndices,
             PortalCount = group.PortalCount,
             VertexCount = group.Vertices.Count,
             PickPositions = BuildPickPositions(group),
@@ -4137,14 +4101,13 @@ public sealed class WmoRenderer : IDisposable
             var n = i < group.Normals.Count ? group.Normals[i] : (x: 0f, y: 0f, z: 1f);
             var uv = i < group.UVs.Count ? group.UVs[i] : (u: 0f, v: 0f);
 
-            // No MOCV: 0.5 is neutral, because the render path doubles it.
-            // Those groups are classified exterior anyway, so the shader never
-            // reads this - it just must not be black if something slips through.
+            // No MOCV: white. Those groups are classified exterior, where the
+            // colour multiplies the daylight as it is, without the interior's doubling.
             int c = i * 4;
             bool hasColor = c + 3 < group.VertexColors.Length;
-            float cr = hasColor ? group.VertexColors[c + 0] / 255f : 0.5f;
-            float cg = hasColor ? group.VertexColors[c + 1] / 255f : 0.5f;
-            float cb = hasColor ? group.VertexColors[c + 2] / 255f : 0.5f;
+            float cr = hasColor ? group.VertexColors[c + 0] / 255f : 1f;
+            float cg = hasColor ? group.VertexColors[c + 1] / 255f : 1f;
+            float cb = hasColor ? group.VertexColors[c + 2] / 255f : 1f;
             float ca = hasColor ? group.VertexColors[c + 3] / 255f : 1.0f;
 
             int o = i * FloatsPerVertex;
@@ -4747,6 +4710,7 @@ public sealed class WmoRenderer : IDisposable
         OccludedGroupsLastFrame = 0;
         PortalReachedLastFrame = 0;
         _portalVisible.Clear();
+        _roomFogGroups = null;
         if (!Enabled || _shader is null || _instances.Count == 0)
         {
             RenderMilliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -4774,6 +4738,7 @@ public sealed class WmoRenderer : IDisposable
         _shader.Set("uSunDirection", SunDirection);
         _shader.Set("uSunColor", SunColor);
         _shader.Set("uSunIntensity", SunIntensity);
+        _shader.Set("uVertexLit", VertexLighting ? 1 : 0);
         _shader.Set("uAmbientColor", AmbientColor);
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _shader.Set("uFogStart", FogStart);
@@ -4867,7 +4832,7 @@ public sealed class WmoRenderer : IDisposable
             //     from the gate approach; the exterior shell/towers (0x08) always
             //     draw, so the skyline is never lost (D5).
             // D6: no portals, or the flood reaches nothing -> null -> heuristic runs.
-            HashSet<int>? reachable = null;
+            HashSet<int>? reachable = null, roomFogGroups = null;
             // SUI free-view cutaway: for the ONE instance holding the commanded
             // toon, the flood is seeded at the toon and the gate becomes the cut
             // (ReachableGroups is authoritative for every group, shell included).
@@ -4884,21 +4849,11 @@ public sealed class WmoRenderer : IDisposable
                 && instance.Model.Portals.Count > 0
                 && instance.Model.PortalRefs.Count > 0)
             {
-                if (_cameraSeeds.TryGetValue(instance.Id, out var cameraSeeds))
-                {
-                    reachable = ComputeReachableGroups(
-                        instance, cameraSeeds, cameraPosition, viewProjection);
-                }
-                else
-                {
-                    var extSeeds = new List<int>();
-                    foreach (var g in instance.Model.Groups)
-                        if ((g.GroupFlags & 0x08u) != 0) extSeeds.Add(g.GroupIndex);  // pure EXTERIOR
-                    if (extSeeds.Count > 0)
-                        reachable = ComputeReachableGroups(
-                            instance, extSeeds, cameraPosition, viewProjection);
-                }
-                if (reachable is { Count: 0 }) reachable = null;
+                _cameraSeeds.TryGetValue(instance.Id, out var cameraSeeds);
+                WmoPortalFlood.Result flood = WmoPortalFlood.Compute(FloodGraph(instance.Model),
+                    cameraSeeds, instance.Transform, cameraPosition, viewProjection);
+                reachable = flood.Seeded ? flood.Visible : null;
+                if (instance.Id == RoomFog?.InstanceId) roomFogGroups = flood.SameInterior;
                 PortalReachedLastFrame = reachable?.Count ?? 0;
             }
             // Party sight: the subject's own cells draw too, or the sight cut opens onto sky.
@@ -4915,6 +4870,7 @@ public sealed class WmoRenderer : IDisposable
                 reachable = opened;
             }
             _portalVisible[instance.Id] = reachable;
+            if (roomFogGroups is not null) _roomFogGroups = roomFogGroups;
 
             _visibleGroups.Clear();
             int shellsDrawn = 0, shellsHidden = 0;
@@ -5010,7 +4966,8 @@ public sealed class WmoRenderer : IDisposable
                 _flatGroups.Add(_visibleGroups[gi].Group);
 
             _instanceSlices.Add(new InstanceSlice(
-                modelTransform, appearAlpha, instanceFading, sliceStart, _visibleGroups.Count));
+                modelTransform, appearAlpha, instanceFading, sliceStart, _visibleGroups.Count,
+                RoomFog is { } fogged && fogged.InstanceId == instance.Id));
         }
 
         // ── the two draw passes ──────────────────────────────────────────────
@@ -5026,6 +4983,8 @@ public sealed class WmoRenderer : IDisposable
             }
 
             bool fadeBlendOn = false;
+            bool roomFogBound = false;
+            SetFogUniforms(false);
 
             for (int si = 0; si < _instanceSlices.Count; si++)
             {
@@ -5087,6 +5046,8 @@ public sealed class WmoRenderer : IDisposable
 
                         if (!bound)
                         {
+                            bool wantRoomFog = slice.RoomFog && _roomFogGroups?.Contains(group.GroupIndex) == true;
+                            if (wantRoomFog != roomFogBound) SetFogUniforms(roomFogBound = wantRoomFog);
                             _gl.BindVertexArray(group.Vao);
                             bound = true;
                         }
@@ -5109,6 +5070,7 @@ public sealed class WmoRenderer : IDisposable
                         }
 
                         _shader.Set("uBatchType", UseVertexColors ? batch.Type : 3);
+                        _shader.Set("uUseColor", UseVertexColors ? 1 : 0);
                         _shader.Set("uUnlit", batch.Unlit ? 1 : 0);
                         _shader.Set("uSidn", batch.Sidn * NightFraction);
 

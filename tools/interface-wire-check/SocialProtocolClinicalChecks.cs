@@ -51,7 +51,7 @@ internal static class SocialProtocolClinicalChecks
             "n-bob g-\"Legacy of Steel\" z-\"Elwynn Forest\" c-mage c-warlock " +
             "r-\"night elf\" 10-20 one two three four five",
             name => name.Equals("Elwynn Forest", StringComparison.OrdinalIgnoreCase)
-                ? 12u : null);
+                ? [12u] : []);
         Check(query.PlayerName == "bob" && query.GuildName == "Legacy of Steel" &&
               query.LevelMin == 10 && query.LevelMax == 20 &&
               query.ClassMask == ((1u << 8) | (1u << 9)) &&
@@ -100,7 +100,7 @@ internal static class SocialProtocolClinicalChecks
         Check(net.Contains("FlushPendingFriendStatus(response.Guid)", StringComparison.Ordinal),
             "deferred friend-status name line is not flushed by NAME_QUERY_RESPONSE");
         Check(social.Contains("SendWhoFilter(ReadBuffer(_whoInput))", StringComparison.Ordinal) &&
-              social.Contains("_areas?.IdForName(name)", StringComparison.Ordinal) &&
+              social.Contains("_areas?.ZonesContaining(name)", StringComparison.Ordinal) &&
               session.Contains("SocialPackets.BuildWhoBody(request)", StringComparison.Ordinal),
             "advanced /who UI filter is not routed through the exact body builder");
     }

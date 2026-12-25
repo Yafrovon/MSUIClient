@@ -101,6 +101,20 @@ public sealed partial class CreatureRenderer : IDisposable
     /// </summary>
     public Func<uint, (bool Settled, ItemTemplate? Item)>? PlayerItemResolver { get; set; }
 
+    /// <summary>A guild's tabard design by guild id; null while it is unknown or the guild has none. Asked only
+    /// for a body that wears a guild tabard. Unset (Creator, Tabletop) means plain tabards.</summary>
+    public Func<uint, CharacterEquipment.GuildEmblemDesign?>? GuildEmblemResolver { get; set; }
+
+    /// <summary>The emblem a streamed player's tabard shows right now (0 = none): what a portrait or an inspect
+    /// doll baked from this body has to be keyed by.</summary>
+    public ulong WornGuildEmblemKey(WorldEntity entity)
+    {
+        if (!entity.IsPlayer || PlayerItemResolver is null || entity.Fields.HasDisplayTransform) return 0;
+        uint entry = entity.Fields.PlayerVisibleItemEntry(GuildEmblemLaw.VisibleSlot);
+        return entry == 0 ? 0 : GuildEmblemLaw.WornKey(PlayerItemResolver(entry).Item?.DisplayInfoId ?? 0,
+            entity.Fields.PlayerGuildId, _itemDisplay, GuildEmblemResolver);
+    }
+
     public readonly record struct PortraitSpecimen(int DisplayId, string ModelPath);
     private IReadOnlyList<PortraitSpecimen> _portraitSpecimens = Array.Empty<PortraitSpecimen>();
     public IReadOnlyList<PortraitSpecimen> PortraitSpecimens => _portraitSpecimens;
@@ -152,6 +166,24 @@ public sealed partial class CreatureRenderer : IDisposable
 
     private Vector4 _currentInteriorLight;
 
+    /// <summary>Sun strength per unit (UnitGroundShadeLaw.Shader). Null / zero = the scene's sun as is.</summary>
+    public Func<ulong, Vector3, Vector2>? GroundShadeFor { get; set; }
+    private Vector2 _currentGroundShade;
+
+    /// <summary>The fog of the camera's rooms, for the units that stand in them.</summary>
+    public Wmo.RoomFog? RoomFog { get; set; }
+    public Func<ulong, Vector3, bool>? InRoomFog { get; set; }
+    private bool _currentRoomFog;
+
+    private void SetUnitFog(bool room)
+    {
+        if (room == _currentRoomFog) return;
+        _currentRoomFog = room;
+        _shader!.Set("uFogColor", room ? RoomFog!.Value.Color : FogColor);
+        _shader.Set("uFogStart", room ? RoomFog!.Value.Start : FogStart);
+        _shader.Set("uFogEnd", room ? RoomFog!.Value.End : FogEnd);
+    }
+
     private const float DefaultWalkSpeed = 2.5f;
     private const float MovingEpsilon = 0.1f;
 
@@ -161,7 +193,7 @@ public sealed partial class CreatureRenderer : IDisposable
         -1f, 0f, 0f, 0f,
         0f, 0f, 0f, 1f);
 
-    private const int FloatsPerVertex = 16;   // pos3 + norm3 + uv2 + weight4 + index4
+    private const int FloatsPerVertex = 18;   // pos3 + norm3 + uv2 + weight4 + index4 + uv1 2
     private const double FinalizeBudgetMs = 2.0;
     private int _diagLogged;
 
@@ -202,7 +234,7 @@ public sealed partial class CreatureRenderer : IDisposable
     private double _lastSeconds;
 
     private readonly record struct CombatAction(int AnimationId, float StartedAt, float ExpiresAt,
-        bool AuthoredExact = false);
+        bool AuthoredExact = false, uint Roll = HeadRoll);
     private readonly record struct TacticalFreezeVisualLatch(
         float EvaluationGlobalTime,
         M2Animator.Clip? Clip, float ClipTime,
@@ -219,14 +251,14 @@ public sealed partial class CreatureRenderer : IDisposable
 
     public void TriggerCombatSwing(ulong guid, bool offHand)
     {
-        if (TacticalFreezePoseLaw.IsFrozen(guid)) return;
-        _combatActions[guid] = new CombatAction(offHand ? 87 : 16, _globalTime, _globalTime + 3f);
-        CombatActionsTriggered++;
+        if (TacticalFreezePoseLaw.IsFrozen(guid) || ActionLocked(guid)) return;
+        ArmAction(guid, WeaponAnimationLaw.Swing(HeldWeaponsOf(UnitFor?.Invoke(guid)), offHand), 3f,
+            authoredExact: false);
     }
 
     public void TriggerOneShot(ulong guid, int animationId)
     {
-        if (TacticalFreezePoseLaw.IsFrozen(guid)) return;
+        if (TacticalFreezePoseLaw.IsFrozen(guid) || ActionLocked(guid)) return;
         // The server double-fires the eat/drink emote ~0.1-0.2s apart (confirmed on
         // the wire). A same-animation re-trigger while the previous one is still
         // running keeps its StartedAt so the clip isn't snapped back to frame 0
@@ -237,13 +269,13 @@ public sealed partial class CreatureRenderer : IDisposable
         // reset keys on clip identity), the remote clock is StartedAt-relative, so it
         // needs this explicitly. TriggerOneShot is the emote-only path; swings/spells
         // trigger elsewhere.
-        float startedAt = _combatActions.TryGetValue(guid, out CombatAction existing) &&
-                          existing.AnimationId == animationId
-            ? existing.StartedAt
-            : _globalTime;
-        _combatActions[guid] = new CombatAction(animationId, startedAt,
-            _globalTime + 4f, AuthoredExact: true);
-        CombatActionsTriggered++;
+        if (_combatActions.TryGetValue(guid, out CombatAction existing) &&
+            existing.AnimationId == animationId)
+        {
+            _combatActions[guid] = existing with { ExpiresAt = _globalTime + 4f, AuthoredExact = true };
+            CombatActionsTriggered++;
+        }
+        else ArmAction(guid, animationId, 4f, authoredExact: true);
     }
 
     /// <summary>
@@ -257,22 +289,22 @@ public sealed partial class CreatureRenderer : IDisposable
         if (changed) _animTime[guid] = 0f;
     }
 
-    public void TriggerCombatReaction(ulong guid, uint victimState, bool landedHit)
+    public void TriggerCombatReaction(ulong guid, uint victimState, bool landedHit, bool critical = false)
     {
-        if (TacticalFreezePoseLaw.IsFrozen(guid)) return;
-        int animationId = victimState switch
+        if (TacticalFreezePoseLaw.IsFrozen(guid) || ActionLocked(guid)) return;
+        WorldEntity? unit = UnitFor?.Invoke(guid);
+        if (unit?.Fields.ReadsDead == true) return;
+        if (victimState is 2 or 3 or 5 or 8)
         {
-            2 or 8 => 30, // dodge / deflect
-            3 => 20,      // unarmed parry fallback
-            5 => 24,      // shield block
-            _ when landedHit => 9, // CombatWound
-            _ => -1,
-        };
-        if (animationId >= 0)
-        {
-            _combatActions[guid] = new CombatAction(animationId, _globalTime, _globalTime + 3f);
-            CombatActionsTriggered++;
+            int defense = WeaponAnimationLaw.Defense(victimState, HeldWeaponsOf(unit));
+            if (defense < 0 || victimState == 3 && ShowsNoWound(unit)) return;
+            ArmAction(guid, defense, 3f, authoredExact: false);
+            return;
         }
+        // The flinch is laid over whatever the body is doing, so a hit never costs it its own swing.
+        if (!landedHit || ShowsNoWound(unit) || ActionAnimationLaw.RefusesWound(unit?.AuraVisual)) return;
+        _flinches[guid] = new Flinch(ActionAnimationLaw.WoundAnimation(critical, unit?.Engaged ?? true));
+        CombatActionsTriggered++;
     }
 
     public void BeginSpellVisual(ulong guid, ushort? animationId)
@@ -291,16 +323,15 @@ public sealed partial class CreatureRenderer : IDisposable
         _animTime[guid] = 0f;
     }
 
-    public void ReleaseSpellVisual(ulong guid, ushort? animationId)
+    /// <param name="keepHold">The unit is channelling something else: play the release over that pose
+    /// and leave the pose to the channel.</param>
+    public void ReleaseSpellVisual(ulong guid, ushort? animationId, bool keepHold = false)
     {
         if (TacticalFreezePoseLaw.IsFrozen(guid)) return;
-        _spellHolds.Remove(guid);
-        if (animationId is { } id && id != 0)
-        {
-            _combatActions[guid] = new CombatAction(id, _globalTime, _globalTime + 4f,
-                AuthoredExact: true);
-            CombatActionsTriggered++;
-        }
+        if (!keepHold) _spellHolds.Remove(guid);
+        if (animationId is { } id && id != 0 && !ActionLocked(guid))
+            ArmAction(guid, WeaponAnimationLaw.Special(id, HeldWeaponsOf(UnitFor?.Invoke(guid))), 4f,
+                authoredExact: true);
     }
 
     public void CancelSpellVisual(ulong guid)
@@ -318,6 +349,7 @@ public sealed partial class CreatureRenderer : IDisposable
     {
         if (TacticalFreezePoseLaw.IsFrozen(guid)) return;
         _spellHolds.Remove(guid);
+        if (ActionLocked(guid)) return;
         _combatActions.Remove(guid);
         _animTime[guid] = 0f;
     }
@@ -334,10 +366,13 @@ public sealed partial class CreatureRenderer : IDisposable
         public M2PortraitCamera? PortraitCamera;
         public M2Model Source = null!;
         public HashSet<int>? VisibleGeosets; // legacy first-load copy; render uses Appearance
+        public bool HasBlendedBatches;
     }
     private sealed class Appearance
     {
         public readonly List<Texture?> Textures = [];
+        /// <summary>The second texture unit, parallel to <see cref="Textures"/>; null for nearly every model.</summary>
+        public List<Texture?>? SecondTextures;
         public HashSet<int>? VisibleGeosets;
     }
     private struct DrawBatch
@@ -355,12 +390,15 @@ public sealed partial class CreatureRenderer : IDisposable
         public bool Unlit;
         public bool Unfogged;
         // Authored per-batch animation: the colour/alpha track (M2 colors), the
-        // texture-weight (transparency) track and the UV translation track. -1 / null =
+        // texture-weight (transparency) track and the texture-transform tracks. -1 / null =
         // unauthored. Sampled at the unit's live clip each draw, so glow layers fade,
         // pulse and scroll as the file says instead of drawing solid and still.
         public int ColorIndex;
         public int TransparencyTrack;
         public M2TextureTransform? UvTrack;
+        public M2TextureTransform? UvTrack2;
+        // ModelMaterialLaw.CoordinateSource per texture unit: mesh UV0, UV1 or a reflection.
+        public int UvSource, UvSource2;
     }
 
     /// <summary>One DrawBatch from an M2 batch: materials, blend and every authored track index.</summary>
@@ -373,14 +411,6 @@ public sealed partial class CreatureRenderer : IDisposable
         {
             int track = m2.TransparencyLookup[batch.TextureWeightIndex];
             if (track >= 0 && track < m2.TransparencyTracks.Count) transparencyTrack = track;
-        }
-        M2TextureTransform? uvTrack = null;
-        if (batch.TextureTransformIndex < m2.TextureTransformLookup.Count)
-        {
-            int track = m2.TextureTransformLookup[batch.TextureTransformIndex];
-            if (track >= 0 && track < m2.TextureTransforms.Count &&
-                m2.TextureTransforms[track].Translation.Keys.Count > 0)
-                uvTrack = m2.TextureTransforms[track];
         }
         return new DrawBatch
         {
@@ -395,7 +425,10 @@ public sealed partial class CreatureRenderer : IDisposable
             Unfogged = material?.Unfogged ?? false,
             ColorIndex = batch.ColorIndex >= 0 && batch.ColorIndex < m2.Colors.Count ? batch.ColorIndex : -1,
             TransparencyTrack = transparencyTrack,
-            UvTrack = uvTrack,
+            UvTrack = ModelMaterialLaw.TransformFor(m2, batch, 0),
+            UvTrack2 = ModelMaterialLaw.TransformFor(m2, batch, 1),
+            UvSource = ModelMaterialLaw.CoordinateSource(m2, batch, 0),
+            UvSource2 = ModelMaterialLaw.CoordinateSource(m2, batch, 1),
         };
     }
 
@@ -406,7 +439,7 @@ public sealed partial class CreatureRenderer : IDisposable
     /// now (the caller skips the draw).
     /// </summary>
     private bool BindBatchMaterial(in DrawBatch b, M2Model source, int sequence, float seconds,
-        bool bodyTranslucent, float bodyAlpha, Vector3 bodyTint)
+        bool bodyTranslucent, float bodyAlpha, Vector3 bodyTint, bool bodyFading = false)
     {
         Vector3 tint = bodyTint;
         float alpha = bodyAlpha;
@@ -424,23 +457,40 @@ public sealed partial class CreatureRenderer : IDisposable
             alpha *= M2TrackSampling.Fixed16(source.TransparencyTracks[b.TransparencyTrack],
                 source, sequence, seconds);
         if (alpha < 1f / 255f) return false;
-        Vector2 uvOffset = Vector2.Zero;
-        if (clipKnown && b.UvTrack is { } uv)
+        ModelMaterialLaw.UvTransform uv = default, uv2 = default;
+        if (clipKnown)
         {
-            Vector3 offset = M2TrackSampling.Vector(uv.Translation, source, sequence, seconds, Vector3.Zero);
-            if (float.IsFinite(offset.X) && float.IsFinite(offset.Y)) uvOffset = new Vector2(offset.X, offset.Y);
+            uv = ModelMaterialLaw.Sample(b.UvTrack, source, sequence, seconds);
+            uv2 = ModelMaterialLaw.Sample(b.UvTrack2, source, sequence, seconds);
         }
         bool additive = b.Blend is 3 or 4;
         bool alphaKey = b.Blend == 1;
+        int modulate = ModelMaterialLaw.ModulateClass(b.Blend);
         bool trackTranslucent = alpha < bodyAlpha - 1f / 255f;
         if (additive) { _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.One); _gl.DepthMask(false); }
-        else if (bodyTranslucent || trackTranslucent || b.Blend >= 2) { _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha); _gl.DepthMask(false); }
+        else if (modulate == 1) { _gl.BlendFunc(BlendingFactor.DstColor, BlendingFactor.Zero); _gl.DepthMask(false); }
+        else if (modulate == 2) { _gl.BlendFunc(BlendingFactor.DstColor, BlendingFactor.SrcColor); _gl.DepthMask(false); }
+        else if (bodyTranslucent || trackTranslucent || b.Blend >= 2)
+        {
+            _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+            // A body easing in or out keeps its own surfaces in the depth buffer, or its far side
+            // would show through its near side for the length of the fade.
+            _gl.DepthMask(bodyFading && !trackTranslucent && b.Blend < 2);
+        }
         else { _gl.BlendFunc(BlendingFactor.One, BlendingFactor.Zero); _gl.DepthMask(true); }
         _shader.Set("uAlphaCut", alphaKey ? 0.5f : 0f);
+        _shader.Set("uOpaque", b.Blend == 0 ? 1 : 0);
+        _shader.Set("uModulate", modulate);
         _shader.Set("uUnlit", b.Unlit ? 1 : 0);
-        // Additive layers fog toward black (fogging a glow toward grey would brighten it).
-        _shader.Set("uFogMode", b.Unfogged ? 2 : additive ? 1 : 0);
-        _shader.Set("uUvOffset", uvOffset);
+        // A layer that adds fogs toward black, one that multiplies toward its neutral factor:
+        // fogging a glow toward grey would brighten it.
+        _shader.Set("uFogMode", b.Unfogged ? 2 : additive ? 1 : modulate != 0 ? 2 + modulate : 0);
+        _shader.Set("uUvOffset", uv.Offset);
+        _shader.Set("uUvLinear", uv.Linear);
+        _shader.Set("uUvSource", b.UvSource);
+        _shader.Set("uUvOffset2", uv2.Offset);
+        _shader.Set("uUvLinear2", uv2.Linear);
+        _shader.Set("uUvSource2", b.UvSource2);
         _shader.Set("uBodyTint", tint);
         _shader.Set("uBodyAlpha", alpha);
         return true;
@@ -479,6 +529,7 @@ public sealed partial class CreatureRenderer : IDisposable
     {
         public HashSet<int>? VisibleGeosets;
         public List<PreparedTexture?> Textures = [];
+        public List<PreparedTexture?>? SecondTextures;
     }
 
     private sealed class AppearanceLoadJob
@@ -587,11 +638,13 @@ public sealed partial class CreatureRenderer : IDisposable
                 _orderedUnits.Add(entity);
         AppendCorpseRenderViews(visibleCorpses, _orderedUnits);
         _sortCameraPosition = camPos;
-        _orderedUnits.Sort(CompareUnitDistance);
+        AppendDepartures(camPos);
+        _orderedUnits.Sort(CompareUnitDrawOrder);
 
         foreach (var e in _orderedUnits)
         {
-            CreatureLifecycleTracker? lifecycle = e.IsCreature ? _lifecycle : null;
+            float respawnAlpha = LifecycleAlpha(e, out bool departing);
+            CreatureLifecycleTracker? lifecycle = e.IsCreature && !departing ? _lifecycle : null;
             if (e.DisplayId <= 0)
             {
                 lifecycle?.NoteReason(e.Guid, CreatureLifecycleTracker.ReasonCode.QUERY_PENDING);
@@ -629,7 +682,10 @@ public sealed partial class CreatureRenderer : IDisposable
             }
 
             string appearanceKey = AppearanceKey(info);
-            if (!_appearanceCache.TryGetValue(appearanceKey, out Appearance? appearance))
+            // A guild's design arrives after its members: they keep the plain tabard they already show until the
+            // painted one is ready, instead of vanishing for the load.
+            if (!_appearanceCache.TryGetValue(appearanceKey, out Appearance? appearance) &&
+                !TryPlainTabardAppearance(model, info, e, camera, viewProj, out appearance))
             {
                 if (!spentLoadSlot)
                 {
@@ -649,8 +705,12 @@ public sealed partial class CreatureRenderer : IDisposable
             if (appearance is null) continue;
 
             _seen.Add(e.Guid);
-            TrackLifeState(e);
-            float respawnAlpha = e.IsCreature ? RespawnFadeAlpha(e.Guid) : 1f;
+            // The respawn edge is found here, so the fade it starts is read again after it.
+            if (!departing)
+            {
+                TrackLifeState(e);
+                respawnAlpha = LifecycleAlpha(e, out _);
+            }
 
             // UNIT_FIELD_SCALE_X is already the complete unit render scale. vmangos folds
             // CreatureModelData × CreatureDisplayInfo into it; applying DbcScale again
@@ -662,17 +722,16 @@ public sealed partial class CreatureRenderer : IDisposable
             float evaluationGlobalTime = tacticalFrozen &&
                 _tacticalFreezeVisuals.TryGetValue(e.Guid, out TacticalFreezeVisualLatch heldVisual)
                     ? heldVisual.EvaluationGlobalTime : _globalTime;
-            bool animationEventsElected = AnimationEventsElected(e, camPos, viewProj);
+            bool animationEventsElected = !departing && AnimationEventsElected(e, camPos, viewProj);
             if (!animationEventsElected) ForgetAnimationEventClocks(e.Guid);
             bool prominentHighlight = ProminentSelectedGuids.Contains(e.Guid);
-            bool highlighted = prominentHighlight || e.Guid == HoveredGuid ||
-                e.Guid == SelectedGuid || GroupSelectedGuids.Contains(e.Guid);
+            bool highlighted = !departing && (prominentHighlight || e.Guid == HoveredGuid ||
+                e.Guid == SelectedGuid || GroupSelectedGuids.Contains(e.Guid));
             // A strong pulse makes authoring selection obvious even when the model stands in
             // bright light or far away. Normal hover/target selection retains the stock
             // subtle lift.
-            float highlightStrength = prominentHighlight
-                ? 0.95f + 0.18f * MathF.Sin(_globalTime * 4f)
-                : highlighted ? 64f / 255f : 0f;
+            Vector3 highlightLift = highlighted && !prominentHighlight ? HighlightLift : Vector3.Zero;
+            float highlightPulse = prominentHighlight ? 0.95f + 0.18f * MathF.Sin(_globalTime * 4f) : 0f;
 
             // The steed draws FIRST, because the rider's instance transform is its saddle.
             // Until the mount model is resident this is false and the rider draws on the
@@ -682,29 +741,34 @@ public sealed partial class CreatureRenderer : IDisposable
             // below sees it too.
             _currentInteriorLight = InteriorLightFor?.Invoke(e.Guid, e.Position) ?? Vector4.Zero;
             _shader.Set("uInteriorLight", _currentInteriorLight);
+            _currentGroundShade = GroundShadeFor?.Invoke(e.Guid, e.Position) ?? Vector2.Zero;
+            _shader.Set("uGroundShade", _currentGroundShade);
+            SetUnitFog(RoomFog is not null && InRoomFog?.Invoke(e.Guid, e.Position) == true);
 
             MountDraw mount = default;
             bool mounted = false;
             if (e.MountDisplayId > 0)
                 mounted = TryDrawMount(camera, e.Guid, e.MountDisplayId, e.Position, e.Orientation,
-                    e.Spline?.AverageSpeed ?? 0f,
+                    e.MotionSpeed,
                     e.Speeds is { Length: > 0 } speeds ? speeds[0] : 0f,
                     e.Flying || e.Spline?.Flying == true,
                     dt, animationEventsElected, highlighted,
                     e.AuraVisual.Alpha * respawnAlpha, e.AuraVisual.Tint,
-                    animationFrozen, out mount);
+                    animationFrozen, out mount, respawnAlpha < 1f);
             else ForgetMount(e.Guid);
 
             Matrix4x4 worldModel = mounted
                 ? Matrix4x4.CreateScale(MathF.Max(0.01f, e.Scale)) * mount.Seat
                 : Matrix4x4.CreateScale(scale)
+                    * Player.SwimAimLaw.BodyLean(SwimTilt(e))
                     * Matrix4x4.CreateRotationY(heading)
                     * Basis
                     * Matrix4x4.CreateTranslation(e.Position);
             Matrix4x4 m = worldModel;
             m.M41 -= camPos.X; m.M42 -= camPos.Y; m.M43 -= camPos.Z;
             _shader.Set("uModel", m);
-            _shader.Set("uHighlight", highlightStrength);
+            _shader.Set("uHighlight", highlightLift);
+            _shader.Set("uHighlightPulse", highlightPulse);
             float bodyAlpha = e.AuraVisual.Alpha * respawnAlpha;
             Vector3 bodyTint = e.AuraVisual.Tint;
             bool bodyTranslucent = e.AuraVisual.Translucent ||
@@ -726,6 +790,7 @@ public sealed partial class CreatureRenderer : IDisposable
                 bool frozen = animationFrozen;
                 M2Animator.Clip? clip;
                 float rate;
+                bool baseClip = false;
                 // A movement-flag CHANGE (edge, not "currently moving" - see
                 // CharacterRenderer.Update's matching comment for why the earlier,
                 // continuous version of this was wrong) ends a one-shot immediately
@@ -736,7 +801,7 @@ public sealed partial class CreatureRenderer : IDisposable
                 // unlike an ordinary one-shot swing/emote, which the real client
                 // would mask to the upper body and keep playing regardless of when
                 // it started (tabled - see the "KNOWN WRONG" comments).
-                bool remoteMoving = (e.RenderMotionSpeed ?? e.Spline?.AverageSpeed ?? 0f) > MovingEpsilon;
+                bool remoteMoving = e.MotionSpeed > MovingEpsilon;
                 bool remoteMovementChanged = remoteMoving != _wasMovingByGuid.GetValueOrDefault(e.Guid);
                 _wasMovingByGuid[e.Guid] = remoteMoving;
 
@@ -745,26 +810,39 @@ public sealed partial class CreatureRenderer : IDisposable
                 // per frame would swap the base out from under a half-played clip.
                 bool remoteMasked = false;
                 bool remoteSeated = SeatedLoopAnimId(e.Fields.StandState) != 0;
+                bool statePosed = !mounted && ActionAnimationLaw.StatePoseHolds(
+                    e.StatePoseAnimation, e.MoveFlags, remoteMoving) &&
+                    model.Animator.FindOrBake(e.StatePoseAnimation) is not null;
                 if (_combatActions.TryGetValue(e.Guid, out CombatAction routedAction))
                 {
                     if (!_combatActionRoute.TryGetValue(e.Guid, out var route) ||
                         route.StartedAt != routedAction.StartedAt)
                     {
-                        route = (routedAction.StartedAt, CharacterPoseLaw.CommittedLower(
+                        OneShotRoute decided = ActionAnimationLaw.Route(routedAction.AnimationId,
                             moving: remoteMoving,
-                            turning: false,
+                            turning: (e.MoveFlags & (uint)(MovementFlags.TurnLeft |
+                                MovementFlags.TurnRight)) != 0,
                             swimming: (e.MoveFlags & (uint)MovementFlags.Swimming) != 0,
                             seated: remoteSeated,
                             mounted: mounted,
-                            combatAnimation: false,
-                            falling: false), remoteSeated);
+                            falling: e.IsAirborne);
+                        // A stunned or sleeping body answers every new play with its own pose.
+                        if (statePosed && !ActionAnimationLaw.Locks(routedAction.AnimationId))
+                            decided = OneShotRoute.Refused;
+                        if (decided == OneShotRoute.Mount)
+                            TriggerMountOneShot(e.Guid, routedAction.AnimationId);
+                        route = (routedAction.StartedAt, decided == OneShotRoute.UpperBody, remoteSeated);
                         _combatActionRoute[e.Guid] = route;
+                        if (!frozen && decided is OneShotRoute.Mount or OneShotRoute.Refused)
+                            EndAction(e.Guid);
                     }
                     // The stand-state clause is live, exactly as for the local player - the
                     // server's seat can land after the emote it belongs to, and a latched
                     // full-body route would leave a drinking unit standing until the play ended.
                     // See CharacterRenderer.Update. The route only ever tightens.
-                    if (!route.Masked && remoteSeated)
+                    if (!route.Masked && remoteSeated &&
+                        ActionAnimationLaw.CanMask(routedAction.AnimationId) &&
+                        !ActionAnimationLaw.ForcesFullBody(routedAction.AnimationId))
                     {
                         route = (route.StartedAt, true, true);
                         _combatActionRoute[e.Guid] = route;
@@ -775,6 +853,8 @@ public sealed partial class CreatureRenderer : IDisposable
                         _combatActions.Remove(e.Guid);
                         _combatActionRoute.Remove(e.Guid);
                     }
+                    // Mounting ends a whole-body play, a knockdown included: the seat owns the body.
+                    else if (!animationFrozen && mounted && !route.Masked) EndAction(e.Guid);
                     else remoteMasked = route.Masked;
                 }
                 else _combatActionRoute.Remove(e.Guid);
@@ -783,8 +863,7 @@ public sealed partial class CreatureRenderer : IDisposable
                 // the base machine and owns its own clock - see CharacterRenderer.Update.
                 if (!animationFrozen && remoteMovementChanged && !remoteMasked)
                 {
-                    _combatActions.Remove(e.Guid);
-                    _combatActionRoute.Remove(e.Guid);
+                    if (!ActionLocked(e.Guid)) EndAction(e.Guid);
                 }
 
                 // Masked remote one-shot (someone else eating/drinking seated, or casting while
@@ -817,6 +896,12 @@ public sealed partial class CreatureRenderer : IDisposable
                 {
                     clip = model.Animator.Resolve(unit, ActionAnimationTrack, 1, true, 6, 0);
                     rate = 1f;
+                    // A death seen happening may take any authored variation; a corpse streamed in
+                    // lies in the ordinary one.
+                    if (clip is not null && _deathRolls.TryGetValue(e.Guid, out uint deathRoll))
+                        clip = model.Animator.Variation(clip, deathRoll);
+                    if (clip is not null && !_deathLandsAt.ContainsKey(e.Guid))
+                        _deathLandsAt[e.Guid] = DeathLandingSeconds(model.Source, clip);
                     float deathAt = _deathTime.GetValueOrDefault(e.Guid, float.PositiveInfinity);
                     at = frozen ? at : float.IsPositiveInfinity(deathAt)
                         ? clip?.DurationSeconds ?? 0f
@@ -841,6 +926,21 @@ public sealed partial class CreatureRenderer : IDisposable
                         _combatActions.Remove(e.Guid);
                     at = actionTime;
                 }
+                else if (statePosed && model.Animator.Resolve(unit, BaseAnimationTrack,
+                    e.StatePoseAnimation, true) is { } stateKitClip)
+                {
+                    // The pose of an aura's state kit (stun, sleep, submerge) stands in for every
+                    // base animation until the aura goes or the unit travels.
+                    clip = stateKitClip;
+                    rate = 1f;
+                    baseClip = true;
+                    if (_statePoses.GetValueOrDefault(e.Guid) != e.StatePoseAnimation && !frozen)
+                    {
+                        _statePoses[e.Guid] = e.StatePoseAnimation;
+                        at = 0f;
+                    }
+                    else if (!frozen) at += dt;
+                }
                 else if (_spellHolds.TryGetValue(e.Guid, out int heldAnimation) &&
                     model.Animator.Resolve(unit, SpellHoldAnimationTrack, heldAnimation, true) is { } holdClip)
                 {
@@ -854,9 +954,13 @@ public sealed partial class CreatureRenderer : IDisposable
                     // job now, and 91 is the one pose vanilla plays on every mount.
                     clip = model.Animator.Resolve(unit, BaseAnimationTrack, RiderAnimationId, true, 0);
                     rate = 1f;
+                    baseClip = true;
                     if (!frozen) at += dt;
                 }
                 else if (!remoteMoving && e.Fields.NpcEmoteState != 0 &&
+                    ActionAnimationLaw.StateEmotePlays(
+                        EmoteFlagsResolver?.Invoke(e.Fields.NpcEmoteState) ?? 0, e.Engaged,
+                        OpenInteractionNpc?.Invoke() == e.Guid) &&
                     EmoteAnimResolver?.Invoke(e.Fields.NpcEmoteState) is int remoteStateAnimId &&
                     remoteStateAnimId > 0 &&
                     model.Animator.Resolve(unit, BaseAnimationTrack, remoteStateAnimId, true, 0) is { } stateClip)
@@ -865,6 +969,7 @@ public sealed partial class CreatureRenderer : IDisposable
                     // comment for why this is UNIT_NPC_EMOTESTATE and not SMSG_EMOTE.
                     clip = stateClip;
                     rate = 1f;
+                    baseClip = true;
                     if (!frozen) at += dt;
                 }
                 else if (!remoteMoving && SeatedLoopAnimId(e.Fields.StandState) is int seatedLoop && seatedLoop != 0)
@@ -875,15 +980,37 @@ public sealed partial class CreatureRenderer : IDisposable
                     // real AnimationData ids and why chair-sitting is out of scope.
                     clip = model.Animator.Resolve(unit, BaseAnimationTrack, seatedLoop, true, 0);
                     rate = 1f;
+                    baseClip = true;
                     if (!frozen) at += dt;
                 }
                 else
                 {
-                    if (!frozen) _combatActions.Remove(e.Guid);
+                    // Only a full-body play the model could not resolve is still here; a masked one
+                    // is running on the torso over this base and ends on its own clock.
+                    if (!frozen && !remoteMasked) _combatActions.Remove(e.Guid);
                     clip = SelectClip(e, model.Animator, unit,
                         _lootKneeling.Contains(e.Guid), out rate);
+                    // SelectClip asks for a combat stance; which one depends on the weapon.
+                    if (e.Engaged && clip?.AnimationId is >= 25 and <= 28)
+                    {
+                        int ready = WeaponAnimationLaw.Ready(HeldWeaponsOf(e).LiveMain);
+                        clip = model.Animator.Resolve(unit, BaseAnimationTrack, ready, true,
+                            WeaponAnimationLaw.Fallbacks(ready));
+                    }
+                    baseClip = true;
                     if (!frozen) at += dt * rate;
                 }
+                if (!statePosed) _statePoses.Remove(e.Guid);
+                // An idle loop that has run its passes rolls the next authored variation.
+                if (baseClip && !frozen)
+                {
+                    clip = VariationsOf(e.Guid).Advance(model.Animator, clip, at,
+                        clip is not null && HeadClipsOnly?.Invoke() != true && SequenceVariationLaw.Relaxed(clip.AnimationId, e.Engaged,
+                            _spellHolds.ContainsKey(e.Guid) || e.Fields.ChannelSpell != 0),
+                        out bool variationStarted);
+                    if (variationStarted) at = 0f;
+                }
+                else if (baseClip) clip = VariationsOf(e.Guid).Held(clip);
                 // A palm the original client would have emptied for the presented animation
                 // keeps that animation's own fingers (HandGripLaw); the freeze latch below
                 // captures the result, and an existing latch replaces it.
@@ -915,6 +1042,27 @@ public sealed partial class CreatureRenderer : IDisposable
                 }
                 if (float.IsNaN(at) || float.IsInfinity(at)) at = 0f;
                 _animTime[e.Guid] = at;
+                if (!frozen)
+                    _rangedProps.Observe(e.Guid, model.Source, torsoOverlay ?? clip,
+                        torsoOverlay is null ? at : torsoOverlayTime, heldSheath == 2, dt);
+
+                // A hit's flinch, blended over the pose above with a weight that dies away.
+                M2Animator.Clip? flinchClip = null;
+                float flinchTime = 0f, flinchWeight = 0f;
+                bool flinchMasked = false;
+                if (_flinches.TryGetValue(e.Guid, out Flinch? flinch))
+                {
+                    flinchClip = model.Animator.Resolve(unit, ReactionAnimationTrack,
+                        flinch.AnimationId, true, 9, 8, 10);
+                    if (!frozen && flinch.Masked is not null) flinch.Time += dt;
+                    flinchMasked = flinch.Masked ??= ActionAnimationLaw.WoundMasked(
+                        clip?.AnimationId ?? -1, flinch.AnimationId, remoteMoving, mounted);
+                    flinchTime = flinch.Time;
+                    flinchWeight = ActionAnimationLaw.WoundWeight(flinchTime,
+                        flinchClip?.DurationSeconds ?? 0f);
+                    if (flinchWeight <= 0f) flinchClip = null;
+                    if (!frozen && flinchClip is null) _flinches.Remove(e.Guid);
+                }
 
                 if (clip is not null)
                 {
@@ -923,10 +1071,12 @@ public sealed partial class CreatureRenderer : IDisposable
                         EmitFootstepEvents(e.Guid, e.DisplayId, e.Position,
                             e.Scale, model.Source, clip, at, mount: false);
                     boneCount = Math.Min(model.BoneCount, M2Animator.MaxBones);
-                    if (torsoOverlay is not null)
+                    if (torsoOverlay is not null || flinchClip is not null)
                         model.Animator.EvaluateWithArmOverlays(clip, at, null, 0f, 0f,
                             null, 0f, null, 0f, torsoOverlay, torsoOverlayTime,
                             evaluationGlobalTime, _skin,
+                            reactionOverlay: flinchClip, reactionOverlayTime: flinchTime,
+                            reactionWeight: flinchWeight, reactionMasked: flinchMasked,
                             torsoOverlayWeight: CharacterPoseLaw.OneshotOverlayWeight, closedHands: closedHands);
                     else
                         model.Animator.Evaluate(clip, at, evaluationGlobalTime, _skin, closedHands);
@@ -937,21 +1087,26 @@ public sealed partial class CreatureRenderer : IDisposable
             }
             _shader.Set("uBoneCount", boneCount);
 
-            Matrix4x4[] poseSkin = new Matrix4x4[model.Source.Bones.Count];
-            IReadOnlyList<Matrix4x4> sourceSkin = boneCount > 0 ? _skin : _bindSkin;
-            for (int poseIndex = 0; poseIndex < poseSkin.Length; poseIndex++)
-                poseSkin[poseIndex] = poseIndex < sourceSkin.Count
-                    ? sourceSkin[poseIndex] : Matrix4x4.Identity;
-            _spellPoses[e.Guid] = new SpellUnitPose(true, e.Position, e.Orientation,
-                worldModel, model.Source, poseSkin,
-                GeosetFilter ? appearance.VisibleGeosets : null,
-                pickClip?.BoundsCenter ?? Vector3.Zero,
-                pickClip?.BoundsRadius ?? 0f, modelKey, pickClip?.AnimationId ?? -1,
-                pickClip?.SequenceIndex ?? -1);
-            // The body's own authored particle/ribbon emitters (an elemental's flames, embers
-            // and glow) ride this live pose through the shared effect pipeline.
-            if (model.Source.ParticleEmitters.Count > 0 || model.Source.RibbonEmitters.Count > 0)
-                _unitModelEffects.Add(new UnitModelEffectPlacement(e.Guid, modelKey));
+            // The pose is what picking, nameplates and spell effects find a unit by. A departing
+            // picture publishes none.
+            if (!departing)
+            {
+                Matrix4x4[] poseSkin = new Matrix4x4[model.Source.Bones.Count];
+                IReadOnlyList<Matrix4x4> sourceSkin = boneCount > 0 ? _skin : _bindSkin;
+                for (int poseIndex = 0; poseIndex < poseSkin.Length; poseIndex++)
+                    poseSkin[poseIndex] = poseIndex < sourceSkin.Count
+                        ? sourceSkin[poseIndex] : Matrix4x4.Identity;
+                _spellPoses[e.Guid] = new SpellUnitPose(true, e.Position, e.Orientation,
+                    worldModel, model.Source, poseSkin,
+                    GeosetFilter ? appearance.VisibleGeosets : null,
+                    pickClip?.BoundsCenter ?? Vector3.Zero,
+                    pickClip?.BoundsRadius ?? 0f, modelKey, pickClip?.AnimationId ?? -1,
+                    pickClip?.SequenceIndex ?? -1);
+                // The body's own authored particle/ribbon emitters (an elemental's flames, embers
+                // and glow) ride this live pose through the shared effect pipeline.
+                if (model.Source.ParticleEmitters.Count > 0 || model.Source.RibbonEmitters.Count > 0)
+                    _unitModelEffects.Add(new UnitModelEffectPlacement(e.Guid, modelKey));
+            }
 
             bool filter = GeosetFilter && appearance.VisibleGeosets is not null;
             _gl.BindVertexArray(model.Vao);
@@ -960,13 +1115,14 @@ public sealed partial class CreatureRenderer : IDisposable
             for (int batchIndex = 0; batchIndex < model.Batches.Count; batchIndex++)
             {
                 DrawBatch b = model.Batches[batchIndex];
-                if (filter && !appearance.VisibleGeosets!.Contains(b.GeosetId)) continue;
+                if (filter && !CharacterGeosets.Shows(appearance.VisibleGeosets!, b.GeosetId)) continue;
 
                 ApplyBatchCulling(b, ref cullingOn);
                 if (!BindBatchMaterial(b, model.Source, pickClip?.SequenceIndex ?? -1,
-                        _animTime.GetValueOrDefault(e.Guid), bodyTranslucent, bodyAlpha, bodyTint))
+                        _animTime.GetValueOrDefault(e.Guid), bodyTranslucent, bodyAlpha, bodyTint,
+                        bodyFading: respawnAlpha < 1f))
                     continue;
-                appearance.Textures[batchIndex]?.Bind(0);
+                BindBatchTextures(appearance, batchIndex);
                 DrawElements(b.Start, b.Count);
             }
             if (!bodyTranslucent && e.AuraVisual.ArmourPalette is int plate)
@@ -975,7 +1131,7 @@ public sealed partial class CreatureRenderer : IDisposable
                 for (int i=0; i<model.Batches.Count; i++)
                 {
                     var b=model.Batches[i];
-                    if (b.Blend > 1 || filter && !appearance.VisibleGeosets!.Contains(b.GeosetId)) continue;
+                    if (b.Blend > 1 || filter && !CharacterGeosets.Shows(appearance.VisibleGeosets!, b.GeosetId)) continue;
                     ApplyBatchCulling(b, ref cullingOn);
                     if (!BindBatchMaterial(b,model.Source,pickClip?.SequenceIndex ?? -1,
                             _animTime.GetValueOrDefault(e.Guid),false,bodyAlpha,bodyTint)) continue;
@@ -992,11 +1148,12 @@ public sealed partial class CreatureRenderer : IDisposable
                 _shader.Set("uPlate",Vector4.Zero);
             }
             if (!cullingOn) _gl.Enable(EnableCap.CullFace);
+            NoteBlendedUnit(e.Guid, bodyTranslucent || model.HasBlendedBatches);
             if (e.IsPlayer) PlayersDrawnLastFrame++;
             else
             {
                 DrawnLastFrame++;
-                _lifecycle?.NoteFirstDraw(e.Guid);
+                if (!departing) _lifecycle?.NoteFirstDraw(e.Guid);
             }
 
             if (CastsGroundShadow(e))
@@ -1006,7 +1163,7 @@ public sealed partial class CreatureRenderer : IDisposable
 
             DrawUnitAttachments(camera, e, model, attachmentMounts, heldSheath, m,
                 boneCount > 0 ? _skin : _bindSkin, applyAuraVisual: true,
-                alphaMultiplier: respawnAlpha);
+                alphaMultiplier: respawnAlpha, highlight: highlightLift);
             RecordEquipmentInspection(e, info, appearance);
             // The attachment path has its own shader; restore ours before the
             // next streamed unit uploads its model/bone uniforms.
@@ -1031,7 +1188,7 @@ public sealed partial class CreatureRenderer : IDisposable
             return false;
         if (TryCorpseAppearance(entity, out var corpse))
         {
-            info = corpse.ModelInfo(model);
+            info = GuildEmblemLaw.Dress(corpse.ModelInfo(model), corpse.GuildId, _itemDisplay, GuildEmblemResolver);
             return true;
         }
         if (!entity.IsPlayer)
@@ -1041,6 +1198,7 @@ public sealed partial class CreatureRenderer : IDisposable
         }
 
         bool ok = TryBuildPlayerModelInfo(entity, model, PlayerItemResolver, out info);
+        if (ok) info = GuildEmblemLaw.Dress(info, entity.Fields.PlayerGuildId, _itemDisplay, GuildEmblemResolver);
         LogPlayerGearState(entity, ok, info);
         return ok;
     }
@@ -1241,6 +1399,10 @@ public sealed partial class CreatureRenderer : IDisposable
         byte heldSheath = entity.AuraVisual.InfusionPalette.HasValue ? (byte)1 : FishingLineLaw.PresentationSheath(entity.Fields.SheathState,
             _combatActions.TryGetValue(entity.Guid, out CombatAction action) ? action.AnimationId : -1,
             _spellHolds.GetValueOrDefault(entity.Guid, -1));
+        // A disarmed unit's drawn weapon is gone from the hand; a stowed one stays on the body.
+        if (heldSheath == 1 && (entity.Fields.UnitFlags & WeaponAnimationLaw.UnitFlagDisarmed) != 0 &&
+            HeldWeaponsOf(entity).DisarmedSlot is >= 0 and int disarmedSlot)
+            mounts = mounts?.WithoutHeldSlot(disarmedSlot);
         HandGrip closedHands = _attachedItems?.Enabled == true
             ? AttachedItemRenderer.ResolveHandGrip(model.Source, mounts, heldSheath)
             : HandGrip.None;
@@ -1257,6 +1419,7 @@ public sealed partial class CreatureRenderer : IDisposable
         uint shoulders = info.HasExtended && info.ExtEquipment.Length > 1
             ? info.ExtEquipment[1] : 0;
         string suffix = RaceGenderCode(info.ExtRace, info.ExtSex);
+        if (suffix.Length == 0) head = 0;   // a race the client has no record of wears no helm
         var equipment = new CharacterEquipment();
         string signature;
         if (TryCorpseAppearance(entity, out var corpse))
@@ -1323,9 +1486,11 @@ public sealed partial class CreatureRenderer : IDisposable
 
     private void DrawUnitAttachments(Camera camera, WorldEntity entity, LoadedModel model,
         AttachedItemRenderer.MountSet? mounts, byte heldSheath, Matrix4x4 transform, Matrix4x4[] skin,
-        bool applyAuraVisual = false, float alphaMultiplier = 1f)
+        bool applyAuraVisual = false, float alphaMultiplier = 1f, Vector3 highlight = default)
     {
         if (mounts is null || _attachedItems is null) return;
+        _attachedItems.Highlight = highlight;
+        _attachedItems.BodyFading = alphaMultiplier < 1f;
         _attachedItems.BodyAlpha = applyAuraVisual
             ? entity.AuraVisual.Alpha * Math.Clamp(alphaMultiplier, 0f, 1f)
             : 1f;
@@ -1333,7 +1498,13 @@ public sealed partial class CreatureRenderer : IDisposable
         _attachedItems.InfusionPalette = applyAuraVisual ? entity.AuraVisual.InfusionPalette : null;
         _attachedItems.ArmourPalette = applyAuraVisual ? entity.AuraVisual.ArmourPalette : null;
         _attachedItems.GlowOwnerKey = $"unit:{entity.Guid:X16}";
+        _attachedItems.RangedProp = applyAuraVisual ? _rangedProps.Of(entity.Guid) : default;
         _attachedItems.InteriorLight = _currentInteriorLight;
+        _attachedItems.GroundShade = _currentGroundShade;
+        bool roomFog = _currentRoomFog && RoomFog is not null;
+        _attachedItems.FogColor = roomFog ? RoomFog!.Value.Color : FogColor;
+        _attachedItems.FogStart = roomFog ? RoomFog!.Value.Start : FogStart;
+        _attachedItems.FogEnd = roomFog ? RoomFog!.Value.End : FogEnd;
         _attachedItems.Render(camera, transform, model.Source, skin, mounts,
             heldSheath, entity.Guid, _globalTime);
     }
@@ -1510,11 +1681,17 @@ public sealed partial class CreatureRenderer : IDisposable
         _shader.Set("uUnlit", 0);
         _shader.Set("uFogMode", 0);
         _shader.Set("uUvOffset", Vector2.Zero);
-        _shader.Set("uHighlight", 0f);
+        _shader.Set("uHighlight", Vector3.Zero);
+        _shader.Set("uHighlightPulse", 0f);
+        _shader.Set("uView", camera.RelativeView);
+        _shader.Set("uTex2", 1);
         _shader.Set("uBodyAlpha", 1f);
         _shader.Set("uBodyTint", Vector3.One);
         _currentInteriorLight = Vector4.Zero;   // a portrait booth is not a room
         _shader.Set("uInteriorLight", _currentInteriorLight);
+        _currentGroundShade = Vector2.Zero;
+        _currentRoomFog = false;
+        _shader.Set("uGroundShade", _currentGroundShade);
         _shader.Set("uBakedLightScale", BakedLightScale);
         ApplyAttachmentAtmosphere();
 
@@ -1543,12 +1720,12 @@ public sealed partial class CreatureRenderer : IDisposable
         for (int batchIndex = 0; batchIndex < model.Batches.Count; batchIndex++)
         {
             DrawBatch batch = model.Batches[batchIndex];
-            if (filter && !appearance.VisibleGeosets!.Contains(batch.GeosetId)) continue;
+            if (filter && !CharacterGeosets.Shows(appearance.VisibleGeosets!, batch.GeosetId)) continue;
             ApplyBatchCulling(batch, ref cullingOn);
             if (!BindBatchMaterial(batch, model.Source, portraitSequence, MathF.Max(0f, standAnimationTime),
                     bodyTranslucent: false, 1f, Vector3.One))
                 continue;
-            appearance.Textures[batchIndex]?.Bind(0);
+            BindBatchTextures(appearance, batchIndex);
             DrawElements(batch.Start, batch.Count);
         }
         if (!cullingOn) _gl.Enable(EnableCap.CullFace);
@@ -1595,7 +1772,7 @@ public sealed partial class CreatureRenderer : IDisposable
         WorldEntity e, M2Animator animator, string unit, bool lootKneeling, out float rate)
     {
         rate = 1f;
-        float speed = e.RenderMotionSpeed ?? e.Spline?.AverageSpeed ?? 0f;
+        float speed = e.MotionSpeed;
         bool flying = e.Flying || e.IsHovering || e.Spline?.Flying == true;
         // Display transforms (including Aquatic Form) use this renderer too.
         // Vanilla's swim selector: turn > strafe > backward > forward > idle.
@@ -1617,7 +1794,7 @@ public sealed partial class CreatureRenderer : IDisposable
         }
         if (e.IsAirborne && !flying)
             return animator.Resolve(unit, BaseAnimationTrack, 40, true, 39, 0);
-        if ((e.Spline is null && e.RenderMotionSpeed is null) || speed <= MovingEpsilon)
+        if (speed <= MovingEpsilon)
         {
             // Flying is durable actor state; the spline only says whether the body is travelling
             // right now. Prefer the model's authored Hover loop, then its generic Fly cycle. The
@@ -1695,16 +1872,15 @@ public sealed partial class CreatureRenderer : IDisposable
     private static M2Animator.Clip? ResolveCombatClip(
         M2Animator animator, string unit, in CombatAction action)
     {
-        if (action.AuthoredExact)
-            return animator.Resolve(unit, ActionAnimationTrack, action.AnimationId, true);
-        return action.AnimationId switch
-        {
-            16 => animator.Resolve(unit, ActionAnimationTrack, 16, true, 17, 18, 19, 85),
-            87 => animator.Resolve(unit, ActionAnimationTrack, 87, true, 88, 117, 16),
-            20 => animator.Resolve(unit, ActionAnimationTrack, 20, true, 21, 22, 23, 9, 0),
-            7 => animator.Resolve(unit, ActionAnimationTrack, 7, true, 0),
-            _ => animator.Resolve(unit, ActionAnimationTrack, action.AnimationId, true, 9, 0),
-        };
+        // An authored id plays as asked or not at all, except a special attack: most creature models
+        // lack those and swing instead.
+        int[] fallbacks = action.AnimationId == 7 ? [0]
+            : !action.AuthoredExact || action.AnimationId is 57 or 58 or 118
+                ? WeaponAnimationLaw.Fallbacks(action.AnimationId) : [];
+        M2Animator.Clip? clip = animator.Resolve(unit, ActionAnimationTrack, action.AnimationId, true,
+            fallbacks);
+        return clip is null || action.Roll > SequenceVariationLaw.RollMask
+            ? clip : animator.Variation(clip, action.Roll);
     }
 
     private void TrackLifeState(WorldEntity entity)
@@ -1713,7 +1889,11 @@ public sealed partial class CreatureRenderer : IDisposable
         {
             bool witnessedAlive = _knownAlive.Remove(entity.Guid);
             if (_observedDead.Add(entity.Guid))
+            {
                 _deathTime[entity.Guid] = witnessedAlive ? 0f : float.PositiveInfinity;
+                if (witnessedAlive) _deathRolls[entity.Guid] = VariationsOf(entity.Guid).Roll();
+            }
+            _flinches.Remove(entity.Guid);
             if (entity.IsCreature && entity.IsDead)
                 _deadCreatureSeenAt[entity.Guid] = _globalTime;
             _combatActions.Remove(entity.Guid);
@@ -1725,6 +1905,8 @@ public sealed partial class CreatureRenderer : IDisposable
         if (respawned)
             resurrected = true;
         _deathTime.Remove(entity.Guid);
+        _deathRolls.Remove(entity.Guid);
+        _deathLandsAt.Remove(entity.Guid);
         _knownAlive.Add(entity.Guid);
         if (resurrected)
         {
@@ -1735,9 +1917,9 @@ public sealed partial class CreatureRenderer : IDisposable
     }
 
     /// <summary>
-    /// The build-5875 streamed-object appear curve: a two-second cubic ramp. We arm it only on a
-    /// creature's witnessed dead-to-alive edge, so first sight, ordinary stream-in and remote
-    /// players keep their established presentation.
+    /// The build-5875 streamed-object appear curve: a two-second cubic ramp, here on a creature's
+    /// witnessed dead-to-alive edge. First sight runs the same curve from the create block
+    /// (<see cref="LifecycleAlpha"/>).
     /// </summary>
     private float RespawnFadeAlpha(ulong guid)
     {
@@ -1806,12 +1988,22 @@ public sealed partial class CreatureRenderer : IDisposable
         foreach (var k in _animTime.Keys)
             if (!_seen.Contains(k) && !TacticalFreezePoseLaw.IsFrozen(k)) _stale.Add(k);
         foreach (var pair in _combatActions)
-            if ((!_seen.Contains(pair.Key) || pair.Value.ExpiresAt <= _globalTime) &&
-                !TacticalFreezePoseLaw.IsFrozen(pair.Key))
-                if (!_stale.Contains(pair.Key)) _stale.Add(pair.Key);
+            if (!TacticalFreezePoseLaw.IsFrozen(pair.Key))
+            {
+                if (!_seen.Contains(pair.Key))
+                {
+                    if (!_stale.Contains(pair.Key)) _stale.Add(pair.Key);
+                }
+                // A play that has outlived its time ends alone. The unit is still on screen: its
+                // cast pose, idle phase and life state are not the play's to drop.
+                else if (pair.Value.ExpiresAt <= _globalTime) EndAction(pair.Key);
+            }
         foreach (ulong guid in _animationEventOutOfViewSince.Keys)
             if (!_seen.Contains(guid) && !TacticalFreezePoseLaw.IsFrozen(guid) &&
                 !_stale.Contains(guid)) _stale.Add(guid);
+        // A blow nobody saw is over: kept, it would twitch the unit whenever it comes into view.
+        foreach (ulong guid in _flinches.Keys)
+            if (!_seen.Contains(guid) && !TacticalFreezePoseLaw.IsFrozen(guid)) _flinches.Remove(guid);
         foreach (var k in _stale)
         {
             _animTime.Remove(k);
@@ -1822,10 +2014,13 @@ public sealed partial class CreatureRenderer : IDisposable
             _observedDead.Remove(k);
             _deathTime.Remove(k);
             _respawnFadeStartedAt.Remove(k);
+            _lastUnitAlpha.Remove(k);
+            _blendedUnits.Remove(k);
             _footstepTime.Remove(k);
             _animationEventOutOfViewSince.Remove(k);
             _wasMovingByGuid.Remove(k);
             _combatActionRoute.Remove(k);
+            ForgetActionState(k);
             _tacticalFreezeStartedAt.Remove(k);
             _tacticalFreezeVisuals.Remove(k);
         }
@@ -1858,11 +2053,28 @@ public sealed partial class CreatureRenderer : IDisposable
         foreach (ulong guid in _stale) _unitAttachments.Remove(guid);
     }
 
-    private static string AppearanceKey(in CreatureModelInfo info) =>
+    /// <summary>While a guild-tabard look loads, the same body with the plain tabard if that one is resident.
+    /// The painted look is still requested here, under the usual budget.</summary>
+    private bool TryPlainTabardAppearance(LoadedModel model, in CreatureModelInfo info, WorldEntity entity,
+        Camera camera, in Matrix4x4 viewProjection, out Appearance? appearance)
+    {
+        appearance = null;
+        if (info.ExtGuildEmblem == 0 ||
+            !_appearanceCache.TryGetValue(AppearanceKey(info with { ExtGuildEmblem = 0 }), out Appearance? plain) ||
+            plain is null) return false;
+        if (EligibleForLoad(entity, camera.Position, camera.Target, viewProjection) &&
+            LoadMillisecondsThisFrame < FinalizeBudgetMs &&
+            TryAcquireAppearance(model, info, allowFinalize: true, out appearance, out _) &&
+            appearance is not null) return true;
+        appearance = plain;
+        return true;
+    }
+
+    public static string AppearanceKey(in CreatureModelInfo info) =>
         info.IsPlayerAppearance
             ? $"{info.ModelPath}|player:{info.ExtRace}/{info.ExtSex}/{info.ExtSkin}/{info.ExtFace}/" +
               $"{info.ExtHairStyle}/{info.ExtHairColor}/{info.ExtFacialHair}/" +
-              $"{string.Join('.', info.ExtEquipment)}"
+              $"{string.Join('.', info.ExtEquipment)}{GuildEmblemLaw.KeySuffix(info)}"
             : info.HasExtended
                 ? $"{info.ModelPath}|npc:{info.ExtRace}/{info.ExtSex}/{info.ExtSkin}/{info.ExtHairStyle}/{info.ExtFacialHair}/{info.BakeName}/{string.Join('.', info.ExtEquipment)}"
                 : $"{info.ModelPath}|{string.Join(",", info.Textures)}";
@@ -1976,9 +2188,17 @@ public sealed partial class CreatureRenderer : IDisposable
         return true;
     }
 
-    private PreparedModel? PrepareModel(string path)
+    private byte[]? ReadModelOrErrorCube(string path)
     {
         byte[]? bytes = _mpq.ReadFile(path);
+        if (!ErrorModelLaw.FailedToLoad(bytes)) return bytes;
+        Console.WriteLine($"[creature] model '{path}' cannot be read - drawing the error cube");
+        return _mpq.ReadFile(ErrorModelLaw.ModelPath);
+    }
+
+    private PreparedModel? PrepareModel(string path)
+    {
+        byte[]? bytes = ReadModelOrErrorCube(path);
         if (bytes is null) return null;
         M2Model? m2 = M2Reader.Parse(bytes);
         if (m2 is null || !m2.IsValid) return null;
@@ -2005,6 +2225,8 @@ public sealed partial class CreatureRenderer : IDisposable
             prepared.Vertices[offset + 5] = vertex.NormZ;
             prepared.Vertices[offset + 6] = vertex.TexU;
             prepared.Vertices[offset + 7] = vertex.TexV;
+            prepared.Vertices[offset + 16] = vertex.TexU1;
+            prepared.Vertices[offset + 17] = vertex.TexV1;
 
             float total = vertex.BoneWeight0 + vertex.BoneWeight1 +
                 vertex.BoneWeight2 + vertex.BoneWeight3;
@@ -2085,6 +2307,7 @@ public sealed partial class CreatureRenderer : IDisposable
         _gl.EnableVertexAttribArray(2); _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, (uint)stride, (void*)(6 * sizeof(float)));
         _gl.EnableVertexAttribArray(3); _gl.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, (uint)stride, (void*)(8 * sizeof(float)));
         _gl.EnableVertexAttribArray(4); _gl.VertexAttribPointer(4, 4, VertexAttribPointerType.Float, false, (uint)stride, (void*)(12 * sizeof(float)));
+        _gl.EnableVertexAttribArray(5); _gl.VertexAttribPointer(5, 2, VertexAttribPointerType.Float, false, (uint)stride, (void*)(16 * sizeof(float)));
         _gl.BindVertexArray(0);
 
         foreach (var batch in m2.Batches)
@@ -2093,6 +2316,8 @@ public sealed partial class CreatureRenderer : IDisposable
             var submesh = m2.Submeshes[batch.SubmeshIndex];
             model.Batches.Add(MakeDrawBatch(m2, batch, submesh, null));
         }
+        ModelMaterialLaw.ToDrawOrder(m2, model.Batches);
+        model.HasBlendedBatches = model.Batches.Any(batch => batch.Blend >= 2);
         return model;
     }
 
@@ -2148,7 +2373,7 @@ public sealed partial class CreatureRenderer : IDisposable
         if (job.Upload is null)
         {
             PreparedAppearance ready = job.Ready;
-            PreparedTexture[] pending = ready.Textures
+            PreparedTexture[] pending = ready.Textures.Concat(ready.SecondTextures ?? [])
                 .Where(texture => texture is not null && !_texCache.ContainsKey(texture.Path))
                 .Select(texture => texture!)
                 .DistinctBy(texture => texture.Path, StringComparer.OrdinalIgnoreCase)
@@ -2181,6 +2406,9 @@ public sealed partial class CreatureRenderer : IDisposable
             foreach (PreparedTexture? texture in job.Ready.Textures)
                 appearance.Textures.Add(texture is not null &&
                     _texCache.TryGetValue(texture.Path, out Texture? loaded) ? loaded : null);
+            if (job.Ready.SecondTextures is { } seconds)
+                appearance.SecondTextures = [.. seconds.Select(texture => texture is not null &&
+                    _texCache.TryGetValue(texture.Path, out Texture? loaded) ? loaded : null)];
             _appearanceCache[key] = appearance;
         }
         catch (Exception exception)
@@ -2263,6 +2491,10 @@ public sealed partial class CreatureRenderer : IDisposable
             else if (textureType != 8) preparedTexture = carriedTexture;
             prepared.Textures.Add(preparedTexture);
         }
+        prepared.SecondTextures = SecondTextures(m2, path => DecodeEquipmentTexture(path) is { } image
+            ? new PreparedTexture { Path = path, Bgra = image.bgra, Width = image.w, Height = image.h }
+            : null);
+        ModelMaterialLaw.ToDrawOrder(m2, prepared.Textures);
         return prepared;
     }
 
@@ -2271,8 +2503,8 @@ public sealed partial class CreatureRenderer : IDisposable
         string path = info.ModelPath;
         try
         {
-            byte[]? bytes = _mpq.ReadFile(path);
-            if (bytes is null) { Console.WriteLine($"[creature] model '{path}' not in MPQ"); return null; }
+            byte[]? bytes = ReadModelOrErrorCube(path);
+            if (bytes is null) return null;
             M2Model? m2 = M2Reader.Parse(bytes);
             if (m2 is null || !m2.IsValid) return null;
 
@@ -2309,6 +2541,7 @@ public sealed partial class CreatureRenderer : IDisposable
                 verts[o + 0] = v.PosX; verts[o + 1] = v.PosY; verts[o + 2] = v.PosZ;
                 verts[o + 3] = v.NormX; verts[o + 4] = v.NormY; verts[o + 5] = v.NormZ;
                 verts[o + 6] = v.TexU; verts[o + 7] = v.TexV;
+                verts[o + 16] = v.TexU1; verts[o + 17] = v.TexV1;
 
                 float total = v.BoneWeight0 + v.BoneWeight1 + v.BoneWeight2 + v.BoneWeight3;
                 if (total <= 0f)
@@ -2346,6 +2579,7 @@ public sealed partial class CreatureRenderer : IDisposable
             _gl.EnableVertexAttribArray(2); _gl.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, (uint)stride, (void*)(6 * sizeof(float)));
             _gl.EnableVertexAttribArray(3); _gl.VertexAttribPointer(3, 4, VertexAttribPointerType.Float, false, (uint)stride, (void*)(8 * sizeof(float)));
             _gl.EnableVertexAttribArray(4); _gl.VertexAttribPointer(4, 4, VertexAttribPointerType.Float, false, (uint)stride, (void*)(12 * sizeof(float)));
+            _gl.EnableVertexAttribArray(5); _gl.VertexAttribPointer(5, 2, VertexAttribPointerType.Float, false, (uint)stride, (void*)(16 * sizeof(float)));
             _gl.BindVertexArray(0);
 
             string modelDir = path.Contains('\\') ? path[..path.LastIndexOf('\\')] : "";
@@ -2370,6 +2604,8 @@ public sealed partial class CreatureRenderer : IDisposable
 
                 lm.Batches.Add(MakeDrawBatch(m2, b, sm, tex));
             }
+            ModelMaterialLaw.ToDrawOrder(m2, lm.Batches);
+            lm.HasBlendedBatches = lm.Batches.Any(batch => batch.Blend >= 2);
 
             if (_diagLogged < 30)
             {
@@ -2448,6 +2684,8 @@ public sealed partial class CreatureRenderer : IDisposable
                 }
                 appearance.Textures.Add(texture);
             }
+            appearance.SecondTextures = SecondTextures(m2, path => LoadTexture([path], out _));
+            ModelMaterialLaw.ToDrawOrder(m2, appearance.Textures);
             return appearance;
         }
         catch (Exception exception)
@@ -2458,6 +2696,36 @@ public sealed partial class CreatureRenderer : IDisposable
     }
 
     // ── texture resolution ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The second texture of every two-texture batch, in draw order beside the first ones. Shipped
+    /// creature models name these files outright. Null when the model has no such batch.
+    /// </summary>
+    private static List<T?>? SecondTextures<T>(M2Model m2, Func<string, T?> load) where T : class
+    {
+        if (!m2.Batches.Any(batch => batch.TextureCount > 1)) return null;
+        var textures = new List<T?>();
+        foreach (M2Batch batch in m2.Batches)
+        {
+            if (batch.SubmeshIndex >= m2.Submeshes.Count) continue;
+            int lookup = batch.TextureIndex + 1;
+            int texture = batch.TextureCount > 1 && lookup < m2.TextureLookup.Count
+                ? m2.TextureLookup[lookup] : -1;
+            string file = texture >= 0 && texture < m2.Textures.Count ? m2.Textures[texture].Filename : "";
+            textures.Add(file.Length > 0 ? load(file) : null);
+        }
+        ModelMaterialLaw.ToDrawOrder(m2, textures);
+        return textures;
+    }
+
+    /// <summary>Bind a batch's textures. Unit 0 last: every other drawer expects it active.</summary>
+    private void BindBatchTextures(Appearance appearance, int batchIndex)
+    {
+        Texture? second = appearance.SecondTextures?[batchIndex];
+        second?.Bind(1);
+        _shader!.Set("uHasTex2", second is null ? 0 : 1);
+        appearance.Textures[batchIndex]?.Bind(0);
+    }
 
     private IReadOnlyList<string> ResolveBatchTexture(uint type, string embedded,
         string modelDir, in CreatureModelInfo info)
@@ -2586,7 +2854,7 @@ public sealed partial class CreatureRenderer : IDisposable
         $"composite://npc-bare/r{info.ExtRace}-s{info.ExtSex}-" +
         $"sk{info.ExtSkin}-f{info.ExtFace}-h{info.ExtHairStyle}-" +
         $"hc{info.ExtHairColor}-fh{info.ExtFacialHair}" +
-        (info.IsPlayerAppearance ? $"-eq{string.Join('.', info.ExtEquipment)}" : "");
+        (info.IsPlayerAppearance ? $"-eq{string.Join('.', info.ExtEquipment)}{GuildEmblemLaw.KeySuffix(info)}" : "");
 
     private PreparedTexture? PrepareNpcBareComposite(in CreatureModelInfo info)
     {
@@ -2697,6 +2965,7 @@ public sealed partial class CreatureRenderer : IDisposable
         var equipment = new CharacterEquipment
         {
             GenderSuffix = info.ExtSex == 1 ? "F" : "M",
+            GuildEmblem = GuildEmblemLaw.Unpack(info.ExtGuildEmblem),
         };
         int[] inventoryTypes =
         [
@@ -2837,17 +3106,20 @@ layout(location=1) in vec3 aNorm;
 layout(location=2) in vec2 aUv;
 layout(location=3) in vec4 aBoneWeights;
 layout(location=4) in vec4 aBoneIndices;
+layout(location=5) in vec2 aUv1;
 uniform mat4 uModel;
 uniform mat4 uViewProj;
+uniform mat4 uView;
 const int MAX_BONES = 160;
 uniform vec4 uBones[MAX_BONES * 3];
 uniform int uBoneCount;
-uniform vec2 uUvOffset;   // authored texture-transform translation for this batch
 uniform float uPlateWidth;
 out vec3 vNorm;
 out vec2 vUv;
+out vec2 vUv2;
 out float vDist;
 out vec3 vWorld;
+" + ModelMaterialLaw.CoordinateGlsl + @"
 vec3 skinPoint(vec3 p, int b){
     vec4 h = vec4(p, 1.0);
     return vec3(dot(uBones[b*3+0], h), dot(uBones[b*3+1], h), dot(uBones[b*3+2], h));
@@ -2875,7 +3147,10 @@ void main(){
     vec4 rel = uModel * vec4(position, 1.0);
     gl_Position = uViewProj * rel;
     vNorm = normalize(mat3(uModel) * normal);
-    vUv = aUv + uUvOffset;
+    vec2 reflection = uUvSource == 2 || uUvSource2 == 2
+        ? environmentUv((uView * rel).xyz, normalize(mat3(uView) * vNorm)) : vec2(0.5);
+    vUv = modelUv(uUvSource, aUv, aUv1, uUvOffset, uUvLinear, reflection);
+    vUv2 = modelUv(uUvSource2, aUv, aUv1, uUvOffset2, uUvLinear2, reflection);
     vDist = length(rel.xyz);
     vWorld = rel.xyz;
 }";
@@ -2883,9 +3158,14 @@ void main(){
     private const string FragSrc = @"#version 330 core
 in vec3 vNorm;
 in vec2 vUv;
+in vec2 vUv2;
 in float vDist;
 in vec3 vWorld;
 uniform sampler2D uTex;
+uniform sampler2D uTex2;
+uniform int uHasTex2;
+uniform int uOpaque;     // blend 0: the texture's alpha is never read
+uniform int uModulate;   // 0 none, 1 Mod, 2 Mod2x - see ModelMaterialLaw.Output
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uSunIntensity;
@@ -2894,8 +3174,9 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uAlphaCut;
 uniform int uUnlit;      // M2 material flag 0x1: texture brightness, no scene light
-uniform int uFogMode;    // 0 scene fog, 1 fog toward black (additive layers), 2 unfogged
-uniform float uHighlight;
+uniform int uFogMode;    // 0 scene fog, 1 fog toward black (additive layers), 2 unfogged, 3 white, 4 grey
+uniform vec3 uHighlight; // the scene ambient on a hovered or selected body, else zero
+uniform float uHighlightPulse; // authoring tools' selection pulse, else zero
 uniform float uBodyAlpha;
 uniform vec3 uBodyTint;
 uniform vec4 uPlate;
@@ -2905,6 +3186,7 @@ uniform vec3 uAmbientColor;
 uniform float uAmbientIntensity;
 uniform vec4 uInteriorLight;     // room light under the feet: rgb MOCV/255, a interior weight (0 = daylight)
 uniform float uBakedLightScale;  // the walls' VertexColorScale - see character.frag
+uniform vec2 uGroundShade;       // UnitGroundShadeLaw: x sun scale minus 1, y daylight rule (0 = night, booth)
 uniform int uPointLightCount;
 uniform vec3 uPointLightPos[8];
 uniform vec3 uPointLightColor[8];
@@ -2931,6 +3213,7 @@ float model2SunResponse(float mu){
 const float WorldModelSelfFill = 0.25;
 void main(){
     vec4 t = texture(uTex, vUv);
+    if (uHasTex2 == 1) t *= texture(uTex2, vUv2);
     if (t.a < uAlphaCut) discard;
     vec3 normal = normalize(vNorm);
     if (uPlateWidth > 0.) {
@@ -2948,24 +3231,38 @@ void main(){
     if (uUnlit == 1) {
         // Unlit material: the texture IS the light (fire, lava, glow). Only the
         // selection lift still applies so hover/target feedback survives.
-        light = vec3(1.0 + uHighlight);
+        light = vec3(1.0 + uHighlightPulse);
     } else {
         float sunResponse = model2SunResponse(dot(normal, normalize(uSunDir)));
         light = uAmbientColor * uAmbientIntensity
-            + uSunColor * uSunIntensity * sunResponse;
+            + uSunColor * uSunIntensity * sunResponse * (1.0 + uGroundShade.x)
+            + vec3(WorldModelSelfFill * (1.0 - uGroundShade.y));
+        light = mix(light, min(light, vec3(1.0)), uGroundShade.y);
         if (uInteriorLight.a > 0.0) {
             vec3 room = uInteriorLight.rgb * uBakedLightScale
-                * (InteriorFloorFill + InteriorKey * sunResponse);
+                * (InteriorFloorFill + InteriorKey * sunResponse) + vec3(WorldModelSelfFill);
             light = mix(light, room, uInteriorLight.a);
         }
-        light += vec3(uHighlight);
-        light += vec3(WorldModelSelfFill);
         light += carriedPointLight(normal, vWorld);
+        light = mix(light, min(light, vec3(1.0)), uGroundShade.y * (1.0 - uInteriorLight.a));
+        light += vec3(uHighlightPulse);
         light = max(light, vec3(0.0));
     }
+    light *= uBodyTint;
+    // Lit or not, the lift joins the sum and the sum saturates (ModelMaterialLaw.Highlighted).
+    light = max(light, min(light + uHighlight, vec3(1.0)));
     float fog = uFogMode == 2 ? 0.0
         : clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
-    vec3 fogColor = uFogMode == 1 ? vec3(0.0) : uFogColor;
-    frag = vec4(mix(t.rgb * uBodyTint * light, fogColor, fog), t.a * uBodyAlpha);
+    vec3 fogColor = uFogMode == 1 ? vec3(0.0) : uFogMode == 3 ? vec3(1.0)
+        : uFogMode == 4 ? vec3(0.50196078) : uFogColor;
+    if (uModulate != 0) {
+        // This batch multiplies the screen: its texel is a factor, unlit and untinted, and it
+        // fades toward the factor that changes nothing.
+        vec3 neutral = vec3(uModulate == 2 ? 0.50196078 : 1.0);
+        frag = vec4(mix(mix(neutral, t.rgb, clamp(uBodyAlpha, 0.0, 1.0)), fogColor, fog), 1.0);
+        return;
+    }
+    frag = vec4(mix(t.rgb * light, fogColor, fog),
+        uOpaque == 1 ? uBodyAlpha : t.a * uBodyAlpha);
 }";
 }

@@ -91,7 +91,7 @@ internal static class ReputationFrameClinicalChecks
               state.Contains("_net.SetWatchedFaction", StringComparison.Ordinal) &&
               session.Contains("ReputationFrameUiLaw.SlotAndFlagBody", StringComparison.Ordinal) &&
               session.Contains("ReputationFrameUiLaw.WatchedBody", StringComparison.Ordinal) &&
-              faction.Contains("dbc.GetString(row, 28)", StringComparison.Ordinal),
+              faction.Contains("dbc.GetLocalizedString(row, 28)", StringComparison.Ordinal),
             "Reputation frame bypasses rule-owned dialog/tree/wire/description law");
 
         int detailStart = runtime.IndexOf("private void DrawReputationDetail", StringComparison.Ordinal);

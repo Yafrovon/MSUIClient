@@ -14,14 +14,22 @@ public sealed class LocalMovementSender
     private const uint ForwardBackMask = (uint)(MovementFlags.Forward | MovementFlags.Backward);
     private const uint StrafeMask = (uint)(MovementFlags.StrafeLeft | MovementFlags.StrafeRight);
     private const uint TurnMask = (uint)(MovementFlags.TurnLeft | MovementFlags.TurnRight);
+    private const uint PitchMask = (uint)(MovementFlags.PitchUp | MovementFlags.PitchDown);
+
+    /// <summary>A new facing or pitch is worth a packet only this far from the last one sent.</summary>
+    public const float AimThreshold = 0.1f;
     private const MovementFlags RootIncompatibleFlags =
         MovementFlags.Forward | MovementFlags.Backward |
         MovementFlags.StrafeLeft | MovementFlags.StrafeRight |
+        MovementFlags.PitchUp | MovementFlags.PitchDown |
         MovementFlags.Falling | MovementFlags.FallingFar |
         MovementFlags.SplineEnabled;
 
     private uint _previousFlags;
     private float _previousFacing;
+    private float _previousPitch;
+    private float _sentFacing;
+    private float _sentPitch;
     private double _lastHeartbeat;
     private bool _initialized;
     private readonly List<Op> _lastUpdateOpcodes = [];
@@ -38,10 +46,14 @@ public sealed class LocalMovementSender
     public uint LastFlags => _previousFlags;
     public IReadOnlyList<Op> LastUpdateOpcodes => _lastUpdateOpcodes;
 
+    /// <summary>The pose block of the last packet, for traces and checks.</summary>
+    public MovementInfo? LastInfo { get; private set; }
+
     public void Reset(float facing)
     {
         _previousFlags = 0;
-        _previousFacing = Normalize(facing);
+        _previousFacing = _sentFacing = Normalize(facing);
+        _previousPitch = _sentPitch = 0f;
         _lastHeartbeat = 0;
         _initialized = true;
         PacketsSent = 0;
@@ -56,7 +68,7 @@ public sealed class LocalMovementSender
         => Park(net, controller.Position, Normalize(controller.Yaw));
 
     /// <summary>Live mover state used by addressed movement acknowledgements.</summary>
-    public MovementInfo SnapshotForAck(CharacterController controller, float jumpLaunchSpeed,
+    public MovementInfo SnapshotForAck(CharacterController controller,
         MovementFlags extraFlags = MovementFlags.None)
     {
         const MovementFlags controllerStateMask = MovementFlags.WaterWalking |
@@ -77,9 +89,28 @@ public sealed class LocalMovementSender
             float speed = horizontal.Length();
             float cos = speed > 1e-4f ? horizontal.X / speed : MathF.Cos(controller.Yaw);
             float sin = speed > 1e-4f ? horizontal.Y / speed : MathF.Sin(controller.Yaw);
-            info.Jump = controller.ForcedJump ?? new JumpInfo(controller.FallResetArc ? 0 : -MathF.Abs(jumpLaunchSpeed), cos, sin, speed);
+            info.Jump = controller.ForcedJump ?? new JumpInfo(controller.FallResetArc ? 0 : 0f - controller.LaunchSpeed, cos, sin, speed);
         }
         return info;
+    }
+
+    /// <summary>
+    /// Report the live pose now, ahead of a request the server judges by position. Sends nothing
+    /// while the stream is parked or free-flying, when the server's own pose is the right one.
+    /// </summary>
+    public bool SendHeartbeat(NetworkClient net, CharacterController controller,
+        MovementFlags extraFlags, double nowSeconds)
+    {
+        if (!_initialized || Parked || controller.Flying) return false;
+        MovementInfo info = SnapshotForAck(controller, extraFlags);
+        net.SendMovement(Op.MSG_MOVE_HEARTBEAT, info);
+        PacketsSent++;
+        LastOpcode = Op.MSG_MOVE_HEARTBEAT;
+        LastInfo = info;
+        _sentFacing = info.Orientation;
+        if (controller.Swimming) _sentPitch = info.Pitch;
+        _lastHeartbeat = nowSeconds;
+        return true;
     }
 
     public void Update(
@@ -89,9 +120,7 @@ public sealed class LocalMovementSender
         float turn,
         bool jumped,
         bool landed,
-        bool startedFalling,
         uint fallTimeMs,
-        float jumpLaunchSpeed,
         MovementFlags serverGrantedFlags,
         double nowSeconds)
     {
@@ -116,13 +145,15 @@ public sealed class LocalMovementSender
         if (input.Walking) flags |= MovementFlags.WalkMode;
         flags |= controller.GrantedMovementFlags;
         if (controller.Swimming) flags |= MovementFlags.Swimming;
+        if (controller.Swimming && input.PitchKeys > 0) flags |= MovementFlags.PitchUp;
+        else if (controller.Swimming && input.PitchKeys < 0) flags |= MovementFlags.PitchDown;
         if (controller.Transport is not null) flags |= MovementFlags.OnTransport;
         if (!controller.Grounded)
         {
             if (!controller.Swimming)
             {
                 flags |= MovementFlags.Falling;
-                if (controller.FallTimeMs >= 500f) flags |= MovementFlags.FallingFar;
+                if (controller.FallingFar) flags |= MovementFlags.FallingFar;
             }
         }
         flags |= serverGrantedFlags;
@@ -130,14 +161,24 @@ public sealed class LocalMovementSender
             flags &= ~RootIncompatibleFlags;
 
         uint current = (uint)flags;
+        bool falling = (current & (uint)MovementFlags.Falling) != 0;
+        // A direction pressed in mid-air changes nothing until the landing, except where it
+        // really moves the body: on the jump frame itself and for a standing jump's one drift.
+        bool startsInAir = jumped || controller.AirDriftStarted;
+        if (falling && !startsInAir)
+            current &= ~((ForwardBackMask | StrafeMask) & ~_previousFlags);
         uint added = current & ~_previousFlags;
         uint removed = _previousFlags & ~current;
-        bool falling = (current & (uint)MovementFlags.Falling) != 0;
         bool sent = false;
+        // A start bit is introduced by its own opcode; packets sent before that one leave it out.
+        // The landing packet is the exception: it carries every direction held at touchdown.
+        uint introduced = added & (TurnMask | PitchMask |
+            (landed ? 0u : ForwardBackMask | StrafeMask));
 
         MovementInfo Snapshot(bool initialJump = false)
         {
-            var info = MovementInfo.Create(controller.Position, facing, flags);
+            var info = MovementInfo.Create(controller.Position, facing,
+                (MovementFlags)(current & ~introduced));
             if (controller.Swimming) info.Pitch = controller.SwimPitch;
             info.Transport = controller.Transport;
             info.FallTime = fallReset ? 0 : fallTimeMs;
@@ -148,23 +189,33 @@ public sealed class LocalMovementSender
                 float cos = speed > 1e-4f ? horizontal.X / speed : MathF.Cos(facing);
                 float sin = speed > 1e-4f ? horizontal.Y / speed : MathF.Sin(facing);
                 // The 5875 movement wire stores jump z-speed down-positive.
-                info.Jump = initialJump ? new JumpInfo(-MathF.Abs(jumpLaunchSpeed), cos, sin, speed)
-                    : controller.ForcedJump ?? new JumpInfo(controller.FallResetArc ? 0 : -MathF.Abs(jumpLaunchSpeed), cos, sin, speed);
+                info.Jump = initialJump ? new JumpInfo(0f - controller.LaunchSpeed, cos, sin, speed)
+                    : controller.ForcedJump ?? new JumpInfo(controller.FallResetArc ? 0 : 0f - controller.LaunchSpeed, cos, sin, speed);
             }
             return info;
         }
 
         void Send(Op opcode, bool initialJump = false)
         {
-            net.SendMovement(opcode, Snapshot(initialJump));
+            MovementInfo info = Snapshot(initialJump);
+            net.SendMovement(opcode, info);
             PacketsSent++;
             LastOpcode = opcode;
+            LastInfo = info;
             _lastUpdateOpcodes.Add(opcode);
+            _sentFacing = facing;
+            if (controller.Swimming) _sentPitch = controller.SwimPitch;
             sent = true;
         }
 
-        // Arc lifecycle is independent of directional axes. A walk-off has no
-        // jump edge, so an immediate heartbeat introduces the falling state.
+        void Start(MovementFlags bit, Op opcode)
+        {
+            introduced &= ~(uint)bit;
+            Send(opcode);
+        }
+
+        // Arc lifecycle is independent of directional axes. A walk-off opens with no packet of
+        // its own: the next one, at the latest the 500 ms heartbeat, carries the falling state.
         if (fallReset && falling)
         {
             // A very low ceiling can stop ascent during the first jump frame. The Core must
@@ -174,7 +225,6 @@ public sealed class LocalMovementSender
         }
         else if (jumped) Send(Op.MSG_MOVE_JUMP);
         else if (landed) Send(Op.MSG_MOVE_FALL_LAND);
-        else if (startedFalling) Send(Op.MSG_MOVE_HEARTBEAT);
 
         if ((added & (uint)MovementFlags.Swimming) != 0) Send(Op.MSG_MOVE_START_SWIM);
         else if ((removed & (uint)MovementFlags.Swimming) != 0) Send(Op.MSG_MOVE_STOP_SWIM);
@@ -185,35 +235,53 @@ public sealed class LocalMovementSender
         if (!sent && ((added | removed) & (uint)MovementFlags.OnTransport) != 0)
             Send(Op.MSG_MOVE_HEARTBEAT);
 
-        // Vanilla defers ordinary forward/strafe transitions while airborne;
-        // the current bits ride the next turn/facing/landing packet instead.
-        if (!falling)
-        {
-            if ((added & (uint)MovementFlags.Forward) != 0) Send(Op.MSG_MOVE_START_FORWARD);
-            else if ((added & (uint)MovementFlags.Backward) != 0) Send(Op.MSG_MOVE_START_BACKWARD);
-            else if ((removed & ForwardBackMask) != 0 && (current & ForwardBackMask) == 0) Send(Op.MSG_MOVE_STOP);
+        // Walk and run are announced when the gait flips, standing still or airborne alike.
+        if ((added & (uint)MovementFlags.WalkMode) != 0) Send(Op.MSG_MOVE_SET_WALK_MODE);
+        else if ((removed & (uint)MovementFlags.WalkMode) != 0) Send(Op.MSG_MOVE_SET_RUN_MODE);
 
-            if ((added & (uint)MovementFlags.StrafeLeft) != 0) Send(Op.MSG_MOVE_START_STRAFE_LEFT);
-            else if ((added & (uint)MovementFlags.StrafeRight) != 0) Send(Op.MSG_MOVE_START_STRAFE_RIGHT);
-            else if ((removed & StrafeMask) != 0 && (current & StrafeMask) == 0) Send(Op.MSG_MOVE_STOP_STRAFE);
+        // Vanilla defers ordinary forward/strafe transitions while airborne; a release rides the
+        // next packet, a press the landing one, which therefore needs no start or stop after it.
+        if (!landed && (!falling || startsInAir))
+        {
+            if ((added & (uint)MovementFlags.Forward) != 0) Start(MovementFlags.Forward, Op.MSG_MOVE_START_FORWARD);
+            else if ((added & (uint)MovementFlags.Backward) != 0) Start(MovementFlags.Backward, Op.MSG_MOVE_START_BACKWARD);
+            else if (!falling && (removed & ForwardBackMask) != 0 && (current & ForwardBackMask) == 0) Send(Op.MSG_MOVE_STOP);
+
+            if ((added & (uint)MovementFlags.StrafeLeft) != 0) Start(MovementFlags.StrafeLeft, Op.MSG_MOVE_START_STRAFE_LEFT);
+            else if ((added & (uint)MovementFlags.StrafeRight) != 0) Start(MovementFlags.StrafeRight, Op.MSG_MOVE_START_STRAFE_RIGHT);
+            else if (!falling && (removed & StrafeMask) != 0 && (current & StrafeMask) == 0) Send(Op.MSG_MOVE_STOP_STRAFE);
         }
 
-        if ((added & (uint)MovementFlags.TurnLeft) != 0) Send(Op.MSG_MOVE_START_TURN_LEFT);
-        else if ((added & (uint)MovementFlags.TurnRight) != 0) Send(Op.MSG_MOVE_START_TURN_RIGHT);
+        if ((added & (uint)MovementFlags.PitchUp) != 0) Start(MovementFlags.PitchUp, Op.MSG_MOVE_START_PITCH_UP);
+        else if ((added & (uint)MovementFlags.PitchDown) != 0) Start(MovementFlags.PitchDown, Op.MSG_MOVE_START_PITCH_DOWN);
+        else if ((removed & PitchMask) != 0 && (current & PitchMask) == 0) Send(Op.MSG_MOVE_STOP_PITCH);
+
+        if ((added & (uint)MovementFlags.TurnLeft) != 0) Start(MovementFlags.TurnLeft, Op.MSG_MOVE_START_TURN_LEFT);
+        else if ((added & (uint)MovementFlags.TurnRight) != 0) Start(MovementFlags.TurnRight, Op.MSG_MOVE_START_TURN_RIGHT);
         else if ((removed & TurnMask) != 0 && (current & TurnMask) == 0) Send(Op.MSG_MOVE_STOP_TURN);
 
         // Mouse facing is independent. Keyboard turn flags already tell an
         // observer how to rotate, so those frames suppress SET_FACING.
-        if ((current & TurnMask) == 0 && facing != _previousFacing)
+        if ((current & TurnMask) == 0 && facing != _previousFacing && AimDrifted(facing, _sentFacing))
             Send(Op.MSG_MOVE_SET_FACING);
+        // A swimmer's pitch follows the same rule against its own keys.
+        float pitch = controller.Swimming ? controller.SwimPitch : 0f;
+        if (controller.Swimming && (current & PitchMask) == 0 &&
+            pitch != _previousPitch && AimDrifted(pitch, _sentPitch))
+            Send(Op.MSG_MOVE_SET_PITCH);
 
-        if (!sent && current != 0 && !falling && nowSeconds - _lastHeartbeat >= HeartbeatSeconds)
+        if (!sent && current != 0 && nowSeconds - _lastHeartbeat >= HeartbeatSeconds)
             Send(Op.MSG_MOVE_HEARTBEAT);
 
         if (sent) _lastHeartbeat = nowSeconds;
         _previousFacing = facing;
+        _previousPitch = pitch;
         _previousFlags = current;
     }
+
+    /// <summary>Whether an aim has moved far enough from the last one the server was told.</summary>
+    public static bool AimDrifted(float aim, float lastSent) =>
+        MathF.Abs(MathF.IEEERemainder(aim - lastSent, MathF.PI * 2f)) >= AimThreshold;
 
     /// <summary>Flush stale locomotion before local developer free-fly takes over.</summary>
     private void Park(NetworkClient net, Vector3 position, float facing)
@@ -224,6 +292,7 @@ public sealed class LocalMovementSender
             PacketsSent++;
             LastOpcode = Op.MSG_MOVE_STOP;
             _lastUpdateOpcodes.Add(Op.MSG_MOVE_STOP);
+            _sentFacing = facing;
         }
         _previousFlags = 0;
         _previousFacing = facing;

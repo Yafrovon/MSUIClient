@@ -108,9 +108,59 @@ public sealed partial class GameLoop
         _studioAt = NowSeconds() + 1;
     }
 
+    // Exercise the menu, both confirmation choices and a second world load without a socket.
+    private void UpdateStudioLoginProbe()
+    {
+        if (_gl == null || NowSeconds() < _studioAt || _worldLoading || WaitingForStudioButton()) return;
+        switch (_studioStep)
+        {
+            case -1:
+                if (NowSeconds() < 1) return;
+                if (!GlueFrontDoorActive || _config.Server.Enabled) throw new Exception("Use an isolated offline Creator.");
+                EnterOfflineWorld();
+                break;
+            case 0:
+                OpenSpellStudio();
+                var starter = SpellStudioLaw.Starters.First(s => s.Name == "Ice needle");
+                if (!BuildStudio(starter.Plan, starter.Name)) throw new Exception(_studioMessage);
+                SetCreatorStageActive(true);
+                OpenSettings();
+                _modelButton = "Login";
+                break;
+            case 1: _modelButton = "Stay"; break;
+            case 2:
+                if (!CreatorInWorld || !_studioOpen || _creatorSpell == null) throw new Exception("Cancel lost draft.");
+                OpenSettings();
+                _modelButton = "Login";
+                break;
+            case 3: _modelButton = "Leave"; break;
+            case 4:
+                if (!GlueFrontDoorActive || _glue == null || _net != null || _creatorSpell != null ||
+                    _creatorStageActive || _creatorLoopOn || _modelOpen || _creatorSpawns.Count != 0)
+                    throw new Exception("Incomplete Creator teardown.");
+                ArmGameplayDumpNamed("creator-login");
+                break;
+            case 5: EnterOfflineWorld(); break;
+            case 6:
+                if (!CreatorInWorld || !_worldLoadStarted || _net != null || _creatorPanel != CreatorPanel.None)
+                    throw new Exception("Creator re-entry failed.");
+                Console.WriteLine("[studio-probe] PASS creator login, cancel and re-entry");
+                _quitRequested = true;
+                break;
+        }
+        _studioStep++;
+        _studioAt = NowSeconds() + .5;
+    }
+
     // Isolated offline proof. Round trip through the actual session payload in memory.
     private void UpdateStudioProbe(ref float dt)
     {
+        if (_studioProbe == "login")
+        {
+            try { UpdateStudioLoginProbe(); }
+            catch (Exception ex) { Console.WriteLine($"[studio-probe] FAIL {ex}"); _quitRequested = true; }
+            return;
+        }
         if (_studioProbe is not ("archive" or "edit" or "1" or "art" or "model" or "voice" or "hammer" or "swing-reel" or "visions" or "side" or "signatures" or "watch" or "flights" or "watch-flights" or "proof" or "export" or "showcase" or "watch-showcase" or "watch-specs" or "tomes" or "watch-tomes" or "basics" or "watch-basics")
             || _gl == null || NowSeconds() < _studioAt) return;
         if (_studioStep < 0)

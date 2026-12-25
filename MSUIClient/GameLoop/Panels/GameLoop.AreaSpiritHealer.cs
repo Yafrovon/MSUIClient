@@ -1,5 +1,6 @@
 using System.Numerics;
 using MSUIClient.Engine.UI;
+using MSUIClient.Formats;
 using MSUIClient.Net;
 
 namespace MSUIClient;
@@ -10,6 +11,7 @@ public sealed partial class GameLoop
     private AreaSpiritHealerContext? _areaSpiritHealerPending, _areaSpiritHealerShown;
     private double _areaSpiritHealerDeadline, _areaSpiritHealerAuraDeadline;
     private bool _areaSpiritHealerSawAura;
+    private ulong _areaSpiritGuide;
 
     private void ResetAreaSpiritHealer()
     {
@@ -26,7 +28,36 @@ public sealed partial class GameLoop
         TryGetInteractionBodyPose(out WorldBodyPose pose) &&
         _entities.TryGet(context.Guide, out WorldEntity guide) && guide.IsCreature && !guide.IsDead &&
         (guide.NpcFlags & WorldCursorUiLaw.SpiritGuide) != 0 &&
-        NpcSessionUiLaw.InRange(Vector3.DistanceSquared(pose.Position, guide.Position));
+        Vector3.DistanceSquared(pose.Position, guide.Position) <=
+            AreaSpiritHealerUiLaw.KeepRange * AreaSpiritHealerUiLaw.KeepRange;
+
+    /// <summary>
+    /// A ghost near a spirit guide is on its list without opening its menu: ask the guide for its
+    /// wave once, and the answer opens the dialog that queues. Core reads the session's own
+    /// character for both messages, so this stays off while a companion is driven.
+    /// </summary>
+    private void PickUpAreaSpiritGuide()
+    {
+        if (_net is not { IsInWorld: true } || ControlledGuid != LocalPlayerGuid ||
+            CurrentBattlefieldScope() is not { } scope ||
+            !_entities.TryGet(ControlledGuid, out WorldEntity ghost) || !ghost.Fields.PlayerIsGhost ||
+            !TryGetInteractionBodyPose(out WorldBodyPose pose))
+        {
+            _areaSpiritGuide = 0;
+            return;
+        }
+        ulong guide = AreaSpiritHealerUiLaw.Guide(_areaSpiritGuide, _entities.Units
+            .Where(unit => unit.IsCreature && !unit.IsDead &&
+                (unit.NpcFlags & WorldCursorUiLaw.SpiritGuide) != 0 &&
+                ReactionTargetTowardPlayer(unit) != FactionReaction.Hostile)
+            .Select(unit => (unit.Guid, Vector3.DistanceSquared(pose.Position, unit.Position))));
+        if (guide == _areaSpiritGuide) return;
+        _areaSpiritGuide = guide;
+        if (guide == 0 || _areaSpiritHealerShown?.Guide == guide || !_net.QueryAreaSpiritHealer(guide)) return;
+        _areaSpiritHealerPending = new(scope, guide);
+        _areaSpiritHealerDeadline = NowSeconds() + 10;
+        EmitInterface("battleground", "spirit-guide", "ASKED", guide, "reason=ghost-in-range");
+    }
 
     private void RememberAreaSpiritHealerGossip(ulong guide, uint flags)
     {
@@ -56,6 +87,7 @@ public sealed partial class GameLoop
 
     private void UpdateAreaSpiritHealer()
     {
+        PickUpAreaSpiritGuide();
         if (_areaSpiritHealerPending is { } pending &&
             (NowSeconds() >= _areaSpiritHealerDeadline || !AreaSpiritHealerContextCurrent(pending)))
             _areaSpiritHealerPending = null;

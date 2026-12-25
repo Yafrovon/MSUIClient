@@ -24,18 +24,18 @@ internal static class KeyBindingRegistryClinicalChecks
             ]),
             "Key Bindings visible category order drifted from current Benilla");
         Check(categories.Skip(9).SequenceEqual([
-                "RTS Controls", "CRPG Controls", "Developer", "Debug",
+                "RTS Controls", "Karting", "CRPG Controls", "Developer", "Debug",
             ]),
-            "the MSUI CRPG/RTS/developer categories are missing, renamed, or reordered");
+            "the MSUI RTS/karting/CRPG/developer categories are missing, renamed, or reordered");
         Check(rows.Select(row => row.Binding).Distinct().Count() == rows.Length,
             "Key Bindings registry exposes one command in more than one visible category");
         Check(rows.Contains(("Movement", "Sheath")) &&
               rows.Contains(("Miscellaneous", "ToggleUi")) &&
-              rows.Count(row => row.Category == "Action Bar") == 33 &&
+              rows.Count(row => row.Category == "Action Bar") == 41 &&
               rows.Contains(("Action Bar", "ShapeshiftButton10")) &&
               rows.Contains(("Action Bar", "BonusActionButton10")) &&
               rows.Contains(("Action Bar", "ToggleActionBarLock")) &&
-              rows.Count(row => row.Category == "MultiActionBar") == 24 &&
+              rows.Count(row => row.Category == "MultiActionBar") == 48 &&
               rows.Count(row => row.Category == "Raid Targeting") == 9 &&
               !source.Contains("\"MultiActionBar 1\"", StringComparison.Ordinal) &&
               !source.Contains("\"MultiActionBar 2\"", StringComparison.Ordinal),

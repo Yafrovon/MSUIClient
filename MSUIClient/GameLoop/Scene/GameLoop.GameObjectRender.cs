@@ -4,6 +4,7 @@ using MSUIClient.Formats;
 using MSUIClient.Net;
 using MSUIClient.World.Collision;
 using MSUIClient.World.Doodads;
+using MSUIClient.World.Units;
 using MSUIClient.World.Wmo;
 
 namespace MSUIClient;
@@ -40,6 +41,7 @@ public sealed partial class GameLoop
     private readonly HashSet<int> _gameObjectWmoPropScratch = [];
     private readonly HashSet<ulong> _gameObjectDespawnAnimations = [];
     private readonly Dictionary<ulong, double> _gameObjectRetainedDestroys = [];
+    private readonly HashSet<string> _gameObjectModelsMissing = new(StringComparer.OrdinalIgnoreCase);
 
     private sealed class GameObjectAnimationState
     {
@@ -144,7 +146,7 @@ public sealed partial class GameLoop
                 _gameObjectPlacementScratch.Add(guid);
         foreach (ulong guid in _gameObjectPlacementScratch)
         {
-            RemoveGameObjectPlacement(guid);
+            RemoveGameObjectPlacement(guid, fade: true);
             _gameObjectRetainedDestroys.Remove(guid);
         }
 
@@ -268,6 +270,14 @@ public sealed partial class GameLoop
                 continue;
             }
 
+            if (_doodads.ModelFailedToLoad(modelPath))
+            {
+                if (_gameObjectModelsMissing.Add(modelPath))
+                    Console.WriteLine($"[gameobject] model for displayId {displayId} cannot be " +
+                                      $"read: {modelPath} - drawing the error cube");
+                modelPath = ErrorModelLaw.ModelPath;
+            }
+
             switch (_doodads.AddDynamic(e.Guid, modelPath, transform,
                         liveCollision: _elevatorTransports.ContainsKey(e.Guid) ||
                             GameObjectAnimationLaw.CollisionFollowsState(e.GameObjectType),
@@ -277,6 +287,12 @@ public sealed partial class GameLoop
                     _gameObjectPlacements[e.Guid] = signature;
                     break;
                 case DoodadRenderer.DynamicPlacement.Unavailable:
+                    // First look at a file that cannot be read: the error cube takes over next frame.
+                    if (_doodads.ModelFailedToLoad(modelPath) && modelPath != ErrorModelLaw.ModelPath)
+                    {
+                        if (tracked) _gameObjectPlacements.Remove(e.Guid);
+                        break;
+                    }
                     if (_gameObjectDisplaysUnrenderable.Add(displayId))
                         Console.WriteLine($"[gameobject] model for displayId {displayId} " +
                                           $"unavailable: {modelPath} - not rendered");
@@ -297,7 +313,7 @@ public sealed partial class GameLoop
                 !_gameObjectRetainedDestroys.ContainsKey(guid))
                 _gameObjectPlacementScratch.Add(guid);
         foreach (ulong guid in _gameObjectPlacementScratch)
-            RemoveGameObjectPlacement(guid);
+            RemoveGameObjectPlacement(guid, fade: true);
 
         UpdateGameObjectStateAnimations();
         // Reconcile after pose changes, even when display/position stayed unchanged.
@@ -390,9 +406,12 @@ public sealed partial class GameLoop
         return null;
     }
 
-    private void RemoveGameObjectPlacement(ulong guid)
+    /// <summary><paramref name="fade"/>: the object itself is gone (destroyed or out of range) and
+    /// its picture eases out. Everything else swaps or hides a placement at once.</summary>
+    private void RemoveGameObjectPlacement(ulong guid, bool fade = false)
     {
-        _doodads?.RemoveDynamic(guid);
+        if (fade) _doodads?.FadeOutDynamic(guid);
+        else _doodads?.RemoveDynamic(guid);
         _doodads?.RemoveDynamicWmoProps(guid);
         _wmo?.RemoveDynamic(guid);
         _gameObjectPlacements.Remove(guid);

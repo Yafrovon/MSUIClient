@@ -101,7 +101,7 @@ internal static class SpatialAudioClinicalChecks
               voice.Contains("public uint BytesPerSecond", StringComparison.Ordinal) &&
               mixer.Contains("ProbePlaybackProgress", StringComparison.Ordinal) &&
               mixer.Contains("[audio] DROPOUT", StringComparison.Ordinal) &&
-              mixer.Contains("MaxConcurrentVoices", StringComparison.Ordinal),
+              mixer.Contains("_voiceBudgetDrops++", StringComparison.Ordinal),
             "the device dropout probe / voice budget went missing");
 
         // Raid chop (owner 2026-09-22): admission is ranked, never oldest-first. The driven body,
@@ -128,7 +128,7 @@ internal static class SpatialAudioClinicalChecks
                 "audio admission may cut a playing voice for an equal or less important cue");
             Check(!mixer.Contains("oldest is null || candidate.StartedAtMs < oldest.StartedAtMs",
                       StringComparison.Ordinal) &&
-                  mixer.Contains("AudioVoicePriorityLaw.MayReplace(", StringComparison.Ordinal) &&
+                  mixer.Contains("AudioVoicePriorityLaw.Admit(", StringComparison.Ordinal) &&
                   mixer.Contains("OtherUnitRepeatAllowed(", StringComparison.Ordinal),
                 "the mixer reverted to oldest-first voice stealing");
         }

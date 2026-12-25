@@ -110,7 +110,7 @@ internal static class ItemGlowClinicalChecks
               material.UvOffset == new Vector2(.125f, -.25f) &&
               material.Visible && material.Translucent &&
               defaultMaterial == new AttachedItemMaterialLaw.Sample(
-                  Vector3.One, 1f, Vector2.Zero) &&
+                  Vector3.One, 1f, default) &&
               AttachedItemMaterialLaw.FogPolicy(3, false) == 1 &&
               AttachedItemMaterialLaw.FogPolicy(5, false) == 2 &&
               AttachedItemMaterialLaw.FogPolicy(6, false) == 3 &&

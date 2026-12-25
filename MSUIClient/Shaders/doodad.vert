@@ -46,11 +46,11 @@ layout (location = 7) in vec4 aInstanceLight;
 // the world is visible, so it eases in instead of popping. See model_fade.rs.
 layout (location = 8) in float aAppearStart;
 
-// Per-instance hover-highlight boost: 64/255 for the server gameobject under
-// the mouse (the same additive brighten the creature/player shaders apply to a
-// hovered unit), 0 for everything else. The GL default for a disabled
+// Per-instance hover highlight: 1 for the server gameobject under the mouse
+// (uHighlightColor in doodad.frag is its strength), 0 for everything else. The GL default for a disabled
 // attribute is 0, so static terrain doodads never brighten.
 layout (location = 9) in float aHighlight;
+layout (location = 10) in vec2 aUV1;
 
 uniform mat4 uViewProjection;
 uniform mat4 uModel;
@@ -78,12 +78,51 @@ uniform float uHighlight;
 // whole-number wraps are seamless.
 uniform vec2 uUvOffset;
 
+// The rest of the texture coordinates (ModelMaterialLaw.CoordinateGlsl, the same functions the
+// unit and spell shaders use): rotation and scale minus identity, the second texture unit, and
+// where each unit's coordinates come from - 0 UV0, 1 UV1, 2 a reflection in view space.
+uniform vec4 uUvLinear;
+uniform vec2 uUvOffset2;
+uniform vec4 uUvLinear2;
+uniform int  uUvSource;
+uniform int  uUvSource2;
+uniform mat4 uView;
+
+vec2 environmentUv(vec3 viewPosition, vec3 viewNormal)
+{
+    vec3 r = viewPosition - 2.0 * dot(viewPosition, viewNormal) * viewNormal;
+    float len = length(r);
+    return len > 0.000001 ? r.xy / len * 0.5 + vec2(0.5) : vec2(0.5);
+}
+
+vec2 modelUv(int source, vec2 uv0, vec2 uv1, vec2 offset, vec4 linear, vec2 reflection)
+{
+    if (source == 2) return reflection;
+    vec2 uv = source == 1 ? uv1 : uv0;
+    return uv + offset + vec2(dot(linear.xy, uv), dot(linear.zw, uv));
+}
+
 out vec3 vWorldPos;
 out vec3 vNormal;
 out vec2 vUV;
+out vec2 vUV2;
 out vec4 vLight;
 out float vAppearStart;
-out float vHighlight;
+out float vHighlight;    // 0..1, with the room-fog flag (2) taken off
+out float vRoomFog;      // 1: this prop stands in the camera's rooms (DoodadRenderer.InRoomFogOn)
+
+// Daylight on a prop, per vertex: 1.12's soft model response to the sun (it wraps a little past
+// the terminator, unlike a hard N.L) times the batch colour, saturated once and interpolated.
+// Both faces of a leaf light from the authored normal. Same uniforms as doodad.frag.
+uniform int   uVertexLit;
+uniform vec3  uSunDirection;
+uniform vec3  uSunColor;
+uniform float uSunIntensity;
+uniform vec3  uAmbientColor;
+uniform float uAmbientIntensity;
+uniform int   uBatchTintOn;
+uniform vec4  uBatchTint;
+out vec3 vSunLit;
 
 void main()
 {
@@ -102,10 +141,25 @@ void main()
     // inverse-transpose is still unnecessary here.
     vNormal = normalize(mat3(model) * aNormal);
 
-    vUV = aUV + uUvOffset;
+    vec2 reflection = uUvSource == 2 || uUvSource2 == 2
+        ? environmentUv((uView * world).xyz, normalize(mat3(uView) * vNormal))
+        : vec2(0.5);
+    vUV = modelUv(uUvSource, aUV, aUV1, uUvOffset, uUvLinear, reflection);
+    vUV2 = modelUv(uUvSource2, aUV, aUV1, uUvOffset2, uUvLinear2, reflection);
     vLight = uUseInstancing == 1 ? aInstanceLight : uInstanceLight;
     vAppearStart = uUseInstancing == 1 ? aAppearStart : uAppearStart;
     vHighlight = uUseInstancing == 1 ? aHighlight : uHighlight;
+    vRoomFog = vHighlight > 1.5 ? 1.0 : 0.0;
+    vHighlight -= 2.0 * vRoomFog;
+
+    vSunLit = vec3(0.0);
+    if (uVertexLit == 1)
+    {
+        float mu = dot(vNormal, uSunDirection);
+        float response = (4.0 / 17.0) * (0.375 + 2.0 * mu + 1.875 * mu * mu);
+        vec3 sum = uAmbientColor * uAmbientIntensity + uSunColor * uSunIntensity * response;
+        vSunLit = clamp(sum * (uBatchTintOn == 1 ? uBatchTint.rgb : vec3(1.0)), vec3(0.0), vec3(1.0));
+    }
 
     gl_ClipDistance[0] = dot(uWorldClipPlane, world);
     gl_ClipDistance[1] = dot(uBoardClip1, world);

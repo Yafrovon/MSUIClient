@@ -20,4 +20,15 @@ public static class NpcSessionUiLaw
         float distanceSquared) =>
         sessionOpen && playerAvailable &&
         (!sourceAvailable || !InRange(distanceSquared));
+
+    /// <summary>
+    /// The source stopped offering the service. Only a role that was seen can be lost: a trainer's
+    /// flag is sent for the player's own class, so it can be absent while a driven bot trains.
+    /// </summary>
+    public static bool RoleLost(ref bool seen, bool offered)
+    {
+        bool lost = seen && !offered;
+        seen = offered;
+        return lost;
+    }
 }

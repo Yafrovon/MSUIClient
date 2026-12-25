@@ -92,6 +92,13 @@ public static class GameObjectAnimationLaw
         };
     }
 
+    /// <summary>
+    /// SMSG_GAMEOBJECT_RESET_STATE: the wire state wins again. A pose that differs plays its way
+    /// back; a pose that already matches is settled afresh, ending any one-shot over it.
+    /// </summary>
+    public static (uint LastWire, uint ClientState, uint? Shown) Reset(uint wire, uint clientState,
+        uint? shown) => (wire, wire, clientState == wire && shown == wire ? null : shown);
+
     public static int? CustomAnimationId(uint wireAnimation) =>
         wireAnimation < CustomAnimationCount
             ? FirstCustomAnimationId + (int)wireAnimation

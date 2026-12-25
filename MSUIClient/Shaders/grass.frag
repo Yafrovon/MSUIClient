@@ -12,6 +12,7 @@
 in vec3  vNormal;
 in vec2  vUV;
 in float vDist;
+in float vEyeDepth;
 
 uniform sampler2D uTexture;
 uniform float uAlphaCutoff;
@@ -26,8 +27,8 @@ uniform float uFogEnd;
 uniform vec3  uFogColor;
 
 uniform float uBrightness;
-uniform float uFadeStart;      // distance where grass starts thinning
-uniform float uFadeEnd;        // distance where grass is gone
+uniform float uFadeStart;      // view depth where grass starts thinning
+uniform float uFadeEnd;        // view depth where grass is gone
 
 out vec4 FragColor;
 
@@ -36,8 +37,9 @@ void main()
     vec4 albedo = texture(uTexture, vUV);
 
     // Distance fade: thin the grass out by folding a fade factor into the
-    // alpha-cutout, so it dissolves rather than popping at the edge.
-    float fade = clamp((uFadeEnd - vDist) / max(uFadeEnd - uFadeStart, 1.0), 0.0, 1.0);
+    // alpha-cutout, so it dissolves rather than popping at the edge. It runs on
+    // view depth: a straight edge across the picture, not a ring round the camera.
+    float fade = clamp((uFadeEnd - vEyeDepth) / max(uFadeEnd - uFadeStart, 1.0), 0.0, 1.0);
     float a = albedo.a * fade;
     if (a < uAlphaCutoff) discard;
 

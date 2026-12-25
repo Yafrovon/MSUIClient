@@ -13,6 +13,7 @@ public readonly struct CorpseAppearance(ObjectFields fields)
 
     public ulong Owner => fields.GetGuid(6) ?? 0;
     public uint DisplayId => Value(12);
+    public uint GuildId => Value(34);
     public uint Flags => Value(35);
     public bool IsBones => (Flags & 1) != 0;
     public byte Race => (byte)(Value(32) >> 8);

@@ -43,6 +43,8 @@ public static class HelpFrameUiLaw
     public static Vector2 HomeIssueHeading(int index) => new(54, 145 + index * 72);
     public static LogicalRect HomeIssueDescription(int index) =>
         new(70, 166 + index * 72, 500, 0);
+    public static readonly LogicalRect HomeStuck = new(440, 141, 130, 21);
+    public static readonly Vector2 HomeQueueClosedCenter = new(320, 389);
     public static readonly LogicalRect HomeOpenTicket = new(213, 405, 214, 24);
     public static readonly LogicalRect HomeCancel = new(270, 447, 100, 22);
 

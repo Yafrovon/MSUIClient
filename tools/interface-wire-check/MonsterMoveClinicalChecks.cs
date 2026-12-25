@@ -6,15 +6,8 @@ internal static class MonsterMoveClinicalChecks
     public static void Run()
     {
         Vector3 start = new(4, 8, 0), endpoint = new(12, 8, 0);
-        var direct = Head(0x77, start, moveType: 0);
-        direct.WriteU32(0);       // ground spline flags
-        direct.WriteU32(1_000);   // duration
-        direct.WriteU32(2);       // producer announces two points
-        direct.WriteVector3(endpoint); // and writes no packed offsets
-        MonsterMove hop = MonsterMoveParser.Parse(direct.ToArray()) ??
-            throw new InvalidDataException("two-point monster move was dropped");
-        Check(hop.Points.SequenceEqual(new[] { start, endpoint }) && hop.DurationMs == 1_000,
-            "count==2 direct-hop law drift");
+        CheckLinearPathAsTheCoreWritesIt();
+        CheckPathInTwoPackets();
 
         Vector3 spot = new(4, 18, 3);
         var spotBody = Head(0x88, start, moveType: 2);
@@ -187,6 +180,72 @@ internal static class MonsterMoveClinicalChecks
               lapStart == Vector3.Zero && cyclic.Sample(6_250, out Vector3 nextLap, out _) &&
               nextLap == new Vector3(20, 0, 0),
             "cyclic create spline must close its path and continue across duration boundaries");
+    }
+
+    /// <summary>
+    /// PacketBuilder::WriteLinearPath: count = corners after the start, the destination, then for every corner
+    /// before it the packed (destination - corner). One corner carries no offset, two corners carry one.
+    /// </summary>
+    private static byte[] CorePacket(ulong guid, uint splineId, uint duration, Vector3[] realPath, int first, int last)
+    {
+        var writer = new PacketWriter();
+        writer.WritePackedGuid(guid);
+        writer.WriteVector3(realPath[0]);
+        writer.WriteU32(splineId);
+        writer.WriteU8(0);
+        writer.WriteU32(0x100);
+        writer.WriteU32(duration);
+        writer.WriteU32((uint)(last - first + 1));
+        writer.WriteVector3(realPath[last]);
+        for (int i = first; i < last; i++)
+        {
+            Vector3 offset = realPath[last] - realPath[i];
+            uint packed = ((uint)(int)(offset.X * 4f) & 0x7FF) | (((uint)(int)(offset.Y * 4f) & 0x7FF) << 11) |
+                (((uint)(int)(offset.Z * 4f) & 0x3FF) << 22);
+            writer.WriteU32(packed);
+        }
+        return writer.ToArray();
+    }
+
+    private static void CheckLinearPathAsTheCoreWritesIt()
+    {
+        Vector3[] walk = [new(4, 8, 0), new(4, 18, 1), new(14, 18, 2), new(14, -8, 0.5f), new(30, -8, 0)];
+        for (int corners = 1; corners < walk.Length; corners++)
+        {
+            Vector3[] path = walk[..(corners + 1)];
+            MonsterMove move = MonsterMoveParser.Parse(CorePacket(0x77, 7, 1_000, path, 1, corners)) ??
+                throw new InvalidDataException($"a path with {corners} corner(s) was dropped");
+            Check(move.Points.SequenceEqual(path) && move.DurationMs == 1_000,
+                $"a path with {corners} corner(s) came out as [{string.Join(' ', move.Points)}]");
+        }
+    }
+
+    /// <summary>A path over MaxPointsPerPacket comes in parts, each starting again at the path's origin.</summary>
+    private static void CheckPathInTwoPackets()
+    {
+        Vector3[] path = [new(0, 0, 0), new(10, 0, 0), new(20, 0, 0), new(30, 0, 0), new(40, 0, 0)];
+        var store = new EntityStore();
+        var walker = new WorldEntity { Guid = 0x77, Type = ObjectTypeId.Unit };
+        store.AddSynthetic(walker);
+        store.ApplyMonsterMove(MonsterMoveParser.Parse(CorePacket(0x77, 7, 2_000, path, 1, 2))!, 0);
+        store.TickSplines(1_500);
+        Check(walker.Position == new Vector3(15, 0, 0), "first part of a long path drifted");
+        store.ApplyMonsterMove(MonsterMoveParser.Parse(CorePacket(0x77, 7, 2_500, path, 3, 4))!, 1_500);
+        store.TickSplines(1_500);
+        Check(walker.Position == new Vector3(15, 0, 0), "the second part threw the unit back to the path's origin");
+        store.TickSplines(2_750);
+        Check(Vector3.Distance(walker.Position, new Vector3(27.5f, 0, 0)) < .01f, "the joined path lost its pace");
+        store.TickSplines(4_000);
+        Check(walker.Position == new Vector3(40, 0, 0) && walker.Spline is null, "the joined path has the wrong end");
+        // Another id is a new path, from its own start.
+        store.ApplyMonsterMove(MonsterMoveParser.Parse(CorePacket(0x77, 8, 1_000, path, 1, 2))!, 5_000);
+        store.TickSplines(5_000);
+        Check(walker.Position == Vector3.Zero, "a new path was joined to the old one");
+        // A unit that came into view mid-walk already has every corner; the later part adds none.
+        walker.Spline = CreatureSpline.Resume(new CreateSpline(path, 9, 1_000, 4_000, false, false), 6_000);
+        store.ApplyMonsterMove(MonsterMoveParser.Parse(CorePacket(0x77, 9, 2_500, path, 3, 4))!, 6_500);
+        store.TickSplines(8_000);
+        Check(walker.Position == new Vector3(30, 0, 0), "a path known whole was lengthened by its second part");
     }
 
     private static PacketWriter Head(ulong guid, Vector3 start, byte moveType)

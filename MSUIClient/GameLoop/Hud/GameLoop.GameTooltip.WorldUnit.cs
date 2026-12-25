@@ -25,7 +25,13 @@ public sealed partial class GameLoop
         bool Pvp,
         bool Skinnable,
         bool Civilian,
-        bool RacialLeader);
+        bool RacialLeader,
+        string? OwnerLine,
+        string? OfflineLine,
+        string? ResurrectableLine,
+        string? StudiedLines,
+        GameTooltipTextTone SkinnableTone,
+        int? NameReaction);
 
     private sealed record WorldUnitTooltipRuntime(
         ulong Guid,
@@ -53,12 +59,8 @@ public sealed partial class GameLoop
     };
 
     private static int WorldUnitGameTooltipReaction(
-        FactionReaction reaction,
-        bool isPlayer)
+        FactionReaction reaction)
     {
-        // MSUI has no PvP/duel reaction feed yet. Frozen UnitReaction's safe player fallback is
-        // friendly; creatures retain the current target-toward-player comparator.
-        if (isPlayer) return 5;
         return reaction switch
         {
             FactionReaction.Hostile => 2,
@@ -74,14 +76,15 @@ public sealed partial class GameLoop
         string name;
         if (unit.IsPlayer)
         {
-            name = unit.Guid == ControlledGuid && _net is not null
+            // Only the session's own character carries the session's name; a driven bot has its own.
+            name = unit.Guid == LocalPlayerGuid && _net is not null
                 ? _net.PlayerName
                 : _playerNames.GetValueOrDefault(unit.Guid, "");
         }
         else
         {
             _creatureQueryRecords.TryGetValue(unit.Entry, out query);
-            name = GuidInfo.PetNumber(unit.Guid) is not null
+            name = unit.Fields.PetNameKey is not null
                 ? ResolveCreatureOrPetName(unit, "")
                 : query is { Name.Length: > 0 }
                 ? query.Name
@@ -97,11 +100,14 @@ public sealed partial class GameLoop
             if (bytes.Class != 0) @class = ClassName(bytes.Class);
         }
 
-        uint playerLevel = _entities.TryGet(ControlledGuid, out WorldEntity player)
+        uint playerLevel = _entities.TryGet(ControlledGuid, out WorldEntity? player)
             ? player.Level
             : 0;
         int reaction = WorldUnitGameTooltipReaction(
-            ReactionTargetTowardPlayer(unit), unit.IsPlayer);
+            ReactionTargetTowardPlayer(unit));
+        if (name.Length == 0) name = InventoryGlobalString("UNKNOWNOBJECT", "Unknown");
+        else if (unit.IsPlayer)
+            name = UnitTooltipLaw.RankedName(name, PlayerRankTitle(unit), InventoryGlobalString);
         uint rank = query is not null && !unit.Fields.IsPetOrCharm ? query.Rank : 0;
 
         return new GameTooltipUnitSnapshot(
@@ -109,7 +115,7 @@ public sealed partial class GameLoop
             Exists: true,
             name,
             query?.Subname,
-            (int)Math.Min(unit.Level, (uint)int.MaxValue),
+            (int)Math.Min(ShownUnitLevel(unit), (uint)int.MaxValue),
             playerLevel,
             reaction,
             unit.IsPlayer,
@@ -118,15 +124,21 @@ public sealed partial class GameLoop
             query is null ? null : WorldUnitCreatureTypeWord(query.CreatureType),
             rank,
             unit.IsDead,
-            // Faction.dbc in MSUI does not carry the frozen per-slot hidden/by-id gating. A
-            // plausible faction label would overclaim parity, so this remains deliberately null.
-            FactionName: null,
-            (unit.Fields.UnitFlags & WorldUnitPvpFlag) != 0,
+            UnitTooltipFactionName(unit, query),
+            (unit.Fields.UnitFlags & WorldUnitPvpFlag) != 0 || unit.IsPlayer &&
+                (unit.Fields.PlayerFlags & UnitTooltipLaw.PlayerFlagContestedPvp) != 0,
             (unit.Fields.UnitFlags & WorldUnitSkinnableFlag) != 0,
             query?.Civilian ?? false,
             query?.RacialLeader ?? false,
             unit.Fields.Health,
-            unit.Fields.MaxHealth);
+            unit.Fields.MaxHealth,
+            UnitTooltipOwnerLine(unit, query),
+            UnitTooltipOfflineLine(unit),
+            UnitTooltipResurrectableLine(unit),
+            UnitTooltipStudiedLines(unit, query),
+            UnitTooltipLaw.SkinnableTone((int)unit.Level, player is null ? 0
+                : player.Fields.PlayerSkillValueWithBonuses(UnitTooltipLaw.SkinningSkill)),
+            UnitTooltipNameReaction(unit, player, reaction));
     }
 
     private static WorldUnitTooltipStaticSignature WorldUnitGameTooltipStaticSignature(
@@ -146,7 +158,13 @@ public sealed partial class GameLoop
             unit.Pvp,
             unit.Skinnable,
             unit.Civilian,
-            unit.RacialLeader);
+            unit.RacialLeader,
+            unit.OwnerLine,
+            unit.OfflineLine,
+            unit.ResurrectableLine,
+            unit.StudiedLines,
+            unit.SkinnableTone,
+            unit.NameReaction);
 
     private static GameTooltipUnitSnapshot WorldUnitGameTooltipHealthPush(
         ulong guid,
@@ -215,7 +233,7 @@ public sealed partial class GameLoop
 
             _worldUnitTooltip = departing with { Hovering = false };
             // Frozen OnLeave changes lifecycle only. The retained mouseover UnitState (including
-            // its last health bar) remains immutable throughout the half-second fade, even when
+            // its last health bar) remains immutable throughout the fade, even when
             // the departed entity changes health or despawns before that fade completes.
             BeginSharedGameTooltipFade(departing.Token, now,
                 GameTooltipUiLaw.WorldFadeSeconds);

@@ -141,9 +141,11 @@ public static class TradeFrameUiLaw
     public static CancelAction CancelClick(bool accepted) =>
         accepted ? CancelAction.Unaccept : CancelAction.Close;
 
-    public static bool StatusCloses(uint status) => status is
-        0 or 3 or 5 or 6 or 8 or 9 or 10 or 11 or 12 or
-        14 or 15 or 16 or 17 or 18 or 19 or 20 or 21;
+    /// <summary>
+    /// The statuses that end a trade. The others refuse a request, or one step of a live trade
+    /// (too far away at the accept, for one), and leave an open window standing.
+    /// </summary>
+    public static bool StatusCloses(uint status) => status is 0 or 3 or 5 or 8 or 12 or 14;
 
     /// <summary>GlobalStrings.lua-backed red feedback for build-5875 trade refusals.</summary>
     public static StatusError? ErrorForStatus(uint status) => status switch

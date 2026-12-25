@@ -68,8 +68,11 @@ public sealed class MpqMount : IDisposable
     public int Hits => _hits;
     public int Misses => _misses;
 
+    private readonly string _clientDataPath;
+
     public MpqMount(string clientDataPath)
     {
+        _clientDataPath = clientDataPath;
         foreach (var path in LoadOrder(clientDataPath))
         {
             try
@@ -179,6 +182,25 @@ public sealed class MpqMount : IDisposable
         }
         finally { _lock.ExitWriteLock(); }
     }
+
+    /// <summary>The 1.12 archives the world cannot be drawn without. backup, base and speech are
+    /// left out: without them the game is complete to look at.</summary>
+    private static readonly string[] BaseArchives =
+        ["dbc", "fonts", "interface", "misc", "model", "sound", "terrain", "texture", "wmo"];
+
+    /// <summary>Throws, naming them, when base archives are absent from <paramref name="names"/>.</summary>
+    public static void RequireBaseArchives(string clientDataPath, IEnumerable<string?> names)
+    {
+        var have = new HashSet<string?>(names, StringComparer.OrdinalIgnoreCase);
+        string[] missing = BaseArchives.Select(name => name + ".MPQ").Where(name => !have.Contains(name)).ToArray();
+        if (missing.Length > 0)
+            throw new InvalidDataException(
+                $"Missing or unreadable game archive: {string.Join(", ", missing)} in {clientDataPath}. " +
+                "Copy it again from your WoW 1.12.1 Data folder.");
+    }
+
+    /// <summary>Same test on what was actually opened: a damaged base archive counts as missing.</summary>
+    public void RequireBaseArchives() => RequireBaseArchives(_clientDataPath, _archives.Select(a => a.Name));
 
     public bool IsMounted(string fileName)
     {

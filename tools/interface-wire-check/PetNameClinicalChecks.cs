@@ -36,7 +36,20 @@ internal static class PetNameClinicalChecks
             "GameLoop.Nameplates.cs"));
         string network = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Scene",
             "GameLoop.Net.cs"));
-        Check(targeting.Contains("GuidInfo.PetNumber(identity.Guid)", StringComparison.Ordinal) &&
+        // The old pin asked for the number in the guid. A mini-pet has a pet guid whose number the
+        // server never answers for, and a mind-controlled creature has the number but no pet guid.
+        var miniPet = new ObjectFields();
+        miniPet.SetU32(ObjectFields.OBJECT_ENTRY, 2671);
+        var charmed = new ObjectFields();
+        charmed.SetU32(ObjectFields.UNIT_FIELD_PETNUMBER, 137);
+        Check(miniPet.PetNameKey is null && charmed.PetNameKey == 137,
+            "a unit must be named by its descriptor's pet number, else by its creature record");
+        Check(new[] { targeting, names, SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop",
+                  "Hud", "GameLoop.GameTooltip.WorldUnit.cs")) }
+                  .All(site => site.Contains(".Fields.PetNameKey is", StringComparison.Ordinal) &&
+                      !site.Contains("GuidInfo.PetNumber(", StringComparison.Ordinal)),
+            "target frame, nameplate and tooltip must choose the name cache by one rule");
+        Check(
               targeting.Contains("ResolveCreatureOrPetName", StringComparison.Ordinal) &&
               names.Contains("_net.PetNameQuery(petNumber, unit.Guid)", StringComparison.Ordinal) &&
               network.Contains("case Op.SMSG_PET_NAME_QUERY_RESPONSE", StringComparison.Ordinal) &&

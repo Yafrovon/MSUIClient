@@ -133,6 +133,9 @@ touching the code:
   port 8087, `*_bwl` DBs, its own web app on :5001 with bot bridge :3445) holding a copy of the 40-man roster so Blackwing
   Lair can be learned without touching the live raid: ports, DBs, dirs, binaries, start/stop, GM access, what is known
   about BWL, and the isolation rules. Read it first for any BWL Lab work.
+- `shared_docs/BENILLA_CATCHUP.md` — the ranked list of what MSUIClient still lacks or gets wrong against Benilla `0202516e`
+  (added 2026-12-23): scope, 13 work packages, and per-finding evidence in `shared_docs/benilla-catchup/`. Read it before any
+  Benilla port or stock-1.12 parity work, and mark a row done there with its proof.
 - `CODE_STRUCTURE_LAW.md` (repo root) — where a `.cs` file goes and how it is named.
 
 `interface-wire-check --shared-docs-only` fails when a file in `shared_docs/` is not

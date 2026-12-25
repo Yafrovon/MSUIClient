@@ -116,7 +116,7 @@ public sealed partial class GameLoop
         else if (_entities.TryGet(guid, out WorldEntity go) && go.IsGameObject && go.GameObjectType == 2 &&
             TryGetInteractionBodyPose(out WorldBodyPose objectActor))
         {
-            float distance = Vector3.Distance(objectActor.Position, go.Position);
+            float distance = GameObjectReach(go, objectActor.Position);
             if (!CanAuthorControlledGameplay) { outcome = "REFUSED_OBSERVER"; detail = "giver=gameobject"; }
             else if (distance <= GameObjectInteractDistance)
             {
@@ -175,6 +175,7 @@ public sealed partial class GameLoop
         // quest did get a slot.
         if (sent)
         {
+            NoteQuestAcceptSent(quest);
             RequestPartyQuestFacts("quest accepted");
             AutoWatchQuest(quest);
         }
@@ -328,7 +329,7 @@ public sealed partial class GameLoop
             !_entities.TryGet(net.PlayerGuid, out WorldEntity player)) return;
 
         ulong generation = QuestStatusRefreshLaw.PlayerGeneration(
-            player.Fields, _questStatusReaskEpoch);
+            player.Fields, _questStatusReaskEpoch) ^ QuestActorGeneration();
         if (!_questStatusPlayerGenerationKnown || generation != _questStatusPlayerGeneration)
         {
             _questStatusPlayerGenerationKnown = true;
@@ -350,7 +351,8 @@ public sealed partial class GameLoop
         {
             if ((npc.NpcFlags & NpcQuestGiver) == 0 ||
                 Vector3.DistanceSquared(sessionBody.Position, npc.Position) >
-                    QuestStatusSessionNeighborhoodSquared)
+                    QuestStatusSessionNeighborhoodSquared ||
+                !QuestStatusRefreshLaw.MayAsk(ReactionTargetTowardPlayer(npc)))
             {
                 _questStatusAsked.Remove(npc.Guid);
                 _questStatuses.Remove(npc.Guid);
@@ -406,7 +408,9 @@ public sealed partial class GameLoop
         CloseFriendsFrame();
         CloseProfessionFrame();
         CloseBankSession(playSound: true);
-        _tabardOpen = false;
+        CloseTabard();
+        CloseRegistrar();
+        ClosePetition();
         if (_taxiOpen && !_taxiLocked) CloseTaxiMap(playSound: true);
         _talentOpen = false;
         _questLogOpen = false;
@@ -504,9 +508,8 @@ public sealed partial class GameLoop
             (_pendingQuestItemNotices ??= []).Add((owner, value.ItemId));
             RequestPartyQuestFacts("quest-item-notice");
         }
-        // Own progress is observed after inventory descriptors land. ADD_ITEM is
-        // an increment and can precede those descriptors by several net pumps;
-        // reading bags here displayed the previous total (0/8 for the first loot).
+        // Ours counts on from the bags: the packet comes before they change.
+        else NoteOwnQuestItem(value.ItemId, value.Count);
         EmitInterface("quest", "objective-item", "UPDATED", owner, $"item={value.ItemId};added={value.Count}");
     }
 
@@ -544,6 +547,7 @@ public sealed partial class GameLoop
         { _questRewardPending = value.QuestId; _questExpectedXp = value.Experience; _questExpectedMoney = value.Money; }
         EmitInterface("quest", "reward", "COMPLETED", owner,
             $"quest={value.QuestId};xp={value.Experience};money={value.Money};items={value.Rewards.Count};xpBefore={_questXpBefore};moneyBefore={_questMoneyBefore}");
+        ShowQuestRewardLines(owner, value);
         if (owner != ControlledGuid) return;
         PlayUiSound("iQuestComplete");
         CloseQuestNpcFrame(playSound: true);
@@ -616,7 +620,7 @@ public sealed partial class GameLoop
         _questHelperRewardedThisSession.Clear();
         _questRewardPending = 0;
         _pendingQuestItemNotices?.Clear();
-        _ownQuestItemProgress.Clear();
+        ResetQuestChatLines();
         _questQueries.Clear();
         _questWorldStates.Clear();
         ClearWorldStateUi();
@@ -652,7 +656,9 @@ public sealed partial class GameLoop
             reason = GuidInfo.IsPlayer(giver) ? "" : "giver-despawned";   // a sharer may be out of view range
         else
         {
-            float distanceSquared = Vector3.DistanceSquared(sessionBody.Position, npc.Position);
+            float distanceSquared = npc.IsGameObject
+                ? MathF.Pow(GameObjectReach(npc, sessionBody.Position), 2)
+                : Vector3.DistanceSquared(sessionBody.Position, npc.Position);
             // A PLAYER giver (a shared quest) leashes at QUEST_SHARE_DISTANCE, not the 5.5 yd NPC
             // gate — a party member ten yards away had the share window torn down the frame
             // after it opened.
@@ -674,7 +680,7 @@ public sealed partial class GameLoop
         _keybindingsOpen || _macroOpen || _guildOpen || _auctionOpen || _mailOpen ||
         _professionOpen || _talentOpen || _tradeOpen || _bankOpen || _trainer is not null ||
         _taxiOpen || _vendor is not null || _gossipMenu is not null || _deathRezOpen ||
-        _tabardOpen || _loot.IsOpen || _itemTextRead is not null;
+        _tabardOpen || _registrar is not null || _petition is not null || _loot.IsOpen || _itemTextRead is not null;
 
     private string ExpandQuestText(string text) => ExpandQuestTextForOwner(text, ControlledGuid);
 
@@ -761,9 +767,7 @@ public sealed partial class GameLoop
             case Op.SMSG_QUESTUPDATE_FAILEDTIMER:
             {
                 uint quest = QuestPackets.ParseQuestId(body);
-                string title = QuestTitleForFailure(quest);
-                ShowQuestChat(owner, title.Length == 0 ? "Quest failed."
-                    : QuestGlobalString("ERR_QUEST_FAILED_S", title));
+                RaiseQuestLine(owner, quest, QuestLineKind.Failed);
                 EmitInterface("quest", "error", "DISPLAYED_CHAT", owner,
                     $"opcode=0x{(ushort)opcode:X4};quest={quest}");
                 break;
@@ -798,7 +802,7 @@ public sealed partial class GameLoop
         }
         string format = _questGlobalStrings.GetValueOrDefault(key,
             QuestStringFallbacks.GetValueOrDefault(key, key));
-        return format.Replace("%s", fill, StringComparison.Ordinal);
+        return NoteRefusalKey(format.Replace("%s", fill, StringComparison.Ordinal), key);
     }
 
     private static bool TryReadLuaString(string source, string key, out string value)
@@ -884,6 +888,7 @@ public sealed partial class GameLoop
             if (!_questTemplates.ContainsKey(id) && _questQueries.Add(id)) _net.QuestQuery(id);
         foreach (uint id in now.Except(_questLogSnapshot)) EmitInterface("quest", "log", "ADDED", _net.PlayerGuid, $"quest={id};count={now.Count}");
         foreach (uint id in _questLogSnapshot.Except(now)) EmitInterface("quest", "log", "REMOVED", _net.PlayerGuid, $"quest={id};count={now.Count}");
+        AnnounceOwnAcceptedQuests(now);
         // QUESTADDED -> iQuestActivate.wav is a C++ quest-log transition cue, not
         // an Accept-button sound. Waiting for the field edge keeps refusals silent.
         if (playAddedSound) PlayUiSound(QuestFrameUiLaw.QuestAddedSound);
@@ -919,6 +924,7 @@ public sealed partial class GameLoop
                     .Select(o => o.ItemId).Distinct())
                     _items.Require(itemId, 0, _net);
             RequireQuestCreatureNames(template);
+            FlushQuestLines(template);
             if (_questAutoWatchPending.Remove(template.QuestId))
                 AutoWatchQuest(template.QuestId);
         }
@@ -941,6 +947,9 @@ public sealed partial class GameLoop
             .Select(o => o.CreatureOrGo & 0x7fff_ffff).Distinct())
             if (TryBeginCreatureQuery(entry))
                 _net.CreatureQuery(entry, 0);
+        foreach (QuestLogObjective objective in template.Objectives)
+            if ((objective.CreatureOrGo & 0x8000_0000) != 0 && objective.Text.Length == 0)
+                QuestGameObjectName(objective.CreatureOrGo & 0x7fff_ffff);
     }
 
     private void SimulateQuestFlow()
@@ -1172,6 +1181,9 @@ public sealed partial class GameLoop
         // Embodied play follows the directly controlled character.
         var quests = DisplayedQuestLog();
         EnsureQuestHeaderCatalogs();
+        quests = QuestLogRowLaw.Order(quests,
+            q => _questTemplates.GetValueOrDefault(q.QuestId)?.Level ?? 0,
+            q => _questTitles.GetValueOrDefault(q.QuestId, ""));
         string[] headers = quests.Select(q => QuestHeaderName(
             _questTemplates.GetValueOrDefault(q.QuestId)?.ZoneOrSort ?? 0)).ToArray();
         var rows = new List<QuestLogDisplayRow>(quests.Length + headers.Distinct().Count());
@@ -1231,11 +1243,13 @@ public sealed partial class GameLoop
             string bareTitle = _questTitles.GetValueOrDefault(quest.QuestId, $"Quest {quest.QuestId}");
             ulong displayedSubject = !_freeView && ControlledGuid != 0
                 ? ControlledGuid : LocalPlayerGuid;
-            string title = $"{bareTitle} [{PartyQuestHolderCount(quest.QuestId, displayedSubject)}]";
-            byte state = (byte)(quest.Counters >> 24);
-            if ((state & 1) != 0) title += " (Complete)";
-            else if ((state & 2) != 0) title += " (Failed)";
-            uint level = _questTemplates.GetValueOrDefault(quest.QuestId)?.Level ?? player.Level;
+            QuestTemplate? record = _questTemplates.GetValueOrDefault(quest.QuestId);
+            string tag = QuestLogTag(QuestLogState(quest.Counters, quest.Timer), record?.Type ?? 0);
+            float tagWidth = GameText.MeasureWidth("GameFontNormal", tag, s) / s;
+            string title = GameText.EllipsizeToBox("GameFontNormal", QuestLogRowLaw.MateMark(
+                    PartyQuestHolderCount(quest.QuestId, displayedSubject)) + bareTitle,
+                QuestLogRowLaw.TitleWidth(tagWidth), rowRect.Height, s);
+            uint level = record?.Level ?? player.Level;
             uint color = ImGui.ColorConvertFloat4ToU32(
                 QuestFrameUiLaw.QuestDifficultyColor(player.Level, level));
             if (VanillaListRow(dl, $"##quest-log-{quest.QuestId}", min, rowRect.Size, s,
@@ -1246,6 +1260,10 @@ public sealed partial class GameLoop
                 _questLogSelectedQuestId = quest.QuestId;
                 if (ShiftHeld()) HandleQuestLogShiftClick(quest.QuestId, bareTitle);
             }
+            if (tag.Length > 0)
+                GameText.Draw(dl, "GameFontNormal", tag, QuestFrameUiLaw.QuestLogTagMin(
+                        origin, row, tagWidth, s) with
+                    { Y = GameText.BoxCenteredTop("GameFontNormal", min.Y, rowRect.Height, s) }, s, color);
             if (_questWatches.Contains(quest.QuestId))
             {
                 uint check = _gameplayArt?.Handle(@"Interface\Buttons\UI-CheckBox-Check") ?? 0;
@@ -1469,7 +1487,7 @@ public sealed partial class GameLoop
         if (row.Text.Length > 0)
             return $"{row.Text}: {value.Current}/{value.Required}";
         if ((row.CreatureOrGo & 0x8000_0000) != 0)
-            return $"Objective: {value.Current}/{value.Required}";
+            return $"{QuestGameObjectName(row.CreatureOrGo & 0x7fff_ffff) ?? "..."}: {value.Current}/{value.Required}";
         string name = _creatureNames.GetValueOrDefault(value.Entry, "...");
         return $"{QuestCreatureKillLabel(name, value.Required)}: {value.Current}/{value.Required}";
     }
@@ -1504,7 +1522,7 @@ public sealed partial class GameLoop
                 QuestFrameUiLaw.QuestLogDetailTextWidth, "QuestFont", s, 0xff202020) / s;
             if (template.ObjectivesText.Length > 0) y += 8f;
             long? secondsLeft = QuestSecondsLeft(selectedSlot.Timer,
-                state: (byte)(selectedSlot.Counters >> 24));
+                state: (byte)QuestLogState(selectedSlot.Counters, selectedSlot.Timer));
             if (secondsLeft is not null)
             {
                 string timer = "Time Remaining: " + QuestFrameUiLaw.SecondsToTime(secondsLeft.Value);
@@ -1643,10 +1661,11 @@ public sealed partial class GameLoop
 
     private long? QuestSignedSecondsLeft(uint deadline, byte state)
     {
-        if (deadline == 0 || (state & 2) != 0 || _questServerUnixStamp == 0) return null;
-        double now = _questServerUnix +
+        if (deadline == 0 || (state & 2) != 0) return null;
+        double? serverNow = _questServerUnixStamp == 0 ? null : _questServerUnix +
             System.Diagnostics.Stopwatch.GetElapsedTime(_questServerUnixStamp).TotalSeconds;
-        return (long)Math.Floor(deadline - now - 1.0);
+        return QuestLogRowLaw.SecondsLeft(deadline, serverNow,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }
 
     private long? QuestSecondsLeft(uint deadline, byte state) =>
@@ -1669,11 +1688,15 @@ public sealed partial class GameLoop
     private IEnumerable<(string Text, bool Finished)> QuestTemplateObjectiveLines(
         WorldEntity player, uint packedCounters, QuestTemplate template)
     {
+        // The order of the 1.12 log: the event, the counted objectives, the wanted standing.
+        bool completed = QuestHelperUiLaw.QuestComplete(packedCounters);
+        if (!string.IsNullOrWhiteSpace(template.EndText))
+            yield return (ExpandQuestTextForOwner(template.EndText, player.Guid), completed);
         for (int i = 0; i < template.Objectives.Count; i++)
             foreach (var line in QuestObjectiveLines(player, packedCounters, i, template.Objectives[i]))
                 yield return line;
-        if (!string.IsNullOrWhiteSpace(template.EndText))
-            yield return (ExpandQuestTextForOwner(template.EndText, player.Guid), QuestHelperUiLaw.QuestComplete(packedCounters));
+        if (QuestReputationLine(player.Guid, template, completed) is { } standing)
+            yield return standing;
     }
 
     private IEnumerable<(string Text, bool Finished)> QuestObjectiveLines(
@@ -1689,7 +1712,7 @@ public sealed partial class GameLoop
             bool gameObject = (objective.CreatureOrGo & 0x8000_0000) != 0;
             uint entry = objective.CreatureOrGo & 0x7fff_ffff;
             string label = objective.Text.Length > 0 ? objective.Text
-                : gameObject ? "Objective"
+                : gameObject ? QuestGameObjectName(entry) ?? "..."
                 : QuestCreatureKillLabel(
                     _creatureNames.GetValueOrDefault(entry, $"Creature {entry}"),
                     objective.RequiredCount);
@@ -1737,9 +1760,9 @@ public sealed partial class GameLoop
 
     /// <summary>The bracket count excludes the character whose log is displayed.</summary>
     private int PartyQuestHolderCount(uint questId, ulong displayedSubject) =>
-        _partyMembers.Count(member => member.Guid != displayedSubject &&
-            MemberQuestEntries(member.Guid).Any(entry =>
-                entry.QuestId == questId && !entry.Rewarded));
+        _partyMembers.Count == 0 ? 0 : _partyMembers.Select(member => member.Guid)
+            .Append(LocalPlayerGuid).Distinct()
+            .Count(guid => guid != displayedSubject && GroupMemberHoldsQuest(guid, questId));
 
     private ulong[] PartyBotsHoldingQuest(uint questId, ulong exceptSubject) =>
         _partyMembers.Where(member => member.Guid != exceptSubject &&
@@ -2543,7 +2566,7 @@ public sealed partial class GameLoop
             QuestFrameUiLaw.NpcTraceSize(QuestFrameUiLaw.NpcContentTitleTraceWidth,
                 GameText.EmPixels("QuestTitleFont", s), s),
             "BenillaQuestDetailScrollChild",FontObjectLaw.Get("QuestTitleFont").Color);
-        y += 19;
+        y += QuestFrameUiLaw.NpcContentTitleAdvance;
         Vector2 bodyMin = QuestFrameUiLaw.NpcContentTextMin(p, y, s);
         float bodyHeight=DrawQuestWrappedText(dl, ExpandQuestText(_questDetails.Details), bodyMin,
             QuestFrameUiLaw.NpcContentBodyWidth, "QuestFont", s, 0xff202020);
@@ -2582,7 +2605,7 @@ public sealed partial class GameLoop
             QuestFrameUiLaw.NpcTraceSize(QuestFrameUiLaw.NpcContentTitleTraceWidth,
                 GameText.EmPixels("QuestTitleFont", s), s),
             "BenillaQuestProgressScrollChild",FontObjectLaw.Get("QuestTitleFont").Color);
-        y += 19;
+        y += QuestFrameUiLaw.NpcContentTitleAdvance;
         Vector2 bodyMin = QuestFrameUiLaw.NpcContentTextMin(p, y, s);
         float bodyHeight=DrawQuestWrappedText(dl, ExpandQuestText(_questRequestItems.Text), bodyMin,
             QuestFrameUiLaw.NpcContentBodyWidth, "QuestFont", s, 0xff202020);
@@ -2641,7 +2664,7 @@ public sealed partial class GameLoop
             QuestFrameUiLaw.NpcTraceSize(QuestFrameUiLaw.NpcContentTitleTraceWidth,
                 GameText.EmPixels("QuestTitleFont", s), s),
             "BenillaQuestRewardScrollChild",FontObjectLaw.Get("QuestTitleFont").Color);
-        y += 19;
+        y += QuestFrameUiLaw.NpcContentTitleAdvance;
         Vector2 bodyMin = QuestFrameUiLaw.NpcContentTextMin(p, y, s);
         float bodyHeight=DrawQuestWrappedText(dl, ExpandQuestText(_questOffer.Text), bodyMin,
             QuestFrameUiLaw.NpcRewardBodyWidth, "QuestFont", s, 0xff202020);

@@ -17,8 +17,8 @@ namespace MSUIClient.Formats;
 //   * CharSections.dbc  : 10 fields / 40-byte records. [1]Race [2]Sex [3]BaseSection
 //     [4]Variation [5]Color. BaseSection enum = 0 Skin, 1 Face, 2 FacialHair, 3 Hair,
 //     4 Underwear. Dials: skin = distinct Color @section0, face = distinct Variation
-//     @section1, hairColor = distinct Color @section3.
-//   * CharHairGeosets.dbc: [1]Race [2]Sex [3]Variation -> hairStyle = distinct Variation.
+//     @section1, hairStyle = distinct Variation @section3, hairColor = distinct Color @section3.
+//   * CharHairGeosets.dbc: [1]Race [2]Sex [3]Variation -> the style's geoset.
 //   * CharacterFacialHairStyles.dbc: NO id column. [0]Race [1]Sex [2]Variation ->
 //     facialHair = distinct Variation.
 //   Sanity: Human male -> skin 10, face 12, hairStyle 12, hairColor 10, facialHair 9;
@@ -199,12 +199,17 @@ public sealed class CharCreateCatalog
                 var key = (race, sex);
                 if (section == 0) Add(skin, key, color);
                 else if (section == 1) Add(face, key, variation);
-                else if (section == 3) Add(hairColor, key, color);
+                else if (section == 3)
+                {
+                    Add(hairColor, key, color);
+                    Add(hairStyle, key, variation);
+                }
             });
         }
 
-        // CharHairGeosets: [1]Race [2]Sex [3]Variation.
-        if (ValidWdbc(hair) && Fields(hair!) >= 4)
+        // CharHairGeosets: [1]Race [2]Sex [3]Variation. Only without CharSections: the geoset table
+        // lacks a row for one Orc female style, which then shows the bare scalp's geoset.
+        if (hairStyle.Count == 0 && ValidWdbc(hair) && Fields(hair!) >= 4)
             ForEachRecord(hair!, (rec) =>
                 Add(hairStyle, ((byte)U32(hair!, rec, 1), (byte)U32(hair!, rec, 2)), U32(hair!, rec, 3)));
 

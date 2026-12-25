@@ -401,8 +401,8 @@ public sealed class PlayerRenderer : IDisposable
     {
         rate = 1f;
         uint flags = e.MoveFlags;
-        float speed = e.Spline?.AverageSpeed ?? 0f;
-        bool moving = e.Spline is not null && speed > MovingEpsilon;
+        float speed = e.MotionSpeed;
+        bool moving = speed > MovingEpsilon;
         float walk = e.Speeds is { Length: > 0 } sp && sp[0] > 0f ? sp[0] : DefaultWalkSpeed;
 
         float RateFor(M2Animator.Clip? clip) =>

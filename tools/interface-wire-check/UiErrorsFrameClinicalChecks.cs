@@ -20,7 +20,9 @@ internal static class UiErrorsFrameClinicalChecks
               UiErrorsFrameUiLaw.LineCenter(2) == new Vector2(256, 50) &&
               UiErrorsFrameUiLaw.Alpha(0) == 1 && UiErrorsFrameUiLaw.Alpha(5) == 1 &&
               MathF.Abs(UiErrorsFrameUiLaw.Alpha(6.5) - .5f) < .0001f &&
-              UiErrorsFrameUiLaw.Alpha(8) == 0,
+              UiErrorsFrameUiLaw.Alpha(8) == 0 &&
+              GameTextLaw.FadeWith(0xff000000, 0x4000ffff) == 0x40000000 &&
+              GameTextLaw.FadeWith(0x80000000, 0xffffffff) == 0x80000000,
             "UIErrorsFrame seat/line/five-hold-three-fade law drift");
 
         var state = new UiErrorsFrameState();
@@ -36,6 +38,22 @@ internal static class UiErrorsFrameClinicalChecks
         Check(state.Visible(9).Count == 2 && state.Visible(11).Count == 0,
             "UIErrorsFrame independent expiry/purge drift");
 
+        Check(RaidNoticeFrameUiLaw.WarningTop == 192 && RaidNoticeFrameUiLaw.BossEmoteTop == 242 &&
+              RaidNoticeFrameUiLaw.TopFor(ChatFrameLaw.MsgType.RaidWarning) == 192 &&
+              RaidNoticeFrameUiLaw.TopFor(ChatFrameLaw.MsgType.RaidBossEmote) == 242 &&
+              RaidNoticeFrameUiLaw.TopFor(ChatFrameLaw.MsgType.Raid) is null &&
+              RaidNoticeFrameUiLaw.Alpha(10) == 1 && RaidNoticeFrameUiLaw.Alpha(13) == 0,
+            "RaidWarningFrame/RaidBossEmoteFrame seat or ten-hold-three-fade drift");
+        var notices = new RaidNoticeFrameState();
+        notices.Push("a", 1, 0); notices.Push("b", 2, 1); notices.Push("c", 3, 2);
+        Check(notices.Lines.Count == 2 && notices.Lines[0].Text == "c" && notices.Lines[1].Text == "b",
+            "raid notice frames show the two newest lines, newest on top");
+        notices.Purge(14.5);
+        Check(notices.Lines.Count == 1, "a raid notice outlives its fade");
+        Check(GroupUiLaw.CommandResultLines(new(0, "", 0)).Length == 0 &&
+              GroupUiLaw.CommandResultLines(new(0, "Bob", 0)).Length == 1,
+            "converting to a raid must not print an invite line without a name");
+
         string root = ClientConfig.FindRepoRoot();
         string renderer = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Dev",
             "GameLoop.UiErrorsParity.cs"));
@@ -47,6 +65,11 @@ internal static class UiErrorsFrameClinicalChecks
             "GameLoop.DevTools.SpellErrors.cs"));
         string quest = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
             "GameLoop.Quest.cs"));
+        // Own item progress is announced from ADD_ITEM, once a frame (QuestItemProgressLaw).
+        string questNotices = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
+            "GameLoop.QuestChatLines.cs"));
+        string inventory = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Panels",
+            "GameLoop.Inventory.cs"));
         Check(renderer.Contains("UiErrorsFrameUiLaw.FrameRect", StringComparison.Ordinal) &&
               renderer.Contains("ImGui.GetForegroundDrawList()", StringComparison.Ordinal) &&
               renderer.Contains("UiErrorsFrameUiLaw.LineCenter", StringComparison.Ordinal) &&
@@ -58,11 +81,12 @@ internal static class UiErrorsFrameClinicalChecks
               route.Contains("ShowUiInfo(text)", StringComparison.Ordinal) &&
               network.Contains("case Op.SMSG_FISH_NOT_HOOKED", StringComparison.Ordinal) &&
               network.Contains("case Op.SMSG_FISH_ESCAPED", StringComparison.Ordinal) &&
-              spell.Contains("ShowUiError(text)", StringComparison.Ordinal) &&
+              spell.Contains("ShowUiError(text, SpellRefusalKey(", StringComparison.Ordinal) &&
               !spell.Contains("PushCenterText(text", StringComparison.Ordinal) &&
               quest.Contains("ShowQuestNotice(owner, QuestKillProgressText(value))", StringComparison.Ordinal) &&
-              quest.Contains("ShowQuestNotice(owner, $\"{label}: {current}/{objective.ItemCount}\")",
+              questNotices.Contains("ShowQuestNotice(LocalPlayerGuid, $\"{label}: {current}/{objective.ItemCount}\")",
                   StringComparison.Ordinal) &&
+              inventory.Contains("ObserveOwnQuestItemProgress();", StringComparison.Ordinal) &&
               quest.Contains("\"Objective Complete.\"", StringComparison.Ordinal),
             "live UI error/info producers bypass the MessageFrame state/law");
     }

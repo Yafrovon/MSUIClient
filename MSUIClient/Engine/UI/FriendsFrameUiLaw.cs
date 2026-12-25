@@ -68,6 +68,10 @@ public static class FriendsFrameUiLaw
         @"Interface\FriendsFrame\GuildFrame-BotLeft";
     public const string GuildBottomRight =
         @"Interface\FriendsFrame\GuildFrame-BotRight";
+    public const string RaidBottomLeft =
+        @"Interface\PaperDollInfoFrame\UI-Character-General-BottomLeft";
+    public const string RaidBottomRight =
+        @"Interface\PaperDollInfoFrame\UI-Character-General-BottomRight";
 
     /// <summary>
     /// FriendsFrame_Update's page-dependent four-quadrant art matrix. Page 0
@@ -81,6 +85,8 @@ public static class FriendsFrameUiLaw
             return new(TrainerTopLeft, TrainerTopRight, WhoBottomLeft, WhoBottomRight);
         if (page == 2)
             return new(TrainerTopLeft, TrainerTopRight, GuildBottomLeft, GuildBottomRight);
+        if (page == RaidPage)
+            return new(GeneralTopLeft, GeneralTopRight, RaidBottomLeft, RaidBottomRight);
         return ignore
             ? new(GeneralTopLeft, GeneralTopRight, IgnoreBottomLeft, IgnoreBottomRight)
             : new(GeneralTopLeft, GeneralTopRight, FriendsBottomLeft, FriendsBottomRight);
@@ -96,8 +102,9 @@ public static class FriendsFrameUiLaw
     public const float FriendRowStep = 34;
     public const float IgnoreRowStep = 16;
     public const float WhoRowStep = 16;
-    public const int OuterTabCount = 3;
-    public static readonly string[] OuterTabs = ["Friends", "Who", "Guild"];
+    public const int OuterTabCount = 4;
+    public const int RaidPage = 3;
+    public static readonly string[] OuterTabs = ["Friends", "Who", "Guild", "Raid"];
     public static readonly string[] WhoVariableLabels = ["Zone", "Guild", "Race"];
     public const FriendsWhoVariable DefaultWhoVariable = FriendsWhoVariable.Zone;
     public static readonly Vector2 TitleCenter = new(192, 18);
@@ -119,6 +126,7 @@ public static class FriendsFrameUiLaw
     public static readonly LogicalRect WhoScrollFrame = new(21, 96, 296, 287);
     public const string AddFriendPopupType = "ADD_FRIEND";
     public const string AddIgnorePopupType = "ADD_IGNORE";
+    public const string AddRaidMemberPopupType = "ADD_RAIDMEMBER";
     public const string AddFriendPopupText = "Enter name of friend to add:";
     public const string AddIgnorePopupText = "Enter name of player to ignore:";
     public const int NameMaxLetters = 12;
@@ -128,6 +136,10 @@ public static class FriendsFrameUiLaw
             HasEditBoxEnter: true, Exclusive: true);
     public static readonly StaticPopupCoordinatorLaw.Definition AddIgnorePopupDefinition =
         new(AddIgnorePopupType, WhileDead: true, HideOnEscape: true, HasAccept: true,
+            HasOnShow: true, HasEditBox: true, MaxLetters: NameMaxLetters,
+            HasEditBoxEnter: true, Exclusive: true);
+    public static readonly StaticPopupCoordinatorLaw.Definition AddRaidMemberPopupDefinition =
+        new(AddRaidMemberPopupType, WhileDead: true, HideOnEscape: true, HasAccept: true,
             HasOnShow: true, HasEditBox: true, MaxLetters: NameMaxLetters,
             HasEditBoxEnter: true, Exclusive: true);
     public static readonly LogicalRect AddFriend = new(17, 384, 131, 21);
@@ -181,7 +193,7 @@ public static class FriendsFrameUiLaw
     }
 
     public static bool IsNamePopup(string type) =>
-        type is AddFriendPopupType or AddIgnorePopupType;
+        type is AddFriendPopupType or AddIgnorePopupType or AddRaidMemberPopupType;
 
     public static bool CanRemove(bool selected) => selected;
     public static bool CanContact(bool selected, bool online, bool nameKnown) =>
@@ -194,10 +206,11 @@ public static class FriendsFrameUiLaw
         inputActive && (enter || keypadEnter);
 
     /// <summary>Benilla's app feed orders contacts by resolved name and leaves ask-once name
-    /// queries at the bottom. LINQ ordering is stable, so equally unresolved rows retain wire order.</summary>
+    /// queries at the bottom; friends who are <paramref name="online"/> come first. LINQ ordering is stable, so equally unresolved rows retain wire order.</summary>
     public static IReadOnlyList<ulong> ContactOrder(IEnumerable<ulong> contacts,
-        Func<ulong, string?> resolveName) => contacts
-        .OrderBy(guid => string.IsNullOrEmpty(resolveName(guid)))
+        Func<ulong, string?> resolveName, Func<ulong, bool>? online = null) => contacts
+        .OrderBy(guid => online?.Invoke(guid) == false)
+        .ThenBy(guid => string.IsNullOrEmpty(resolveName(guid)))
         .ThenBy(guid => resolveName(guid) ?? "", StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
@@ -308,22 +321,6 @@ public static class FriendsFrameUiLaw
         FriendsWhoVariable.Race => FriendsWhoSort.Race,
         _ => FriendsWhoSort.Zone,
     };
-
-    public static IReadOnlyList<WhoEntry> SortWho(
-        IEnumerable<WhoEntry> source, FriendsWhoSort sort)
-    {
-        IEnumerable<WhoEntry> rows = source;
-        return sort switch
-        {
-            FriendsWhoSort.Level => rows.OrderBy(row => row.Level).ToArray(),
-            FriendsWhoSort.Class => rows.OrderBy(row => row.Class).ToArray(),
-            FriendsWhoSort.Zone => rows.OrderBy(row => row.Area).ToArray(),
-            FriendsWhoSort.Guild => rows.OrderBy(row => row.Guild,
-                StringComparer.Ordinal).ToArray(),
-            FriendsWhoSort.Race => rows.OrderBy(row => row.Race).ToArray(),
-            _ => rows.OrderBy(row => row.Name, StringComparer.Ordinal).ToArray(),
-        };
-    }
 
     public static ScrollBarLayout ScrollBar(LogicalRect scrollFrame, int value, int maximum)
     {

@@ -5,6 +5,13 @@ public enum PlayerFrameStatus { None, HateList, Attacking, Resting }
 /// <summary>PlayerFrame/TargetFrame state-derived presentation laws.</summary>
 public static class UnitFrameUiLaw
 {
+    /// <summary>TargetLeaderIcon: 16x16, TOPRIGHT (-44,-10) of the 232-wide frame.</summary>
+    public static readonly System.Numerics.Vector2 TargetLeaderIcon = new(172, 10);
+
+    /// <summary>PLAYER_FLAGS bit 0 marks any group's leader; the roster names our own.</summary>
+    public static bool LeadsGroup(bool isPlayer, uint playerFlags, ulong guid, ulong ownLeader) =>
+        isPlayer && ((playerFlags & 0x1u) != 0 || guid != 0 && guid == ownLeader);
+
     public const uint UnitFlagPvp = 0x0000_1000;
     public const uint PlayerFlagFfaPvp = 0x0000_0080;
     public const uint PlayerFlagResting = 0x0000_0020;

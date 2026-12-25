@@ -389,7 +389,8 @@ public sealed partial class GameLoop
         uint code = TaxiPackets.ParseActivateReply(body); bool accepted = code == 0;
         _taxiLocked = accepted; _serverRideStart = _controller?.Position ?? Vector3.Zero;
         if (accepted) CloseTaxiMap(playSound: true);
-        else if (TaxiFrameUiLaw.ActivateErrorText(code) is { } error) ShowUiError(error);
+        else if (TaxiFrameUiLaw.ActivateErrorText(code) is { } error)
+            ShowUiError(error, RefusalSpeechLaw.TaxiKey(code));
         EmitInterface("taxi", "purchase", accepted ? "ACCEPTED" : $"REJECTED_{code}", _taxiMasterGuid,
             $"code={code};controlLocked={_taxiLocked};bytes={body.Length}");
     }
@@ -641,7 +642,7 @@ public sealed partial class GameLoop
         float titleEm=GameText.EmPixels("GameFontNormal",s);
         DrawNpcModalTitle(dl, merchant, TaxiFrameUiLaw.TitleCenter(origin, s, titleEm), s);
         EnsureTaxiCatalogs();
-        RebuildTaxiRoutes();
+        if (_taxiRoutes.Length == 0) RebuildTaxiRoutes();
         Vector2 mapMin=origin+TaxiFrameUiLaw.MapOffset*s,mapSize=TaxiFrameUiLaw.MapSize*s;
         uint map=_gameplayArt!.Handle($@"Interface\TaxiFrame\TAXIMAP{mapId}.blp");
         if(map==0)map=_gameplayArt.Handle($@"textures\TaxiMaps\TaxiMap0{mapId}.blp");
@@ -721,7 +722,7 @@ public sealed partial class GameLoop
             : [new(route.Node.Name, GameTooltipTextTone.White)];
         if (!PublishSharedGameTooltip(token,
                 new GameTooltipContent(GameTooltipAnchorKind.OwnerRight, lines))) return false;
-        if (!route.Current && !SetSharedGameTooltipMoney(token, route.Fare)) return false;
+        if (!route.Current && !SetSharedGameTooltipMoney(token, ShownTaxiFare(route))) return false;
         PreparedSharedGameTooltipRenderer? prepared =
             PrepareSharedGameTooltipRenderer(SharedGameTooltipSnapshot(),
                 tooltipSeat.Anchor, tooltipSeat.Pivot);
@@ -740,6 +741,7 @@ public sealed partial class GameLoop
                 _taxiNodes=TaxiNodeCatalog.Load(_mpq);
                 _taxiPaths=TaxiPathCatalog.Load(_mpq);
                 _taxiContinents=TaxiContinentCatalog.Load(_mpq);
+                EnsureTaxiPathNodes();
             }
         }
         catch(Exception e){Console.WriteLine($"[taxi] taxi catalogs load failed: {e.Message}");}
@@ -756,7 +758,17 @@ public sealed partial class GameLoop
             _taxiRoutes = [];
             return;
         }
-        _taxiRoutes = TaxiRoutePlanner.BuildVisible(_taxiNodes, _taxiPaths,
-            continent, _taxiKnownNodes, _taxiCurrentNode);
+        byte race = _entities.TryGet(ControlledGuid, out WorldEntity rider)
+            ? rider.Fields.Bytes0.Race : (byte)0;
+        _taxiRoutes = TaxiRoutePlanner.BuildVisible(_taxiNodes, _taxiPaths, _taxiPathNodes,
+            continent, _taxiKnownNodes, _taxiCurrentNode, race);
+    }
+
+    /// <summary>The fare as this flight master charges the body that flies.</summary>
+    private uint ShownTaxiFare(in TaxiRouteView route)
+    {
+        if (_taxiPaths is not { } paths) return route.Price;
+        TryNpcPriceMultiplier(_taxiMasterGuid, taxi: true, out float multiplier);
+        return TaxiRoutePlanner.ShownFare(paths, route.Drawn, multiplier);
     }
 }

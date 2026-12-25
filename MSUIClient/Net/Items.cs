@@ -46,9 +46,12 @@ public sealed class ItemTemplate
     public uint MaxDurability;
     public uint[] Resistances = new uint[6];
     public uint DelayMs;
+    /// <summary>Percent of a ranged spell's reach this ranged-slot item allows; 100 on ordinary weapons.</summary>
+    public float RangedModRange;
     public uint Bonding;
     public string Description = "";
     public uint PageText;
+    public uint PageLanguage;
     public uint PageMaterial;
     public uint StartQuest;
     public uint LockId;
@@ -113,7 +116,8 @@ public sealed class ItemTemplate
         item.Armor = r.ReadU32();
         for (int i = 0; i < item.Resistances.Length; i++) item.Resistances[i] = r.ReadU32();
         item.DelayMs = r.ReadU32();
-        r.ReadU32(); r.ReadF32();   // ammo type, ranged range modifier
+        r.ReadU32();                // ammo type
+        item.RangedModRange = r.ReadF32();
         bool foundUseSpell = false;
         for (byte block = 0; block < 5; block++)
         {
@@ -140,7 +144,7 @@ public sealed class ItemTemplate
         item.Bonding = r.ReadU32();
         item.Description = r.ReadCString();
         item.PageText = r.ReadU32();
-        r.ReadU32();                // language
+        item.PageLanguage = r.ReadU32();
         item.PageMaterial = r.ReadU32();
         item.StartQuest = r.ReadU32();
         item.LockId = r.ReadU32();

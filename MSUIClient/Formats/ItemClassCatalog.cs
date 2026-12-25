@@ -20,7 +20,7 @@ public sealed class ItemClassCatalog
         var result = new ItemClassCatalog();
         for (int row = 0; row < dbc.RecordCount; row++)
         {
-            string name = dbc.GetString(row, 3);
+            string name = dbc.GetLocalizedString(row, 3);
             if (!string.IsNullOrWhiteSpace(name)) result._names[dbc.GetUInt(row, 0)] = name;
         }
         return result;

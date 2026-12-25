@@ -362,6 +362,16 @@ public sealed class TerrainRenderer : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Asked for and still on its way. False for a tile that is here, that failed to load, that the
+    /// map does not have, or that nobody has asked for.
+    /// </summary>
+    public bool IsAwaited((int col, int row) key) =>
+        !_tiles.ContainsKey(key) && _preloads.ContainsKey(key);
+
+    /// <summary>Tiles that joined the resident ring after it was laid out (a loading screen that gave up waiting).</summary>
+    public int LateTiles { get; private set; }
+
     /// <summary>Is this tile's mesh on the GPU right now?</summary>
     public bool IsResident((int col, int row) key) => _tiles.ContainsKey(key);
 
@@ -460,6 +470,7 @@ public sealed class TerrainRenderer : IDisposable
             {
                 var ready = task.GetAwaiter().GetResult();
                 if (ready?.Uploaded is null) { _missingPreloads.Add(key); continue; }
+                LateTiles++;
                 _tiles[key] = TerrainTile.Adopt(_gl, ready.Uploaded);
                 _heights[key] = ready.Heights;
                 _innerHeights[key] = ready.InnerHeights;

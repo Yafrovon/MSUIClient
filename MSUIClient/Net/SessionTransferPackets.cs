@@ -52,4 +52,14 @@ public static class SessionTransferPackets
                 $"SMSG_LOGIN_SETTIMESPEED has {reader.Remaining} trailing byte(s)");
         return packet;
     }
+
+    /// <summary>SMSG_GAMETIME_SET / _UPDATE: one packed vanilla datetime.</summary>
+    public static uint ParseGameTime(byte[] body) => body.Length == 4
+        ? new PacketReader(body).ReadU32()
+        : throw new InvalidDataException($"game time packet has {body.Length} byte(s), expected 4");
+
+    /// <summary>SMSG_GAMESPEED_SET: f32 game minutes per real second.</summary>
+    public static float ParseGameSpeed(byte[] body) => body.Length == 4
+        ? new PacketReader(body).ReadF32()
+        : throw new InvalidDataException($"game speed packet has {body.Length} byte(s), expected 4");
 }

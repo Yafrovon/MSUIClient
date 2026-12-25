@@ -13,8 +13,9 @@ public sealed partial class GameLoop
         _gameObjectEventClocks = [];
 
     /// <summary>
-    /// Observe GO_STATE edges and the event timelines of the dynamic M2s the
-    /// doodad renderer already owns. First sight seeds both observers silently.
+    /// Follow the event timelines of the dynamic M2s the doodad renderer already owns: the mark
+    /// in the opening or closing clip plays the display's sound, the state change itself is
+    /// mute. First sight seeds the observers silently.
     /// </summary>
     private void UpdateGameObjectSounds()
     {
@@ -33,7 +34,9 @@ public sealed partial class GameLoop
             if (_knownGameObjectSoundStates.TryGetValue(go.Guid, out uint previousState) &&
                 previousState != state)
             {
-                int slot = GameObjectSoundLaw.StateSlot(state);
+                _gameObjectLoops.Remove(go.Guid);
+                int slot = GameObjectSoundLaw.StateChangeSlot(state,
+                    _doodads?.DynamicGameObjectAnimationEnabled != false);
                 if (slot >= 0) PlayGameObjectSlot(go, slot, listener);
             }
             _knownGameObjectSoundStates[go.Guid] = state;
@@ -60,7 +63,10 @@ public sealed partial class GameLoop
 
         foreach (ulong stale in _knownGameObjectSoundStates.Keys
                      .Where(guid => !seen.Contains(guid)).ToArray())
+        {
             _knownGameObjectSoundStates.Remove(stale);
+            _gameObjectLoops.Remove(stale);
+        }
         foreach (ulong stale in _gameObjectEventClocks.Keys
                      .Where(guid => !seen.Contains(guid)).ToArray())
             _gameObjectEventClocks.Remove(stale);
@@ -72,6 +78,12 @@ public sealed partial class GameLoop
         if (!_soundscapePlaybackArmed || _spellSounds is null) return;
         uint kit = _gameObjectSounds?.Sound(go.Fields.GameObjectDisplayId, slot) ?? 0;
         if (kit == 0) return;
+        if (!CreatorInWorld && _spellSounds.TryGetEntry(kit, out SoundEntry entry) && entry.Looping)
+        {
+            // One hum until the next state, however often the mark comes round.
+            _gameObjectLoops[go.Guid] = kit;
+            return;
+        }
         _spellSounds.Play(kit, go.Guid, go.Position, listener,
             forceLoop: false, trackHold: false, category: "sfx");
     }
@@ -80,5 +92,6 @@ public sealed partial class GameLoop
     {
         _knownGameObjectSoundStates.Clear();
         _gameObjectEventClocks.Clear();
+        _gameObjectLoops.Clear();
     }
 }

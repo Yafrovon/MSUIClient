@@ -56,17 +56,18 @@ internal static class GroupLootClinicalChecks
         for (uint i = 0; i < GroupLootRollState.FrameCount; i++)
             Check(state.Start(new LootStartRoll(0x100 + i, i, 1000 + i, 0, 60000), 10) is not null,
                 $"frame {i + 1} was not claimed");
-        Check(state.Start(new LootStartRoll(0x999, 9, 9999, 0, 60000), 10) is null,
-            "fifth simultaneous roll was not silently unframed");
+        Check(state.Start(new LootStartRoll(0x999, 9, 9999, 0, 60000), 10) is { } fifth &&
+              state.Waiting.SequenceEqual([fifth]) && state.Frames.All(frame => frame != fifth),
+            "fifth simultaneous roll must wait for a frame");
         Check(state.Start(new LootStartRoll(0x100, 0, 1000, 0, 60000), 10) is null,
             "duplicate wire roll identity was accepted");
         LootRollKey firstKey = new(0x100, 0);
         Check(state.Close(firstKey) && state.Find(firstKey) is null,
             "client-predicted roll close drift");
-        GroupLootRollState.ActiveRoll reused = state.Start(
-            new LootStartRoll(0x777, 7, 7777, 0, 60000), 10) ??
+        GroupLootRollState.ActiveRoll reused = state.Find(new LootRollKey(0x999, 9)) ??
             throw new InvalidDataException("first hidden frame was not reused");
-        Check(state.Frames[0]?.Id == reused.Id && state.RemainingMilliseconds(reused, 80) == 0,
+        Check(state.Frames[0]?.Id == reused.Id && state.Waiting.Count == 0 &&
+              state.RemainingMilliseconds(reused, 80) == 0,
             "first-hidden reuse or saturated timer drift");
 
         var managed = new UiParentManagedState(true, true, false, false, true, false, false);

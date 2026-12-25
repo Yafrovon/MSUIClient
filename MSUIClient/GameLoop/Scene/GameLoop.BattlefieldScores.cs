@@ -1,3 +1,5 @@
+using MSUIClient.Engine.UI;
+using MSUIClient.Formats;
 using MSUIClient.Net;
 
 namespace MSUIClient;
@@ -11,6 +13,10 @@ public sealed partial class GameLoop
     private int _battlefieldScoreScroll;
     private double _battlefieldScoreDeadline, _battlefieldScoreLeaveDeadline;
     private string _battlefieldScoreError = "";
+    private BattlefieldScoreUiLaw.Sort _battlefieldScoreSort = BattlefieldScoreUiLaw.Sort.Standing;
+    private RaceTeam? _battlefieldScoreSide;
+    private BattlefieldScoreRow[] _battlefieldScoreRows = [];
+    private double _battlefieldScoreRowsUntil;
 
     private BattlefieldQueueState.Entry? ActiveBattlefield()
     {
@@ -29,6 +35,19 @@ public sealed partial class GameLoop
         _battlefieldScoreOpen = _battlefieldScorePending = false;
         _battlefieldScoreScope = null; _battlefieldScore = null; _battlefieldScoreScroll = 0;
         _battlefieldScoreDeadline = _battlefieldScoreLeaveDeadline = 0; _battlefieldScoreError = "";
+        _battlefieldScoreSort = BattlefieldScoreUiLaw.Sort.Standing; _battlefieldScoreSide = null;
+        _battlefieldScoreRows = []; _battlefieldScoreRowsUntil = 0;
+    }
+
+    /// <summary>The rows as shown. Ordered again each second, because names and races arrive late.</summary>
+    private BattlefieldScoreRow[] BattlefieldScoreRowsShown()
+    {
+        if (_battlefieldScore is null) return [];
+        if (NowSeconds() < _battlefieldScoreRowsUntil) return _battlefieldScoreRows;
+        _battlefieldScoreRowsUntil = NowSeconds() + 1;
+        return _battlefieldScoreRows = BattlefieldScoreUiLaw.Order(_battlefieldScore.Rows,
+            _battlefieldScoreSort, _battlefieldScoreSide, BattlefieldRaceTeam,
+            guid => _playerNames.GetValueOrDefault(guid, ""));
     }
 
     private void UpdateBattlefieldScores()
@@ -61,6 +80,7 @@ public sealed partial class GameLoop
             NowSeconds() >= _battlefieldScoreDeadline)) return;
         if (_battlefieldScoreScope != scope) ResetBattlefieldScores();
         _battlefieldScoreScope = scope; _battlefieldScore = packet;
+        _battlefieldScoreRowsUntil = 0;
         _battlefieldScorePending = false; _battlefieldScoreError = "";
         if (packet.Ended) _battlefieldScoreOpen = true;
         foreach (BattlefieldScoreRow row in packet.Rows)

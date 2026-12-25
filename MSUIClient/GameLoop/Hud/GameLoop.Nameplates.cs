@@ -12,10 +12,8 @@ public sealed partial class GameLoop
     private readonly List<NameplateUiLaw.Bounds> _vplateClaims = [];
     private readonly List<(NameplateUiLaw.Bounds Rect, ulong Guid)> _vplateHits = [];
     private readonly List<World.Units.WorldNameRenderer.Label> _worldNameLabels = [];
-    // Current Benilla boots enemy/neutral plates on and friendly plates off. The two switches
-    // remain independent; ALLNAMEPLATES composes them through NameplateUiLaw.ToggleAll.
-    private bool _enemyNameplatesVisible = true;
-    private bool _friendlyNameplatesVisible;
+    // The two switches are settings (GameLoop.UnitNames.cs) and remain independent;
+    // ALLNAMEPLATES composes them through NameplateUiLaw.ToggleAll.
     private bool _enemyNameplateToggleWasDown;
     private bool _friendlyNameplateToggleWasDown;
     private bool _allNameplateToggleWasDown;
@@ -49,11 +47,13 @@ public sealed partial class GameLoop
 
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector3 selfPosition = _controller?.Position ?? player.Position;
+        double now = NowSeconds();
         _worldNameLabels.Clear();
         foreach (WorldEntity unit in _visibleWorldUnits)
         {
             bool own = unit.Guid == ControlledGuid;
             bool selected = unit.Guid == _selectionGuid;
+            if (!own && (IsViewAnchorUnit(unit.Guid) || !UnitSelectable(unit))) continue;
             if (HasLiveChatBubble(unit.Guid) || WouldHaveActiveNameplate(unit, display)) continue;
             if (own)
             {
@@ -67,27 +67,13 @@ public sealed partial class GameLoop
                 continue;
             }
 
-            EnsureUnitNameRequested(unit);
-            string name = unit.IsPlayer
-                ? _playerNames.GetValueOrDefault(unit.Guid, "Player")
-                : ResolveCreatureOrPetName(unit, $"Creature {unit.Entry}");
-            List<string> lines =
-            [
-                NameplateUiLaw.NameLine(name, unit.IsPlayer, unit.Fields.PlayerFlags),
-            ];
-            if (unit.IsCreature &&
-                _creatureQueryRecords.TryGetValue(unit.Entry, out CreatureQueryInfo? creatureInfo) &&
-                NameplateUiLaw.CreatureSubnameLine(true, creatureInfo?.Subname) is { } subname)
-                lines.Add(subname);
-
-            FactionReaction reaction = ReactionTargetTowardPlayer(unit);
-            Vector3 rgb = NameplateUiLaw.SelectionRgb(reaction, unit.IsPlayer, unit.IsDead,
-                _attackTargetGuid == unit.Guid, MovementInfo.ClientUptimeMs());
+            UnitNameCard card = NameCardOf(unit);
+            Vector3 rgb = UnitNameRgb(unit, card, ReactionTargetTowardPlayer(unit), now);
             Vector3 position = UnitWorldPosition(unit);
             float distance = Vector3.Distance(selfPosition, position);
             _worldNameLabels.Add(new World.Units.WorldNameRenderer.Label(
                 position + new Vector3(0f, 0f, UnitOverheadHeight(unit)),
-                lines, new Vector4(rgb, 1f), NameplateUiLaw.WorldNamePitch(distance)));
+                card.Lines, new Vector4(rgb, 1f), NameplateUiLaw.WorldNamePitch(distance)));
         }
         _worldNames.Render(_window.Camera, _worldNameLabels);
     }
@@ -121,7 +107,8 @@ public sealed partial class GameLoop
         Vector2 display = ImGui.GetIO().DisplaySize;
         NameplateUiLaw.PlateLayout layout = NameplateUiLaw.Layout(display);
         Vector3 selfPosition = _controller?.Position ?? player.Position;
-        List<PlateCandidate> candidates = [];
+        List<PlateCandidate> candidates = _plateCandidates;
+        candidates.Clear();
 
         foreach (WorldEntity unit in _visibleWorldUnits)
         {
@@ -139,7 +126,7 @@ public sealed partial class GameLoop
 
             FactionReaction reaction = ReactionTargetTowardPlayer(unit);
             if (!NameplateUiLaw.ModeAllows(reaction, _enemyNameplatesVisible,
-                    _friendlyNameplatesVisible)) continue;
+                    _friendlyNameplatesVisible) || PlateSuppressedFor(unit, reaction)) continue;
 
             Vector3 anchor = UnitWorldPosition(unit) +
                 new Vector3(0f, 0f, UnitOverheadHeight(unit) + 2f / 3f);
@@ -188,17 +175,12 @@ public sealed partial class GameLoop
                 Vector2.Zero, Vector2.One, alphaWhite);
         }
 
-        EnsureUnitNameRequested(unit);
-        string name = unit.IsPlayer
-            ? _playerNames.GetValueOrDefault(unit.Guid, "Player")
-            : ResolveCreatureOrPetName(unit, $"Creature {unit.Entry}");
-        string nameLine = NameplateUiLaw.NameLine(name, unit.IsPlayer, unit.Fields.PlayerFlags);
-        string? subnameLine = unit.IsCreature &&
-            _creatureQueryRecords.TryGetValue(unit.Entry, out CreatureQueryInfo? creatureInfo)
-                ? NameplateUiLaw.CreatureSubnameLine(true, creatureInfo?.Subname)
-                : null;
-        Vector3 nameRgb = NameplateUiLaw.SelectionRgb(reaction, unit.IsPlayer, unit.IsDead,
-            _attackTargetGuid == unit.Guid, MovementInfo.ClientUptimeMs());
+        UnitNameCard card = NameCardOf(unit);
+        string nameLine = card.Lines[0];
+        string? subnameLine = card.Lines.Length > 1 ? card.Lines[1] : null;
+        double now = NowSeconds();
+        Vector3 nameRgb = PlateFlashes(unit.Guid, now)
+            ? UnitNameLaw.PlateFlashRgb : UnitNameRgb(unit, card, reaction, now);
         uint nameColor = ImGui.ColorConvertFloat4ToU32(new Vector4(nameRgb, alpha));
         int identityLineCount = subnameLine is null ? 1 : 2;
         DrawPlateText(draw, NameplateUiLaw.NameAnchor(
@@ -214,8 +196,9 @@ public sealed partial class GameLoop
                      !UnitIsGrey(player.Level, unit.Level);
         if (!skull && unit.Level > 0)
         {
-            DrawPlateText(draw, levelAnchor, unit.Level.ToString(), layout.LevelSize,
-                WithAlpha(ConColorU32(player.Level, unit.Level), alpha), bottomSeated: false);
+            uint shownLevel = ShownUnitLevel(unit, rounded: true);
+            DrawPlateText(draw, levelAnchor, card.Level(shownLevel), layout.LevelSize,
+                WithAlpha(ConColorU32(player.Level, shownLevel), alpha), bottomSeated: false);
         }
 
         byte raidMark = GroupUiLaw.RaidTargetIndex(_partyRaidTargets, unit.Guid);
@@ -254,10 +237,10 @@ public sealed partial class GameLoop
             unit.IsPlayer ? Settings.Controls.ShowPlayerNames : Settings.Controls.ShowNpcNames;
         if (own || !namesEnabled || unit.IsDead ||
             IsViewAnchorUnit(unit.Guid) ||
-            (unit.Fields.UnitFlags & NotSelectable) != 0 ||
-            !NameplateUiLaw.ModeAllows(ReactionTargetTowardPlayer(unit),
-                _enemyNameplatesVisible, _friendlyNameplatesVisible))
-            return false;
+            (unit.Fields.UnitFlags & NotSelectable) != 0) return false;
+        FactionReaction reaction = ReactionTargetTowardPlayer(unit);
+        if (!NameplateUiLaw.ModeAllows(reaction, _enemyNameplatesVisible, _friendlyNameplatesVisible) ||
+            PlateSuppressedFor(unit, reaction)) return false;
         Vector3 selfPosition = _controller?.Position ?? player.Position;
         if (Vector3.DistanceSquared(selfPosition, UnitWorldPosition(unit)) >
             NameplateUiLaw.RangeYards * NameplateUiLaw.RangeYards) return false;
@@ -331,9 +314,10 @@ public sealed partial class GameLoop
     private void EnsureUnitNameRequested(WorldEntity unit)
     {
         if (_net is null) return;
+        if (unit.IsPlayer && _playerNameRefusals.AskAgain(unit.Guid, unit)) _playerNames.Remove(unit.Guid);
         if (unit.IsPlayer && !_playerNames.ContainsKey(unit.Guid) && _queriedPlayerNames.Add(unit.Guid))
             _net.NameQuery(unit.Guid);
-        else if (GuidInfo.PetNumber(unit.Guid) is uint petNumber)
+        else if (unit.Fields.PetNameKey is uint petNumber)
         {
             EnsurePetNameRequested(unit, petNumber);
         }

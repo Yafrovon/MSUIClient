@@ -107,6 +107,16 @@ public sealed class GameSettings
     /// </summary>
     public string SavedAccountName { get; set; } = "";
 
+    /// <summary>The realm entered last; entered again without asking when several are offered.</summary>
+    public string LastRealm { get; set; } = "";
+
+    /// <summary>Show a tip on the login loading screen, and which row of the table comes next.</summary>
+    public bool ShowGameTips { get; set; } = true;
+    public int NextGameTip { get; set; }
+
+    /// <summary>Play the opening movies before the login screen at the next start, once.</summary>
+    public bool PlayOpeningMovie { get; set; }
+
     /// <summary>
     /// What the client launches into: "Client" (the networked SuperUI client) or
     /// "Creator" (the offline spell-creator sandbox). Empty means never chosen -
@@ -640,6 +650,7 @@ public sealed class GameSettings
         public float Anisotropy { get; set; } = 8f;               // restart
         public float UiScale { get; set; } = 1.8f;                // live
         public float CursorScale { get; set; } = 1f;              // live, on top of UiScale
+        public float ScreenBrightness { get; set; }               // live, -0.5..0.5, 0 = untouched
         // Legacy v8 migration source. MenuLayout.TextScale now owns Escape/Options text.
         public float FontScale { get; set; } = 1f;
         public bool TexturedFrame { get; set; } = true;           // live - WowSkin.Textured
@@ -681,6 +692,8 @@ public sealed class GameSettings
         public bool DistanceCustom { get; set; }
 
         public float FieldOfView { get; set; } = 70f;
+        /// <summary>Use 1.12.1's lens, which follows the window's shape, on the body camera.</summary>
+        public bool VanillaFieldOfView { get; set; }
 
         public bool FogEnabled { get; set; } = true;
         public float FogStart { get; set; } = 350f;
@@ -704,6 +717,10 @@ public sealed class GameSettings
         public bool EnableAll { get; set; } = true;
         public bool EnableMusic { get; set; } = true;
         public bool EnableAmbience { get; set; } = true;
+        /// <summary>The character says its refusals aloud ("Not enough mana"), as in 1.12.</summary>
+        public bool EnableErrorSpeech { get; set; } = true;
+        /// <summary>Keep sounding while another window has the focus. 1.12 falls silent.</summary>
+        public bool SoundInBackground { get; set; } = true;
         public float MasterVolume { get; set; } = 1f;
         public float EffectsVolume { get; set; } = 1f;
         public float MusicVolume { get; set; } = 0.4f;
@@ -834,33 +851,13 @@ public sealed class GameSettings
         public bool DrawWmoLiquid { get; set; } = true;
 
         /// <summary>
-        /// PLAN_12's A/B: take ocean/river colour from LightIntBand 13-16 instead
-        /// of the hand-tuned constants.
+        /// Take ocean and river colour from the zone's own light tables (LightIntBand 14-17)
+        /// instead of the hand-tuned constants.
         ///
-        /// **DEFAULT FLIPPED TO FALSE, 2026-07-26.** This shipped default-ON and
-        /// it ruins the water: `water.frag` MULTIPLIES the animated liquid texture
-        /// by the band colour, Azeroth's authored river-close is
-        /// `(0.000, 0.114, 0.161)` with red exactly zero, and vanilla's
-        /// `lake_a.N.blp` frames ARE the bright animated highlight layer. Multiply
-        /// the highlights by near-black and the river goes dark and monocolour --
-        /// which is exactly what it did.
-        ///
-        /// The band INDEXING is correct (verified against wowdev and against our
-        /// own sky, which is right). The values are real. **The interpretation is
-        /// wrong: these are not a texture tint.** Two more signs -- the authored
-        /// alphas are shallow 0.65 / deep 0.50 and ocean 1.00 / 0.75, i.e. shallow
-        /// MORE opaque than deep, which is backwards for depth and sensible for
-        /// camera distance; and across all 426 LightParams the close/far pairs have
-        /// no systematic brightness ordering at all (river 156 vs 95, ocean 91 vs
-        /// 84), which they would if they were shallow/deep.
-        ///
-        /// WoWee settles it: it loads all 18 colour bands, consumes seven
-        /// (ambient, diffuse, fog, four sky), comments *"more channels exist
-        /// (ocean, river, shadow, etc.)"* and hardcodes water colour per liquid
-        /// type instead. See SYSTEM_WATER.md section 5.
-        ///
-        /// Leave this OFF until someone establishes what these bands actually
-        /// drive in the real client. Off is bit-identical to the tuned look.
+        /// Off by default since 2026-07-26, when it was judged to ruin the rivers. Two faults of
+        /// ours caused that and both are gone: the colour used to MULTIPLY the near-black
+        /// highlight texture, and the bands were read one too low, so a river's shallows got the
+        /// ocean's far colour (0, 0.114, 0.161). Off is still the hand-tuned look.
         /// </summary>
         public bool UseAuthoredColors { get; set; }
 
@@ -956,6 +953,11 @@ public sealed class GameSettings
         // the default; Msui remains selectable as the pre-v6 hand-tuned look.
         public LightingMode Mode { get; set; } = LightingMode.Parity112;
 
+        /// <summary>1.12's own sun strength per unit (UnitGroundShadeLaw): 2.5 in the open, 0.5 on painted
+        /// shadow. The zones' day sun carries no blue, so skin and cloth turn yellow; off keeps the
+        /// client's softer light on characters.</summary>
+        public bool FullSunOnUnits { get; set; }
+
         public float SunStrength { get; set; } = 1f;
         public float AmbientStrength { get; set; } = 1f;
         public float TerrainShadowStrength { get; set; } = 0.3f;
@@ -1041,6 +1043,13 @@ public sealed class GameSettings
         /// an empty world left-click clears the current target.
         /// </summary>
         public bool StickyTargeting { get; set; }
+        /// <summary>1.12's autoSelfCast. On keeps this client's behaviour; the stock default is off.</summary>
+        public bool AutoSelfCast { get; set; } = true;
+        /// <summary>1.12 autointeract: a right-click walks the driven body to the place or thing clicked.</summary>
+        public bool ClickToMove { get; set; }
+        /// <summary>Collide with the driven body's own width and height, swept as a volume (BodySweep),
+        /// instead of rays from its centre line with one size for everyone.</summary>
+        public bool FullBodyCollision { get; set; }
         /// <summary>MSUI option: let a right-click on another player's 3D model open
         /// the same interaction menu as their portrait. Off keeps world-model clicks
         /// selection-only and reserves menus for portraits.</summary>
@@ -1049,12 +1058,45 @@ public sealed class GameSettings
         /// Vanilla LOCK_ACTIONBAR. It blocks drag-start/drop while preserving Shift-click pickup.
         /// </summary>
         public bool LockActionBars { get; set; }
+        /// <summary>1.12's ALWAYS_SHOW_MULTIBARS: draw the empty wells of the extra bars.</summary>
+        public bool AlwaysShowActionBars { get; set; }
+        /// <summary>The frame rate line above the bars (Toggle Framerate Display).</summary>
+        public bool ShowFramerate { get; set; }
+        /// <summary>1.12's statusBarText: numbers on the health, power, XP and reputation bars.</summary>
+        public bool StatusBarText { get; set; }
+        /// <summary>1.12's SHOW_TARGET_OF_TARGET, off by default there too.</summary>
+        public bool ShowTargetOfTarget { get; set; }
+        /// <summary>1.12's SHOW_PARTY_PETS.</summary>
+        public bool ShowPartyPets { get; set; } = true;
+        /// <summary>1.12's BlockTrades: refuse every trade request.</summary>
+        public bool BlockTrades { get; set; }
+        /// <summary>1.12's chat options, at its own defaults (ChatFilterLaw, GuildPresenceLaw, LootRollChatLaw).</summary>
+        public bool ProfanityFilter { get; set; } = true;
+        public bool SpamFilter { get; set; } = true;
+        public bool GuildMemberAlert { get; set; }
+        public bool DetailedLootRolls { get; set; } = true;
+        public bool AutoClearAfk { get; set; } = true;
+        /// <summary>1.12's assistAttack: /assist also attacks.</summary>
+        public bool AttackOnAssist { get; set; }
+        /// <summary>1.12's SHOW_FULLSCREEN_STATUS: red screen edges at low health and on control loss.</summary>
+        public bool ScreenEdgeFlash { get; set; } = true;
+        /// <summary>Combat text: the absorbed, blocked or resisted part beside the damage.</summary>
+        public bool ShowPartialDamageText { get; set; } = true;
+        public bool ShowReputationCombatText { get; set; }
+        public bool ShowReactiveCombatText { get; set; }
         public bool CameraCollision { get; set; } = true;
         public CameraFollowStyle CameraFollowStyle { get; set; } = CameraFollowStyle.Smart;
         /// <summary>Vanilla's hidden cameraSmoothTrackingStyle; no 1.12 options row owns it.</summary>
         public CameraFollowStyle CameraFollowTrackingStyle { get; set; } = CameraFollowStyle.Smart;
         /// <summary>Vanilla cameraYawSmoothSpeed in degrees per second (90..270).</summary>
         public float CameraFollowYawSpeed { get; set; } = CameraFollowLaw.DefaultYawSpeedDegrees;
+        /// <summary>The 1.12 camera options, at the stock defaults.</summary>
+        public bool CameraWaterCollision { get; set; } = true;
+        public bool CameraSmartPivot { get; set; } = true;
+        public bool CameraFollowTerrain { get; set; }
+        public bool CameraHeadBob { get; set; }
+        /// <summary>The five camera views as stored (CameraSavedViewLaw); null is as shipped.</summary>
+        public float[]? CameraViews { get; set; }
         public float CameraClearance { get; set; } = 0.35f;
         public float CameraRestoreSpeed { get; set; } = 8f;
         public float MaxCameraDistance { get; set; } = 40f;
@@ -1065,6 +1107,19 @@ public sealed class GameSettings
         public bool ShowPlayerNames { get; set; } = true;
         public bool ShowNpcNames { get; set; } = true;
         public bool ShowOwnName { get; set; } = true;
+        /// <summary>1.12's UnitNamePlayerGuild and UnitNamePlayerPVPTitle, both on as shipped.</summary>
+        public bool ShowPlayerGuildNames { get; set; } = true;
+        public bool ShowPlayerTitles { get; set; } = true;
+        /// <summary>What V and Shift-V were left on.</summary>
+        public bool ShowEnemyNameplates { get; set; } = true;
+        public bool ShowFriendlyNameplates { get; set; }
+        /// <summary>1.12's minimapZoom and minimapInsideZoom.</summary>
+        public int MinimapZoom { get; set; } = 2;
+        public int MinimapInsideZoom { get; set; } = 2;
+        /// <summary>1.12's violenceLevel: 0 no blood, 1 green blood, 2 the creature's own.</summary>
+        public int ViolenceLevel { get; set; } = 2;
+        /// <summary>Go AFK and sit down after five minutes without input (IdleAfkLaw).</summary>
+        public bool IdleAfk { get; set; } = true;
 
         // Class-colored portrait borders (issue #15). Independent per mode: off by default in
         // direct control (plain WoW look), on in the CRPG/RTS commander view.
@@ -1569,6 +1624,7 @@ public sealed class SettingsStore
         public GameSettings Settings { get; set; } = new();
         public List<SettingsPreset> Presets { get; set; } = new();
         public LoginProfileSettings LoginProfiles { get; set; } = new();
+        public Dictionary<string, ChatCharacterSettings> ChatByCharacter { get; set; } = new();
     }
 
     private readonly string _path;
@@ -1576,6 +1632,7 @@ public sealed class SettingsStore
     public GameSettings Settings { get; private set; }
     public List<SettingsPreset> Presets { get; }
     public LoginProfileSettings LoginProfiles { get; }
+    public Dictionary<string, ChatCharacterSettings> ChatByCharacter { get; private init; } = new();
 
     /// <summary>True when the file did not exist and the defaults are in play.</summary>
     public bool IsFresh { get; private set; }
@@ -1639,7 +1696,7 @@ public sealed class SettingsStore
                                       $"preset '{parsed.Settings.ActivePreset}', " +
                                       $"{parsed.Presets.Count} saved preset(s)");
                     return new SettingsStore(path, parsed.Settings, parsed.Presets,
-                        profiles, false);
+                        profiles, false) { ChatByCharacter = parsed.ChatByCharacter ?? new() };
                 }
             }
             else
@@ -1904,6 +1961,7 @@ public sealed class SettingsStore
                 Settings = Settings,
                 Presets = Presets,
                 LoginProfiles = LoginProfiles,
+                ChatByCharacter = ChatByCharacter,
             };
             File.WriteAllText(_path, JsonSerializer.Serialize(shape, GameSettings.Json));
             IsFresh = false;

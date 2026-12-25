@@ -15,20 +15,32 @@ without microphone capture or speech recognition.
 Open **Creator → Spells → Spell Studio → Model → Configure**. The first
 visit opens settings. Use an OpenAI-compatible API base URL including the
 version prefix, for example `http://127.0.0.1:8080/v1`. The client appends
-`/chat/completions`. Loopback HTTP and HTTPS are supported. Set the exact
+`/chat/completions`. Loopback HTTP, HTTPS and the keyless HomeAI address below are supported. Set the exact
 model ID. Leave authentication blank for an open local server, or enter
 the name of an environment variable or the path to a single-line bearer
 key file. Use only a trusted endpoint. The client sends the key to it
 with each request, including connection tests. Redirects are disabled.
 
-**Test connection** asks for a short text response. **Save settings**
+**Test connection** asks for a short text response in text mode. With
+**Vision review** enabled, it checks five randomly ordered colors sent as
+a JPEG. A wrong answer fails the check even if the server accepts images.
+**Save settings**
 writes `local-model.json` beside `settings.json` (or the file selected by
 `MSUI_SETTINGS_PATH`). It is git-ignored and stores the key reference.
 Only enable **Request thinking off** on compatible servers. The server
 needs to return a non-streaming chat completion with JSON in the message
 content. Start the server and load a model separately.
 
-On Nico's machine use Relay's **Vision · Spell Studio · 128K** profile,
+For HomeAI, load **Qwen4 35B-A3B Vision (Q8_0)** in the HomeAI switcher.
+Select **Use HomeAI (Qwen4 Vision)** in Configure, test, then save. The preset
+uses `http://192.168.0.201:5300/v1` and `qwen4-35b-a3b-vision`, clears key
+references and requests thinking off. Prompts and review images travel over
+plain HTTP on the trusted LAN. The client never starts or switches the engine.
+The llama.cpp profile uses the Q8_0 weights with the matching ggml-org
+`mmproj-Qwen4-35B-A3B-Q8_0.gguf` via `--mmproj`. The separate Strata
+profile has no projector configured.
+
+For Relay use the **Vision · Spell Studio · 128K** profile,
 `http://127.0.0.1:18640/v1` and `loaded-model`. The key stays in Ubuntu.
 There is no Python, Relay or WSL dependency in the client.
 

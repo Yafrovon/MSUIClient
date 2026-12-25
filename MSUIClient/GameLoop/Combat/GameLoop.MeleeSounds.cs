@@ -112,14 +112,16 @@ public sealed partial class GameLoop
     /// </summary>
     private void ApplyMeleeReaction(CombatMeleeSwing swing)
     {
+        SpawnMeleeBlood(swing);
         bool landedHit = swing.Damage > 0 && swing.VictimState is 0 or 1;
+        bool critical = (swing.HitInfo & 0x80u) != 0;
         if (swing.Victim == ControlledGuid && !ControlledBodyIsStreamed)
         {
             if (!ControlledBodyTacticallyFrozen)
-                _character?.TriggerCombatReaction(swing.VictimState, landedHit);
+                _character?.TriggerCombatReaction(swing.VictimState, landedHit, critical);
         }
         else
-            _creatures?.TriggerCombatReaction(swing.Victim, swing.VictimState, landedHit);
+            _creatures?.TriggerCombatReaction(swing.Victim, swing.VictimState, landedHit, critical);
     }
 
     private void PlayMeleeContact(PendingMeleeSound pending, int? naturalAttack)
@@ -165,6 +167,7 @@ public sealed partial class GameLoop
 
         if (swing.Damage > 0 && (swing.HitInfo & 0x60u) == 0 && !defended &&
             victim is not null &&
+            MeleeSoundLaw.InjurySounds(swing.HitInfo, victim.IsPlayer, (uint)Random.Shared.NextInt64(1L << 32)) &&
             _creatureVoices?.TryGet((uint)victim.DisplayId, out var injury) == true)
         {
             uint kit = MeleeSoundLaw.InjuryKit(injury, swing.HitInfo);
@@ -174,9 +177,11 @@ public sealed partial class GameLoop
 
     private (uint Subclass, bool Wooden) SwingWeapon(ulong guid, bool offHand)
     {
-        if (!_entities.TryGet(guid, out WorldEntity unit)) return (13, false);
-        var info = unit.Fields.VirtualItemInfo(offHand ? 1 : 0);
-        return info.Class == 2 ? ((uint)info.Subclass, info.Material == 2) : (13u, false);
+        // The same hand the swing animation reads: visible equipment for players and bots, the virtual
+        // item fields for NPCs, and nothing in a disarmed hand.
+        if (_creatures is null || !_entities.TryGet(guid, out WorldEntity unit)) return (13, false);
+        var item = _creatures.HeldWeaponsOf(unit).Hand(offHand);
+        return item.IsWeapon ? (item.Subclass, item.Material == 2) : (13u, false);
     }
 
     private System.Numerics.Vector3 PositionOf(ulong guid) =>

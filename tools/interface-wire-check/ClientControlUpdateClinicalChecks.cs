@@ -70,7 +70,7 @@ internal static class ClientControlUpdateClinicalChecks
                   StringComparison.Ordinal) &&
               program.Contains("bool vanillaControlLocked = VanillaSelfControlLocksMover",
                   StringComparison.Ordinal) &&
-              program.Contains("vanillaControlLocked ? _controller.Yaw",
+              program.Contains("vanillaControlLocked || tabletopLocked ? _controller.Yaw",
                   StringComparison.Ordinal) &&
               !program.Contains("_vanillaSelfControlLost", StringComparison.Ordinal),
             "client-control own-body lock/restore or protected SUI boundary drift");

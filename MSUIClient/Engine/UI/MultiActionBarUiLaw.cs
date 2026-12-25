@@ -1,6 +1,7 @@
 namespace MSUIClient.Engine.UI;
 
-public enum BottomMultiActionBar { Left, Right }
+/// <summary>The extra bars in the order of the 1.12 toggles; the last two stand at the right edge.</summary>
+public enum BottomMultiActionBar { Left, Right, SideRight, SideLeft }
 public enum MultiActionItemRoute { None, Use, Equip }
 public enum MultiActionItemUseDisposition { Nothing, QuestOffer, ToggleCancel, Use }
 
@@ -12,6 +13,8 @@ public static class MultiActionBarUiLaw
     public const int ButtonsPerBar = 12;
     public const int BottomLeftBase = 60;
     public const int BottomRightBase = 48;
+    public const int SideRightBase = 24;
+    public const int SideLeftBase = 36;
     public const float FrameWidth = 500;
     public const float FrameHeight = 38;
     public const float ButtonSize = 36;
@@ -30,8 +33,13 @@ public static class MultiActionBarUiLaw
     public const float BottomRowRise = 95;
     public const float BottomRowBottomRise = BottomRowRise - 2 - ButtonSize;
 
-    public static int Base(BottomMultiActionBar bar) => bar == BottomMultiActionBar.Left
-        ? BottomLeftBase : BottomRightBase;
+    public static int Base(BottomMultiActionBar bar) => bar switch
+    {
+        BottomMultiActionBar.Left => BottomLeftBase,
+        BottomMultiActionBar.Right => BottomRightBase,
+        BottomMultiActionBar.SideRight => SideRightBase,
+        _ => SideLeftBase,
+    };
 
     public static int WireSlot(BottomMultiActionBar bar, int buttonIndex) =>
         Base(bar) + Math.Clamp(buttonIndex, 0, ButtonsPerBar - 1);

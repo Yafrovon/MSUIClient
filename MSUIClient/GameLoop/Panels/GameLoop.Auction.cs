@@ -30,6 +30,7 @@ public sealed partial class GameLoop
         public uint SelectedId;
         public string SortKey = "";
         public bool SortReversed;
+        public double ArrivedAt;
         public void Clear() { Rows.Clear(); Total = 0; Page = 0; Scroll = 0; SelectedId = 0; }
     }
 
@@ -70,7 +71,7 @@ public sealed partial class GameLoop
     // Outcome lines that name an item wait for the item's template, exactly like the reference
     // defers through its item-info callback. They outlive the window on purpose: "your auction
     // sold" arrives wherever the player is standing.
-    private readonly List<(string Key, string Fallback, uint Item)> _auctionPendingLines = [];
+    private readonly List<(string Key, string Fallback, uint Item, int RandomProperty)> _auctionPendingLines = [];
     private AuctionHouseCatalog? _auctionHouses;
     private bool _auctionHousesLoaded;
     private ItemClassCatalog? _itemClasses;
@@ -184,8 +185,11 @@ public sealed partial class GameLoop
         }
         // A sale, an outbid or a cancel made a list we hold stale: re-ask page 0 rather than
         // patching the local copy — the server is the only thing that knows the page now.
-        if (_auctionRefreshOwner) { _auctionRefreshOwner = false; RequestOwnerAuctions(0); }
-        if (_auctionRefreshBidder) { _auctionRefreshBidder = false; RequestBidderAuctions(0); }
+        RemoveEndedAuctions();
+        if (_auctionRefreshOwner && !AuctionListPending)
+        { _auctionRefreshOwner = false; RequestOwnerAuctions(0); }
+        if (_auctionRefreshBidder && !AuctionListPending)
+        { _auctionRefreshBidder = false; RequestBidderAuctions(0); }
         return false;
     }
 
@@ -246,6 +250,7 @@ public sealed partial class GameLoop
             _auctionBrowseGateUntil = NowSeconds() + AuctionFrameUiLaw.BrowseThrottleSeconds;
             _auctionLists[0].Page = page;
         }
+        NoteAuctionListAsked(sent);
         EmitInterface("auction", "browse-send", sent ? "SENT" : "SEND_FAILED", _auctioneerGuid,
             $"page={page};search={SanitizeEvidence(query.Search)};class={query.ItemClass};sub={query.Subclass};" +
             $"inv={query.InventoryType};quality={query.Quality};levels={query.LevelMin}-{query.LevelMax};usable={query.UsableOnly}");
@@ -257,6 +262,7 @@ public sealed partial class GameLoop
         if (!AuctionSessionInRange(out _) || _net is null) return false;
         bool sent = _net.AuctionOwnerList(_auctioneerGuid, page * AuctionBrowseQuery.PageSize);
         if (sent) _auctionLists[2].Page = page;
+        NoteAuctionListAsked(sent);
         EmitInterface("auction", "owner-send", sent ? "SENT" : "SEND_FAILED", _auctioneerGuid, $"page={page}");
         return sent;
     }
@@ -264,8 +270,10 @@ public sealed partial class GameLoop
     private bool RequestBidderAuctions(uint page)
     {
         if (!AuctionSessionInRange(out _) || _net is null) return false;
-        bool sent = _net.AuctionBidderList(_auctioneerGuid, page * AuctionBrowseQuery.PageSize);
+        bool sent = _net.AuctionBidderList(_auctioneerGuid, page * AuctionBrowseQuery.PageSize,
+            _auctionOutbid.For(ControlledGuid, _auctionHouseId));
         if (sent) _auctionLists[1].Page = page;
+        NoteAuctionListAsked(sent);
         EmitInterface("auction", "bidder-send", sent ? "SENT" : "SEND_FAILED", _auctioneerGuid, $"page={page}");
         return sent;
     }
@@ -275,6 +283,7 @@ public sealed partial class GameLoop
     private void ApplyAuctionList(byte[] body, string kind)
     {
         int tab = kind switch { "bidder" => 1, "owner" => 2, _ => 0 };
+        _auctionListAskedUntil = 0;
         try
         {
             (List<AuctionListEntry> rows, uint total) = AuctionPackets.ParseList(body);
@@ -293,6 +302,7 @@ public sealed partial class GameLoop
             }
             AuctionList list = _auctionLists[tab];
             list.Rows.Clear(); list.Rows.AddRange(rows);
+            list.ArrivedAt = NowSeconds();
             list.Total = Math.Max(total, (uint)rows.Count);
             list.Scroll = 0;
             if (list.SelectedId != 0 && rows.All(row => row.Id != list.SelectedId)) list.SelectedId = 0;
@@ -335,20 +345,20 @@ public sealed partial class GameLoop
                     AddChatMessage(AuctionGlobalString("ERR_AUCTION_REMOVED", "Auction cancelled."));
                     break;
                 case AuctionPackets.ActionBidPlaced:
+                    _auctionOutbid.Settled(result.AuctionId);
+                    if (_auctionBidSent.Auction == result.AuctionId)
+                        ApplyAuctionBid(result.AuctionId, _auctionBidSent.Bidder, _auctionBidSent.Price, result.NewMinOutbid);
                     _auctionRefreshBidder = true;
-                    if (_auctionTab == 0) _auctionRefreshBrowseAfterBid = true;
                     AddChatMessage(AuctionGlobalString("ERR_AUCTION_BID_PLACED", "Bid accepted."));
                     break;
             }
             return;
         }
-        // HIGHER_BID is the live outbid UPDATE path, not a message: the row re-syncs and the line
-        // the player sees is ERR_AUCTION_OUTBID_S off the bidder notification.
-        if (result.Error == AuctionPackets.ErrorHigherBid)
+        // The answer carries the bid that was in the way: the rows show it with the refusal.
+        if (result.Error == AuctionPackets.ErrorHigherBid && result.NewBid != 0)
         {
+            ApplyAuctionBid(result.AuctionId, result.NewBidder, result.NewBid, result.NewMinOutbid);
             _auctionRefreshBidder = true;
-            _auctionRefreshBrowseAfterBid = true;
-            return;
         }
         string text = result.Error switch
         {
@@ -357,6 +367,7 @@ public sealed partial class GameLoop
                 "Internal auction error."),
             AuctionPackets.ErrorNotEnoughMoney => AuctionGlobalString("ERR_NOT_ENOUGH_MONEY", "You don't have enough money."),
             AuctionPackets.ErrorItemNotFound => AuctionGlobalString("ERR_ITEM_NOT_FOUND", "Item not found."),
+            AuctionPackets.ErrorHigherBid => AuctionGlobalString("ERR_AUCTION_HIGHER_BID", "Somebody has already bid more."),
             AuctionPackets.ErrorBidIncrement => AuctionGlobalString("ERR_AUCTION_BID_INCREMENT", "Your bid must be at least the minimum increment higher than the current bid."),
             AuctionPackets.ErrorBidOwn => AuctionGlobalString("ERR_AUCTION_BID_OWN", "You cannot bid on your own auction."),
             AuctionPackets.ErrorRestrictedAccount => AuctionGlobalString("ERR_RESTRICTED_ACCOUNT", "Your account is restricted."),
@@ -364,8 +375,6 @@ public sealed partial class GameLoop
         };
         ShowUiError(text);
     }
-
-    private bool _auctionRefreshBrowseAfterBid;
 
     private void ApplyAuctionNotification(Op op, byte[] body)
     {
@@ -379,7 +388,9 @@ public sealed partial class GameLoop
                     // bidOrZero == 0 means WON, not "no bid" — the server overloads the field.
                     bool won = n.BidOrZero == 0;
                     QueueAuctionItemLine(won ? "ERR_AUCTION_WON_S" : "ERR_AUCTION_OUTBID_S",
-                        won ? "You won an auction for %s" : "You have been outbid on %s.", n.ItemEntry);
+                        won ? "You won an auction for %s" : "You have been outbid on %s.", n.ItemEntry, n.RandomPropertyId);
+                    if (won) RemoveAuctionRows(n.AuctionId);
+                    else _auctionOutbid.Lost(n.Bidder != 0 ? n.Bidder : ControlledGuid, n.HouseId, n.AuctionId);
                     _auctionRefreshBidder = true;
                     EmitInterface("auction", "notification", won ? "WON" : "OUTBID", _auctioneerGuid,
                         $"auction={n.AuctionId};item={n.ItemEntry};bid={n.BidOrZero};outBid={n.OutBid}");
@@ -397,7 +408,7 @@ public sealed partial class GameLoop
                         bool sold = n.Bid != 0;
                         outcome = sold ? "SOLD" : "EXPIRED";
                         QueueAuctionItemLine(sold ? "ERR_AUCTION_SOLD_S" : "ERR_AUCTION_EXPIRED_S",
-                            sold ? "Your auction of %s sold." : "Your auction of %s expired.", n.ItemEntry);
+                            sold ? "Your auction of %s sold." : "Your auction of %s expired.", n.ItemEntry, n.RandomPropertyId);
                     }
                     _auctionRefreshOwner = true;
                     EmitInterface("auction", "notification", outcome, _auctioneerGuid,
@@ -407,7 +418,8 @@ public sealed partial class GameLoop
                 case Op.SMSG_AUCTION_REMOVED_NOTIFICATION:
                 {
                     AuctionPackets.RemovedNotification n = AuctionPackets.ParseRemovedNotification(body);
-                    QueueAuctionItemLine("ERR_AUCTION_REMOVED_S", "Your bid on %s has been cancelled.", n.ItemEntry);
+                    QueueAuctionItemLine("ERR_AUCTION_REMOVED_S", "Your bid on %s has been cancelled.", n.ItemEntry, n.RandomPropertyId);
+                    RemoveAuctionRows(n.AuctionId);
                     _auctionRefreshBidder = true;
                     EmitInterface("auction", "notification", "REMOVED", _auctioneerGuid,
                         $"auction={n.AuctionId};item={n.ItemEntry}");
@@ -424,10 +436,10 @@ public sealed partial class GameLoop
 
     private string AuctionGlobalString(string key, string fallback) => InventoryGlobalString(key, fallback);
 
-    private void QueueAuctionItemLine(string key, string fallback, uint itemEntry)
+    private void QueueAuctionItemLine(string key, string fallback, uint itemEntry, int randomProperty)
     {
         if (_net is not null) _items?.Require(itemEntry, 0, _net);
-        _auctionPendingLines.Add((key, fallback, itemEntry));
+        _auctionPendingLines.Add((key, fallback, itemEntry, randomProperty));
     }
 
     /// <summary>Print the item-named outcome lines whose template has landed; keep the rest queued.</summary>
@@ -436,9 +448,10 @@ public sealed partial class GameLoop
         if (_auctionPendingLines.Count == 0) return;
         for (int i = _auctionPendingLines.Count - 1; i >= 0; i--)
         {
-            (string key, string fallback, uint item) = _auctionPendingLines[i];
+            (string key, string fallback, uint item, int randomProperty) = _auctionPendingLines[i];
             if (_items?.TryGet(item, out ItemTemplate? template) != true || template is null) continue;
-            AddChatMessage(AuctionGlobalString(key, fallback).Replace("%s", template.Name, StringComparison.Ordinal));
+            AddChatMessage(AuctionGlobalString(key, fallback).Replace("%s",
+                _itemRandomProperties?.ItemName(template.Name, randomProperty) ?? template.Name, StringComparison.Ordinal));
             _auctionPendingLines.RemoveAt(i);
         }
     }
@@ -453,6 +466,7 @@ public sealed partial class GameLoop
         if (RefuseTacticalFrozenActor(_auctioneerGuid, "place an auction bid through it"))
             return false;
         bool sent = _net.AuctionBid(_auctioneerGuid, id, price);
+        if (sent) _auctionBidSent = (id, price, ControlledGuid);
         EmitInterface("auction", "bid-send", sent ? "SENT" : "SEND_FAILED", _auctioneerGuid,
             $"auction={id};price={price};actor=0x{ControlledGuid:X}");
         return sent;
@@ -552,17 +566,19 @@ public sealed partial class GameLoop
             _items?.TryGet(row.Item, out ItemTemplate? t) == true && t is not null ? t.Name : "";
         uint LevelOf(AuctionListEntry row) =>
             _items?.TryGet(row.Item, out ItemTemplate? t) == true && t is not null ? t.RequiredLevel : 0;
+        IEnumerable<AuctionListEntry> rows = AuctionListLaw.InTieOrder(list.Rows, NameOf);
+        if (list.SortReversed) rows = rows.Reverse(); // Reversed back below: ties keep one order.
         IEnumerable<AuctionListEntry> ordered = list.SortKey switch
         {
-            "name" => list.Rows.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase),
-            "level" => list.Rows.OrderBy(LevelOf),
-            "duration" => list.Rows.OrderBy(row => AuctionFrameUiLaw.TimeLeftBucket(row.TimeLeftMs)),
-            "seller" => list.Rows.OrderBy(row => _playerNames.GetValueOrDefault(row.Owner, ""), StringComparer.OrdinalIgnoreCase),
-            "bidder" => list.Rows.OrderBy(row => _playerNames.GetValueOrDefault(row.Bidder, ""), StringComparer.OrdinalIgnoreCase),
-            "buyout" => list.Rows.OrderBy(row => row.Buyout),
-            "status" => list.Rows.OrderBy(row => row.Bidder == self ? 0 : 1),
-            "bid" => list.Rows.OrderBy(row => row.Bid == 0 ? row.StartBid : row.Bid),
-            _ => list.Rows,
+            "name" => rows.OrderBy(NameOf, StringComparer.OrdinalIgnoreCase),
+            "level" => rows.OrderBy(LevelOf),
+            "duration" => rows.OrderBy(row => AuctionFrameUiLaw.TimeLeftBucket((uint)Math.Max(0, AuctionTimeLeft(list, row)))),
+            "seller" => rows.OrderBy(row => _playerNames.GetValueOrDefault(row.Owner, ""), StringComparer.OrdinalIgnoreCase),
+            "bidder" => rows.OrderBy(row => _playerNames.GetValueOrDefault(row.Bidder, ""), StringComparer.OrdinalIgnoreCase),
+            "buyout" => rows.OrderBy(row => row.Buyout),
+            "status" => rows.OrderBy(row => row.Bidder == self ? 0 : 1),
+            "bid" => rows.OrderBy(row => row.Bid == 0 ? row.StartBid : row.Bid),
+            _ => rows,
         };
         List<AuctionListEntry> result = ordered.ToList();
         if (list.SortReversed) result.Reverse();
@@ -893,7 +909,8 @@ public sealed partial class GameLoop
             if(item is not null)
             {
                 uint icon=_gameplayArt?.Handle(item.IconPath)??0;
-                if(icon!=0)dl.AddImage((nint)icon,rowMin,rowMin+new Vector2(32)*s);
+                if(icon!=0)dl.AddImage((nint)icon,rowMin,rowMin+new Vector2(32)*s,
+                    Vector2.Zero,Vector2.One,AuctionIconTint(item));
             }
             DrawArt(dl,AuctionFrameUiLaw.ItemSlotPath,
                 rowMin-new Vector2(14)*s,new Vector2(60),s);
@@ -918,7 +935,7 @@ public sealed partial class GameLoop
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
                     (item?.RequiredLevel??0).ToString(),rowMin+new Vector2(231,16)*s,s);
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
-                    AuctionFrameUiLaw.TimeLeftText(row.TimeLeftMs),
+                    AuctionTimeLeftText(list,row),
                     rowMin+new Vector2(299,16)*s,s);
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
                     _playerNames.GetValueOrDefault(row.Owner,""),
@@ -938,7 +955,7 @@ public sealed partial class GameLoop
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
                     (item?.RequiredLevel??0).ToString(),rowMin+new Vector2(266,16)*s,s);
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
-                    AuctionFrameUiLaw.TimeLeftText(row.TimeLeftMs),
+                    AuctionTimeLeftText(list,row),
                     rowMin+new Vector2(332,16)*s,s);
                 if(row.Buyout>0)
                     DrawTrainerMoney(dl,row.Buyout,rowMin+new Vector2(535,10)*s,
@@ -952,7 +969,7 @@ public sealed partial class GameLoop
             else
             {
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
-                    AuctionFrameUiLaw.TimeLeftText(row.TimeLeftMs),
+                    AuctionTimeLeftText(list,row),
                     rowMin+new Vector2(223,16)*s,s);
                 GameText.DrawCentered(dl,"GameFontHighlightSmall",
                     row.Bidder==0?"":_playerNames.GetValueOrDefault(row.Bidder,""),
@@ -978,7 +995,7 @@ public sealed partial class GameLoop
                         rowMin+new Vector2(33+width,32)*s,
                         Vector2.Zero,new Vector2(1,.578125f));
             }
-            if(clicked)
+            if(clicked&&!LinkOrTryOnItem(item,RemoteTooltipInstance(row.RandomPropertyId,row.PermEnchant),true))
             {
                 list.SelectedId=row.Id;
                 // Any change of selection invalidates whatever a popup was about.
@@ -1113,7 +1130,7 @@ public sealed partial class GameLoop
             if (item is not null)
                 ShowAuctionRowTooltip(item, sellItem!.Fields.ItemStackCount, sellItem.Guid, slotMin, s, sellItem);
         }
-        if(clicked)
+        if(clicked&&(HasCarriedItem||!LinkOrTryOnItem(item,sellItem,true)))
         {
             if(HasCarriedItem&&ResolveCarriedItem() is { } carried) AttachAuctionSellItem(carried);
             else if(_auctionSellGuid!=0) ClearAuctionSellSlot();
@@ -1171,6 +1188,7 @@ public sealed partial class GameLoop
     /// </summary>
     private void AttachAuctionSellItem(WorldEntity carried)
     {
+        if (RefuseItemOffer(ItemOfferLaw.Window.Auction, carried)) { ClearCarriedItem(); return; }
         _auctionSellContainer = _carriedContainer;
         _auctionSellSlot = _carriedSlot;
         _auctionSellGuid = carried.Guid;
@@ -1189,6 +1207,7 @@ public sealed partial class GameLoop
     /// <summary>A bag right-click while the Auctions tab is up seats that slot's item in the sell slot.</summary>
     private void StageAuctionSellItem(int container, int slot, WorldEntity instance)
     {
+        if (RefuseItemOffer(ItemOfferLaw.Window.Auction, instance)) return;
         _auctionSellContainer = container;
         _auctionSellSlot = slot;
         _auctionSellGuid = instance.Guid;

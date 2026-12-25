@@ -702,6 +702,14 @@ public sealed partial class GameLoop
             case Op.SMSG_SET_PROFICIENCY:
                 ApplyItemProficiency(inner, source);
                 break;
+            // Mirrored by Core builds from 2026-12-24 on; older ones stay silent.
+            case Op.SMSG_ATTACKSWING_NOTINRANGE:
+            case Op.SMSG_ATTACKSWING_BADFACING:
+            case Op.SMSG_ATTACKSWING_NOTSTANDING:
+            case Op.SMSG_ATTACKSWING_DEADTARGET:
+            case Op.SMSG_ATTACKSWING_CANT_ATTACK:
+                ObserveCombatError(innerOp, inner, source);
+                break;
             case Op.SMSG_CANCEL_COMBAT:
                 if (inner.Length != 0) throw new InvalidDataException("Cancel combat requires empty body");
                 EnqueueSpellPresentation(new SpellCombatCancelledEvent(source));
@@ -755,16 +763,26 @@ public sealed partial class GameLoop
                     PopulateBotBar(source);
                 break;
             case Op.SMSG_LEARNED_SPELL:
-                store.Learn(new PacketReader(inner).ReadU16());
+                {
+                    uint learned = new PacketReader(inner).ReadU16();
+                    store.Learn(learned);
+                    PostSpellLearned(learned, source);
+                }
                 break;
             case Op.SMSG_SUPERCEDED_SPELL:
                 {
                     var ir = new PacketReader(inner);
-                    store.Supercede(ir.ReadU16(), ir.ReadU16());
+                    uint outranked = ir.ReadU16(), learned = ir.ReadU16();
+                    store.Supercede(outranked, learned);
+                    PostSpellLearned(learned, source);
                 }
                 break;
             case Op.SMSG_REMOVED_SPELL:
-                store.Remove(new PacketReader(inner).ReadU16());
+                {
+                    uint removed = new PacketReader(inner).ReadU16();
+                    store.Remove(removed);
+                    PostSpellUnlearned(removed, source);
+                }
                 break;
             case Op.SMSG_SPELL_COOLDOWN:
                 // Addressed packet — self-routes to the right store by embedded caster guid.
@@ -907,11 +925,15 @@ public sealed partial class GameLoop
                 ApplyLootClearMoney();
                 break;
             case Op.SMSG_LOOT_MONEY_NOTIFY:
-                break; // the bot's purse rides its re-snapshot; nothing to do
+                ApplyLootMoneyNotify(inner, source); // the bot's purse itself rides its re-snapshot
+                break;
             case Op.SMSG_ITEM_PUSH_RESULT:
-                // The server skips the commander's direct group-broadcast copy while
-                // possessing, so this mirrored one is the only "You receive loot" line.
-                ApplyItemPushResult(inner);
+                // The server skips the commander's direct group-broadcast copy only for the
+                // driven bot's own items, so for those this mirrored one is the only line.
+                // Anybody else's item reached us directly too: the bot's copy would double it.
+                if (inner.Length >= 8 &&
+                    System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(inner) == source)
+                    ApplyItemPushResult(inner);
                 break;
             // [SUI] pet: PetHandler runs as the driven bot; its pet bar/mode/feedback
             // frames address the pet owner's (the bot's) session. The bar is reset on
@@ -978,6 +1000,11 @@ public sealed partial class GameLoop
                 break;
             // [SUI] The rest of the gossip-answered frames of the routed families: a
             // gossip pick runs as the driven bot server-side and answers on ITS session.
+            case Op.SMSG_AUCTION_BIDDER_NOTIFICATION:
+            case Op.SMSG_AUCTION_OWNER_NOTIFICATION:
+            case Op.SMSG_AUCTION_REMOVED_NOTIFICATION:
+                ApplyAuctionNotification(innerOp, inner);
+                break;
             case Op.SMSG_SHOW_BANK:
                 ApplyShowBank(inner);
                 break;

@@ -375,7 +375,8 @@ public sealed partial class GameLoop
                 OfferPreparedItemTooltip(
                     new GameTooltipOwnerKey($"item:party-bags-{ownerGuid}",
                         (ulong)(container * 64 + slot + 1)),
-                    PrepareItemTooltipBodySnapshot(item, Math.Max(1u, instance.Fields.ItemStackCount)),
+                    PrepareItemTooltipBodySnapshot(item, Math.Max(1u, instance.Fields.ItemStackCount),
+                        liveInstance: instance, ownerGuid: ownerGuid),
                     max);
             if (_partyItemMoveAvailable && ImGui.BeginDragDropSource())
             {

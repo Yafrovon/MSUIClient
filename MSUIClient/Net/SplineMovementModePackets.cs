@@ -10,7 +10,8 @@ public static class SplineMovementModePackets
         Op.SMSG_SPLINE_MOVE_FEATHER_FALL or Op.SMSG_SPLINE_MOVE_NORMAL_FALL or
         Op.SMSG_SPLINE_MOVE_SET_HOVER or Op.SMSG_SPLINE_MOVE_UNSET_HOVER or
         Op.SMSG_SPLINE_MOVE_WATER_WALK or Op.SMSG_SPLINE_MOVE_LAND_WALK or
-        Op.SMSG_SPLINE_MOVE_SET_WALK_MODE or Op.SMSG_SPLINE_MOVE_SET_RUN_MODE;
+        Op.SMSG_SPLINE_MOVE_SET_WALK_MODE or Op.SMSG_SPLINE_MOVE_SET_RUN_MODE or
+        Op.SMSG_SPLINE_MOVE_START_SWIM or Op.SMSG_SPLINE_MOVE_STOP_SWIM;
 
     public static SplineMovementModeChange Parse(Op opcode, byte[] body)
     {
@@ -26,6 +27,8 @@ public static class SplineMovementModePackets
             Op.SMSG_SPLINE_MOVE_LAND_WALK => (MovementFlags.WaterWalking, false),
             Op.SMSG_SPLINE_MOVE_SET_WALK_MODE => (MovementFlags.WalkMode, true),
             Op.SMSG_SPLINE_MOVE_SET_RUN_MODE => (MovementFlags.WalkMode, false),
+            Op.SMSG_SPLINE_MOVE_START_SWIM => (MovementFlags.Swimming, true),
+            Op.SMSG_SPLINE_MOVE_STOP_SWIM => (MovementFlags.Swimming, false),
             _ => throw new InvalidDataException($"{opcode} is not a spline mode edge"),
         };
         var reader = new PacketReader(body);

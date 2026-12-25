@@ -30,7 +30,7 @@ public sealed class AuctionHouseCatalog
         {
             uint id = dbc.GetUInt(row, 0);
             result._houses[id] = new House(id, dbc.GetUInt(row, 1), dbc.GetUInt(row, 2),
-                dbc.GetUInt(row, 3), dbc.GetString(row, 4));
+                dbc.GetUInt(row, 3), dbc.GetLocalizedString(row, 4));
         }
         return result;
     }

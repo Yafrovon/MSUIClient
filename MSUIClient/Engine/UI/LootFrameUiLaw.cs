@@ -93,8 +93,8 @@ public static class LootFrameUiLaw
         $@"Interface\ChatFrame\UI-ChatIcon-{(up ? "ScrollUp" : "ScrollDown")}-" +
         (enabled ? "Up" : "Disabled");
 
-    public static string ItemLink(uint itemId, string name, uint quality) =>
-        UiTextMarkupLaw.ItemLink(itemId, name, quality);
+    public static string ItemLink(uint itemId, string name, uint quality, uint randomProperty = 0) =>
+        UiTextMarkupLaw.ItemLink(itemId, name, quality, randomProperty);
 
     public static RowClickAction ClickAction(bool clicked, bool control, bool shift,
         bool alt, bool chatOpen, bool isItem, bool linkAvailable)

@@ -39,7 +39,7 @@ public sealed partial class NetworkClient
     {
         lock (_realmSelectionLock)
         {
-            if (!_running) return null;
+            if (!_running || _realmSwitchCancelled) return null;
             _realmSelectionIndex = -1;
             _realmPick.Reset();
             Volatile.Write(ref _realms, Array.AsReadOnly(realms.ToArray()));
@@ -52,12 +52,14 @@ public sealed partial class NetworkClient
                     if (configured is not null) return configured;
                 }
                 else if (_realms.Count == 1 && _realms[0].CanSelect) return _realms[0];
+                else if (_realms.FirstOrDefault(r => r.CanSelect && string.Equals(r.Name, RememberedRealm,
+                    StringComparison.OrdinalIgnoreCase)) is { } remembered) return remembered;
             }
             SetState(NetState.RealmSelect, "choose a realm");
         }
         _realmPick.Wait();
         lock (_realmSelectionLock)
-            return _running && _realmSelectionIndex >= 0 ? _realms[_realmSelectionIndex] : null;
+            return _running && !_realmSwitchCancelled && _realmSelectionIndex >= 0 ? _realms[_realmSelectionIndex] : null;
     }
 
     private void WakeRealmSelection()
@@ -71,6 +73,7 @@ public sealed partial class NetworkClient
         {
             if (State != NetState.CharacterSelect || _parkReq != ParkReq.None || _renameInFlight) return false;
             _parkReq = ParkReq.ChangeRealm;
+            lock (_realmSelectionLock) { _realmSwitching = true; _realmSwitchCancelled = false; }
             SetState(NetState.ConnectingRealm, "refreshing realm list");
             _pick.Set();
             return true;

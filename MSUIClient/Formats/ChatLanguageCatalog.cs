@@ -60,9 +60,16 @@ public sealed class ChatLanguageCatalog
         return result;
     }
 
-    public string GarbleChat(uint language, uint skill, string source)
+    public string GarbleChat(uint language, uint skill, string source) =>
+        Garble(language, skill, source, 0x800 - 1, page: false);
+
+    /// <summary>A book or plaque page. Unlike chat it keeps its punctuation and line breaks,
+    /// passes markup in angle brackets through untouched, and may be longer.</summary>
+    public string GarblePage(uint language, uint skill, string source) =>
+        Garble(language, skill, source, 0x1f40 - 1, page: true);
+
+    private string Garble(uint language, uint skill, string source, int cap, bool page)
     {
-        const int cap = 0x800 - 1;
         if (language == 0 || skill >= FluentSkill) return TruncateUtf8(source, cap);
         if (!_pools.TryGetValue(language, out Pool? pool)) return TruncateUtf8(source, cap);
 
@@ -76,6 +83,15 @@ public sealed class ChatLanguageCatalog
             {
                 (uint codepoint, int consumed) = Decode(src, cursor);
                 if (IsWordCharacter(codepoint)) break;
+                if (page)
+                {
+                    int from = cursor;
+                    cursor += consumed;
+                    if (codepoint == '<')
+                        while (cursor < src.Length && src[cursor++] != (byte)'>') { }
+                    Push(output, src.AsSpan(from, cursor - from), cap);
+                    continue;
+                }
                 if (!emittedSpace)
                 {
                     Push(output, [(byte)' '], cap);

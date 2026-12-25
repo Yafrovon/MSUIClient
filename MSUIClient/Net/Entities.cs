@@ -29,6 +29,11 @@ public sealed class WorldEntity
     /// </summary>
     public float? TransportFacingOverride;
     public AuraVisualState AuraVisual { get; } = new();
+    /// <summary>
+    /// Local receipt time of the create block that first announced this object. A repeated create
+    /// keeps it; an object the server never announced (tools, previews) stays at 0.
+    /// </summary>
+    public long ArrivedMs;
 
     // The active SMSG_MONSTER_MOVE spline this creature is walking, if any. Advanced
     // each frame by EntityStore.TickSplines; cleared when it finishes or an
@@ -88,15 +93,25 @@ public sealed class WorldEntity
         }
     }
 
+    /// <summary>AnimationData id of the newest aura whose state kit holds the body (a stun, a sleep),
+    /// or 0. Read by both body renderers.</summary>
+    public int StatePoseAnimation => StatePosePins.Count > 0 ? StatePosePins[0].Animation : 0;
+
+    /// <summary>Every such aura, newest first. Kept by GameLoop.UpdateAuraStateVisuals.</summary>
+    internal readonly List<(uint Spell, int Animation)> StatePosePins = [];
+
     /// <summary>Auto-attack engagement bracketed by SMSG_ATTACKSTART/STOP.</summary>
     public bool Engaged { get; internal set; }
     public ulong? CombatTarget { get; internal set; }
 
-    /// <summary>ClientUptime ms of the last remote MSG_MOVE_* applied to this unit (observer interpolation).</summary>
-    internal long LastMoveMs;
+    /// <summary>Motion between relayed MSG_MOVE_* packets; null until this unit received one.</summary>
+    internal RemoteMotion? Remote;
+
+    /// <summary>Where a server path last found the ground under this unit; null off the ground or far away.</summary>
+    internal UnitFooting? Footing;
 
     /// <summary>Last MSG_MOVE_* movement flags for a remote unit — direction (fwd/back/strafe/turn/swim)
-    /// for gait selection. Speed comes from the interpolation spline; direction can only come from here.</summary>
+    /// for gait selection and for walking the unit on between packets.</summary>
     internal uint MoveFlags;
 
     /// <summary>
@@ -107,7 +122,11 @@ public sealed class WorldEntity
     internal bool FacingFromSpline = true;
 
     /// <summary>True while a spline is actively moving this unit (drives future walk/run animation choice).</summary>
-    public bool IsMoving => RenderMotionSpeed is > 0.01f || Spline is not null || AirborneMotion is not null;
+    public bool IsMoving => RenderMotionSpeed is > 0.01f || Remote?.Speed > 0.01f ||
+        Spline is not null || AirborneMotion is not null;
+    /// <summary>Yards per second this unit is shown moving at, whoever moves it. Picks the gait.</summary>
+    public float MotionSpeed => RenderMotionSpeed ??
+        (Remote is { Active: true } remote ? remote.Speed : Spline?.AverageSpeed ?? 0f);
     public bool IsAirborne => Spline?.Falling == true || (MoveFlags & (uint)MovementFlags.Falling) != 0;
     public bool IsHovering => (MoveFlags & (uint)MovementFlags.Hover) != 0;
     public bool IsWalking => (MoveFlags & (uint)MovementFlags.WalkMode) != 0;
@@ -137,12 +156,13 @@ public sealed class WorldEntity
         view.MoveFlags = flags;
         view.Flying = flying;
         view.Spline = null;
+        view.Remote = null;
         view.AirborneMotion = null;
         return view;
     }
 }
 
-public sealed class EntityStore
+public sealed partial class EntityStore
 {
     private readonly Dictionary<ulong, WorldEntity> _entities = new();
     // Monotonic spline-clock pause origin for each tactical-frozen streamed entity. The
@@ -219,6 +239,7 @@ public sealed class EntityStore
         {
             entity.Spline = null;
             entity.AirborneMotion = null;
+            entity.Remote?.Stop();
         }
     }
 
@@ -248,6 +269,7 @@ public sealed class EntityStore
             case UpdateKind.CreateObject:
             case UpdateKind.CreateObject2:
             {
+                NoteSelfFlag(u);
                 var e = new WorldEntity
                 {
                     Guid = u.Guid,
@@ -273,6 +295,7 @@ public sealed class EntityStore
                 }
                 if (u.Movement?.Living is { } living) ApplyLivingState(e, living, nowMs);
                 if (e.IsDead) e.Spline = null;
+                e.ArrivedMs = _entities.TryGetValue(u.Guid, out WorldEntity? known) ? known.ArrivedMs : nowMs;
                 _entities[u.Guid] = e;   // a fresh create drops any prior spline with the old entity
                 break;
             }
@@ -286,6 +309,7 @@ public sealed class EntityStore
                         {
                             ent.Spline = null;
                             ent.AirborneMotion = null;
+                            ent.Remote?.Stop();
                         }
                     }
                     // A VALUES BLOCK IS NOT AN OBJECT ANNOUNCEMENT, AND TREATING IT AS ONE
@@ -325,6 +349,7 @@ public sealed class EntityStore
                         // An authoritative position snapshot supersedes an in-progress spline.
                         em.Spline = null;
                         em.AirborneMotion = null;
+                        em.Remote?.Stop();
                         em.Position = mp;
                         em.Orientation = movement.Orientation;
                         if (movement.Speeds is not null) em.Speeds = movement.Speeds;
@@ -336,8 +361,8 @@ public sealed class EntityStore
                 if (u.Guids is not null)
                     foreach (var g in u.Guids)
                     {
-                        _entities.Remove(g);
-                        _tacticalFreezeStartedMs.Remove(g);
+                        if (g != 0 && g == SessionGuid) continue;   // our own body never leaves our range
+                        Remove(g);
                     }
                 break;
             case UpdateKind.Near:
@@ -356,6 +381,7 @@ public sealed class EntityStore
             entity.AirborneMotion = new ObservedJump(movement, nowMs);
             entity.FacingFromSpline = false;
         }
+        BeginSightedMotion(entity, nowMs);
     }
 
     /// <summary>Attach a freshly parsed SMSG_MONSTER_MOVE to its unit (replacing any in-progress spline).</summary>
@@ -365,19 +391,28 @@ public sealed class EntityStore
         if (TacticalFreezePoseLaw.IsFrozen(mm.Guid)) return;      // exact pose owns the old spline
 
         e.AirborneMotion = null;
+        e.Remote?.Stop();
         if (mm.TransportGuid == 0) e.Transport = null;
         if (mm.Stop || mm.DurationMs == 0 || mm.Points.Length < 2)
         {
             e.Spline = null;
             float? dictatedFacing = ResolveSplineFacing(mm.Facing, mm.Start, mm.TransportGuid);
-            ApplySplinePose(e, mm.Start, dictatedFacing, mm.TransportGuid);
+            ApplySplinePose(e, StoppedOnGround(e, mm), dictatedFacing, mm.TransportGuid);
             return;
         }
         // SMSG_MONSTER_MOVE is a server-owned path even when its subject is a Player bot.
         // It supersedes the client-facing policy that ApplyRemotePlayerMove installs while a
         // human drives that same body, so turns follow the new path after a free-view order.
         e.FacingFromSpline = true;
-        e.Spline = new CreatureSpline(mm.Points, mm.DurationMs, mm.Flying, nowMs,
+        // The rest of a long path comes under the same id and starts at the path's origin, not at the unit.
+        Vector3[] points = mm.Points;
+        if (e.Spline is { Id: not 0, Cyclic: false } live && live.Id == mm.SplineId &&
+            live.TransportGuid == mm.TransportGuid)
+        {
+            if (live.WholePath) return;
+            points = live.ContinueWith(mm, nowMs);
+        }
+        e.Spline = new CreatureSpline(points, mm.DurationMs, mm.Flying, nowMs,
             mm.SplineId, mm.Cyclic, mm.Facing, mm.Falling, mm.TransportGuid);
     }
 
@@ -386,66 +421,6 @@ public sealed class EntityStore
         (uint)(MovementFlags.Forward | MovementFlags.Backward |
                MovementFlags.StrafeLeft | MovementFlags.StrafeRight);
 
-    /// <summary>
-    /// Apply a broadcast MSG_MOVE_* for ANOTHER player, with observer interpolation. While the player
-    /// is locomoting we glide from their current interpolated spot to the newly reported one over the
-    /// inter-packet interval (a short 2-point <see cref="CreatureSpline"/>), so heartbeats ~500 ms apart
-    /// read as smooth motion and the derived AverageSpeed drives walk vs run. A stop / turn-in-place /
-    /// fall-land snaps to the authoritative pose. Facing always comes from the packet, not the spline.
-    /// </summary>
-    public void ApplyRemotePlayerMove(ulong guid, MovementInfo mi, long nowMs)
-    {
-        if (TacticalFreezePoseLaw.IsFrozen(guid) ||
-            !_entities.TryGetValue(guid, out var e) || !e.IsUnit) return;
-        e.FacingFromSpline = false;   // players face their reported aim, never the travel vector
-        e.MoveFlags = mi.Flags;       // direction bits for gait selection (speed comes from the spline)
-        e.Transport = mi.Transport;   // full rider-local frame follows every ON_TRANSPORT relay
-
-        e.MovementPitch = mi.Pitch;
-        e.MovementJump = mi.Jump;
-        e.AirborneMotion = null;
-        if (!e.IsDead && (mi.Flags & (uint)MovementFlags.Falling) != 0 && mi.Jump is not null &&
-            mi.Transport is null)
-        {
-            e.Position = mi.Position;
-            e.Orientation = mi.Orientation;
-            e.Spline = null;
-            e.AirborneMotion = new ObservedJump(mi, nowMs);
-            e.LastMoveMs = nowMs;
-            return;
-        }
-        if (e.IsDead || (mi.Flags & LocomotionMask) == 0)
-        {
-            // Dead, or a stop / turn-only / fall-land / reface: snap to the authoritative pose.
-            e.Spline = null;
-            e.Position = mi.Position;
-            e.Orientation = mi.Orientation;
-            e.LastMoveMs = nowMs;
-            return;
-        }
-
-        long last = e.LastMoveMs;
-        long dt = nowMs - last;
-        e.Orientation = mi.Orientation;
-        e.LastMoveMs = nowMs;
-
-        // Facing/heartbeat with negligible positional delta while already gliding: keep the current
-        // spline so we don't stutter to idle mid-run.
-        if (e.Spline is not null && Vector3.DistanceSquared(e.Position, mi.Position) < 0.04f)
-            return;
-
-        if (last == 0 || dt <= 0 || dt > 1000)
-        {
-            // First move after sighting/idle, or a gap too large to interpolate cleanly: snap.
-            e.Spline = null;
-            e.Position = mi.Position;
-            return;
-        }
-
-        // Glide from wherever we currently have them to the freshly reported spot over the packet gap.
-        e.Spline = new CreatureSpline(new[] { e.Position, mi.Position }, (uint)dt, flying: false, nowMs);
-    }
-
     /// <summary>Observer teleport is an immediate pose replacement, even with locomotion bits set.</summary>
     public void ApplyRemoteTeleport(ulong guid, MovementInfo movement, long nowMs)
     {
@@ -453,13 +428,14 @@ public sealed class EntityStore
             !_entities.TryGetValue(guid, out WorldEntity? entity)) return;
         entity.Spline = null;
         entity.AirborneMotion = null;
+        entity.Remote?.Stop();
+        entity.Remote?.Clock.Restart();
         entity.Position = movement.Position;
         entity.Orientation = movement.Orientation;
         entity.MoveFlags = movement.Flags;
         entity.Transport = movement.Transport;
         entity.MovementPitch = movement.Pitch;
         entity.MovementJump = movement.Jump;
-        entity.LastMoveMs = nowMs;
     }
 
     /// <summary>A server-authored move for the locally driven mover is an immediate correction.</summary>
@@ -469,13 +445,13 @@ public sealed class EntityStore
             !_entities.TryGetValue(guid, out WorldEntity? entity)) return;
         entity.Spline = null;
         entity.AirborneMotion = null;
+        entity.Remote?.Stop();
         entity.MovementPitch = mi.Pitch;
         entity.MovementJump = mi.Jump;
         entity.Position = mi.Position;
         entity.Orientation = mi.Orientation;
         entity.MoveFlags = ServerAuthoredMovementLaw.MergeFlags(entity.MoveFlags, mi.Flags);
         entity.Transport = mi.Transport;
-        entity.LastMoveMs = nowMs;
     }
 
     public float? ResolveSplineFacing(MonsterMoveFacing facing, Vector3 position, ulong transportGuid) =>
@@ -533,8 +509,10 @@ public sealed class EntityStore
             {
                 e.Spline?.RebaseAfterPause(Math.Max(0, nowMs - frozenAt));
                 e.AirborneMotion?.RebaseAfterPause(Math.Max(0, nowMs - frozenAt));
+                e.Remote?.RebaseAfterPause(Math.Max(0, nowMs - frozenAt));
             }
-            if (e.IsDead) { e.Spline = null; e.AirborneMotion = null; continue; }
+            if (e.IsDead) { e.Spline = null; e.AirborneMotion = null; e.Remote?.Stop(); continue; }
+            if (TickRemote(e, nowMs)) continue;
             if (e.AirborneMotion is { } airborne)
             {
                 e.Position = airborne.Sample(nowMs);
@@ -545,7 +523,7 @@ public sealed class EntityStore
             float? poseFacing = e.FacingFromSpline ? facing : null;
             if (!running)
                 poseFacing = ResolveSplineFacing(e.Spline.FinalFacing, pos, e.Spline.TransportGuid) ?? poseFacing;
-            ApplySplinePose(e, pos, poseFacing, e.Spline.TransportGuid);
+            ApplySplinePose(e, OnGround(e, e.Spline, pos), poseFacing, e.Spline.TransportGuid);
             if (!running) e.Spline = null;
         }
     }
@@ -587,9 +565,15 @@ public sealed class EntityStore
         return ((result % tau) + tau) % tau;
     }
 
+    /// <summary>
+    /// The server took one object away (destroyed or out of range). World changes clear the whole
+    /// store instead and do not pass through here.
+    /// </summary>
+    public Action<WorldEntity>? Departed { get; set; }
+
     public void Remove(ulong guid)
     {
-        _entities.Remove(guid);
+        if (_entities.Remove(guid, out WorldEntity? gone)) Departed?.Invoke(gone);
         _tacticalFreezeStartedMs.Remove(guid);
     }
 

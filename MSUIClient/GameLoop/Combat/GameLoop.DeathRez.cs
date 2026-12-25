@@ -51,6 +51,9 @@ public sealed partial class GameLoop
         _deathDurability.Clear();
     }
 
+    /// <summary>Set until the character's life state is first seen after a login.</summary>
+    private bool _deathAtLogin = true;
+
     private void ObserveDeathRez()
     {
         if (_net is null || !_entities.TryGet(_net.PlayerGuid, out WorldEntity player)) return;
@@ -62,7 +65,9 @@ public sealed partial class GameLoop
         {
             _diedAt = NowSeconds();
             _releaseTimerRunning = (player.Fields.PlayerFieldBytes & 0x08) != 0;
-            _releaseDialogOpen = true;
+            // Logging in dead releases the body at once, as 1.12 does; the dialog is for a death seen.
+            _releaseDialogOpen = !DeathFrameUiLaw.ReleasesAtLogin(_deathAtLogin, dead, ghost) ||
+                !RequestRepop();
             EmitInterface("death-rez", "life-state", "PLAYER_DEAD", player.Guid,
                 $"releaseTimer={_releaseTimerRunning};health={player.Fields.Health};" +
                 $"playerFlags=0x{player.Fields.PlayerFlags:X8}");
@@ -93,6 +98,7 @@ public sealed partial class GameLoop
                 $"health={player.Fields.Health};playerFlags=0x{player.Fields.PlayerFlags:X8}");
         }
 
+        _deathAtLogin = false;
         _deathWasDead = dead;
         _deathWasGhost = ghost;
         ObserveEquippedDurability(player);
@@ -199,7 +205,9 @@ public sealed partial class GameLoop
         if (body.Length != 0)
             throw new InvalidDataException(
                 $"SMSG_DURABILITY_DAMAGE_DEATH expected empty body, got {body.Length}");
-        ShowUiError("Your equipped items suffer a 10% durability loss.");
+        ShowUiError(SessionPrefix() + ChatNoticeLaw.Printf(InventoryGlobalString("DURABILITYDAMAGE_DEATH",
+            "Your equipped items suffer a 10%% durability loss.")));
+        CombatLog?.Notice(CombatLogLaw.EquipmentWorn);
         EmitInterface("death-rez", "durability", "DEATH_WARNING", LocalPlayerGuid,
             "lossPercent=10;body=<empty>");
     }

@@ -955,6 +955,7 @@ public sealed class AudioMixer : IDisposable
         catch (Exception ex)
         {
             Console.WriteLine($"[audio] '{path}' could not be prepared ({category}) - {ex.Message}");
+            NoteStartFailure(voiceId, rank, StartFailure.BadFile);
             RetireLive(voiceId);
             return;
         }
@@ -963,6 +964,7 @@ public sealed class AudioMixer : IDisposable
             // Loudly, always: a missing file that presents later as "the zone
             // has no music" is the vmap lesson all over again.
             Console.WriteLine($"[audio] '{path}' could not be decoded ({category})");
+            NoteStartFailure(voiceId, rank, StartFailure.BadFile);
             RetireLive(voiceId);
             return;
         }
@@ -976,6 +978,7 @@ public sealed class AudioMixer : IDisposable
         {
             if (_live.ContainsKey(voiceId))
                 Console.WriteLine($"[audio] waveOut refused '{path}' ({category})");
+            NoteStartFailure(voiceId, rank, StartFailure.Refused);
             RetireLive(voiceId);
             return;
         }
@@ -992,6 +995,7 @@ public sealed class AudioMixer : IDisposable
             if (!MakeRoomForVoice(category, rank, gain))
             {
                 voice.Dispose();
+                NoteStartFailure(voiceId, rank, StartFailure.Refused);
                 RetireLive(voiceId);
                 return;
             }
@@ -1032,41 +1036,19 @@ public sealed class AudioMixer : IDisposable
     /// </summary>
     private bool MakeRoomForVoice(string category, AudioVoicePriorityLaw.Rank rank, float gain)
     {
-        bool other = AudioVoicePriorityLaw.IsOtherUnit(rank);
-        int total = _voices.Count, others = 0, otherLoops = 0;
-        foreach (Voice live in _voices.Values)
+        if (AudioVoicePriorityLaw.Admit(_voices.Values.Select(static voice =>
+                    new AudioVoicePriorityLaw.LiveVoice(voice.Id, voice.Rank, voice.Gain, voice.StartedAtMs)),
+                rank, gain, out long victim))
         {
-            if (!AudioVoicePriorityLaw.IsOtherUnit(live.Rank)) continue;
-            others++;
-            if (live.Rank == AudioVoicePriorityLaw.Rank.OtherLoop) otherLoops++;
-        }
-        // Tightest limit first: a loop over the loop cap competes with loops only, an other-unit
-        // cue over its budget with other-unit voices only, anything else with the whole mix.
-        Func<Voice, bool>? pool =
-            rank == AudioVoicePriorityLaw.Rank.OtherLoop && otherLoops >= AudioVoicePriorityLaw.OtherUnitLoops
-                ? v => v.Rank == AudioVoicePriorityLaw.Rank.OtherLoop
-            : other && others >= AudioVoicePriorityLaw.OtherUnitVoices
-                ? v => AudioVoicePriorityLaw.IsOtherUnit(v.Rank)
-            : total >= MaxConcurrentVoices
-                ? v => true
-            : null;
-        if (pool is null) return true;
-
-        Voice? victim = null;
-        foreach (Voice candidate in _voices.Values)
-        {
-            if (!pool(candidate) || candidate.Rank == AudioVoicePriorityLaw.Rank.Bed) continue;
-            if (victim is null || AudioVoicePriorityLaw.IsBetterVictim(
-                    candidate.Rank, candidate.Gain, candidate.StartedAtMs,
-                    victim.Rank, victim.Gain, victim.StartedAtMs))
-                victim = candidate;
-        }
-        if (victim is not null &&
-            AudioVoicePriorityLaw.MayReplace(victim.Rank, victim.Gain, rank, gain))
-        {
-            StopOnWorker(victim.Id);
+            if (victim != 0) StopOnWorker(victim);
             return true;
         }
+        // Scenery that finds no room is simply not heard; it is not a budget problem.
+        if (rank == AudioVoicePriorityLaw.Rank.Scenery) return false;
+        int total = _voices.Count;
+        int others = _voices.Values.Count(static voice => AudioVoicePriorityLaw.IsOtherUnit(voice.Rank));
+        int otherLoops = _voices.Values.Count(static voice =>
+            voice.Rank == AudioVoicePriorityLaw.Rank.OtherLoop);
         _voiceBudgetDrops++;
         long now = Environment.TickCount64;
         if (now - _lastVoiceBudgetReportAtMs >= 2000)
@@ -1080,9 +1062,30 @@ public sealed class AudioMixer : IDisposable
         return false;
     }
 
-    /// <summary>Concurrent logical sources. Vanilla's own Sound_NumChannels sat in
-    /// this range; the ceiling bounds both mix work and pathological cue overlap.</summary>
-    private const int MaxConcurrentVoices = AudioVoicePriorityLaw.MaximumVoices;
+    /// <summary>Why a voice this mixer accepted never sounded.</summary>
+    public enum StartFailure { None, BadFile, Refused }
+
+    private readonly ConcurrentDictionary<long, StartFailure> _startFailures = new();
+
+    /// <summary>Beds and scenery ask, once their voice is gone, whether it ever played: a missing
+    /// file and a finished track look the same from outside. One-shot cues do not care.</summary>
+    public StartFailure TakeStartFailure(long voiceId) =>
+        _startFailures.TryRemove(voiceId, out StartFailure failure) ? failure : StartFailure.None;
+
+    private void NoteStartFailure(long voiceId, AudioVoicePriorityLaw.Rank rank, StartFailure failure)
+    {
+        if (rank is not (AudioVoicePriorityLaw.Rank.Bed or AudioVoicePriorityLaw.Rank.Scenery)) return;
+        if (_startFailures.Count > 256) _startFailures.Clear();
+        _startFailures[voiceId] = failure;
+    }
+
+    /// <summary>Loudness of the finished mix, 0 to 1. The voices run on underneath, so nothing
+    /// restarts when it comes back.</summary>
+    public float OutputGain
+    {
+        get => SharedWaveOutMixer.OutputGain;
+        set => SharedWaveOutMixer.OutputGain = value;
+    }
 
     private long _voiceBudgetDrops;
     private long _lastVoiceBudgetReportAtMs;

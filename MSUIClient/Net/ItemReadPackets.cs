@@ -4,6 +4,12 @@ public readonly record struct ItemReadResult(ulong Guid, bool Success, byte Reas
 
 public static class ItemReadPackets
 {
+    private const uint ItemTranslated = 0x2;
+
+    /// <summary>The language a carried book is written in; none once the item is translated.</summary>
+    public static uint PageLanguage(uint templateLanguage, uint itemFlags) =>
+        (itemFlags & ItemTranslated) != 0 ? 0 : templateLanguage;
+
     public static ItemReadResult Parse(Op opcode, byte[] body)
     {
         bool success = opcode == Op.SMSG_READ_ITEM_OK;

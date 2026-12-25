@@ -223,6 +223,7 @@ internal static class GameTooltipClinicalChecks
     private static void CheckB3PreparedItemSnapshot()
     {
         object game = RuntimeHelpers.GetUninitializedObject(typeof(GameLoop));
+        SetField(game, "_inventoryGlobalStrings", new Dictionary<string, string>());
         var item = new ItemTemplate
         {
             Name = "Clinical Sword",
@@ -249,14 +250,15 @@ internal static class GameTooltipClinicalChecks
             {
                 new("Colored", "Clinical Sword", new Vector4(0, .44f, .87f, 1)),
                 new("Plain", "Binds when equipped", default),
-                new("Plain", "1 - 3 Damage", default),
+                // The upper bound is rounded up, and Arcane leads the resistances.
+                new("Plain", "1 - 4 Damage", default),
                 new("Plain", "17 Armor", default),
                 new("Plain", "+5 Agility", default),
+                new("Plain", "+6 Arcane Resistance", default),
                 new("Plain", "+2 Fire Resistance", default),
                 new("Plain", "+3 Nature Resistance", default),
                 new("Plain", "+4 Frost Resistance", default),
                 new("Plain", "+5 Shadow Resistance", default),
-                new("Plain", "+6 Arcane Resistance", default),
                 new("Colored", "Durability 2 / 10", Vector4.One),
                 new("Colored", "Requires Level 20",
                     new Vector4(1f, 32f / 255f, 32f / 255f, 1f)),
@@ -459,38 +461,21 @@ internal static class GameTooltipClinicalChecks
             IconPath = @"Interface\Icons\Temp.blp",
             Description = "Clinical description",
         };
-        object prepared = Invoke<object>(game, "PreparePlayerAuraTooltip",
-            aura, (SpellInfo?)spell, timer, 10d);
-        Check(Property<string>(prepared, "Title") == "Clinical Aura (Rank 2)" &&
-              Property<string?>(prepared, "StackLine") == "3 stacks" &&
-              Property<string?>(prepared, "Description") == "Clinical description" &&
-              Property<string?>(prepared, "RemainingLine") == "2s remaining" &&
-              Property<string?>(prepared, "HelpfulLine") == "Right-click to cancel",
-            "B4 prepared aura changed title/rank/stacks/description/time/cancel wording");
-
-        // The queued callback owns only these final strings. Replacing the live catalog and the
-        // caller's value after preparation must not alter the deferred render snapshot.
+        // Stock SetPlayerBuff: name, dispel type, the aura's own text and the time left. The stack
+        // count is on the icon, and nothing says how to cancel.
+        var stackedCatalog = new SpellCatalog();
+        SpellTooltipView view = TargetAuraUiLaw.Tooltip(77, spell with { AuraDescription = "Clinical aura text" },
+            stackedCatalog, 10, 3);
+        Check(view.Name == "Clinical Aura" && view.Rank is null or "" && view.Description == "Clinical aura text" &&
+              SpellTooltipLaw.TimeRemaining(2, null) == "2 seconds remaining",
+            "B4 player aura lost its own text, repeated a rank, or misread its remaining time");
+        // Without a catalog or a skin there is nothing to prepare, and nothing is offered.
         catalogField.SetValue(game, null);
-        spell = spell with
-        {
-            Name = "Mutated Aura",
-            Rank = "Rank 9",
-            Description = "Mutated description",
-        };
-        Check(Property<string>(prepared, "Title") == "Clinical Aura (Rank 2)" &&
-              Property<string?>(prepared, "Description") == "Clinical description",
-            "B4 deferred aura tooltip retained mutable spell-catalog/value state");
-
-        object harmful = CreateGameLoopNested("AuraSnapshot",
-            (byte)32, 88u, (byte)0, (byte)1, (byte)1);
-        object fallback = Invoke<object>(game, "PreparePlayerAuraTooltip",
-            harmful, (SpellInfo?)null, null, 20d);
-        Check(Property<string>(fallback, "Title") == "Spell 88" &&
-              Property<string?>(fallback, "StackLine") is null &&
-              Property<string?>(fallback, "Description") is null &&
-              Property<string?>(fallback, "RemainingLine") is null &&
-              Property<string?>(fallback, "HelpfulLine") is null,
-            "B4 harmful/permanent/unknown aura fallback content drifted");
+        MethodInfo prepareAura = typeof(GameLoop).GetMethod("PreparePlayerAuraTooltip",
+            BindingFlags.Instance | BindingFlags.NonPublic) ??
+            throw new InvalidDataException("B4 player aura preparation seam missing");
+        Check(prepareAura.Invoke(game, [aura, spell, timer, 10d, 1f, Vector2.Zero, Vector2.Zero]) is null,
+            "B4 player aura prepared a tooltip without its catalog");
     }
 
     private static void CheckB4B5FixedOwnerIdentity()
@@ -551,7 +536,7 @@ internal static class GameTooltipClinicalChecks
             "B5 minimap departure did not arm the explicit shared half-second fade");
         InvokeVoid(game, "EndSharedGameTooltipFrame");
 
-        InvokeVoid(game, "BeginSharedGameTooltipFrame", 100.35d);
+        InvokeVoid(game, "BeginSharedGameTooltipFrame", 101.6d);
         Check(Invoke<bool>(game, "UpdateAndQueueMinimapResourceTooltip", (object?)null),
             "B5 active minimap fade did not requeue its prepared renderer");
         GameTooltipLifecycleState halfFade = Property<GameTooltipLifecycleState>(
@@ -560,7 +545,7 @@ internal static class GameTooltipClinicalChecks
             "B5 repeated no-hover update restarted or skipped its retained fade");
         InvokeVoid(game, "EndSharedGameTooltipFrame");
 
-        InvokeVoid(game, "BeginSharedGameTooltipFrame", 100.6d);
+        InvokeVoid(game, "BeginSharedGameTooltipFrame", 102.1d);
         Check(!Invoke<bool>(game, "UpdateAndQueueMinimapResourceTooltip", (object?)null) &&
               Property<GameTooltipLifecycleState>(
                   Invoke<object>(game, "SharedGameTooltipSnapshot"), "Lifecycle").Owner is null &&
@@ -586,7 +571,7 @@ internal static class GameTooltipClinicalChecks
                   new GameTooltipOwnerKey("minimap-resource-dot", 0xABCDUL) &&
               mapDeparture.FadeStartedAt == 201d && mapDeparture.Alpha == 1f,
             "B5 WorldMap renderer-free End did not arm the retained resource fade");
-        InvokeVoid(worldMapGame, "BeginSharedGameTooltipFrame", 201.25d);
+        InvokeVoid(worldMapGame, "BeginSharedGameTooltipFrame", 202.5d);
         Check(!Invoke<bool>(worldMapGame, "ResolveAndDrawSharedGameTooltip") &&
               Near(Property<GameTooltipLifecycleState>(
                   Invoke<object>(worldMapGame, "SharedGameTooltipSnapshot"),
@@ -736,14 +721,12 @@ internal static class GameTooltipClinicalChecks
             "B6 creature-type word table stopped matching ids 1..9/unspecified fallback");
 
         Check(InvokeStatic<int>("WorldUnitGameTooltipReaction",
-                  FactionReaction.Hostile, false) == 2 &&
+                  FactionReaction.Hostile) == 2 &&
               InvokeStatic<int>("WorldUnitGameTooltipReaction",
-                  FactionReaction.Neutral, false) == 4 &&
+                  FactionReaction.Neutral) == 4 &&
               InvokeStatic<int>("WorldUnitGameTooltipReaction",
-                  FactionReaction.Friendly, false) == 5 &&
-              InvokeStatic<int>("WorldUnitGameTooltipReaction",
-                  FactionReaction.Hostile, true) == 5,
-            "B6 target reaction did not map hostile/neutral/friendly/player fallback to 2/4/5/5");
+                  FactionReaction.Friendly) == 5,
+            "B6 target reaction did not map hostile/neutral/friendly to 2/4/5 for players and creatures alike");
 
         GameTooltipUnitSnapshot first = Unit(token: "world-unit:1", name: "Gnoll",
             subtitle: "the Clinical", level: 12, playerLevel: 10, reaction: 2,
@@ -778,7 +761,7 @@ internal static class GameTooltipClinicalChecks
                   GameTooltipUiLaw.WorldFadeSeconds),
             "B6 departure fixture could not publish/arm its retained unit state");
         object beforeFade = Invoke<object>(fadeGame, "SharedGameTooltipSnapshot");
-        InvokeVoid(fadeGame, "TickSharedGameTooltip", 10.25d);
+        InvokeVoid(fadeGame, "TickSharedGameTooltip", 11.5d);
         object duringFade = Invoke<object>(fadeGame, "SharedGameTooltipSnapshot");
         Check(Property<GameTooltipHealthState>(beforeFade, "Health") ==
                   new GameTooltipHealthState(true, 100, 50) &&
@@ -871,7 +854,7 @@ internal static class GameTooltipClinicalChecks
                   (Vector2?)null) &&
               Invoke<bool>(fadingGame, "BeginSharedGameTooltipFade", fadingToken, 20d, .5d),
             "GameTooltip frame fade-tick fixture could not arm");
-        InvokeVoid(fadingGame, "BeginSharedGameTooltipFrame", 20.25d);
+        InvokeVoid(fadingGame, "BeginSharedGameTooltipFrame", 20.375d);
         object halfFade = Invoke<object>(fadingGame, "SharedGameTooltipSnapshot");
         Check(Near(Property<GameTooltipLifecycleState>(halfFade, "Lifecycle").Alpha, .5f),
             "GameTooltip frame begin did not advance the active fade");
@@ -931,7 +914,7 @@ internal static class GameTooltipClinicalChecks
               armedByEnd.FadeStartedAt == 41d && armedByEnd.FadeSeconds == .5d &&
               armedByEnd.Visible && armedByEnd.Alpha == 1f,
             "GameTooltip unseen fade owner was not armed by renderer-free End");
-        InvokeVoid(fadeEndGame, "BeginSharedGameTooltipFrame", 41.25d);
+        InvokeVoid(fadeEndGame, "BeginSharedGameTooltipFrame", 41.375d);
         Check(!Invoke<bool>(fadeEndGame, "ResolveAndDrawSharedGameTooltip"),
             "GameTooltip unseen retained fade unexpectedly resolved a renderer");
         GameTooltipLifecycleState halfRetainedFade = Property<GameTooltipLifecycleState>(
@@ -1076,7 +1059,7 @@ internal static class GameTooltipClinicalChecks
         Check(Invoke<bool>(game, "BeginSharedGameTooltipFade", token, 10d,
                   GameTooltipUiLaw.WorldFadeSeconds),
             "party GameTooltip OnLeave could not arm the shared half-second fade");
-        InvokeVoid(game, "BeginSharedGameTooltipFrame", 10.25d);
+        InvokeVoid(game, "BeginSharedGameTooltipFrame", 11.5d);
         object halfFade = Invoke<object>(game, "SharedGameTooltipSnapshot");
         int fadeRenderCalls = 0;
         Check(Near(Property<GameTooltipLifecycleState>(halfFade, "Lifecycle").Alpha, .5f) &&
@@ -1119,7 +1102,7 @@ internal static class GameTooltipClinicalChecks
                   GameTooltipHealthState.Hidden &&
               Property<GameTooltipLifecycleState>(disconnect, "Lifecycle").FadeStartedAt == 20d,
             "party disconnect/reset cleared retained rows or left an absent health bar visible");
-        InvokeVoid(game, "BeginSharedGameTooltipFrame", 20.5d);
+        InvokeVoid(game, "BeginSharedGameTooltipFrame", 22d);
         object terminal = Invoke<object>(game, "SharedGameTooltipSnapshot");
         Check(Property<GameTooltipLifecycleState>(terminal, "Lifecycle").Owner is null &&
               Property<GameTooltipLine[]>(terminal, "Lines").Length == 0,
@@ -1325,15 +1308,19 @@ internal static class GameTooltipClinicalChecks
               !adapters.Contains("HideSharedGameTooltip", StringComparison.Ordinal) &&
               // Two existing spell/skill producers plus the rule-owned Spell/Pet type-tab pair.
               Count(spellbook, "OfferPreservedSharedGameTooltipRenderer") == 3 &&
-              Count(actions, "OfferPreservedSharedGameTooltipRenderer") == 6 &&
+              Count(actions, "OfferPreservedSharedGameTooltipRenderer") == 4 &&
               Count(pet, "OfferPreservedSharedGameTooltipRenderer") == 2,
             "B2 producer escaped the guarded opaque adapter or changed its bounded offer set");
 
-        Check(actions.Contains("else if (itemInfo is not null)", StringComparison.Ordinal) &&
-              actions.Contains("PrepareItemTooltipBodySnapshot(itemInfo, 1)",
+        string itemFacts = SourceText.Read(Path.Combine(client, "GameLoop", "Panels",
+            "GameLoop.ItemTooltipFacts.cs"));
+        // The main bar and the multi bars go through one offer, with the copy the body carries.
+        Check(Count(actions, "else OfferActionTooltip(") == 2 &&
+              itemFacts.Contains("PrepareItemTooltipBodySnapshot(itemInfo,", StringComparison.Ordinal) &&
+              itemFacts.Contains("OfferPreparedItemTooltip(tooltipOwner, tooltipBody, anchor, nextWindowPivot: pivot);",
                   StringComparison.Ordinal) &&
-              actions.Contains("OfferPreparedItemTooltip(tooltipOwner, tooltipBody);",
-                  StringComparison.Ordinal) &&
+              !actions.Contains("$\"Action {slotNumber + 1}\"", StringComparison.Ordinal) &&
+              !actions.Contains("$\"Action {wireSlot + 1}\"", StringComparison.Ordinal) &&
               !actions.Contains("DrawItemTooltip(", StringComparison.Ordinal) &&
               !actions.Contains("DrawItemTooltipBody", StringComparison.Ordinal),
             "B3 did not replace the deferred multibar rich-item branch with its immutable body");
@@ -1349,7 +1336,7 @@ internal static class GameTooltipClinicalChecks
               // view lifts the default anchor above the docked minimap); the
               // renderer must keep reading it from the snapshot alone.
               spellbook.Contains("float BottomClearance = 0f,", StringComparison.Ordinal) &&
-              spellbook.Contains("IReadOnlyList<(string Text, uint Color)>? SupplementalRows = null);",
+              spellbook.Contains("IReadOnlyList<(string Text, uint Color)>? SupplementalRows = null,",
                   StringComparison.Ordinal) &&
               spellbook.Contains("SpellTooltipView view = BuildActorSpellTooltip(",
                   StringComparison.Ordinal) &&
@@ -1421,7 +1408,7 @@ internal static class GameTooltipClinicalChecks
             "B2 action/multibar ordering source fence is missing");
         string mainAction = actions[actionStart..multiStart];
         string multiAction = actions[multiStart..multiBarStart];
-        int xp = mainAction.IndexOf("DrawExpBar(bg, barMin, scale);", StringComparison.Ordinal);
+        int xp = mainAction.IndexOf("DrawExperienceRail(bg, barMin, scale);", StringComparison.Ordinal);
         int performance = mainAction.IndexOf("DrawPerformanceMeter(bg, barMin, scale, display);",
             StringComparison.Ordinal);
         int mainButtons = mainAction.IndexOf("for (int i = 0; i < 12; i++)",
@@ -1481,7 +1468,8 @@ internal static class GameTooltipClinicalChecks
               actions.Contains("$\"Latency: {latency}ms\"", StringComparison.Ordinal) &&
               actions.Contains("ImGui.TextWrapped(newbieText);",
                   StringComparison.Ordinal) &&
-              actions.Contains("ImGui.TextDisabled(tooltipAction);", StringComparison.Ordinal),
+              // Neither a macro nor an item says "Action N" any more.
+              !actions.Contains("tooltipAction", StringComparison.Ordinal),
             "B2 changed preserved XP/performance/micro/action tooltip content");
     }
 
@@ -1527,7 +1515,7 @@ internal static class GameTooltipClinicalChecks
         string offerBody = inventory[offerStart..comparisonPrepareStart];
         Check(prepareBody.Contains("ImmutableArray.CreateBuilder<PreparedItemTooltipPaintOp>()",
                   StringComparison.Ordinal) &&
-              prepareBody.Contains("ItemDamage[] damages = item.Damages",
+              prepareBody.Contains("ItemTooltipLaw.DamageLines(item, InventoryGlobalString)",
                   StringComparison.Ordinal) &&
               prepareBody.Contains("foreach (ItemStat stat in item.Stats)",
                   StringComparison.Ordinal) &&
@@ -1659,15 +1647,17 @@ internal static class GameTooltipClinicalChecks
             "B3 ShoppingTooltip parity did not complete after Resolve with a finally fallback");
 
         string rich = bank + mail + loot + quest + vendor + actions;
-        Check(Count(rich, "PrepareItemTooltipBodySnapshot") == 6 &&
+        // Bank slot and bank bag, loot row, two mail slots, quest item, and the merchant's one offer;
+        // the action bars' offer is shared by all bars and lives with the item tooltip facts.
+        Check(Count(rich, "PrepareItemTooltipBodySnapshot") == 7 &&
               Count(rich, "OfferPreparedItemTooltip") == 6 &&
-              vendor.Contains("PrepareVendorTemplateTooltip(item, player)",
-                  StringComparison.Ordinal) &&
-              vendor.Contains("OfferVendorTemplateTooltip(", StringComparison.Ordinal) &&
+              Count(vendor, "OfferVendorItemTooltip(") == 3 &&
+              !vendor.Contains("PrepareVendorTemplateTooltip", StringComparison.Ordinal) &&
               vendor.Contains("new Vector2(0, 1)", StringComparison.Ordinal) &&
+              Count(actions, "OfferActionTooltip(") == 2 &&
               !rich.Contains("DrawItemTooltip(", StringComparison.Ordinal) &&
               !rich.Contains("DrawItemTooltipBody", StringComparison.Ordinal),
-            "B3 secondary rich-item producers escaped the six shared and two Merchant-specific immutable prepared offers");
+            "B3 secondary rich-item producers escaped the shared item tooltip builder");
         Check(bank.Contains("new(\"item:bank-item\", (ulong)i)", StringComparison.Ordinal) &&
               vendor.Contains("new(\"item:vendor-merchant-row\", (ulong)(physical - 1))",
                   StringComparison.Ordinal) &&
@@ -1766,28 +1756,20 @@ internal static class GameTooltipClinicalChecks
 
         int auraDrawStart = unitFrames.IndexOf("private void DrawPlayerAuraBar()",
             StringComparison.Ordinal);
-        int auraSnapshotStart = unitFrames.IndexOf(
-            "private readonly record struct PreparedPlayerAuraTooltip(", auraDrawStart,
-            StringComparison.Ordinal);
         int auraOwnerStart = unitFrames.IndexOf(
-            "private static GameTooltipOwnerKey PlayerAuraGameTooltipOwner(", auraSnapshotStart,
+            "private static GameTooltipOwnerKey PlayerAuraGameTooltipOwner(", auraDrawStart,
             StringComparison.Ordinal);
         int auraPrepareStart = unitFrames.IndexOf(
-            "private PreparedPlayerAuraTooltip PreparePlayerAuraTooltip(", auraOwnerStart,
+            "private SpellTooltipRenderSnapshot? PreparePlayerAuraTooltip(", auraOwnerStart,
             StringComparison.Ordinal);
-        int auraRendererStart = unitFrames.IndexOf(
-            "private static void DrawPlayerAuraTooltip(in PreparedPlayerAuraTooltip prepared)",
-            auraPrepareStart, StringComparison.Ordinal);
-        int auraRendererEnd = unitFrames.IndexOf(
-            "private void DrawUnitPortraitImage(", auraRendererStart, StringComparison.Ordinal);
-        Check(auraDrawStart >= 0 && auraSnapshotStart > auraDrawStart &&
-              auraOwnerStart > auraSnapshotStart && auraPrepareStart > auraOwnerStart &&
-              auraRendererStart > auraPrepareStart && auraRendererEnd > auraRendererStart,
+        int auraPrepareEnd = unitFrames.IndexOf(
+            "private void DrawUnitPortraitImage(", auraPrepareStart, StringComparison.Ordinal);
+        Check(auraDrawStart >= 0 && auraOwnerStart > auraDrawStart && auraPrepareStart > auraOwnerStart &&
+              auraPrepareEnd > auraPrepareStart,
             "B4 prepared player-aura tooltip seams are missing");
-        string auraDraw = unitFrames[auraDrawStart..auraSnapshotStart];
+        string auraDraw = unitFrames[auraDrawStart..auraOwnerStart];
         string auraOwner = unitFrames[auraOwnerStart..auraPrepareStart];
-        string auraPrepare = unitFrames[auraPrepareStart..auraRendererStart];
-        string auraRenderer = unitFrames[auraRendererStart..auraRendererEnd];
+        string auraPrepare = unitFrames[auraPrepareStart..auraPrepareEnd];
 
         int auraButton = auraDraw.IndexOf(
             "int buttonIndex = harmful ? BuffUiLaw.HelpfulLimit + cohort : cohort;",
@@ -1802,20 +1784,19 @@ internal static class GameTooltipClinicalChecks
             captureOwner, StringComparison.Ordinal);
         int closeAuraWindow = auraDraw.LastIndexOf("ImGui.End();", StringComparison.Ordinal);
         int prepareOffer = auraDraw.IndexOf(
-            "PreparedPlayerAuraTooltip prepared = PreparePlayerAuraTooltip(",
+            "PreparePlayerAuraTooltip(",
             StringComparison.Ordinal);
-        int fixedOwner = auraDraw.IndexOf(
-            "GameTooltipOwnerKey owner = PlayerAuraGameTooltipOwner(hoveredButtonIndex);",
+        int opaqueOffer = auraDraw.IndexOf("OfferPreservedSharedGameTooltipRenderer(",
             prepareOffer, StringComparison.Ordinal);
-        int opaqueOffer = auraDraw.IndexOf("OfferPreservedSharedGameTooltipRenderer(owner,",
-            fixedOwner, StringComparison.Ordinal);
-        int preparedCallback = auraDraw.IndexOf("() => DrawPlayerAuraTooltip(prepared)",
+        int fixedOwner = auraDraw.IndexOf("PlayerAuraGameTooltipOwner(hoveredButtonIndex)",
+            opaqueOffer, StringComparison.Ordinal);
+        int preparedCallback = auraDraw.IndexOf("() => DrawSpellTooltip(",
             opaqueOffer, StringComparison.Ordinal);
         Check(auraButton >= 0 && auraButton < invisible && invisible < itemHover &&
               itemHover < captureOwner && captureOwner < cancel &&
               closeAuraWindow >= 0 && closeAuraWindow < prepareOffer &&
-              prepareOffer < fixedOwner && fixedOwner < opaqueOffer &&
-              opaqueOffer < preparedCallback &&
+              prepareOffer < opaqueOffer && opaqueOffer < fixedOwner &&
+              fixedOwner < preparedCallback &&
               Count(auraDraw, "OfferPreservedSharedGameTooltipRenderer") == 1 &&
               !auraDraw.Contains("QueueSharedGameTooltipRenderer", StringComparison.Ordinal) &&
               !auraDraw.Contains("PublishSharedGameTooltip", StringComparison.Ordinal) &&
@@ -1827,46 +1808,12 @@ internal static class GameTooltipClinicalChecks
                   StringComparison.Ordinal) &&
               auraOwner.Contains("BuffUiLaw.HelpfulLimit + BuffUiLaw.HarmfulLimit",
                   StringComparison.Ordinal) &&
-              auraPrepare.Contains("SpellTooltipLaw.Substitute(info.Description, info,",
+              auraPrepare.Contains("TargetAuraUiLaw.Tooltip(aura.SpellId, spell, _spellCatalog, aura.Level,",
                   StringComparison.Ordinal) &&
-              auraPrepare.Contains("remainingLine = $\"{AuraTimeText(remaining)} remaining\";",
-                  StringComparison.Ordinal) &&
-              auraPrepare.Contains("\"Right-click to cancel\"", StringComparison.Ordinal) &&
-              auraPrepare.Contains("\"Cannot be cancelled\"", StringComparison.Ordinal) &&
-              !auraPrepare.Contains("ImGui.", StringComparison.Ordinal),
+              auraPrepare.Contains("SpellTooltipLaw.TimeRemaining(", StringComparison.Ordinal) &&
+              !auraPrepare.Contains("Right-click to cancel", StringComparison.Ordinal) &&
+              !auraPrepare.Contains("ImGui.BeginTooltip", StringComparison.Ordinal),
             "B4 aura owner bounds or final content preparation drift");
-
-        int title = auraRenderer.IndexOf("ImGui.TextUnformatted(prepared.Title);",
-            StringComparison.Ordinal);
-        int stacks = auraRenderer.IndexOf("ImGui.TextDisabled(prepared.StackLine);", title,
-            StringComparison.Ordinal);
-        int descriptionSeparator = auraRenderer.IndexOf("ImGui.Separator();", stacks,
-            StringComparison.Ordinal);
-        int description = auraRenderer.IndexOf(
-            "ImGui.TextUnformatted(prepared.Description);", descriptionSeparator,
-            StringComparison.Ordinal);
-        int remainingSeparator = auraRenderer.IndexOf("ImGui.Separator();", description + 1,
-            StringComparison.Ordinal);
-        int remaining = auraRenderer.IndexOf("ImGui.TextUnformatted(prepared.RemainingLine);",
-            remainingSeparator, StringComparison.Ordinal);
-        int helpful = auraRenderer.IndexOf("ImGui.TextDisabled(prepared.HelpfulLine);", remaining,
-            StringComparison.Ordinal);
-        Check(title >= 0 && title < stacks && stacks < descriptionSeparator &&
-              descriptionSeparator < description && description < remainingSeparator &&
-              remainingSeparator < remaining && remaining < helpful &&
-              auraRenderer.Contains(
-                  "ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + SpellTooltipLaw.WrapWidth);",
-                  StringComparison.Ordinal) &&
-              !auraRenderer.Contains("AuraSnapshot", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("AuraTimer", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("_spellCatalog", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("_entities", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("_net", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("NowSeconds", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("SpellTooltipLaw.Substitute", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("AuraTimeText", StringComparison.Ordinal) &&
-              !auraRenderer.Contains("CollectUiParity", StringComparison.Ordinal),
-            "B4 aura deferred callback retained mutable state or changed paint order");
 
         int minimapDrawStart = minimap.IndexOf("private void DrawMinimap()",
             StringComparison.Ordinal);
@@ -1907,7 +1854,8 @@ internal static class GameTooltipClinicalChecks
               minimapDraw.Contains(
                   "questHelperTooltip ?? questTooltip ?? gossipPoiTooltip ?? creatureTooltip ?? resourceTooltip ??",
                   StringComparison.Ordinal) &&
-              minimapDraw.Contains("landmarkTooltip);", StringComparison.Ordinal) &&
+              minimapDraw.Contains("UpdateAndQueueMinimapResourceTooltip(MinimapBlipTooltip(", StringComparison.Ordinal) &&
+              minimapDraw.Contains("landmarkTooltip));", StringComparison.Ordinal) &&
               resourceDraw.Contains(
                   "ImGui.IsMouseHoveringRect(row.Dot - half, row.Dot + half, false)",
                   StringComparison.Ordinal) &&
@@ -2040,7 +1988,9 @@ internal static class GameTooltipClinicalChecks
               query.Contains("uint PetFamily,", StringComparison.Ordinal) &&
               query.Contains("uint Rank,", StringComparison.Ordinal) &&
               query.Contains("bool Civilian,", StringComparison.Ordinal) &&
-              query.Contains("bool RacialLeader);", StringComparison.Ordinal) &&
+              query.Contains("bool RacialLeader,", StringComparison.Ordinal) &&
+              query.Contains("uint DisplayId = 0)", StringComparison.Ordinal) &&
+              query.Contains("uint displayId = r.ReadU32();", StringComparison.Ordinal) &&
               query.Contains("uint entry = rawEntry & 0x7fff_ffffu;",
                   StringComparison.Ordinal) &&
               query.Contains("(rawEntry & 0x8000_0000u) != 0",
@@ -2048,7 +1998,8 @@ internal static class GameTooltipClinicalChecks
               query.Contains("if (r.Remaining != 0)", StringComparison.Ordinal) &&
               Count(query, "if (r.Remaining != 0)") == 2 &&
               Count(query, "r.ReadCString(); // name") == 3 &&
-              Count(query, "r.ReadU32(); //") == 3 &&
+              Count(query, "r.ReadU32(); //") == 1 &&
+              query.Contains("uint petSpellList = r.ReadU32();", StringComparison.Ordinal) &&
               query.Contains("bool civilian = r.ReadU8() != 0;", StringComparison.Ordinal) &&
               query.Contains("bool racialLeader = r.ReadU8() != 0;",
                   StringComparison.Ordinal),
@@ -2136,7 +2087,7 @@ internal static class GameTooltipClinicalChecks
               builder.Contains("query?.Subname", StringComparison.Ordinal) &&
               builder.Contains("!unit.Fields.IsPetOrCharm ? query.Rank : 0",
                   StringComparison.Ordinal) &&
-              builder.Contains("FactionName: null", StringComparison.Ordinal) &&
+              builder.Contains("UnitTooltipFactionName(unit, query)", StringComparison.Ordinal) &&
               builder.Contains("WorldUnitPvpFlag", StringComparison.Ordinal) &&
               builder.Contains("WorldUnitSkinnableFlag", StringComparison.Ordinal) &&
               builder.Contains("query?.Civilian ?? false", StringComparison.Ordinal) &&
@@ -2145,7 +2096,7 @@ internal static class GameTooltipClinicalChecks
                   StringComparison.Ordinal) &&
               world.Contains("private const uint WorldUnitSkinnableFlag = 0x0400_0000u;",
                   StringComparison.Ordinal) &&
-              builder.Contains("GuidInfo.PetNumber(unit.Guid) is not null",
+              builder.Contains("unit.Fields.PetNameKey is not null",
                   StringComparison.Ordinal) &&
               builder.Contains("ResolveCreatureOrPetName(unit, \"\")",
                   StringComparison.Ordinal),
@@ -2157,6 +2108,8 @@ internal static class GameTooltipClinicalChecks
             "unit.Reaction", "unit.IsPlayer", "unit.Race", "unit.Class",
             "unit.CreatureTypeName", "unit.Rank", "unit.Dead", "unit.FactionName",
             "unit.Pvp", "unit.Skinnable", "unit.Civilian", "unit.RacialLeader",
+            "unit.OwnerLine", "unit.OfflineLine", "unit.ResurrectableLine",
+            "unit.StudiedLines", "unit.SkinnableTone", "unit.NameReaction",
         ];
         Check(staticFields.All(field => signature.Contains(field, StringComparison.Ordinal)) &&
               !signature.Contains("unit.Token", StringComparison.Ordinal) &&
@@ -2272,9 +2225,10 @@ internal static class GameTooltipClinicalChecks
               prepare.Contains("GameTooltipUiLaw.Padding * scale", StringComparison.Ordinal) &&
               prepare.Contains("GameTooltipUiLaw.LogicalRowGap * scale",
                   StringComparison.Ordinal) &&
-              prepare.Contains("Enumerable.Range(36, 12)", StringComparison.Ordinal) &&
-              prepare.Contains("Enumerable.Range(24, 12)", StringComparison.Ordinal) &&
-              prepare.Contains("PetOrStanceShown: PetOrStanceActionBarVisible",
+              renderer.Contains("ExtraBarVisible((int)BottomMultiActionBar.SideLeft)", StringComparison.Ordinal) &&
+              renderer.Contains("ExtraBarVisible((int)BottomMultiActionBar.SideRight)", StringComparison.Ordinal) &&
+              prepare.Contains("CurrentUiParentManagedState()", StringComparison.Ordinal) &&
+              renderer.Contains("PetOrStanceShown: PetOrStanceActionBarVisible",
                   StringComparison.Ordinal) &&
               defaultAnchor >= 0 && defaultAnchor < clampAnchor &&
               renderer.Contains("if (left < 0f)", StringComparison.Ordinal) &&
@@ -2613,7 +2567,10 @@ internal static class GameTooltipClinicalChecks
         Check(duplicate.State.FadeStartedAt == 20,
             "GameTooltip duplicate fade arm replaced its original timestamp");
 
-        GameTooltipLifecycleTransition half = GameTooltipUiLaw.TickFade(fade.State, 20.25);
+        GameTooltipLifecycleTransition held = GameTooltipUiLaw.TickFade(fade.State, 21);
+        Check(GameTooltipUiLaw.WorldFadeSeconds == 2d && held.State.Alpha == 1f && held.State.Visible,
+            "GameTooltip did not hold full strength through the first of its two seconds");
+        GameTooltipLifecycleTransition half = GameTooltipUiLaw.TickFade(fade.State, 21.5);
         Check(half.Accepted && Near(half.State.Alpha, .5f) && half.State.Visible &&
               half.ClearScope == GameTooltipClearScope.None,
             "GameTooltip half-fade alpha/visibility drift");
@@ -2625,7 +2582,7 @@ internal static class GameTooltipClinicalChecks
 
         GameTooltipLifecycleTransition rearmed =
             GameTooltipUiLaw.BeginFade(resurrect.State, resurrect.Token, 30);
-        GameTooltipLifecycleTransition finished = GameTooltipUiLaw.TickFade(rearmed.State, 30.5);
+        GameTooltipLifecycleTransition finished = GameTooltipUiLaw.TickFade(rearmed.State, 32);
         Check(finished.Accepted && finished.State.Owner is null && !finished.State.Visible &&
               finished.State.Alpha == 0f && finished.ClearScope == GameTooltipClearScope.All,
             "GameTooltip terminal fade did not perform a real hide/full clear");
@@ -2823,7 +2780,11 @@ internal static class GameTooltipClinicalChecks
               !GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 20, playerLevel: 10, reaction: 4)) &&
               GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 1, rank: 3)) &&
               GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 0)) &&
-              !GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 0, player: true)),
+              // Players follow the same rule as creatures.
+              GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 20, playerLevel: 10, reaction: 2, player: true)) &&
+              !GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 19, playerLevel: 10, reaction: 2, player: true)) &&
+              !GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 20, playerLevel: 10, reaction: 5, player: true)) &&
+              GameTooltipUiLaw.LevelReadsUnknown(Unit(level: 0, player: true)),
             "GameTooltip unknown-level hostile/boss/player gate drift");
         Check(GameTooltipUiLaw.RankWord(1) == "Elite" &&
               GameTooltipUiLaw.RankWord(2) == "Elite" &&

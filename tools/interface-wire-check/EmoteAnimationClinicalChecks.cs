@@ -28,8 +28,26 @@ internal static class EmoteAnimationClinicalChecks
               apply.Contains("MovementFlags.Swimming", StringComparison.Ordinal) &&
               apply.Contains("_character?.TriggerOneShot", StringComparison.Ordinal) &&
               apply.Contains("_creatures?.TriggerOneShot", StringComparison.Ordinal) &&
-              apply.Contains("emote.EventSoundId", StringComparison.Ordinal),
+              apply.Contains("EmoteVoiceLaw.StateSound(emote.SpecProc, emote.EventSoundId)", StringComparison.Ordinal),
             "Emotes.dbc animation/sound resolution, gate, or renderer route is unwired");
+        // SMSG_EMOTE itself is mute: the row's event sound belongs to a held state.
+        int received = apply.IndexOf("private void ApplyEmote(", StringComparison.Ordinal);
+        int held = apply.IndexOf("private void PlayHeldEmoteSound(", StringComparison.Ordinal);
+        Check(received >= 0 && held > received &&
+              !apply[received..held].Contains("_spellSounds", StringComparison.Ordinal) &&
+              MSUIClient.World.Sound.EmoteVoiceLaw.StateSound(2, 77) == 77 &&
+              MSUIClient.World.Sound.EmoteVoiceLaw.StateSound(0, 77) == 0,
+            "a one-shot emote plays its row's event sound");
+        if (ScenerySoundClinicalChecks.OpenArchives() is { } mpq)
+        {
+            var emotes = MSUIClient.Formats.EmoteCatalog.Load(mpq)!;
+            var kits = MSUIClient.Formats.SoundEntriesCatalog.Load(mpq)!;
+            var states = Enumerable.Range(0, 1000).Select(id => emotes.TryGet((uint)id, out var row)
+                    ? MSUIClient.World.Sound.EmoteVoiceLaw.StateSound(row.SpecProc, row.EventSoundId) : 0)
+                .Where(kit => kit != 0).ToArray();
+            Check(states.Length > 0 && states.All(kit => !kits.TryGet(kit, out var entry) || !entry.Looping),
+                "a held emote's sound loops and would pile up on every swing");
+        }
     }
 
     private static void CheckThrows(Action action)

@@ -121,8 +121,8 @@ internal static class FriendsFrameClinicalChecks
               FriendsFrameUiLaw.ClampOffset(9, 14, 10) == 4 &&
               FriendsFrameUiLaw.WheelOffset(2, 14, 10, 1) == 1 &&
               FriendsFrameUiLaw.WheelOffset(2, 14, 10, -1) == 3 &&
-              FriendsFrameUiLaw.OuterTabs.SequenceEqual(["Friends", "Who", "Guild"]),
-            "FriendsFrame faux-scroll or current three-tab law drift");
+              FriendsFrameUiLaw.OuterTabs.SequenceEqual(["Friends", "Who", "Guild", "Raid"]),
+            "FriendsFrame faux-scroll or stock four-tab law drift");
         Check(FriendsFrameUiLaw.WhoVariableHeader(17) ==
                   new FriendsFrameUiLaw.LogicalRect(101, 70, 120, 24) &&
               FriendsFrameUiLaw.WhoLevelHeader(17).X == 219 &&
@@ -147,6 +147,8 @@ internal static class FriendsFrameClinicalChecks
         IReadOnlyList<ulong> contactOrder = FriendsFrameUiLaw.ContactOrder(
             [3, 1, 4, 2], guid => contactNames.GetValueOrDefault(guid));
         Check(contactOrder.SequenceEqual([2ul, 1ul, 3ul, 4ul]) &&
+              FriendsFrameUiLaw.ContactOrder([3, 1, 4, 2], guid => contactNames.GetValueOrDefault(guid),
+                  guid => guid is 1 or 3).SequenceEqual([1ul, 3ul, 2ul, 4ul]) &&
               FriendsFrameUiLaw.SelectionForGuid(1, contactOrder) == 1 &&
               FriendsFrameUiLaw.SelectionForGuid(99, contactOrder) == 0 &&
               FriendsFrameUiLaw.SelectionForGuid(0, []) == 0,
@@ -185,18 +187,6 @@ internal static class FriendsFrameClinicalChecks
               FriendsFrameUiLaw.SortForVariable(FriendsWhoVariable.Guild) ==
                   FriendsWhoSort.Guild,
             "Who clickable-column highlight/sort law drift");
-        FriendsFrameUiLaw.WhoEntry zeta = new("Zeta", "Bravo", 40, 4, 2, 12);
-        FriendsFrameUiLaw.WhoEntry alpha = new("Alpha", "Charlie", 60, 1, 3, 10);
-        FriendsFrameUiLaw.WhoEntry beta = new("Beta", "Alpha", 20, 8, 1, 11);
-        Check(FriendsFrameUiLaw.SortWho([zeta, alpha, beta], FriendsWhoSort.Name)
-                  .Select(row => row.Name).SequenceEqual(["Alpha", "Beta", "Zeta"]) &&
-              FriendsFrameUiLaw.SortWho([zeta, alpha, beta], FriendsWhoSort.Level)
-                  .Select(row => row.Name).SequenceEqual(["Beta", "Zeta", "Alpha"]) &&
-              FriendsFrameUiLaw.SortWho([zeta, alpha, beta], FriendsWhoSort.Zone)
-                  .Select(row => row.Name).SequenceEqual(["Alpha", "Beta", "Zeta"]) &&
-              FriendsFrameUiLaw.SortWho([zeta, alpha, beta], FriendsWhoSort.Guild)
-                  .Select(row => row.Name).SequenceEqual(["Beta", "Zeta", "Alpha"]),
-            "Who client-side column comparator drift");
         Check(StaticPopupCoordinatorLaw.NarrowEditBorderSlices.Count == 2 &&
               StaticPopupCoordinatorLaw.NarrowEditBorderSlices[0].Rect ==
                   new StaticPopupCoordinatorLaw.Rect(-10, 0, 75, 32) &&
@@ -328,7 +318,7 @@ internal static class FriendsFrameClinicalChecks
               runtime.Contains("FriendsFrameUiLaw.ShellFor", StringComparison.Ordinal) &&
               runtime.Contains("FriendsWhoVariable.Race", StringComparison.Ordinal) &&
               runtime.Contains("FriendsFrameScrollIcon", StringComparison.Ordinal) &&
-              !runtime.Contains("DrawRaidPage", StringComparison.Ordinal) &&
+              runtime.Contains("DrawRaidPage(dl, origin, s)", StringComparison.Ordinal) &&
               !runtime.Contains("\"Raid\"", StringComparison.Ordinal) &&
               runtime.Contains("OpenChatEditWith($\"/w ", StringComparison.Ordinal) &&
               runtime.Contains("OfferVanillaNewbieTooltip(new(\"social-action\"",
@@ -377,7 +367,7 @@ internal static class FriendsFrameClinicalChecks
               !guild.Contains("new Vector2(337,18)", StringComparison.Ordinal) &&
               !guild.Contains("VanillaInputText(dl,\"##guild-motd\"", StringComparison.Ordinal) &&
               !guild.Contains("\"Raid\"", StringComparison.Ordinal),
-            "GuildFrame bypasses its law, retains the ad-hoc MOTD editor, or restores Raid tab");
+            "GuildFrame bypasses its law, retains the ad-hoc MOTD editor, or draws the Raid tab itself");
     }
 
     private static void Check(bool condition, string message)

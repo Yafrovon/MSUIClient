@@ -44,6 +44,13 @@ uniform vec3  uFogColor;
 uniform float uBodyAlpha;
 uniform vec3  uBodyTint;
 uniform int   uUnlit;
+// The hover and target lift: the scene ambient, or zero (ModelMaterialLaw.Highlighted).
+uniform vec3  uHighlight;
+// 1 for blend 0, whose texture alpha is never read: a fading body fades evenly.
+uniform int   uOpaque;
+// 1 Mod, 2 Mod2x: the texel multiplies the screen, unlit and untinted, and fades toward the
+// factor that changes nothing (ModelMaterialLaw.Output). 0 for everything else.
+uniform int   uModulate;
 
 // Interior light of the room the model stands in (World/Wmo/InteriorUnitLight.cs):
 // rgb = MOCV / 255 of the floor under its feet, a = interior weight, 0 = daylight
@@ -51,6 +58,9 @@ uniform int   uUnlit;
 // uBakedLightScale is the walls' VertexColorScale, so a unit matches the room.
 uniform vec4  uInteriorLight;
 uniform float uBakedLightScale;
+// UnitGroundShadeLaw: x is the unit's own sun scale minus 1, y how much of the daylight rule
+// applies. Unset is (0, 0): the scene's sun as it is, plus the constant lift.
+uniform vec2  uGroundShade;
 // A room lights a model from everywhere at once (the floor colour is the room's
 // baked radiance), with a little shape kept from the sun-direction response.
 const float InteriorFloorFill = 0.75;
@@ -157,19 +167,21 @@ void main()
     // renderer supplies the final lighting policy separately through uUnlit.
     if (uUnlit == 0)
     {
-        light = uAmbientColor * uAmbientIntensity
-            + uSunColor * sunResponse * uSunIntensity;
-        if (uInteriorLight.a > 0.0)
-        {
-            vec3 room = uInteriorLight.rgb * uBakedLightScale
-                * (InteriorFloorFill + InteriorKey * sunResponse);
-            light = mix(light, room, uInteriorLight.a);
-        }
         // The 1.12 model path carries a base contribution independent of the
         // room surface exposure. Keep that practical separation here so a
         // readable body does not require overexposing the surrounding WMO.
-        if (uShadowWrap <= 0.0001)
-            light += vec3(WorldModelSelfFill);
+        // In daylight the unit's own sun strength does that job instead.
+        float selfFill = uShadowWrap <= 0.0001 ? WorldModelSelfFill : 0.0;
+        light = uAmbientColor * uAmbientIntensity
+            + uSunColor * sunResponse * uSunIntensity * (1.0 + uGroundShade.x)
+            + vec3(selfFill * (1.0 - uGroundShade.y));
+        light = mix(light, min(light, vec3(1.0)), uGroundShade.y);
+        if (uInteriorLight.a > 0.0)
+        {
+            vec3 room = uInteriorLight.rgb * uBakedLightScale
+                * (InteriorFloorFill + InteriorKey * sunResponse) + vec3(selfFill);
+            light = mix(light, room, uInteriorLight.a);
+        }
         light += carriedPointLight(normal, vWorldPos);
         // The 1.12 Model2 lane saturates the complete instance tint/light sum
         // before multiplying the texture. Leaving the upper side unbounded
@@ -177,7 +189,9 @@ void main()
         // textures into the neon sheet seen in the failed Warglaive capture.
         light = clamp(light, vec3(0.0), vec3(1.0));
     }
-    vec3 lit = albedo.rgb * uBodyTint * light;
+    light *= uBodyTint;
+    light = max(light, min(light + uHighlight, vec3(1.0)));
+    vec3 lit = albedo.rgb * light;
 
     float dist = distance(uCameraPos, vWorldPos);
     float fog = uFogPolicy == 4 ? 0.0
@@ -187,8 +201,16 @@ void main()
     else if (uFogPolicy == 2) fogTarget = vec3(1.0);
     else if (uFogPolicy == 3) fogTarget = vec3(0.50196078);
 
+    if (uModulate != 0)
+    {
+        vec3 neutral = vec3(uModulate == 2 ? 0.50196078 : 1.0);
+        vec3 factor = mix(neutral, albedo.rgb, clamp(uBodyAlpha, 0.0, 1.0));
+        FragColor = vec4(mix(factor, fogTarget, fog), 1.0);
+        return;
+    }
+
     // The one divergence from wmo.frag. Opaque batches carry alpha 1 anyway, so
     // this costs the opaque pass nothing and gives the blended pass something
     // to composite with.
-    FragColor = vec4(mix(lit, fogTarget, fog), albedo.a * uBodyAlpha);
+    FragColor = vec4(mix(lit, fogTarget, fog), uOpaque == 1 ? uBodyAlpha : albedo.a * uBodyAlpha);
 }

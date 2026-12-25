@@ -133,21 +133,21 @@ internal static class UnitPopupClinicalChecks
               new WorldCursorState(WorldCursorKind.Pickup, true).Stem == "UnablePickup",
             "world NPC cursor service priority/stem drift");
 
-        Check(WorldCursorUiLaw.GameObject(19, 0, 0, 0, false, false, false, true, 1) ==
+        Check(WorldCursorUiLaw.GameObject(19, 0, 0, 0, false, false, false, true, true) ==
                   new WorldCursorState(WorldCursorKind.Mail, false) &&
-              WorldCursorUiLaw.GameObject(9, 0, 0, 0, false, false, false, true, 31) ==
+              WorldCursorUiLaw.GameObject(9, 0, 0, 0, false, false, false, true, false) ==
                   new WorldCursorState(WorldCursorKind.Inspect, true) &&
-              WorldCursorUiLaw.GameObject(3, 0, 0, 3, false, false, false, true, 1) ==
+              WorldCursorUiLaw.GameObject(3, 0, 0, 3, false, false, false, true, true) ==
                   new WorldCursorState(WorldCursorKind.Mine, false) &&
-              WorldCursorUiLaw.GameObject(3, 0, 0, 2, false, false, false, true, 31) ==
+              WorldCursorUiLaw.GameObject(3, 0, 0, 2, false, false, false, true, false) ==
                   new WorldCursorState(WorldCursorKind.GatherHerbs, true) &&
               WorldCursorUiLaw.GameObject(3, WorldCursorUiLaw.GameObjectLocked, 0,
-                  1, false, false, false, false, 100) ==
+                  1, false, false, false, false, false) ==
                   new WorldCursorState(WorldCursorKind.PickLock, false) &&
-              WorldCursorUiLaw.GameObject(5, 0, 0, 0, false, false, false, true, 1) is null &&
+              WorldCursorUiLaw.GameObject(5, 0, 0, 0, false, false, false, true, true) is null &&
               WorldCursorUiLaw.GameObject(3, WorldCursorUiLaw.GameObjectInteractCondition,
-                  0, 0, false, false, false, true, 1) is null &&
-              WorldCursorUiLaw.GameObject(17, 0, 0, 0, false, false, false, true, 1) is null &&
+                  0, 0, false, false, false, true, true) is null &&
+              WorldCursorUiLaw.GameObject(17, 0, 0, 0, false, false, false, true, true) is null &&
               new WorldCursorState(WorldCursorKind.GatherHerbs, true).Stem ==
                   "UnableGatherHerbs",
             "world GameObject cursor type/lock/highlight/range law drift");
@@ -225,7 +225,7 @@ internal static class UnitPopupClinicalChecks
         string tooltip = SourceText.Read(Path.Combine(root, "MSUIClient", "GameLoop", "Hud",
             "GameLoop.GameTooltip.WorldGameObject.cs"));
         Check(targeting.Contains("PickGameObject(_window.MousePosition", StringComparison.Ordinal) &&
-              targeting.Contains("UseGameObject(goClicked)", StringComparison.Ordinal) &&
+              targeting.Contains("UseGameObject(goClicked, playerClick: true)", StringComparison.Ordinal) &&
               targeting.Contains("GameObjectHighlightable(clickedGo)", StringComparison.Ordinal) &&
               targeting.Contains("GameObjectBrightens(hoveredGo)", StringComparison.Ordinal) &&
               picker.Contains("TryPickDynamic", StringComparison.Ordinal) &&

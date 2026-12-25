@@ -112,6 +112,18 @@ public static class MacroBookLaw
         .Where(line => line.Length > 0 && !line.StartsWith('#'))
         .ToArray();
 
+    /// <summary>What the first /cast or /spell line names; the action button stands for that spell.</summary>
+    public static string? FirstCastName(string body)
+    {
+        foreach (string line in RunnableLines(body))
+        {
+            int space = line.IndexOf(' ');
+            if (space > 0 && line[..space].ToLowerInvariant() is "/cast" or "/spell" &&
+                line[(space + 1)..].Trim() is { Length: > 0 } name) return name;
+        }
+        return null;
+    }
+
     public static string NormalizeIconPath(string token) => token.Length == 0 ? "" :
         token.Contains('\\') || token.Contains('/') ? token : StoredIconPrefix + token;
 
