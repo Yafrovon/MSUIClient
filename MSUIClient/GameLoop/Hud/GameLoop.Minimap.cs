@@ -12,6 +12,13 @@ public sealed partial class GameLoop
 {
     private Dictionary<string, string>? _minimapTileMap;
     private bool _minimapVisible = true;
+    private Vector2? _storybookClock;
+    // A tall picture has spare vertical space beside the play area. Keep the
+    // map, its buttons and their pointer coordinates in one scaled space.
+    private float MapFactor => StorybookHud && !_freeView && _minimapVisible
+        ? Math.Clamp(ImGui.GetIO().DisplaySize.Y / (705f * GameplayUiScale()), 1f, 1.3f) : 1f;
+    private float ExtraMapHeight => StorybookHud && !_freeView && _minimapVisible
+        ? 240f * MapFactor - 192f : 0;
     private uint _minimapAreaId;
     private uint _minimapReportedZoneId;
     private string _minimapAreaMap = "";
@@ -46,6 +53,7 @@ public sealed partial class GameLoop
 
     private void DrawMinimap()
     {
+        _storybookClock = null;
         _minimapGroundView = null;
         _minimapBlipNames.Clear();
         if ((_net is null && !HudPreview) || _gameplayArt is null ||
@@ -55,22 +63,23 @@ public sealed partial class GameLoop
             return;
         }
 
-        float s = GameplayUiScale();
-        Vector2 logicalDisplay = ImGui.GetIO().DisplaySize / s;
+        float factor = MapFactor;
+        float s = GameplayUiScale() * factor;
         // WC3 console law (owner 2026-08-25): in the free view the minimap is
         // command furniture — SQUARE, docked to the bottom-LEFT corner (the
         // chat frame lifts above it); top-right belongs to normal body play.
         // Two authored placements of one registered frame (PLAN_21): top-right flush in body
         // play, 8 px in from the bottom-left corner in the Command View.
         HudFrameResult minimapFrame = HudFrame("minimap", "Minimap",
-            HudPlacement.At(HudAnchor.TopRight, 0f, 0f), new Vector2(192f, 192f),
+            HudPlacement.At(HudAnchor.TopRight, 0f, 0f), new Vector2(192f, 192f) * factor,
             authoredCommand: HudPlacement.At(HudAnchor.BottomLeft, 8f, -8f));
         if (minimapFrame.Hidden)
         {
             UpdateAndQueueMinimapResourceTooltip(null);
             return;
         }
-        Vector2 root = minimapFrame.LogicalOrigin;
+        Vector2 root = minimapFrame.LogicalOrigin / factor;
+        if (StorybookHud && !_freeView && _minimapVisible) root.Y += 10;
         Vector2 rootPx = root * s;
         ImDrawListPtr dl = ImGui.GetBackgroundDrawList();
         DrawWorldStateCaptureBars(dl, rootPx, s);
@@ -160,6 +169,11 @@ public sealed partial class GameLoop
             _minimapActiveWarmKey = null;
             _minimapActiveWarmReady = false;
             DrawMovingMinimap(dl, mapMin, mapMax, projection, circular: !squareMap);
+        }
+        if (StorybookHud && !_freeView)
+        {
+            dl.AddRectFilled(mapMin, mapMax, Rgba(31, 22, 5, 57));
+            StorybookPaper(dl, mapMin, mapMax, s, Rgba(230, 226, 212, 83));
         }
         UpdateMinimapArea(projection, _minimapAreaInterior);
 
@@ -345,6 +359,19 @@ public sealed partial class GameLoop
     /// </summary>
     private void DrawSquareMinimapFrame(ImDrawListPtr dl, Vector2 mapMin, Vector2 mapMax, float s)
     {
+        if (StorybookHud && !_freeView)
+        {
+            _storybookClock = mapMin - new Vector2(2, 25) * s;
+            Vector2 corner = mapMin - new Vector2(4, 26) * s;
+            dl.AddRectFilled(corner, new Vector2(mapMax.X + 4 * s, mapMin.Y), Rgba(5, 5, 3, 245));
+            DrawStorybookFrame(dl, corner, mapMax + new Vector2(4 * s), s, fill: false);
+            Vector2 divider = mapMin - new Vector2(0, 2 * s);
+            dl.AddLine(divider, new Vector2(mapMax.X, divider.Y), Rgba(156, 144, 117), MathF.Max(1, s));
+            Vector2 north = new((mapMin.X + mapMax.X) * .5f, mapMax.Y + 8 * s);
+            DrawStorybookFrame(dl, north - new Vector2(15, 8) * s, north + new Vector2(15, 8) * s, s, small: true);
+            GameText.DrawPlainCentered(dl, "N", north, 10, s, 0xffd3d3d3, 0xff000000);
+            return;
+        }
         float pad = MathF.Max(1f, 3f * s);
         var outerMin = new Vector2(mapMin.X - pad * 2f, mapMin.Y - pad * 2f);
         var outerMax = new Vector2(mapMax.X + pad * 2f, mapMax.Y + pad * 2f);
@@ -627,15 +654,17 @@ public sealed partial class GameLoop
         dl.PopClipRect();
     }
 
-    private static void DrawMinimapPlayerArrow(ImDrawListPtr dl, float orientation, Vector2 center, float s)
+    private void DrawMinimapPlayerArrow(ImDrawListPtr dl, float orientation, Vector2 center, float s)
     {
         // FrameXML supplies this as MinimapArrow.mdx. The world renderer does not render M2s
         // inside ImGui, so preserve its directional behavior with the same centered pointer.
         Vector2 forward = new(-MathF.Sin(orientation), -MathF.Cos(orientation));
         Vector2 right = new(-forward.Y, forward.X);
+        if (StorybookHud && !_freeView) s *= 1.28f;
         Vector2 tip = center + forward * (8f * s);
         Vector2 tail = center - forward * (5f * s);
-        dl.AddTriangleFilled(tip, tail + right * (4f * s), tail - right * (4f * s), 0xffffffff);
+        dl.AddTriangleFilled(tip, tail + right * (4f * s), tail - right * (4f * s),
+            StorybookHud && !_freeView ? Rgba(255, 218, 71) : 0xffffffff);
         dl.AddTriangle(tip, tail + right * (4f * s), tail - right * (4f * s), 0xff202020, 1.25f * s);
     }
 
@@ -1070,14 +1099,14 @@ public sealed partial class GameLoop
     {
         uint handle = _gameplayArt?.Handle(path) ?? 0;
         if (handle == 0) return;
-        float s = GameplayUiScale();
+        float s = GameplayUiScale() * MapFactor;
         Vector2 min = (root + offset) * s;
         dl.AddImage((nint)handle, min, min + size * s, uv0, uv1);
     }
 
     private void DrawMinimapButton(ImDrawListPtr dl, Vector2 logicalMin, string texture, Action click)
     {
-        float s = GameplayUiScale();
+        float s = GameplayUiScale() * MapFactor;
         Vector2 min = logicalMin * s, max = min + new Vector2(32) * s;
         uint handle = _gameplayArt?.Handle(texture) ?? 0;
         if (handle != 0) dl.AddImage((nint)handle, min, max);
@@ -1087,7 +1116,7 @@ public sealed partial class GameLoop
     private void DrawMinimapZoomButton(ImDrawListPtr dl, Vector2 logicalMin, bool zoomIn,
         bool enabled, Action click)
     {
-        float s = GameplayUiScale();
+        float s = GameplayUiScale() * MapFactor;
         Vector2 min = logicalMin * s, max = min + new Vector2(32) * s;
         bool hovered = enabled && ImGui.IsMouseHoveringRect(min, max, false);
         string stem = zoomIn ? "ZoomIn" : "ZoomOut";

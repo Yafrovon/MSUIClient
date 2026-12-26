@@ -486,7 +486,7 @@ public sealed class FoliageRenderer : IDisposable
 
         var cam2 = new Vector2(camera.Position.X, camera.Position.Y);
         // The fade runs on view depth, so the screen corners need tufts from further out.
-        float tanHalfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f);
+        float tanHalfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f) * camera.LensMargin;
         float scatterRadius = ClutterReachLaw.ScatterRadius(Radius,
             ClutterReachLaw.VisibleDepth(EffectiveFadeStart, EffectiveFadeEnd, AlphaCutoff),
             tanHalfHeight * camera.AspectRatio, tanHalfHeight);

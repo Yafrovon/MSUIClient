@@ -52,6 +52,7 @@ public sealed class PainterlyPass : IDisposable
     private readonly uint _vao;
     private readonly Shader _blur;
     private readonly Shader _style;
+    private Shader? _storybookArt;
     private readonly Shader _present;
 
     private uint _sceneFbo, _sceneTex;   // single-sample resolve of the frame
@@ -90,6 +91,12 @@ public sealed class PainterlyPass : IDisposable
     /// set of unstyled copies that looked like the styling had simply failed.
     /// </summary>
     public bool Enabled { get; set; }
+    /// <summary>Draw <see cref="Book"/> instead of this pass. Without its shaders Painterly stands in.</summary>
+    public bool Storybook { get; set; }
+    public StorybookPass? Book { get; private set; }
+    public bool StorybookDraws => Storybook && Book is { Strength: > 0f };
+    /// <summary>The scene's depth as resolved this frame, for what is drawn over the finished picture.</summary>
+    public uint DepthTexture => _depthLive ? _depthTex : 0;
 
     /// <summary>
     /// Target world-illustration canvas height in pixels. Zero keeps the native
@@ -223,7 +230,7 @@ public sealed class PainterlyPass : IDisposable
     /// </summary>
     public float Dither { get; set; } = 0.04f;
 
-    public PainterlyPass(GL gl)
+    public PainterlyPass(GL gl, string shaderDir)
     {
         _gl = gl;
         // Empty VAO for the gl_VertexID fullscreen triangle, same trick as FfxGlow.
@@ -231,6 +238,77 @@ public sealed class PainterlyPass : IDisposable
         _blur = Shader.FromSource(gl, "painterly_blur", FullscreenVert, BlurFrag);
         _style = Shader.FromSource(gl, "painterly_style", FullscreenVert, StyleFrag);
         _present = Shader.FromSource(gl, "painterly_present", FullscreenVert, PresentFrag);
+        LoadStorybook(shaderDir);
+    }
+
+    /// <summary>(Re)load the Storybook shaders. A broken edit keeps the ones already running.</summary>
+    public bool LoadStorybook(string shaderDir)
+    {
+        try
+        {
+            Shader art = Shader.FromSource(_gl, "storybook-art", FullscreenVert,
+                File.ReadAllText(Path.Combine(shaderDir, "storybook-art.frag")));
+            var book = new StorybookPass(_gl, shaderDir, FullscreenVert);
+            if (Book is { } old)
+            {
+                (book.Strength, book.Texture, book.Pixel, book.DetailBias) =
+                    (old.Strength, old.Texture, old.Pixel, old.DetailBias);
+                old.Dispose();
+            }
+            _storybookArt?.Dispose();
+            (Book, _storybookArt) = (book, art);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[storybook] shader unavailable: {ex.Message}");
+            return false;
+        }
+    }
+
+    private void UsePainterly(Vector2 texel, float pixelScale, bool world, float nearPlane = .1f, float farPlane = 100f)
+    {
+        _style.Use();
+        _style.Set("uScene", 0);
+        _style.Set("uLow", 1);
+        _style.Set("uTexel", texel);
+        _style.Set("uScale", pixelScale);
+        _style.Set("uBands", MathF.Round(Math.Clamp(Bands, 3f, 24f)));
+        _style.Set("uBandStrength", Math.Clamp(BandStrength, 0f, 1f));
+        _style.Set("uDetail", Math.Clamp(Detail, 0f, 2f));
+        _style.Set("uInk", Math.Clamp(Ink, 0f, 1f));
+        _style.Set("uInkThreshold", Math.Clamp(InkThreshold, 0.01f, 0.5f));
+        _style.Set("uSaturation", Math.Clamp(Saturation, 0f, 2f));
+        _style.Set("uContrast", Math.Clamp(Contrast, 0f, 1f));
+        _style.Set("uLift", Math.Clamp(Lift, 0.5f, 2f));
+        _style.Set("uHasDepth", world && _depthLive ? 1f : 0f);
+        _style.Set("uSilhouette", world ? Math.Clamp(Silhouette, 0f, 1f) : 0f);
+        _style.Set("uDepthFade", world ? Math.Clamp(DepthFade, 0f, 1f) : 0f);
+        float calmStart = MathF.Max(CalmStart, 0f);
+        _style.Set("uCalmStart", calmStart);
+        _style.Set("uCalmEnd", MathF.Max(CalmEnd, calmStart + 1f));
+        _style.Set("uNear", MathF.Max(nearPlane, 0.01f));
+        _style.Set("uFar", MathF.Max(farPlane, nearPlane + 1f));
+        if (world && _depthLive)
+        {
+            Bind(_depthTex, TextureUnit.Texture2);
+            _style.Set("uDepth", 2);
+        }
+        _style.Set("uWarmth", Math.Clamp(Warmth, 0f, 1f));
+        _style.Set("uGrain", Math.Clamp(Grain, 0f, 1f));
+        _style.Set("uDither", Math.Clamp(Dither, 0f, 1f));
+        _style.Set("uUseStyleWeights", world ? 1f : 0f);
+    }
+
+    // Icons and portraits are drawn in their own pixels already, so they only take the grade.
+    private bool UseStorybookArt()
+    {
+        if (!Storybook || _storybookArt is null) return false;
+        _storybookArt.Use();
+        _storybookArt.Set("uScene", 0);
+        _storybookArt.Set("uLow", 1);
+        _storybookArt.Set("uStrength", .85f);
+        return true;
     }
 
     /// <summary>
@@ -238,9 +316,11 @@ public sealed class PainterlyPass : IDisposable
     /// GL viewport for the pixel size (robust to resizes and DPI mismatch), then
     /// restores the caller's framebuffer, viewport, bindings and render state.
     /// </summary>
-    public unsafe void Apply(float nearPlane, float farPlane)
+    public unsafe void Apply(Camera camera)
     {
-        if (!Enabled)
+        bool book = Storybook && Book is not null;
+        if (!book) Book?.Release();
+        if (book ? !StorybookDraws : !Enabled)
         {
             // Give the scratch back rather than holding it for a session. These
             // are full-viewport RGBA8 plus a depth copy - tens of megabytes at
@@ -312,9 +392,10 @@ public sealed class PainterlyPass : IDisposable
                     workWidth = Math.Max(1, (int)MathF.Round(w * (workHeight / (float)h)));
                 }
             }
-            if (useCanvas) EnsureCanvasTargets(workWidth, workHeight);
+            if (useCanvas && !book) EnsureCanvasTargets(workWidth, workHeight);
             else if (_canvasSceneFbo != 0) DeleteCanvasTargets();
-            EnsureBlurTargets(workWidth, workHeight);
+            if (book) DeleteBlurTargets();
+            else EnsureBlurTargets(workWidth, workHeight);
 
             _gl.Disable(EnableCap.DepthTest);
             _gl.DepthMask(false);
@@ -341,6 +422,11 @@ public sealed class PainterlyPass : IDisposable
             // accepts). Wrapped in the format probe because the default
             // framebuffer's depth format belongs to the windowing system.
             ResolveDepth(x, y, w, h);
+            if (book)
+            {
+                Book!.Render(_sceneTex, _depthTex, _depthLive, camera, savedDrawFbo, x, y, w, h);
+                return;
+            }
 
             uint workSceneTex = _sceneTex;
             if (useCanvas)
@@ -396,38 +482,9 @@ public sealed class PainterlyPass : IDisposable
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer,
                 useCanvas ? _canvasOutputFbo : 0);
             if (!useCanvas) _gl.Viewport(x, y, (uint)w, (uint)h);
-            _style.Use();
             Bind(workSceneTex, TextureUnit.Texture0);
             Bind(_blurTexB, TextureUnit.Texture1);
-            _style.Set("uScene", 0);
-            _style.Set("uLow", 1);
-            _style.Set("uTexel", texel);
-            _style.Set("uScale", pixelScale);
-            _style.Set("uBands", MathF.Round(Math.Clamp(Bands, 3f, 24f)));
-            _style.Set("uBandStrength", Math.Clamp(BandStrength, 0f, 1f));
-            _style.Set("uDetail", Math.Clamp(Detail, 0f, 2f));
-            _style.Set("uInk", Math.Clamp(Ink, 0f, 1f));
-            _style.Set("uInkThreshold", Math.Clamp(InkThreshold, 0.01f, 0.5f));
-            _style.Set("uSaturation", Math.Clamp(Saturation, 0f, 2f));
-            _style.Set("uContrast", Math.Clamp(Contrast, 0f, 1f));
-            _style.Set("uLift", Math.Clamp(Lift, 0.5f, 2f));
-            _style.Set("uHasDepth", _depthLive ? 1f : 0f);
-            _style.Set("uSilhouette", Math.Clamp(Silhouette, 0f, 1f));
-            _style.Set("uDepthFade", Math.Clamp(DepthFade, 0f, 1f));
-            float calmStart = MathF.Max(CalmStart, 0f);
-            _style.Set("uCalmStart", calmStart);
-            _style.Set("uCalmEnd", MathF.Max(CalmEnd, calmStart + 1f));
-            _style.Set("uNear", MathF.Max(nearPlane, 0.01f));
-            _style.Set("uFar", MathF.Max(farPlane, nearPlane + 1f));
-            if (_depthLive)
-            {
-                Bind(_depthTex, TextureUnit.Texture2);
-                _style.Set("uDepth", 2);
-            }
-            _style.Set("uWarmth", Math.Clamp(Warmth, 0f, 1f));
-            _style.Set("uGrain", Math.Clamp(Grain, 0f, 1f));
-            _style.Set("uDither", Math.Clamp(Dither, 0f, 1f));
-            _style.Set("uUseStyleWeights", 1f);
+            UsePainterly(texel, pixelScale, true, camera.NearPlane, camera.FarPlane);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
             if (useCanvas)
@@ -633,34 +690,10 @@ public sealed class PainterlyPass : IDisposable
             _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
 
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, targetFbo);
-            _style.Use();
             Bind(readTex, TextureUnit.Texture0);
             Bind(_offBlurTexB, TextureUnit.Texture1);
-            _style.Set("uScene", 0);
-            _style.Set("uLow", 1);
-            _style.Set("uTexel", texel);
-            _style.Set("uScale", offscreenScale);
-            _style.Set("uBands", MathF.Round(Math.Clamp(Bands, 3f, 24f)));
-            _style.Set("uBandStrength", Math.Clamp(BandStrength, 0f, 1f));
-            _style.Set("uDetail", Math.Clamp(Detail, 0f, 2f));
-            _style.Set("uInk", Math.Clamp(Ink, 0f, 1f));
-            _style.Set("uInkThreshold", Math.Clamp(InkThreshold, 0.01f, 0.5f));
-            _style.Set("uSaturation", Math.Clamp(Saturation, 0f, 2f));
-            _style.Set("uContrast", Math.Clamp(Contrast, 0f, 1f));
-            _style.Set("uLift", Math.Clamp(Lift, 0.5f, 2f));
-            _style.Set("uWarmth", Math.Clamp(Warmth, 0f, 1f));
-            _style.Set("uGrain", Math.Clamp(Grain, 0f, 1f));
-            _style.Set("uDither", Math.Clamp(Dither, 0f, 1f));
-            // Off-screen alpha is cut-out/coverage, not the world renderer's
-            // material-importance channel. Never reinterpret it as a style weight.
-            _style.Set("uUseStyleWeights", 0f);
-            _style.Set("uHasDepth", 0f);
-            _style.Set("uSilhouette", 0f);
-            _style.Set("uDepthFade", 0f);
-            _style.Set("uCalmStart", MathF.Max(CalmStart, 0f));
-            _style.Set("uCalmEnd", MathF.Max(CalmEnd, MathF.Max(CalmStart, 0f) + 1f));
-            _style.Set("uNear", 0.1f);
-            _style.Set("uFar", 100f);
+            if (!UseStorybookArt())
+                UsePainterly(texel, offscreenScale, false);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
         }
         finally
@@ -878,6 +911,8 @@ public sealed class PainterlyPass : IDisposable
         if (_vao != 0) _gl.DeleteVertexArray(_vao);
         _blur.Dispose();
         _style.Dispose();
+        _storybookArt?.Dispose();
+        Book?.Dispose();
         _present.Dispose();
     }
 

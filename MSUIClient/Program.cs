@@ -695,7 +695,7 @@ public sealed partial class GameLoop : IDisposable
         _variantBatchOptions = variantBatch;
         _movementSuiteOptions = movementSuite;
         _liveRunOptions = liveRun;
-        if (liveRun is not null || WbScriptPath is not null || _studioProbe is "art" or "model" or "login")
+        if (liveRun is not null || WbScriptPath is not null || _studioProbe is "art" or "model" or "login" || StudyFolder is not null)
             window.GuiInputFactory = input => LiveGuiInputProxy.Wrap(input,
                 () => _liveGuiPointer ?? new Vector2(-1000, -1000), () => _liveGuiDown,
                 () => _liveGuiRightDown);
@@ -894,7 +894,7 @@ public sealed partial class GameLoop : IDisposable
         // checkbox can live-toggle it; render.painterly only seeds Enabled.
         try
         {
-            _painterly = new PainterlyPass(gl)
+            _painterly = new PainterlyPass(gl, shaderDir)
             {
                 Enabled = _config.Render.Painterly,
                 Bands = _config.Render.PainterlyBands,
@@ -1628,6 +1628,7 @@ public sealed partial class GameLoop : IDisposable
 
         // Scripted creator-mode texture-swap reproduction (MSUI_CREATOR_PROBE).
         UpdateCreatorProbe();
+        UpdateStorybookStudy();
         UpdateSpellPipeProbe();
         UpdateSpellShowcase();
         UpdateStudioProbe(ref dt);
@@ -1832,6 +1833,7 @@ public sealed partial class GameLoop : IDisposable
             _bindingCapture is not null) || CinematicHoldsBody;
         UpdateBindingLatches(typing);
         UpdateHudEditInput(typing);
+        UpdateStorybookPaneInput(typing);
         UpdateAutorunBinding(typing);
         UpdateStandStateBinding(typing);
         UpdateKartItemBinding(typing);
@@ -1994,7 +1996,7 @@ public sealed partial class GameLoop : IDisposable
 
 
         // Developer tool: capture painterly comparison batch.\
-        // records a clean five-frame painterly comparison and restores the
+        // records a clean comparison of the active style and restores the
         // live profile afterwards. It is intentionally a batch: camera, light,
         // animation time and resolution stay effectively identical.
         bool painterlyComparisonPressed = BindingDown(GameBinding.DevPainterlyComparison);
@@ -2695,19 +2697,9 @@ public sealed partial class GameLoop : IDisposable
         var size = _window.FramebufferSize;
         if (size.X <= 1f || size.Y <= 1f) return;
 
-        // Pixel -> normalised device coords. Screen Y grows down; NDC Y grows up.
-        float ndcX = screen.X / size.X * 2f - 1f;
-        float ndcY = 1f - screen.Y / size.Y * 2f;
-
         var cam = _window.Camera;
-        var fwd = cam.Forward;
-        var right = Vector3.Normalize(Vector3.Cross(fwd, Vector3.UnitZ));
-        var up = Vector3.Cross(right, fwd);
-        float tanHalf = MathF.Tan(cam.FieldOfViewDegrees * MathF.PI / 180f * 0.5f);
-        var dir = Vector3.Normalize(
-            fwd + right * (ndcX * tanHalf * cam.AspectRatio) + up * (ndcY * tanHalf));
-
-        _lastPick = _wmo.PickGroups(cam, cam.Position, dir);
+        if (cam.ScreenPointToRay(screen, size) is not { } ray) return;
+        _lastPick = _wmo.PickGroups(cam, cam.Position, ray.Direction);
 
         Console.WriteLine($"[pick] {_lastPick.Count} WMO group(s) under cursor (near->far):");
         foreach (var h in _lastPick)
@@ -2959,6 +2951,9 @@ public sealed partial class GameLoop : IDisposable
         UpdatePartySight();
 
         _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Terrain);
+        bool storybookHints = StorybookDraws;
+        if (_gl is not null) MSUIClient.Engine.Texture.SetDetailBias(_gl, storybookHints ? _painterly!.Book!.DetailBias : 0f);
+        if (_terrain is not null) _terrain.StorybookShadeHint = storybookHints;
         BeginXrayTerrainWireframe();
         if (WarmStage(0)) _terrain?.Render(_window.Camera);
         else _terrain?.NoteNotRendered();
@@ -2968,7 +2963,11 @@ public sealed partial class GameLoop : IDisposable
         UpdatePortalFillLight();
 
         _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Wmo);
-        if (_wmo is not null) _wmo.OcclusionWorld = _collision;
+        if (_wmo is not null)
+        {
+            _wmo.OcclusionWorld = _collision;
+            _wmo.StorybookRoofHints = storybookHints;
+        }
         if (WarmStage(1)) _wmo?.Render(_window.Camera);
         else _wmo?.NoteNotRendered();
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Wmo);
@@ -3256,7 +3255,9 @@ public sealed partial class GameLoop : IDisposable
         // Benilla's ordinary overhead identity batch is late world geometry, not an ImGui
         // overlay. Drawing after liquid keeps names readable at the waterline while the live
         // depth buffer still lets terrain, WMO walls, doodads, and units occlude them.
-        if (WarmStage(5)) RenderWorldUnitNames();
+        // Storybook writes them after its pass: letters do not survive being drawn in its pixels.
+        bool namesAfterPass = StorybookDraws;
+        if (WarmStage(5) && !namesAfterPass) RenderWorldUnitNames();
 
         // Last, so it draws over the world it describes.
         long debugStarted = Stopwatch.GetTimestamp();
@@ -3279,7 +3280,6 @@ public sealed partial class GameLoop : IDisposable
                 _config.Movement.Height,
                 _controller.Yaw);
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Debug);
-        _gpuProfiler?.EndFrame();
         _debugRenderMilliseconds = Stopwatch.GetElapsedTime(debugStarted).TotalMilliseconds;
 
         // FFXGlow whole-scene bloom over the finished world + particles, before the
@@ -3305,7 +3305,20 @@ public sealed partial class GameLoop : IDisposable
         // only (terrain null), so they are never styled; the loading curtain and
         // the whole HUD are drawn after this and stay untouched.
         if (_terrain is not null)
-            _painterly?.Apply(_window.Camera.NearPlane, _window.Camera.FarPlane);
+        {
+            _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Illustration);
+            if (_painterly?.Book is { } book)
+            {
+                book.SunDirection = _atmosphere.SunDirection;
+                book.SkyMiddle = _atmosphere.SkyMiddle;
+                (book.Relight, book.Mood) = StorybookHour();
+                book.NightFraction = _atmosphere.NightFraction * _storybookOutdoors;
+            }
+            _painterly?.Apply(_window.Camera);
+            _gpuProfiler?.End(GpuFrameProfiler.Pass.Illustration);
+        }
+        if (WarmStage(5) && namesAfterPass) RenderWorldUnitNames();
+        _gpuProfiler?.EndFrame();
 
         // The loading curtain over the still-streaming world. Drawn last so it
         // covers everything beneath it; fades out when the world is ready.
@@ -3775,7 +3788,8 @@ public sealed partial class GameLoop : IDisposable
                            $"WMO {gpu[GpuFrameProfiler.Pass.Wmo],5:F2}");
                 ImGui.Text($"  doodad {gpu[GpuFrameProfiler.Pass.Doodads],5:F2} ms  " +
                            $"character {gpu[GpuFrameProfiler.Pass.Character],5:F2}  " +
-                           $"debug {gpu[GpuFrameProfiler.Pass.Debug],5:F2}");
+                           $"debug {gpu[GpuFrameProfiler.Pass.Debug],5:F2}  " +
+                           $"illustration {gpu[GpuFrameProfiler.Pass.Illustration],5:F2}");
             }
             else
             {
@@ -4631,6 +4645,8 @@ public sealed partial class GameLoop : IDisposable
         _underwaterMotes?.Dispose();
         _celestial?.Dispose();
         _painterly?.Dispose();
+        _storybookIron?.Dispose();
+        _storybookPaper?.Dispose();
         _glueAdd?.Dispose();
         _uploads?.Dispose();
         _assetWorkers?.Dispose();

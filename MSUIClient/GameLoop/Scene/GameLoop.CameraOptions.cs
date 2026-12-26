@@ -20,6 +20,9 @@ public sealed partial class GameLoop
     private bool _cameraOnBody;
     private bool _cameraClipped;
     private bool _vanillaLensApplied;
+    private bool _storybookLensApplied;
+    private float _framedStorybookWarp = -1f;
+    private (float Distance, float Pitch, float FramedDistance, float FramedPitch)? _beforeStorybook;
     private float? _zoomGlide;
     private double _slopeProbeAt;
     private int _cameraView = CameraSavedViewLaw.InitialView;
@@ -49,11 +52,11 @@ public sealed partial class GameLoop
         // The table checks on closing that it leaves this camera as it found it.
         if (TabletopActive || _ttOpen) return camera.Distance;
 
-        bool onBody = !_freeView && !_creatorWorldRequested;
+        bool onBody = !_freeView && (!_creatorWorldRequested || StorybookStudy);
         if (_cameraOnBody && !onBody) LeaveBodyCamera(camera);
         _cameraOnBody = onBody;
         camera.MinDistance = onBody ? CameraZoomLaw.NearestOnBody : CameraZoomLaw.NearestOnRig;
-        StepVanillaLens(camera, onBody);
+        StepBodyLens(camera, onBody);
         if (!onBody || _controller is null) return camera.Distance;
 
         // Far sight looks at something else, so nothing about our own body may move that view.
@@ -63,6 +66,10 @@ public sealed partial class GameLoop
 
         StepCameraViewFlight(camera, looking, dt);
         float reach = StepCameraZoomGlide(camera, dt);
+        if (_storybookLensApplied)
+        {
+            (reach, camera.FieldOfViewDegrees) = StorybookLensLaw.At(Settings.Display.StorybookWarp, reach);
+        }
         StepCameraWaterPivot(camera, ownEye, dt);
         StepCameraSlope(camera, ownEye, looking, translating, dt);
 
@@ -87,8 +94,44 @@ public sealed partial class GameLoop
         _cameraClipped = false;
     }
 
-    private void StepVanillaLens(Camera camera, bool onBody)
+    private void StepBodyLens(Camera camera, bool onBody)
     {
+        // A wide lens held level, close behind the body. Borrow it only for body
+        // play and compose once, leaving orbit and zoom live.
+        if (onBody && StorybookDraws && _controller is not null &&
+            !_scopedViewActive && !_studioOpen && camera.AuthoredTarget is null)
+        {
+            float warp = Math.Clamp(Settings.Display.StorybookWarp, 0f, 1f);
+            camera.LensLevel = 1f;
+            camera.LensCurve = warp * StorybookLensLaw.FullCurve;
+            camera.EyeHeight = 2.6f;
+            _storybookLensApplied = true;
+            _vanillaLensApplied = false;
+            if (_beforeStorybook == null)
+            {
+                float distance = camera.Distance, pitch = camera.Pitch;
+                FrameStorybookView();
+                _beforeStorybook = (distance, pitch, camera.Distance, camera.Pitch);
+            }
+            return;
+        }
+        if (_storybookLensApplied)
+        {
+            camera.LensLevel = camera.LensCurve = 0f;
+            camera.FieldOfViewDegrees = Settings.View.FieldOfView;
+            camera.EyeHeight = Settings.Controls.EyeHeight;
+            _storybookLensApplied = false;
+        }
+        if (!Settings.Display.Storybook && _beforeStorybook is { } old)
+        {
+            // Keep manual changes made during play. Never move a different rig.
+            if (onBody && !_scopedViewActive && camera.AuthoredTarget == null)
+            {
+                if (camera.Distance == old.FramedDistance) camera.Distance = old.Distance;
+                if (camera.Pitch == old.FramedPitch) camera.Pitch = old.Pitch;
+            }
+            _beforeStorybook = null;
+        }
         if (onBody && Settings.View.VanillaFieldOfView)
         {
             camera.FieldOfViewDegrees = CameraZoomLaw.VanillaVerticalDegrees(camera.AspectRatio);
@@ -184,6 +227,26 @@ public sealed partial class GameLoop
     }
 
     // ── the five saved views ─────────────────────────────────────────────────
+
+    // A one-shot composition, like selecting a saved view. Keep yaw, lens, wheel and
+    // collision under ordinary control. A human occupies about 1/5 of the picture.
+    private void FrameStorybookView()
+    {
+        Camera camera = _window.Camera;
+        _framedStorybookWarp = Settings.Display.StorybookWarp;
+        if (_freeView || TabletopActive || _ttOpen || _scopedViewActive ||
+            camera.AuthoredTarget is not null || _controller is null || _studioOpen) return;
+        _cameraViewFlight = null;
+        _zoomGlide = null;
+        camera.Distance = Math.Clamp(StorybookLensLaw.FramedZoom, camera.MinDistance, camera.MaxDistance);
+        if (StorybookDraws)
+            camera.FieldOfViewDegrees = StorybookLensLaw.At(_framedStorybookWarp, camera.Distance).Degrees;
+        float halfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f);
+        camera.Pitch = MathF.Atan(StorybookLensLaw.HorizonRise * halfHeight);
+        camera.EffectiveDistance = MathF.Min(camera.EffectiveDistance, camera.Distance);
+        if (_beforeStorybook is { } before)
+            _beforeStorybook = before with { FramedDistance = camera.Distance, FramedPitch = camera.Pitch };
+    }
 
     private void SelectCameraView(int view)
     {

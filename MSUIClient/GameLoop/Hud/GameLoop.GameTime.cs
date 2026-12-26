@@ -11,6 +11,11 @@ public sealed partial class GameLoop
         if (_gameplayArt is null || (_net is null && !HudPreview)) return;
         float scale = GameplayUiScale();
         Vector2 origin = GameTimeUiLaw.FrameOrigin(ImGui.GetIO().DisplaySize, scale);
+        if (_storybookClock is Vector2 dock)
+        {
+            origin = dock;
+            scale *= .47f * MapFactor;
+        }
         Vector2 size = GameTimeUiLaw.FrameSize(scale);
         (int hour, int minute) = GameTimeUiLaw.TimeParts(_worldClock.CurrentHours);
         bool night = GameTimeUiLaw.IsNight(hour, minute);

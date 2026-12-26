@@ -655,6 +655,17 @@ public sealed class GameSettings
         public float FontScale { get; set; } = 1f;
         public bool TexturedFrame { get; set; } = true;           // live - WowSkin.Textured
 
+        // A separate illustration profile. Switching back preserves all custom Painterly dials.
+        public bool Storybook { get; set; }
+        public bool StorybookHud { get; set; } = true;
+        public float StorybookStrength { get; set; } = 1f;
+        public float StorybookTexture { get; set; } = 1f;
+        public float StorybookWarp { get; set; } = .75f;     // width of the lens, 0 is ordinary
+        public int StorybookPixel { get; set; }              // screen pixels per painted pixel, 0 fits the window
+        public bool StorybookPane { get; set; }              // the small pane is up
+        public float StorybookPaneX { get; set; }            // dragged from its home, unscaled UI units
+        public float StorybookPaneY { get; set; }
+
         // Painterly mode (Engine/PainterlyPass.cs) - all live. The shipped
         // crisp-flat profile keeps the source art legible and adds only light
         // value/edge structure. config render.painterly true is a hard-on

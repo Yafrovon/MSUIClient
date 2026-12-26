@@ -70,6 +70,7 @@ public sealed partial class GameLoop
         CrpgCycleControlNext, CrpgCycleControlPrevious, CrpgTakeControl,
         RtsLockCameraPrimary,
         ToggleHudEditMode,
+        ToggleStorybookPane,
         RtsSelectAllParty,
         // The Command View camera's OWN movement keys (owner feedback 2026-09-03): a rebind
         // in one mode must never touch the other. Program.cs reads these while the free view
@@ -240,6 +241,7 @@ public sealed partial class GameLoop
         // MSUI: the HUD layout editor (PLAN_21). Unbound by default; also /editui and
         // Options -> Interface -> Edit HUD layout.
         ("Miscellaneous", GameBinding.ToggleHudEditMode, "Edit HUD Layout", Key.Unknown),
+        ("Miscellaneous", GameBinding.ToggleStorybookPane, "Storybook Pane", Key.P),
         ("Camera", GameBinding.NextView, "Next View", Key.End),
         ("Camera", GameBinding.PreviousView, "Previous View", Key.Home),
         ("Camera", GameBinding.CameraZoomIn, "Zoom In", Key.Unknown),
@@ -625,6 +627,9 @@ public sealed partial class GameLoop
         //                  bindings are already gated off while the free view is up.
         // (The shipped table already carries such pairs - ToggleMusic and OpenWorldMap are
         // both M - so this is the established idiom, not a new one.)
+        // Three modifiers on purpose: nobody leans on this one in a fight.
+        _bindings[GameBinding.ToggleStorybookPane] = new(
+            new BindingChord(Key.P, Alt: true, Control: true, Shift: true), default);
         _bindings[GameBinding.RtsToggleFreeView] = new(
             new BindingChord(Key.F, Control: true), default);
         // Q / Shift+Q (owner, 2026-09-02): Tab is the quintessential enemy target key and stays

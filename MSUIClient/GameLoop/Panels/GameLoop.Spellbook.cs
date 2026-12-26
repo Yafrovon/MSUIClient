@@ -707,10 +707,12 @@ public sealed partial class GameLoop
         // The free view's bottom edge belongs to the commander console; the
         // prepared clearance lifts the vanilla default anchor above that line
         // (the minimap docks bottom-LEFT there, away from this corner).
-        // Normal play keeps the stock anchor.
+        // Taller action bars also reserve their own clearance in body play.
         float bottomClearance =
             _freeView && placement == SpellTooltipPlacement.DefaultBottomRight
                 ? 134f * scale : 0f;
+        if (StorybookHud && !_freeView && placement == SpellTooltipPlacement.DefaultBottomRight)
+            bottomClearance = StorybookBarClearance(left: false) * scale;
         return new PreparedSharedSpellTooltip(owner,
             new SpellTooltipRenderSnapshot(view, skin, scale, ImGui.GetIO().DisplaySize,
                 placement, ownerMin, ownerMax, bottomClearance, supplementalRows));

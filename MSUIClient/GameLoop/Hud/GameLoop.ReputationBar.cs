@@ -34,7 +34,8 @@ public sealed partial class GameLoop
     private bool ReputationRailStacked =>
         CurrentExperienceRail() == ExperienceRail.ExperienceUnderReputation;
 
-    private float ActionBarStackRise => ReputationRailStacked ? ExperienceRailLaw.StackedRise : 0f;
+    private float ActionBarStackRise => (ReputationRailStacked ? ExperienceRailLaw.StackedRise : 0f)
+        + (StorybookHud ? StorybookBarLaw.Rise : 0);
 
     private void DrawExperienceRail(ImDrawListPtr dl, Vector2 barMin, float s)
     {
@@ -63,7 +64,7 @@ public sealed partial class GameLoop
     private void DrawWatchedReputation(ImDrawListPtr dl, Vector2 barMin, float s,
         WatchedReputation watched, bool inSlot)
     {
-        Vector2 root = inSlot ? barMin : barMin - new Vector2(0, ExperienceRailLaw.StackedHeight * s);
+        Vector2 root = inSlot ? barMin : barMin - new Vector2(0, StackedRailOffset * s);
         Vector2 size = new Vector2(1024, inSlot ? ExperienceRailLaw.SlotHeight : ExperienceRailLaw.StackedHeight) * s;
         dl.AddRectFilled(root, root + size, 0x80000000u);
         DrawVanillaStatusBar(dl, root, size, watched.Fraction, ImGui.ColorConvertU32ToFloat4(watched.Color));
@@ -78,19 +79,22 @@ public sealed partial class GameLoop
         }
     }
 
+    private float StackedRailOffset => ExperienceRailLaw.StackedHeight +
+        (StorybookHud ? StorybookBarLaw.Height - 14 : 0);
+
     /// <summary>The numbers over the rail: on hover, or always with the Status Bar Text option.
     /// Drawn after the bar art so the gryphon trim never covers them.</summary>
     private void DrawExperienceRailText(ImDrawListPtr dl, Vector2 barMin, float s)
     {
         if (!_entities.TryGet(ControlledGuid, out WorldEntity player)) return;
         ExperienceRail rail = CurrentExperienceRail();
-        bool always = Settings.Controls.StatusBarText;
+        bool always = Settings.Controls.StatusBarText || StorybookHud;
         if (WatchedFaction(player) is { } watched && rail is ExperienceRail.Reputation or
                 ExperienceRail.ExperienceUnderReputation)
         {
             bool inSlot = rail == ExperienceRail.Reputation;
             float height = inSlot ? ExperienceRailLaw.SlotHeight : ExperienceRailLaw.StackedHeight;
-            Vector2 min = inSlot ? barMin : barMin - new Vector2(0, height * s);
+            Vector2 min = inSlot ? barMin : barMin - new Vector2(0, StackedRailOffset * s);
             if (always || ImGui.IsMouseHoveringRect(min, min + new Vector2(1024, height) * s, false))
                 DrawBarNumbers(dl, min + new Vector2(512, height * .5f - 3) * s,
                     ExperienceRailLaw.BarText(watched.Name, watched.Value, watched.Maximum), s);

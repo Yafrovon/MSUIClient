@@ -3795,6 +3795,7 @@ public sealed partial class GameLoop
         FinishGameplayDump();
         CaptureFrameRecorder();
         FinishPainterlyComparisonCapture();
+        FinishStorybookStudy();
         FinishUiParityCapture();
         FinishBagContainmentCapture();
         FinishScreenshotCapture();

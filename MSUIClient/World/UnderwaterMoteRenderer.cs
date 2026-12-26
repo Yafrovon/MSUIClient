@@ -35,12 +35,13 @@ public sealed class UnderwaterMoteRenderer(GL gl) : IDisposable
         if (!_field.Active || _unavailable) return;
         if (_texture is null && !Load(clientDataPath)) return;
 
-        Vector3 forward = camera.Forward;
+        Vector3 forward = camera.LensAxis;
         Vector3 right = Vector3.Cross(forward, Vector3.UnitZ);
         right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : Vector3.UnitX;
         Vector3 up = Vector3.Cross(right, forward);
-        float tanY = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f);
-        int count = _field.Collect(forward, right, up, tanY * camera.AspectRatio, tanY, _visible);
+        float tanY = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f) * camera.LensMargin;
+        int count = _field.Collect(forward, right, up, tanY * camera.AspectRatio,
+            tanY * (1f + MathF.Abs(camera.LensSlide)), _visible);
         if (count == 0) return;
 
         int v = 0;

@@ -25,7 +25,10 @@ public sealed partial class GameLoop
     /// The HUD style is deliberately independent from the world pass so clean
     /// world-only and UI-only comparisons do not require editing code.
     /// </summary>
-    private bool PainterlyUi => Settings.Display.PainterlyUi;
+    /// <summary>The Storybook pass is on and working, so its lens and its pixels belong together.</summary>
+    private bool StorybookDraws => _painterly is { StorybookDraws: true };
+    private bool StorybookHud => Settings.Display.Storybook && Settings.Display.StorybookHud;
+    private bool PainterlyUi => Settings.Display.Storybook ? StorybookHud : Settings.Display.PainterlyUi;
 
     /// <summary>
     /// Pack a colour for ImGui, which stores U32 as 0xAABBGGRR - ALPHA, BLUE,
@@ -189,7 +192,7 @@ public sealed partial class GameLoop
     /// including them would rebake every one of them on a slider that does not
     /// affect any of them.
     /// </summary>
-    private (bool Ui, float Bands, float BandStrength, float Detail, float Ink, float InkThreshold,
+    private (bool Ui, bool Storybook, float Bands, float BandStrength, float Detail, float Ink, float InkThreshold,
         float Saturation, float Contrast, float Lift, float Warmth, float Grain, float Dither)?
         _painterlyArtSignature;
 
@@ -211,7 +214,7 @@ public sealed partial class GameLoop
     private void RefreshPainterlyArt()
     {
         var d = Settings.Display;
-        var signature = (d.PainterlyUi, d.PainterlyBands, d.PainterlyBandStrength, d.PainterlyDetail,
+        var signature = (PainterlyUi, StorybookHud, d.PainterlyBands, d.PainterlyBandStrength, d.PainterlyDetail,
             d.PainterlyInk, d.PainterlyInkThreshold, d.PainterlySaturation, d.PainterlyContrast,
             d.PainterlyLift, d.PainterlyWarmth, d.PainterlyGrain, d.PainterlyDither);
         if (_painterlyArtSignature == signature) return;
@@ -279,7 +282,7 @@ public sealed partial class GameLoop
         if (_gameplayArt is null) return 0;
         if (!PainterlyUi || _painterly is null) return _gameplayArt.Handle(path);
         return _gameplayArt.PainterlyHandle(path, _painterlyArtEpoch,
-            (fbo, tex, w, h) => _painterly.StyleInto(fbo, tex, w, h));
+            (fbo, tex, w, h) => _painterly.StyleInto(fbo, tex, w, h), pixelArt: StorybookHud);
     }
 
     /// <summary>
@@ -293,7 +296,7 @@ public sealed partial class GameLoop
         if (_gameplayArt is null) return 0;
         if (!PainterlyUi || _painterly is null) return _gameplayArt.CircularHandle(path);
         return _gameplayArt.PainterlyCircularHandle(path, _painterlyArtEpoch,
-            (fbo, tex, w, h) => _painterly.StyleInto(fbo, tex, w, h));
+            (fbo, tex, w, h) => _painterly.StyleInto(fbo, tex, w, h), pixelArt: StorybookHud);
     }
 
     /// <summary>

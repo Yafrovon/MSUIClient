@@ -1,0 +1,182 @@
+using System.Numerics;
+using MSUIClient.Engine;
+using MSUIClient.Engine.UI;
+
+/// <summary>The Storybook lens bends the finished picture, so everything that maps between the screen
+/// and the world has to bend with it: clicks, name plates, ground targets and sky rays.</summary>
+internal static class StorybookLensClinicalChecks
+{
+    public static void Run()
+    {
+        PlainCameraIsUntouched();
+        var size = new Vector2(2560, 1440);
+        foreach (float warp in new[] { 0f, .4f, .75f, 1f })
+            foreach (float aspect in new[] { 4f / 3f, 16f / 9f, 21f / 9f })
+                foreach (float pitch in new[] { -.9f, -.2f, 0f, .27f, .7f, 1.4f })
+                    foreach (float zoom in new[] { 2f, StorybookLensLaw.FramedZoom, 16f, 40f })
+                        Lens(Camera(warp, aspect, pitch, zoom), new Vector2(size.Y * aspect, size.Y),
+                            $"warp {warp} aspect {aspect:F2} pitch {pitch} zoom {zoom:F0}");
+        DepthSurvivesTheWheel();
+        FramingPutsTheHorizonHigh();
+        PixelSizes();
+        PaneStaysReachable();
+        RootsAreShared();
+        HoursComeBackToNoon();
+    }
+
+    /// <summary>Walking closer switches to a finer grid. Every root of the wider grid has to stand in
+    /// the finer one, at the same place, or the ground would change under the player.</summary>
+    private static void RootsAreShared()
+    {
+        float[] roots = StorybookRootsLaw.Build();
+        const int size = StorybookRootsLaw.Size;
+        float At(int x, int y, int part) => roots[((y & size - 1) * size + (x & size - 1)) * 4 + part];
+        for (int y = -40; y < 700; y += 3)
+            for (int x = -40; x < 700; x += 3)
+            {
+                int kept = 0;
+                for (int child = 0; child < 4; child++)
+                {
+                    int cx = 2 * x + (child & 1), cy = 2 * y + (child >> 1);
+                    if (At(cx, cy, 2) < .5f) continue;
+                    kept++;
+                    Check(MathF.Abs((cx + At(cx, cy, 0)) / 2 - (x + At(x, y, 0))) < 1e-3f &&
+                          MathF.Abs((cy + At(cx, cy, 1)) / 2 - (y + At(x, y, 1))) < 1e-3f,
+                        $"the root of cell {x},{y} moves when the grid gets finer");
+                }
+                Check(kept == 1, $"cell {x},{y} takes over {kept} roots, not one");
+            }
+    }
+
+    private static void HoursComeBackToNoon()
+    {
+        Vector3 noon = new(.95f, .85f, .65f), night = new(.35f, .6f, .75f);
+        var day = StorybookHourLaw.At(noon, noon, 0f, 1f);
+        Check(Vector3.Distance(day.Relight, Vector3.One) < 1e-4f && Vector3.Distance(day.Mood, Vector3.One) < 1e-3f,
+            $"noon is changed: {day}");
+        var dark = StorybookHourLaw.At(night, noon, 1f, 1f);
+        Check(Vector3.Distance(night * dark.Relight, noon) < 1e-3f, "night is not painted from the light of noon");
+        Check(dark.Mood.Z > dark.Mood.X && dark.Mood.Y is > .4f and < 1f, $"night is not dim and cool: {dark.Mood}");
+        var room = StorybookHourLaw.At(night, noon, 1f, 0f);
+        Check(room.Relight == Vector3.One && room.Mood == Vector3.One, "the hour reaches indoors");
+        Check(float.IsFinite(StorybookHourLaw.At(default, default, 1f, 1f).Relight.X), "a place without light breaks the picture");
+    }
+
+    private static Camera Camera(float warp, float aspect, float pitch, float zoom) => new()
+    {
+        Target = new Vector3(-8999, -82, 86), Yaw = -.59f, Pitch = pitch, Distance = zoom, EffectiveDistance = StorybookLensLaw.At(warp, zoom).Boom,
+        EyeHeight = 2.6f, AspectRatio = aspect, FieldOfViewDegrees = StorybookLensLaw.At(warp, zoom).Degrees,
+        LensLevel = 1f, LensCurve = warp * StorybookLensLaw.FullCurve,
+    };
+
+    private static void Lens(Camera camera, Vector2 size, string what)
+    {
+        // Pixel -> world -> pixel, out to the corners.
+        for (int i = 0; i <= 8; i++)
+            for (int j = 0; j <= 8; j++)
+            {
+                Vector2 pixel = size * new Vector2(i, j) / 8f;
+                var ray = camera.ScreenPointToRay(pixel, size) ?? throw new InvalidOperationException($"no ray: {what}");
+                Check(camera.TryProjectToScreen(ray.Origin + ray.Direction * 40f, size, out Vector2 back, out _) &&
+                      Vector2.Distance(pixel, back) < .6f, $"{what}: {pixel} came back as {back}");
+                // The scene is only rendered as far as -1..1. No corner may read beyond it.
+                Vector2 ndc = pixel / size * 2f - Vector2.One;
+                Vector2 source = StorybookLensLaw.Unbend(new Vector2(ndc.X, -ndc.Y), camera.LensHalfWidth,
+                    camera.LensCurve, camera.LensSlide);
+                Check(MathF.Abs(source.X) < 1.0005f && MathF.Abs(source.Y) < 1.0005f,
+                    $"{what}: the picture needs {source}, outside the rendered frame");
+            }
+        // The body stays where an ordinary camera shows it: the look target is the picture's middle.
+        Check(camera.TryProjectToScreen(camera.EyeTarget, size, out Vector2 middle, out _) &&
+              Vector2.Distance(middle, size * .5f) < 1f, $"{what}: look target is at {middle}");
+        // Uprights stay upright at the edges while the lens can be held level.
+        if (MathF.Abs(camera.Pitch) > .05f) return;
+        foreach (float side in new[] { -5f, 5f })
+        {
+            Vector3 foot = camera.Position + camera.FlatForward * 9f + camera.FlatRight * side;
+            camera.TryProjectToScreen(foot, size, out Vector2 low, out _);
+            camera.TryProjectToScreen(foot + Vector3.UnitZ * 4f, size, out Vector2 high, out _);
+            Check(MathF.Abs(low.X - high.X) < .75f, $"{what}: an upright leans by {high.X - low.X} pixels");
+        }
+    }
+
+    private static void PlainCameraIsUntouched()
+    {
+        var camera = new Camera { Target = new Vector3(10, 20, 30), Pitch = .5f, Yaw = 1f };
+        Matrix4x4 plain = Matrix4x4.CreatePerspectiveFieldOfView(camera.FieldOfViewDegrees * MathF.PI / 180f,
+            camera.AspectRatio, camera.NearPlane, camera.FarPlane);
+        Check(camera.Projection == plain && camera.LensAxis == camera.Forward && camera.LensMargin == 1f &&
+              camera.LensSlide == 0f, "an ordinary camera must not notice the Storybook lens");
+        Check(StorybookLensLaw.Bend(new Vector2(.3f, -.8f), 1.4f, 0f, .2f) == new Vector2(.3f, -.8f),
+            "zero curve must not move a pixel");
+    }
+
+    /// <summary>Scrolling out used to take the eye away and the whole effect with it. The body has to
+    /// get as small as without the lens, while what stands behind it keeps shrinking fast.</summary>
+    private static void DepthSurvivesTheWheel()
+    {
+        static float Shrinks(float boom, float behind) => (boom + behind) / boom;
+        foreach (float warp in new[] { 0f, .3f, .75f, 1f })
+        {
+            var last = StorybookLensLaw.At(warp, 0f);
+            for (float zoom = .05f; zoom <= 40f; zoom += .05f)
+            {
+                var (boom, degrees) = StorybookLensLaw.At(warp, zoom);
+                float plain = zoom * MathF.Tan(StorybookLensLaw.NarrowDegrees * MathF.PI / 360f);
+                float size = boom * MathF.Tan(degrees * MathF.PI / 360f);
+                Check(MathF.Abs(size - plain) < .002f * plain + 1e-4f, $"warp {warp} zoom {zoom:F2}: the body changes size");
+                Check(boom <= zoom + 1e-4f && boom >= last.Boom - 1e-4f && boom - last.Boom < .06f &&
+                      degrees >= last.Degrees - .01f && degrees - last.Degrees < 1.2f,
+                    $"warp {warp} zoom {zoom:F2}: the wheel jumps from {last} to {(boom, degrees)}");
+                last = (boom, degrees);
+            }
+        }
+        foreach (float zoom in new[] { StorybookLensLaw.FramedZoom, 12f, 16f })
+            Check(Shrinks(StorybookLensLaw.At(.75f, zoom).Boom, 8f) > 2.1f,
+                $"zoom {zoom:F0}: eight yards behind the body look like {Shrinks(StorybookLensLaw.At(.75f, zoom).Boom, 8f):F2}x");
+    }
+
+    private static void FramingPutsTheHorizonHigh()
+    {
+        foreach (float warp in new[] { 0f, .75f, 1f })
+        {
+            float half = MathF.Tan(StorybookLensLaw.At(warp, StorybookLensLaw.FramedZoom).Degrees * MathF.PI / 360f);
+            Camera camera = Camera(warp, 16f / 9f, MathF.Atan(StorybookLensLaw.HorizonRise * half), StorybookLensLaw.FramedZoom);
+            var size = new Vector2(1600, 900);
+            camera.TryProjectToScreen(camera.Target, size, out Vector2 feet, out _);
+            camera.TryProjectToScreen(camera.Target + Vector3.UnitZ * 2f, size, out Vector2 head, out _);
+            camera.TryProjectToScreen(camera.Position + camera.FlatForward * 1500f, size, out Vector2 horizon, out _);
+            Check((feet.Y - head.Y) / size.Y is > .17f and < .24f, $"warp {warp}: body is {(feet.Y - head.Y) / size.Y:P0} of the picture");
+            Check(horizon.Y / size.Y is > .28f and < .38f, $"warp {warp}: horizon at {horizon.Y / size.Y:P0}");
+        }
+    }
+
+    private static void PaneStaysReachable()
+    {
+        foreach (var display in new[] { new Vector2(640, 480), new Vector2(1600, 900), new Vector2(3840, 2160), new Vector2(100, 100) })
+            foreach (var moved in new[] { Vector2.Zero, new Vector2(9000, -9000), new Vector2(-9000, 9000) })
+            {
+                Vector2 at = StorybookPaneLaw.Origin(display, moved), end = at + StorybookPaneLaw.Size;
+                Check(at.X >= 0 && at.Y >= 0 && (display.X < 640 || end.X <= display.X && end.Y <= display.Y),
+                    $"the pane leaves a {display} screen at {at}");
+            }
+        foreach (var (low, high, step) in new[] { (0f, 1f, .01f), (0f, 6f, 1f), (0f, 1.5f, .01f) })
+        {
+            Check(StorybookPaneLaw.Value(-3f, low, high, step) == low && StorybookPaneLaw.Value(9f, low, high, step) == high,
+                "a pane slider does not reach its ends");
+            for (float value = low; value <= high; value += step)
+                Check(MathF.Abs(StorybookPaneLaw.Value(StorybookPaneLaw.Along(value, low, high), low, high, step) - value) < .001f,
+                    $"a pane slider moves by itself at {value}");
+        }
+    }
+
+    private static void PixelSizes() =>
+        Check(StorybookPass.PixelFor(1080, 0) == 2 && StorybookPass.PixelFor(1440, 0) == 2 &&
+              StorybookPass.PixelFor(2160, 0) == 3 && StorybookPass.PixelFor(600, 0) == 1 &&
+              StorybookPass.PixelFor(1440, 5) == 5, "painted pixel sizes drifted");
+
+    private static void Check(bool ok, string message)
+    {
+        if (!ok) throw new InvalidOperationException("storybook-lens-check: " + message);
+    }
+}

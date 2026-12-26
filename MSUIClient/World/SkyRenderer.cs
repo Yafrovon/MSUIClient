@@ -117,7 +117,7 @@ public sealed class SkyRenderer : IDisposable
         // Camera basis, built here rather than inverting a matrix in the shader:
         // Camera already exposes Forward, and the other two follow from it. One
         // less place for a transpose convention to go wrong.
-        var forward = camera.Forward;
+        var forward = camera.LensAxis;
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ));
         var up = Vector3.Cross(right, forward);
 
@@ -125,11 +125,12 @@ public sealed class SkyRenderer : IDisposable
         _gl.DepthMask(false);
 
         _shader.Use();
-        _shader.Set("uForward", forward);
+        // A slid lens looks at the middle of its picture, off its own axis.
+        float halfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 180f * 0.5f) * camera.LensMargin;
+        _shader.Set("uForward", forward + up * (camera.LensSlide * halfHeight));
         _shader.Set("uRight", right);
         _shader.Set("uUp", up);
-        _shader.Set("uTanHalfFov",
-            MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 180f * 0.5f));
+        _shader.Set("uTanHalfFov", halfHeight);
         _shader.Set("uAspect", camera.AspectRatio);
 
         _shader.Set("uSkyTop", atmosphere.SkyTop);

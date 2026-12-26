@@ -226,6 +226,7 @@ public sealed partial class GameLoop
             DrawPlayerPowerBars();
             DrawSwingTimer();
             DrawThreatMeter();
+            DrawStorybookPane();
             DrawKartingHud();
             DrawTargetFrame();
             DrawPetFrameAndActionBar();

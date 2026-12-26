@@ -767,6 +767,8 @@ public sealed class PortalDestinationScene : IDisposable
         // geometry consumes Camera.Projection. Keep those two ray fields exact.
         _camera.FieldOfViewDegrees = effectiveFovRadians * 180f / MathF.PI;
         _camera.AspectRatio = _target.DesiredWidth / (float)_target.DesiredHeight;
+        _camera.LensLevel = source.LensLevel;
+        _camera.LensCurve = source.LensCurve;
         _camera.NearPlane = MathF.Max(0.03f, source.NearPlane);
         _camera.FarPlane = MathF.Max(_camera.NearPlane + 1f,
             coupleFarPlaneToFog && atmosphere.CullAtFogEnd

@@ -71,6 +71,7 @@ uniform float uSunIntensity;
 uniform vec3  uAmbientColor;
 uniform float uAmbientIntensity;
 uniform float uAuthoredShadowStrength;
+uniform bool uShadeHint;
 uniform float uFogStart;
 uniform float uFogEnd;
 uniform vec3  uFogColor;
@@ -295,5 +296,8 @@ void main()
     // change ordinary rendering; the post pass uses it to keep ground texture
     // quieter than characters and architecture.
     color *= stageFade;
-    FragColor = vec4(mix(color, vec3(0.04, 0.035, 0.05), partyFog), 0.22);
+    // Keep the usual material tag in other modes. In Storybook, store shade
+    // within the terrain band so the post pass can vary the shadow colour.
+    float tag = uShadeHint ? .22 - .14 * (1. - authoredLight) : .22;
+    FragColor = vec4(mix(color, vec3(0.04, 0.035, 0.05), partyFog), tag);
 }

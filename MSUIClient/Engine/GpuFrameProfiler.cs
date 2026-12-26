@@ -15,6 +15,7 @@ public sealed class GpuFrameProfiler : IDisposable
         Doodads,
         Character,
         Debug,
+        Illustration,
         Count,
     }
 

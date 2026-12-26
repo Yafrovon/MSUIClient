@@ -50,7 +50,8 @@ public sealed partial class GameLoop
         CollectGameplayLayout(playerFrame ? "player-frame" : "target-frame",
             authoredOrigin.X, authoredOrigin.Y, windowSize.X, windowSize.Y, p, windowSize * s);
         ImGui.SetNextWindowPos(p, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(windowSize * s, ImGuiCond.Always);
+        ImGui.SetNextWindowSize((playerFrame && StorybookHud ? new Vector2(276, 112) : windowSize) * s,
+            ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0);
         // PlayerFrame/TargetFrame are BACKGROUND-LOW portrait art and must never rise over a
         // UIPanel. NoBringToFrontOnFocus pins them to the display-back furniture band alongside
@@ -76,6 +77,15 @@ public sealed partial class GameLoop
             CollectUiParityDraw(root, "Button", p, size * s, "",
                 new("", 0, "IMGUI_HOST", "ANCHOR:ABSOLUTE", "", "", authoredOrigin.X, authoredOrigin.Y));
 
+        // A larger panel than stock. It fills the clear margins of the stock
+        // portrait and ends where the target frame begins.
+        float hostScale = s;
+        bool bookPlayer = playerFrame && StorybookHud;
+        if (bookPlayer)
+        {
+            p.X -= 23 * s;
+            s *= StorybookVitalsScale;
+        }
         float barX = playerFrame ? 106f : 7f;
         Vector2 troughMin = p + new Vector2(barX, 22) * s;
         const uint troughColor = 0x80000000;
@@ -101,18 +111,23 @@ public sealed partial class GameLoop
         }
 
         float portraitX = playerFrame ? 42f : 126f;
+        if (bookPlayer) DrawStorybookVitals(dl, unit, p, s);
         Vector2 portraitMin = p + new Vector2(portraitX, 12) * s;
-        DrawUnitPortraitImage(dl, unit, portraitMin, 64f * s, portraitTexture, playerFrame);
+        if (bookPlayer) portraitMin += new Vector2(1, 4) * s;
+        DrawUnitPortraitImage(dl, unit, portraitMin, (bookPlayer ? 58f : 64f) * s, portraitTexture, playerFrame);
         if (_uiParityArmed && _uiParityPanel == parityPanel)
             CollectUiParityDraw(playerFrame ? "PlayerPortrait" : "TargetPortrait", "Texture", portraitMin,
                 new Vector2(64) * s, root, new("", 0xffffffff, "IMGUI_IMAGE", playerFrame ? "TOPLEFT" : "TOPRIGHT",
                     root, playerFrame ? "TOPLEFT" : "TOPRIGHT", playerFrame ? 42 : -42, -12));
 
-        DrawVanillaStatusBar(dl, p + new Vector2(barX, 41) * s, new Vector2(119, 12) * s,
-            unit.HealthFraction, new Vector4(0, 1, 0, 1));
-        if (unit.Fields.ActiveMaxPower > 0)
-            DrawVanillaStatusBar(dl, p + new Vector2(barX, 52) * s, new Vector2(119, 12) * s,
-                unit.PowerFraction, PowerColor(unit.Fields.PowerType));
+        if (!bookPlayer)
+        {
+            DrawVanillaStatusBar(dl, p + new Vector2(barX, 41) * s, new Vector2(119, 12) * s,
+                unit.HealthFraction, new Vector4(0, 1, 0, 1));
+            if (unit.Fields.ActiveMaxPower > 0)
+                DrawVanillaStatusBar(dl, p + new Vector2(barX, 52) * s, new Vector2(119, 12) * s,
+                    unit.PowerFraction, PowerColor(unit.Fields.PowerType));
+        }
 
         uint creatureRank = 0;
         if (!playerFrame && unit.IsCreature &&
@@ -123,7 +138,17 @@ public sealed partial class GameLoop
             ? @"Interface\TargetingFrame\UI-TargetingFrame"
             : UnitFrameUiLaw.TargetFrameTexture(creatureRank);
         uint frame = _gameplayArt.Handle(framePath);
-        if (PainterlyUi)
+        if (StorybookHud)
+        {
+            if (playerFrame)
+                DrawStorybookFrame(dl, p + new Vector2(36, 60) * s, p + new Vector2(55, 77) * s, hostScale, small: true);
+            else
+            {
+                DrawStorybookFrame(dl, portraitMin, portraitMin + new Vector2(64) * s, s, fill: false);
+                DrawStorybookFrame(dl, troughMin, troughMin + troughSize, s, fill: false);
+            }
+        }
+        else if (PainterlyUi)
         {
             // Square chrome. The authored UI-TargetingFrame is a round gilded
             // ring; over a painted world it reads as a different game, and its
@@ -156,7 +181,7 @@ public sealed partial class GameLoop
                 UnitFrameUiLaw.Status(unit.Fields.PlayerFlags, _attackTargetGuid != 0,
                     unit.InCombat), unit.Level)
             : PlayerFrameStatus.None;
-        if (playerFrame && !PainterlyUi)
+        if (playerFrame && (!PainterlyUi || StorybookHud))
             DrawPlayerFrameStatus(dl, unit, p, s, playerStatus);
         if (playerFrame) DrawPlayerFrameGroupIcons(dl, unit, p, s);
         else if (UnitFrameUiLaw.LeadsGroup(unit.IsPlayer, unit.Fields.PlayerFlags, unit.Guid, _partyLeaderGuid))
@@ -168,7 +193,7 @@ public sealed partial class GameLoop
         if (playerFrame && !HudPreview) UpdatePlayerPvpFeedback(unit.Guid, pvpPath);
         if (pvpPath is not null)
         {
-            Vector2 pvpMin = p + new Vector2(playerFrame ? 18f : 171f, 20f) * s;
+            Vector2 pvpMin = p + new Vector2(bookPlayer ? 26f : playerFrame ? 18f : 171f, 20f) * s;
             uint pvpTexture = _gameplayArt.Handle(pvpPath);
             if (pvpTexture != 0)
                 dl.AddImage((nint)pvpTexture, pvpMin, pvpMin + new Vector2(64f) * s);
@@ -202,12 +227,19 @@ public sealed partial class GameLoop
 
         Vector2 nameCenter = p + new Vector2(playerFrame ? 166 : 66, 31) * s;
         uint nameColor = UiGoldU32();
-        (Vector2 nameMin, Vector2 nameSize) = DrawUnitFrameText(dl, nameCenter, name, 10f * s, nameColor);
+        if (bookPlayer)
+        {
+            GameText.DrawPlain(dl, name ?? "", p + new Vector2(113, 15) * s, 12.5f, s, nameColor, 0xff000000);
+            name = null;
+        }
+        (Vector2 nameMin, Vector2 nameSize) = DrawUnitFrameText(dl, nameCenter, name,
+            (bookPlayer ? 12f : 10f) * s, nameColor);
         if (_uiParityArmed && _uiParityPanel == parityPanel)
             CollectUiParityDraw(playerFrame ? "PlayerName" : "TargetName", "FontString", nameMin, nameSize,
                 playerFrame ? "PlayerFrame/Frame/Frame" : "TargetFrameTextureFrame",
                 new("", nameColor, "IMGUI_TEXT", "ANCHOR:ABSOLUTE", "", "", nameMin.X / s, nameMin.Y / s, "", 10));
         Vector2 levelCenter = p + new Vector2(playerFrame ? 53 : 179, 66) * s;
+        if (bookPlayer) levelCenter = p + new Vector2(45.5f, 68.5f) * s;
         bool showLevel = unit.Level > 0 &&
             (!playerFrame || UnitFrameUiLaw.ShowsLevelText(playerStatus));
         if (showLevel)
@@ -233,7 +265,7 @@ public sealed partial class GameLoop
         if (!playerFrame && unit.IsDead)
             DrawUnitFrameText(dl, p + new Vector2(66, 47) * s, "DEAD", 10f * s, UiGoldU32());
 
-        if (playerFrame)
+        if (playerFrame && !bookPlayer)
             DrawUnitBarNumbers(dl, unit, p + new Vector2(166, 46) * s, p + new Vector2(166, 58) * s, s);
         if (combatFlash > 0)
             dl.AddCircle(portraitMin + new Vector2(32) * s, 29f * s,
@@ -263,7 +295,7 @@ public sealed partial class GameLoop
             MarkUiParityFrameComplete();
         }
         ImGui.End();
-        DrawUnitFrameHitRect(unit, authoredOrigin, playerFrame, s);
+        DrawUnitFrameHitRect(unit, authoredOrigin, playerFrame, hostScale);
         if (playerFrame) return;
         bool targetOfTarget = TryTargetOfTarget(unit, out WorldEntity watched);
         if (targetOfTarget) DrawTargetOfTarget(watched, p, s);
@@ -378,6 +410,11 @@ public sealed partial class GameLoop
     {
         Vector2 hitOffset = playerFrame ? new Vector2(6, 4) : new Vector2(96, 4);
         Vector2 hitSize = playerFrame ? new Vector2(226, 87) : new Vector2(130, 87);
+        if (playerFrame && StorybookHud)
+        {
+            hitOffset = new Vector2(33, 9) * StorybookVitalsScale - new Vector2(23, 0);
+            hitSize = new Vector2(194, 71) * StorybookVitalsScale;
+        }
         Vector2 hitMin = (authoredOrigin + hitOffset) * s;
         ImGui.SetNextWindowPos(hitMin, ImGuiCond.Always);
         ImGui.SetNextWindowSize(hitSize * s, ImGuiCond.Always);
@@ -470,6 +507,7 @@ public sealed partial class GameLoop
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector2 logicalDisplay = display / s;
         Vector2 frameMin = BuffUiLaw.FrameMin(logicalDisplay);
+        frameMin.X -= 192f * (MapFactor - 1f);
         Vector2 framePhysical = frameMin * s;
         // Own the buff region with a real transparent ImGui window. Raw screen-rectangle tests
         // are not reliable when another HUD window owns hover; an InvisibleButton per icon gives

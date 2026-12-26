@@ -45,7 +45,9 @@ public sealed class WorldNameRenderer : IDisposable
         gl.BindVertexArray(0);
     }
 
-    public unsafe void Render(Camera camera, IReadOnlyList<Label> labels)
+    /// <param name="flatDepth">Scene depth from before the Storybook pass bent the picture. The
+    /// framebuffer's own depth no longer lines up with it. 0 for an ordinary frame.</param>
+    public unsafe void Render(Camera camera, IReadOnlyList<Label> labels, uint flatDepth = 0)
     {
         if (_shader is null || labels.Count == 0) return;
         // The atlas texture holds every baked gameplay face, so its id is shared across the
@@ -53,7 +55,7 @@ public sealed class WorldNameRenderer : IDisposable
         uint atlas = (uint)ImGui.GetIO().Fonts.TexID.ToInt64();
         if (atlas == 0) return;
 
-        Vector3 forward = Vector3.Normalize(camera.Forward);
+        Vector3 forward = camera.LensAxis;
         Vector3 right = Vector3.Cross(forward, Vector3.UnitZ);
         if (right.LengthSquared() < 1e-6f) right = Vector3.UnitX;
         else right = Vector3.Normalize(right);
@@ -103,10 +105,14 @@ public sealed class WorldNameRenderer : IDisposable
         bool savedBlend = _gl.IsEnabled(EnableCap.Blend);
         _gl.ActiveTexture(TextureUnit.Texture0);
         _gl.GetInteger(GLEnum.TextureBinding2D, iv); uint savedTexture0 = (uint)iv[0];
+        _gl.ActiveTexture(TextureUnit.Texture1);
+        _gl.GetInteger(GLEnum.TextureBinding2D, iv); uint savedTexture1 = (uint)iv[0];
+        _gl.BindTexture(TextureTarget.Texture2D, flatDepth);
+        _gl.ActiveTexture(TextureUnit.Texture0);
 
         try
         {
-            _gl.Enable(EnableCap.DepthTest);
+            if (flatDepth == 0) _gl.Enable(EnableCap.DepthTest); else _gl.Disable(EnableCap.DepthTest);
             _gl.DepthMask(false);
             _gl.Enable(EnableCap.Blend);
             _gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
@@ -114,6 +120,10 @@ public sealed class WorldNameRenderer : IDisposable
             _shader.Use();
             _shader.Set("uViewProjection", camera.RelativeViewProjection);
             _shader.Set("uTex", 0);
+            _shader.Set("uDepth", 1);
+            _shader.Set("uFlatDepth", flatDepth == 0 ? 0 : 1);
+            _shader.Set("uLens", new Vector4(camera.LensCurve, camera.LensHalfWidth,
+                camera.LensMargin, camera.LensSlide));
             _gl.BindTexture(TextureTarget.Texture2D, atlas);
             _gl.BindVertexArray(_vao);
             _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
@@ -127,6 +137,8 @@ public sealed class WorldNameRenderer : IDisposable
             _gl.UseProgram(savedProgram);
             _gl.BindVertexArray(savedVao);
             _gl.BindBuffer(BufferTargetARB.ArrayBuffer, savedArrayBuffer);
+            _gl.ActiveTexture(TextureUnit.Texture1);
+            _gl.BindTexture(TextureTarget.Texture2D, savedTexture1);
             _gl.ActiveTexture(TextureUnit.Texture0);
             _gl.BindTexture(TextureTarget.Texture2D, savedTexture0);
             _gl.ActiveTexture(savedActiveTexture);
@@ -203,11 +215,23 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUv;
 layout(location=2) in vec4 aColor;
 uniform mat4 uViewProjection;
+uniform vec4 uLens; // curve, half width, margin, slide: StorybookLensLaw.Bend
 out vec2 vUv;
 out vec4 vColor;
+out vec3 vFlat;
 void main()
 {
-    gl_Position = uViewProjection * vec4(aPos, 1.0);
+    vec4 p = uViewProjection * vec4(aPos, 1.0);
+    vFlat = p.xyz / max(p.w, 1e-5) * .5 + .5;
+    if (uLens.x > 0.0 && p.w > 0.0)
+    {
+        vec2 ndc = p.xy / p.w;
+        float x = ndc.x * uLens.z * uLens.y;
+        float c = inversesqrt(1.0 + x * x);
+        float k = uLens.z * (uLens.x + 1.0) * c / (uLens.x + c);
+        p.xy = vec2(ndc.x * k, (ndc.y + uLens.w) * k - uLens.w) * p.w;
+    }
+    gl_Position = p;
     vUv = aUv;
     vColor = aColor;
 }";
@@ -215,10 +239,14 @@ void main()
     private const string FragmentSource = @"#version 330 core
 in vec2 vUv;
 in vec4 vColor;
+in vec3 vFlat;
 uniform sampler2D uTex;
+uniform sampler2D uDepth;
+uniform bool uFlatDepth;
 out vec4 frag;
 void main()
 {
+    if (uFlatDepth && texture(uDepth, vFlat.xy).r < gl_FragCoord.z) discard;
     float coverage = texture(uTex, vUv).a;
     if (coverage < 0.01) discard;
     frag = vec4(vColor.rgb, vColor.a * coverage);

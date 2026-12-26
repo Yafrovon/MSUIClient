@@ -514,11 +514,14 @@ public sealed partial class GameLoop
     private void DrawBagBar()
     {
         if (_freeView) return;   // commander console: no body chrome
-        if (_net is not { IsInWorld: true } || _gameplayArt is null || _items is null ||
+        if ((_net is not { IsInWorld: true } && !HudPreview) || _gameplayArt is null || _items is null ||
             !_entities.TryGet(ControlledGuid, out WorldEntity player)) return;
         float s = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector2 barMin = GameplayBarMin(display, s);
+        float hudScale = s;
+        var book = new StorybookBarLaw(barMin - new Vector2(0, StorybookBarLaw.Rise * s), s);
+        if (StorybookHud) s = book.SideScale;
         Vector2 backpackMin = barMin + new Vector2(981f, 14f) * s;
         Vector2 firstBagMin = backpackMin - new Vector2(168f, 0f) * s;
         bool hasKey = HasKey(player);
@@ -526,8 +529,8 @@ public sealed partial class GameLoop
         float windowWidth = hasKey ? 250f : 226f;
         CollectGameplayLayout("bag-cluster", hasKey ? 774f : 798f, 715f, windowWidth, 53f,
             windowMin, new Vector2(windowWidth, 53f) * s);
-        ImGui.SetNextWindowPos(windowMin, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(windowWidth, 53) * s, ImGuiCond.Always);
+        ImGui.SetNextWindowPos(StorybookHud ? book.BagsMin : windowMin, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(StorybookHud ? book.BagsSize : new Vector2(windowWidth, 53) * s, ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0);
         if (!ImGui.Begin("##bag-bar", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav))
@@ -548,7 +551,8 @@ public sealed partial class GameLoop
         for (int i = 0; i < containers.Length; i++)
         {
             int container = containers[i];
-            Vector2 min = container == 0 ? backpackMin : firstBagMin + new Vector2(i * 42f, 0f) * s;
+            Vector2 min = StorybookHud ? book.Bag(container)
+                : container == 0 ? backpackMin : firstBagMin + new Vector2(i * 42f, 0f) * s;
             _bagButtonPositions[container] = min;
             float buttonSize = container == 0 ? 37f : 36f;
             float authoredX = container == 0 ? 981f : 813f + i * 42f;
@@ -564,7 +568,7 @@ public sealed partial class GameLoop
                 int bagIndex = container - 1;
                 equipmentSlot = 19 + bagIndex;
                 bagGuid = player.Fields.PlayerInventorySlot(equipmentSlot);
-                if (bagGuid != 0 && _entities.TryGet(bagGuid, out WorldEntity bag))
+                if (_net is not null && bagGuid != 0 && _entities.TryGet(bagGuid, out WorldEntity bag))
                 {
                     _items.Require(bag.Entry, bag.Guid, _net);
                     if (_items.TryGet(bag.Entry, out ItemTemplate? template) && template is not null)
@@ -574,7 +578,8 @@ public sealed partial class GameLoop
             bool locked = container != 0 && IsInventorySlotLocked(InventoryUiLaw.EquipmentContainer, equipmentSlot);
             bool menuDisabled = _settingsOpen && InventoryUiLaw.DisableWithGameMenu(container);
             uint tint = menuDisabled || locked ? 0xff666666 : 0xffffffff;
-            uint icon = container == 0 ? _gameplayArt.Handle(art) : _gameplayArt.CircularHandle(art);
+            uint icon = StorybookHud ? PainterlyArt(art) :
+                container == 0 ? _gameplayArt.Handle(art) : _gameplayArt.CircularHandle(art);
             string parityButton = container == 0 ? "MainMenuBarBackpackButton" : $"CharacterBag{container - 1}Slot";
             bool checkedState = container == 0 ? _backpackOpen : _equippedBagOpen[container - 1];
             if (parityProof)
@@ -626,7 +631,9 @@ public sealed partial class GameLoop
             if (container != 0 && !_settingsOpen)
                 HandleBagBarDrag(container, equipmentSlot, bagGuid, bagTemplate, min, buttonSize, s);
             else if (!_settingsOpen) HandleBagButtonDropTarget(container);
-            uint ring = container != 0 ? _gameplayArt.Handle(@"Interface\Buttons\UI-Quickslot2") : 0;
+            if (StorybookHud)
+                DrawStorybookFrame(dl, min, min + new Vector2(buttonSize * s), hudScale, fill: false, small: true);
+            uint ring = container != 0 && !StorybookHud ? _gameplayArt.Handle(@"Interface\Buttons\UI-Quickslot2") : 0;
             if (ring != 0)
             {
                 Vector2 center = min + new Vector2(18f) * s, half = new(33f * s);
@@ -673,7 +680,7 @@ public sealed partial class GameLoop
         }
         if (hasKey)
         {
-            Vector2 min = firstBagMin - new Vector2(24f, 1.5f) * s;
+            Vector2 min = StorybookHud ? book.Key : firstBagMin - new Vector2(24f, 1.5f) * s;
             _bagButtonPositions[InventoryUiLaw.KeyringContainer] = min;
             if (parityProof)
             {
@@ -3085,7 +3092,8 @@ public sealed partial class GameLoop
         uint icon = _gameplayArt.Handle(item.IconPath);
         if (icon == 0) return;
         float scale = GameplayUiScale();
-        Vector2 center = buttonMin + new Vector2(18f) * scale + sample.Offset * scale;
+        float seatScale = StorybookHud ? new StorybookBarLaw(default, scale).SideScale : scale;
+        Vector2 center = buttonMin + new Vector2(18f) * seatScale + sample.Offset * scale;
         Vector2 half = new(sample.Size * .5f * scale);
         uint alpha = (uint)Math.Clamp((int)(sample.Alpha * 255f), 0, 255);
         uint tint = (alpha << 24) | 0x00ffffff;

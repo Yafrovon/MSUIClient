@@ -34,6 +34,7 @@ public sealed partial class GameLoop
         float height = QuestTimerFrameUiLaw.FrameHeight(timers.Count);
         _questTimerFrameHeight = height;
         Vector2 origin = QuestTimerFrameUiLaw.FrameOrigin(ImGui.GetIO().DisplaySize, scale);
+        origin.Y += ExtraMapHeight * scale;
         Vector2 size = QuestTimerFrameUiLaw.FrameSize(height, scale);
 
         ImGui.SetNextWindowPos(origin, ImGuiCond.Always);

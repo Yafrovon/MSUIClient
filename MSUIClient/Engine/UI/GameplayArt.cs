@@ -227,7 +227,21 @@ public sealed class GameplayArt : IDisposable
         _painterlyCircularTextures.Clear();
     }
 
-    public uint PainterlyHandle(string path, int epoch, Action<uint, uint, int, int> style)
+    // The epoch includes the HUD style. Keep source textures and minification
+    // alone, and make enlarged Storybook icons show the authored pixel edges.
+    private Texture StyledSurface(byte[] bgra, int width, int height, bool pixelArt)
+    {
+        Texture destination = Texture.From2D(_gl, bgra, width, height, mipmaps: false, repeat: false);
+        if (pixelArt)
+        {
+            _gl.BindTexture(TextureTarget.Texture2D, destination.Handle);
+            _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
+            _gl.BindTexture(TextureTarget.Texture2D, 0);
+        }
+        return destination;
+    }
+
+    public uint PainterlyHandle(string path, int epoch, Action<uint, uint, int, int> style, bool pixelArt = false)
     {
         if (epoch != _painterlyEpoch)
         {
@@ -249,7 +263,7 @@ public sealed class GameplayArt : IDisposable
             // Decoded again only to size and seed the destination; the style
             // pass overwrites every texel from the source texture.
             byte[] bgra = BlpDecoder.GetPixels(bytes, 0, out int width, out int height);
-            Texture destination = Texture.From2D(_gl, bgra, width, height, mipmaps: false, repeat: false);
+            Texture destination = StyledSurface(bgra, width, height, pixelArt);
 
             uint fbo = _gl.GenFramebuffer();
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);
@@ -275,7 +289,7 @@ public sealed class GameplayArt : IDisposable
     /// because the pass writes the source alpha back out untouched. Styling
     /// first and masking after would need a readback for no gain.
     /// </summary>
-    public uint PainterlyCircularHandle(string path, int epoch, Action<uint, uint, int, int> style)
+    public uint PainterlyCircularHandle(string path, int epoch, Action<uint, uint, int, int> style, bool pixelArt = false)
     {
         if (epoch != _painterlyEpoch)
         {
@@ -299,7 +313,7 @@ public sealed class GameplayArt : IDisposable
             // pass overwrites every texel from the masked source texture.
             byte[] bgra = BlpDecoder.GetPixels(bytes, 0, out int width, out int height);
             IconApertureMask.ApplyCircularBgra(bgra, width, height);
-            Texture destination = Texture.From2D(_gl, bgra, width, height, mipmaps: false, repeat: false);
+            Texture destination = StyledSurface(bgra, width, height, pixelArt);
 
             uint fbo = _gl.GenFramebuffer();
             _gl.BindFramebuffer(FramebufferTarget.Framebuffer, fbo);

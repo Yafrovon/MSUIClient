@@ -132,6 +132,39 @@ public sealed class Camera
 
     public float AspectRatio { get; set; } = 16f / 9f;
 
+    /// <summary>The picture-book lens (<see cref="StorybookLensLaw"/>), both 0 for an ordinary one.
+    /// Level keeps uprights upright. Curve needs the Storybook pass: whoever sets it must know
+    /// that pass is drawing, since the frame is rendered wider and bent back there.</summary>
+    public float LensLevel { get; set; }
+    public float LensCurve { get; set; }
+
+    private float LensHalfHeight => MathF.Tan(
+        (AuthoredVerticalFieldOfViewRadians ?? FieldOfViewDegrees * MathF.PI / 180f) * .5f);
+    /// <summary>Half the picture's width, as a tangent.</summary>
+    public float LensHalfWidth => LensHalfHeight * AspectRatio;
+    /// <summary>How much wider than the picture this camera renders.</summary>
+    public float LensMargin => StorybookLensLaw.Margin(LensHalfWidth, LensCurve);
+
+    private float LensSlideRadians => LensLevel <= 0f ? 0f
+        : StorybookLensLaw.Slide(MathF.Asin(Math.Clamp(Forward.Z, -1f, 1f)), LensLevel);
+    /// <summary>How far the picture is slid along the lens, in half picture heights. Negative looks down.</summary>
+    public float LensSlide => MathF.Tan(LensSlideRadians) / LensHalfHeight;
+
+    /// <summary>The direction the lens points: the middle of the picture unless it is held level.
+    /// Anything that rebuilds screen rays or faces the picture wants this, not <see cref="Forward"/>.</summary>
+    public Vector3 LensAxis
+    {
+        get
+        {
+            Vector3 look = Forward;
+            var flat = new Vector2(look.X, look.Y);
+            if (LensLevel <= 0f || flat.LengthSquared() < 1e-8f) return look;
+            float elevation = MathF.Asin(Math.Clamp(look.Z, -1f, 1f)) - LensSlideRadians;
+            flat = Vector2.Normalize(flat) * MathF.Cos(elevation);
+            return new Vector3(flat, MathF.Sin(elevation));
+        }
+    }
+
     /// <summary>
     /// Optional authored view used by model portrait cameras. Ordinary world
     /// cameras leave these unset and continue through the orbit properties.
@@ -303,7 +336,8 @@ public sealed class Camera
 
     public Matrix4x4 View
         => Matrix4x4.CreateLookAt(Position + ShakeOffset + BobOffset,
-            (ViewTilt == 0f ? EyeTarget : Position + Forward) + ShakeOffset + BobOffset,
+            (LensLevel > 0f ? Position + LensAxis : ViewTilt == 0f ? EyeTarget : Position + Forward)
+                + ShakeOffset + BobOffset,
             AuthoredUp ?? Vector3.UnitZ);
 
     /// <summary>
@@ -314,13 +348,21 @@ public sealed class Camera
     /// </summary>
     public Matrix4x4 RelativeView
         => Matrix4x4.CreateLookAt(ShakeOffset + BobOffset,
-            (ViewTilt == 0f ? EyeTarget - Position : Forward) + ShakeOffset + BobOffset,
+            (LensLevel > 0f ? LensAxis : ViewTilt == 0f ? EyeTarget - Position : Forward)
+                + ShakeOffset + BobOffset,
             AuthoredUp ?? Vector3.UnitZ);
 
     public Matrix4x4 Projection
-        => Matrix4x4.CreatePerspectiveFieldOfView(
-            AuthoredVerticalFieldOfViewRadians ?? FieldOfViewDegrees * MathF.PI / 180f,
-            AspectRatio, NearPlane, FarPlane);
+    {
+        get
+        {
+            float fov = AuthoredVerticalFieldOfViewRadians ?? FieldOfViewDegrees * MathF.PI / 180f;
+            if (LensCurve > 0f) fov = 2f * MathF.Atan(LensHalfHeight * LensMargin);
+            Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, AspectRatio, NearPlane, FarPlane);
+            if (LensLevel > 0f) projection.M32 = LensSlide;
+            return projection;
+        }
+    }
 
     /// <summary>
     /// Combined view-projection, in System.Numerics' row-vector convention
@@ -344,11 +386,14 @@ public sealed class Camera
     /// <summary>Unproject a top-left-origin window pixel into a WoW-world ray.</summary>
     public (Vector3 Origin, Vector3 Direction)? ScreenPointToRay(Vector2 pixel, Vector2 size)
     {
-        if (size.X <= 0f || size.Y <= 0f || !Matrix4x4.Invert(ViewProjection, out var inverse))
+        // Relative to the eye. Inverted at map coordinates in the thousands, a click lands 10 pixels off.
+        if (size.X <= 0f || size.Y <= 0f || !Matrix4x4.Invert(RelativeViewProjection, out var inverse))
             return null;
 
-        float x = 2f * pixel.X / size.X - 1f;
-        float y = 1f - 2f * pixel.Y / size.Y;
+        Vector2 ndc = StorybookLensLaw.Unbend(
+            new Vector2(2f * pixel.X / size.X - 1f, 1f - 2f * pixel.Y / size.Y),
+            LensHalfWidth, LensCurve, LensSlide);
+        float x = ndc.X, y = ndc.Y;
 
         // System.Numerics' perspective matrix uses depth 0..1 on the CPU.
         Vector4 near = Vector4.Transform(new Vector4(x, y, 0f, 1f), inverse);
@@ -377,15 +422,16 @@ public sealed class Camera
     /// it instead of being culled the moment a waypoint leaves the frame.</summary>
     public bool TryProjectToScreen(Vector3 world, Vector2 size, out Vector2 pixel, out bool onScreen)
     {
-        Vector4 clip = Vector4.Transform(new Vector4(world, 1f), ViewProjection);
+        Vector4 clip = Vector4.Transform(new Vector4(world - Position, 1f), RelativeViewProjection);
         if (clip.W <= 1e-5f)   // behind the camera: no meaningful pixel exists
         {
             pixel = default;
             onScreen = false;
             return false;
         }
-        float x = clip.X / clip.W;
-        float y = clip.Y / clip.W;
+        Vector2 ndc = StorybookLensLaw.Bend(new Vector2(clip.X, clip.Y) / clip.W,
+            LensHalfWidth, LensCurve, LensSlide);
+        float x = ndc.X, y = ndc.Y;
         pixel = new Vector2((x + 1f) * 0.5f * size.X, (1f - y) * 0.5f * size.Y);
         onScreen = x is >= -1f and <= 1f && y is >= -1f and <= 1f;
         return true;
@@ -404,9 +450,9 @@ public sealed class Camera
     {
         pixelA = default;
         pixelB = default;
-        Matrix4x4 vp = ViewProjection;
-        Vector4 ca = Vector4.Transform(new Vector4(a, 1f), vp);
-        Vector4 cb = Vector4.Transform(new Vector4(b, 1f), vp);
+        Matrix4x4 vp = RelativeViewProjection;
+        Vector4 ca = Vector4.Transform(new Vector4(a - Position, 1f), vp);
+        Vector4 cb = Vector4.Transform(new Vector4(b - Position, 1f), vp);
         const float wMin = 1e-4f;
 
         bool aBehind = ca.W <= wMin;
@@ -420,10 +466,11 @@ public sealed class Camera
         return true;
     }
 
-    private static Vector2 ClipToPixel(Vector4 clip, Vector2 size)
+    private Vector2 ClipToPixel(Vector4 clip, Vector2 size)
     {
-        float x = clip.X / clip.W, y = clip.Y / clip.W;
-        return new Vector2((x + 1f) * 0.5f * size.X, (1f - y) * 0.5f * size.Y);
+        Vector2 ndc = StorybookLensLaw.Bend(new Vector2(clip.X, clip.Y) / clip.W,
+            LensHalfWidth, LensCurve, LensSlide);
+        return new Vector2((ndc.X + 1f) * 0.5f * size.X, (1f - ndc.Y) * 0.5f * size.Y);
     }
 
     /// <summary>

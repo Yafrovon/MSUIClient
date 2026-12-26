@@ -1326,6 +1326,13 @@ if (args.Contains("--player-name-only", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--storybook-lens-only", StringComparer.Ordinal))
+{
+    StorybookLensClinicalChecks.Run();
+    Console.WriteLine("storybook-lens-check: PASS");
+    return;
+}
+
 if (args.Contains("--camera-pose-only", StringComparer.Ordinal))
 {
     CameraPoseClinicalChecks.Run();
@@ -5150,6 +5157,7 @@ Console.WriteLine("interface-wire-check: MinimapBinding PASS");
 KeyBindingRegistryClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: KeyBindingRegistry PASS");
 CameraPoseClinicalChecks.Run();
+StorybookLensClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: CameraPose PASS");
 CameraFollowClinicalChecks.Run();
 Console.WriteLine("interface-wire-check: CameraFollow PASS");

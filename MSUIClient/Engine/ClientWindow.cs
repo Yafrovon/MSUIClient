@@ -731,6 +731,10 @@ public sealed class ClientWindow : IDisposable
             // Internal live protocols keep rendering to the framebuffer without
             // creating a visible desktop surface or consuming foreground input.
             IsVisible = !_background,
+            // A decorated hidden window can be shortened to the desktop work area.
+            // Keep the requested framebuffer for offline HUD captures.
+            WindowBorder = _background && Environment.GetEnvironmentVariable("MSUI_STORYBOOK_STUDY") != null
+                ? WindowBorder.Hidden : WindowOptions.Default.WindowBorder,
             FramesPerSecond = _background ? 30 : WindowOptions.Default.FramesPerSecond,
             UpdatesPerSecond = _background ? 30 : WindowOptions.Default.UpdatesPerSecond,
             VSync = _config.Window.VSync,

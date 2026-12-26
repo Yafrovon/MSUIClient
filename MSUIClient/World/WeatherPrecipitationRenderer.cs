@@ -308,7 +308,7 @@ public sealed class WeatherPrecipitationRenderer : IDisposable
     {
         if (FrozenIndoors || _shader is null) return;
         Vector3 eye = camera.Position;
-        Vector3 forward = camera.Forward;
+        Vector3 forward = camera.LensAxis;
         Vector3 right = Vector3.Cross(forward, Vector3.UnitZ);
         right = right.LengthSquared() > 1e-6f ? Vector3.Normalize(right) : camera.FlatRight;
         Vector3 up = Vector3.Normalize(Vector3.Cross(right, forward));

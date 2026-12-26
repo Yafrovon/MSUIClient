@@ -75,7 +75,8 @@ public sealed partial class GameLoop
                 position + new Vector3(0f, 0f, UnitOverheadHeight(unit)),
                 card.Lines, new Vector4(rgb, 1f), NameplateUiLaw.WorldNamePitch(distance)));
         }
-        _worldNames.Render(_window.Camera, _worldNameLabels);
+        _worldNames.Render(_window.Camera, _worldNameLabels,
+            StorybookDraws ? _painterly!.DepthTexture : 0);
     }
 
     private void UpdateNameplateInput(bool typing)

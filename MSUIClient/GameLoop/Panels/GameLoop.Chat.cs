@@ -551,6 +551,15 @@ public sealed partial class GameLoop
             authoredCommand: HudPlacement.At(HudAnchor.BottomLeft, ChatFrameLaw.AnchorX,
                 -ChatFrameLaw.AnchorBottomY - HudLayoutLaw.ChatCommandLift));
         Vector2 root = ChatFrameLaw.ClampFrameOrigin(chatFrame.LogicalOrigin, logicalDisplay);
+        if (StorybookHud && !_freeView)
+        {
+            float edit = _chatEditOpen ? ChatFrameLaw.EditHeight + ChatFrameLaw.EditDrop : 0f;
+            // The scroll column moves inside the panel, so its old margin goes.
+            if (root.X == ChatFrameLaw.AnchorX) root.X -= 18;
+            root.Y = MathF.Min(root.Y, logicalDisplay.Y - ChatFrameLaw.FrameHeight -
+                StorybookBarClearance(left: true) - edit);
+            root.Y = MathF.Max(root.Y, ChatFrameLaw.ClampFrameOrigin(root, logicalDisplay).Y);
+        }
         Vector2 rootPx = root * s;
         ImDrawListPtr dl = ImGui.GetBackgroundDrawList();
         if (chatFrame.Hidden)
@@ -582,20 +591,23 @@ public sealed partial class GameLoop
                 texture: ChatFrameLaw.Background, layer: "BACKGROUND", strata: "BACKGROUND");
         }
 
-        DrawChatChrome(dl, root, s, _chatReveals[0].Value);
+        if (StorybookHud) DrawStorybookChatPanel(dl, rootPx, s);
+        else DrawChatChrome(dl, root, s, _chatReveals[0].Value);
         DrawChatMessages(dl, root, s, _chatSelectedTab);
         // The left button column is always visible; all four seats come from the FrameXML anchor
         // chain frozen in ChatFrameLaw rather than an ImGui-derived ladder.
-        DrawChatMenuButton(dl, root + ChatFrameLaw.MenuButtonRect.Min);
-        DrawChatScrollButton(dl, root + ChatFrameLaw.ScrollUpButtonRect.Min,
+        // Storybook stands the same column on the panel's right edge.
+        Vector2 column = StorybookHud ? new Vector2(ChatFrameLaw.FrameWidth + ChatFrameLaw.ControlButtonSize, 0) : default;
+        DrawChatMenuButton(dl, root + column + ChatFrameLaw.MenuButtonRect.Min);
+        DrawChatScrollButton(dl, root + column + ChatFrameLaw.ScrollUpButtonRect.Min,
             "ScrollUp", () => _chatScroll++);
-        DrawChatScrollButton(dl, root + ChatFrameLaw.ScrollDownButtonRect.Min, "ScrollDown",
+        DrawChatScrollButton(dl, root + column + ChatFrameLaw.ScrollDownButtonRect.Min, "ScrollDown",
             () => _chatScroll = Math.Max(0, _chatScroll - 1));
-        DrawChatScrollButton(dl, root + ChatFrameLaw.ScrollEndButtonRect.Min,
+        DrawChatScrollButton(dl, root + column + ChatFrameLaw.ScrollEndButtonRect.Min,
             "ScrollEnd", () => _chatScroll = 0);
         DrawChatTabs(dl, root, s, _chatReveals[0].Value);
         DrawFloatingChatWindows(dl, logicalDisplay, s);
-        DrawChatMenu(root + ChatFrameLaw.MenuButtonRect.Min);
+        DrawChatMenu(root + column + ChatFrameLaw.MenuButtonRect.Min);
         DrawChatTabMenu();
 
         if (_chatEditOpen) DrawChatEditBox(dl, root, s);

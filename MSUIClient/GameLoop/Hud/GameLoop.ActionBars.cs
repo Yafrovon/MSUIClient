@@ -791,11 +791,26 @@ public sealed partial class GameLoop
         }
 
         // FrameXML child order: XP and the LOW-strata latency meter sit beneath the dwarf art.
-        if (_uiParityArmed && _uiParityPanel == "reputation-bar") DrawReputationWatchBar(bg, barMin, scale);
-        else DrawExperienceRail(bg, barMin, scale);
-        DrawPerformanceMeter(bg, barMin, scale, display);
-        DrawMainMenuBarArt(bg, barMin, scale);
-        DrawExperienceRailText(bg, barMin, scale);
+        Vector2 inputMin = new(barMin.X, display.Y - MainActionBarHostHeight * scale);
+        Vector2 inputSize = new Vector2(544f, MainActionBarHostHeight) * scale;
+        Vector2 firstButton = new(barMin.X + 8 * scale, display.Y - 40 * scale);
+        float hudScale = scale;
+        var book = new StorybookBarLaw(barMin - new Vector2(0, StorybookBarLaw.Rise * scale), scale);
+        if (StorybookHud)
+        {
+            DrawStorybookBar(bg, book);
+            scale = book.ButtonScale;
+            firstButton = book.FirstButton;
+            (inputMin, inputSize) = (book.SlotsMin, book.SlotsSize);
+        }
+        else
+        {
+            if (_uiParityArmed && _uiParityPanel == "reputation-bar") DrawReputationWatchBar(bg, barMin, scale);
+            else DrawExperienceRail(bg, barMin, scale);
+            DrawPerformanceMeter(bg, barMin, scale, display);
+            DrawMainMenuBarArt(bg, barMin, scale);
+            DrawExperienceRailText(bg, barMin, scale);
+        }
 
         // The host used to be 86 tall, which reached 29 of the 36 logical pixels into the
         // MultiBarBottomLeft/Right button row above it. Both this window and the ##MultiBar*-hit-*
@@ -805,9 +820,8 @@ public sealed partial class GameLoop
         // display.Y - 86*scale, and only a 7px strip along the top of each multibar button still
         // took a click. Nothing here is painted or submitted above display.Y - 54*scale (the
         // quickslot ring, the highest of them), so the clamp costs no pixel and no hit rect.
-        Vector2 inputMin = new(barMin.X, display.Y - MainActionBarHostHeight * scale);
         ImGui.SetNextWindowPos(inputMin, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(544f, MainActionBarHostHeight) * scale, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(inputSize, ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0f);
         ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
                                  ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground |
@@ -835,11 +849,13 @@ public sealed partial class GameLoop
         bool flashPhase = now % 0.8 < 0.4;
         WorldEntity? player = _entities.TryGet(ControlledGuid, out WorldEntity self) ? self : null;
 
+        float textScale = StorybookHud ? book.TextScale : scale;
         for (int i = 0; i < 12; i++)
         {
             int wireSlot = ActionWireSlot(i);
-            Vector2 buttonMin = new(barMin.X + (8f + 42f * i) * scale, display.Y - 40f * scale);
+            Vector2 buttonMin = firstButton + new Vector2(42f * i * scale, 0);
             Vector2 buttonMax = buttonMin + new Vector2(36f, 36f) * scale;
+            Vector2 textMin = new(buttonMax.X - 36f * textScale, buttonMin.Y);
             CollectGameplayLayout($"action-slot-{i + 1}", 8f + 42f * i, 728f, 36f, 36f,
                 buttonMin, buttonMax - buttonMin);
             ActionSlot? slot = _actions[wireSlot];
@@ -966,7 +982,7 @@ public sealed partial class GameLoop
                         GameTooltipOwnerKey tooltipOwner =
                             new("action-main", (ulong)(i + 1));
                         _hoveredActionSpellTooltip = PrepareSharedSpellTooltip(
-                            tooltipOwner, action.ActionId, scale,
+                            tooltipOwner, action.ActionId, hudScale,
                             SpellTooltipPlacement.DefaultBottomRight);
                     }
                     else OfferActionTooltip(new("action-main", (ulong)(i + 1)), action, itemInfo, title);
@@ -991,14 +1007,14 @@ public sealed partial class GameLoop
                 // Hotkey: red (1.0,0.1,0.1) while the selection is out of range, grey otherwise.
                 uint hotkeyColor = verdict.Range == ButtonRange.OutOfRange
                     ? 0xff1a1affu : 0xff999999u;
-                DrawActionText(dl, buttonMin,
-                    ActionKeyLabel(ActionBinding(i), verdict.Range, scale), scale, hotkeyColor);
+                DrawActionText(dl, textMin,
+                    ActionKeyLabel(ActionBinding(i), verdict.Range, textScale), textScale, hotkeyColor);
                 if (action.Kind == ActionSlot.Macro)
                     DrawActionMacroName(dl, buttonMin, MacroName(action.ActionId), scale);
 
                 if (itemInfo is not null && MultiActionBarUiLaw.ShowItemCount(
                         itemInfo.InventoryType, itemInfo.HasNegativeOnUseCharges))
-                    DrawActionCount(dl, buttonMax, verdict.StackCount, scale);
+                    DrawActionCount(dl, buttonMax, verdict.StackCount, textScale);
             }
             else
             {
@@ -1011,24 +1027,26 @@ public sealed partial class GameLoop
                     verdict.CarriedGrid
                         ? @"Interface\Buttons\UI-Quickslot"
                         : @"Interface\Buttons\UI-Quickslot2", scale, emptySlot: true);
-                DrawActionText(dl, buttonMin,
-                    ActionKeyLabel(ActionBinding(i), ButtonRange.NoCheck, scale), scale, 0xff999999);
+                DrawActionText(dl, textMin,
+                    ActionKeyLabel(ActionBinding(i), ButtonRange.NoCheck, textScale), textScale, 0xff999999);
             }
         }
 
         // ActionBar.xml anchors are Y-up. ImGui is Y-down, so XML y=-22/-42 become +22/+42.
-        if (DrawPageArrowButton(dl, barMin, scale, new Vector2(522f, 22f), "Up", 0))
-            ChangeActionPage(1);
-        if (DrawPageArrowButton(dl, barMin, scale, new Vector2(522f, 42f), "Down", 1))
-            ChangeActionPage(-1);
+        bool Page(bool up) => StorybookHud
+            ? DrawPageArrowButton(dl, book.Arrow(up), book.SideScale, Vector2.Zero, up ? "Up" : "Down", up ? 0 : 1)
+            : DrawPageArrowButton(dl, barMin, scale, new Vector2(522f, up ? 22f : 42f), up ? "Up" : "Down", up ? 0 : 1);
+        if (Page(up: true)) ChangeActionPage(1);
+        if (Page(up: false)) ChangeActionPage(-1);
         ImGui.End();
 
-        DrawMicroMenu(barMin, scale);
+        if (StorybookHud) DrawMicroMenu(book.Menu - new Vector2(552, -5) * book.SideScale, book.SideScale);
+        else DrawMicroMenu(barMin, scale);
 
         if (_uiParityArmed && _uiParityPanel is "action-bar" or "action-button")
             MarkUiParityFrameComplete();
 
-        DrawActionCursorPayload(player, scale);
+        DrawActionCursorPayload(player, hudScale);
     }
 
     private void DrawMultiActionBars()
@@ -1501,7 +1519,10 @@ public sealed partial class GameLoop
         Vector2 mainOrigin = new(barMin.X + 8 * scale, display.Y - 42 * scale);
         Vector2 leftOrigin = new(barMin.X + 8 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale);
         Vector2 rightOrigin = new(barMin.X + 518 * scale, display.Y - (MultiActionBarUiLaw.BottomRowRise + ActionBarStackRise) * scale);
-        return InRow(mainOrigin) || InRow(leftOrigin) || InRow(rightOrigin);
+        bool main = StorybookHud
+            ? new StorybookBarLaw(barMin - new Vector2(0, StorybookBarLaw.Rise * scale), scale).ContainsButton(mouse)
+            : InRow(mainOrigin);
+        return main || InRow(leftOrigin) || InRow(rightOrigin);
     }
 
     private bool PickupActionToCursor(int slot)
@@ -1649,7 +1670,8 @@ public sealed partial class GameLoop
         CollectGameplayLayout("micro-cluster", 552f, 710f, 211f, 58f,
             windowMin, new Vector2(211f, 58f) * scale);
         ImGui.SetNextWindowPos(windowMin, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(211f, 58f) * scale, ImGuiCond.Always);
+        ImGui.SetNextWindowSize((StorybookHud ? StorybookBarLaw.MenuSize : new Vector2(211f, 58f)) * scale,
+            ImGuiCond.Always);
         ImGui.SetNextWindowBgAlpha(0f);
         ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoNav |
@@ -1665,7 +1687,8 @@ public sealed partial class GameLoop
         for (int i = 0; i < buttons.Length; i++)
         {
             var button = buttons[i];
-            Vector2 min = windowMin + new Vector2(MicroMenuUiLaw.ButtonX(i), 0f) * scale;
+            Vector2 min = windowMin + (StorybookHud
+                ? StorybookBarLaw.MenuCell(i) : new Vector2(MicroMenuUiLaw.ButtonX(i), 0f)) * scale;
             Vector2 max = min + new Vector2(29f, 58f) * scale;
             CollectGameplayLayout($"micro-{button.Art.ToLowerInvariant()}",
                 552f + 26f * i, 710f, 29f, 58f, min, max - min);
@@ -1678,7 +1701,7 @@ public sealed partial class GameLoop
             string path = button.Id == MicroMenuButtonId.Character
                 ? $@"Interface\Buttons\UI-MicroButtonCharacter-{state}"
                 : $@"Interface\Buttons\UI-MicroButton-{button.Art}-{state}";
-            uint texture = _gameplayArt.Handle(path);
+            uint texture = StorybookHud ? PainterlyArt(path) : _gameplayArt.Handle(path);
             if (texture != 0) dl.AddImage((nint)texture, min, max);
             // MicroMenu.xml puts MicroButtonPortrait in OVERLAY, above the button state art.
             if (button.Id == MicroMenuButtonId.Character)
@@ -1869,7 +1892,7 @@ public sealed partial class GameLoop
 
     private void DrawExpBar(ImDrawListPtr dl, Vector2 barMin, float scale)
     {
-        if (_gameplayArt is null || _net is null ||
+        if (_gameplayArt is null || (_net is null && !HudPreview) ||
             !_entities.TryGet(ControlledGuid, out WorldEntity player)) return;
 
         uint current = player.Fields.Experience;
@@ -2045,6 +2068,13 @@ public sealed partial class GameLoop
         // all of them. The usability tint still carries - it moves onto the
         // frame's rule instead of the ring, so "not enough power" and
         // "unusable" read exactly as before.
+        if (StorybookHud)
+        {
+            var margin = new Vector2(StorybookGrain(GameplayUiScale()));
+            DrawStorybookFrame(dl, buttonMin - margin, buttonMax + margin,
+                GameplayUiScale(), fill: emptySlot, small: true, tint: tint);
+            return true;
+        }
         if (PainterlyUi)
         {
             // fill ONLY for an empty slot: an occupied one already has its icon

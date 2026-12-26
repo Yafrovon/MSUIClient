@@ -825,6 +825,7 @@ public sealed partial class GameLoop
         // the cast bar at the unmanaged 60 px offset.
         bool petOrStance = PetOrStanceActionBarVisible;
         float bottom = CastingBarUiLaw.BottomOffsetForMsui(petOrStance, ReputationRailStacked);
+        if (StorybookHud && !_freeView) bottom += StorybookBarLaw.Rise;
         Vector2 barMin = new((display.X - CastingBarUiLaw.Width * s) * .5f,
             display.Y - (bottom + CastingBarUiLaw.Height) * s);
         Vector2 p = barMin - new Vector2(

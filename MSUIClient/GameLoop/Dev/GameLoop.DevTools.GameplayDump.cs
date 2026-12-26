@@ -205,10 +205,19 @@ public sealed partial class GameLoop
                     enabled = _glow.Enabled,
                     gain = _glow.Gain,
                 },
+                storybook = _painterly is null ? null : new
+                {
+                    enabled = _painterly.Storybook,
+                    hud = StorybookHud,
+                    strength = _painterly.Book?.Strength,
+                    texture = _painterly.Book?.Texture,
+                    size = _painterly.Book?.Size.ToString(),
+                    warp = Settings.Display.StorybookWarp,
+                },
                 painterly = _painterly is null ? null : new
                 {
-                    enabled = _painterly.Enabled,
-                    hud = Settings.Display.PainterlyUi,
+                    enabled = !_painterly.Storybook && _painterly.Enabled,
+                    hud = !_painterly.Storybook && Settings.Display.PainterlyUi,
                     bands = _painterly.Bands,
                     detail = _painterly.Detail,
                     ink = _painterly.Ink,

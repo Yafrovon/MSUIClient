@@ -39,7 +39,7 @@ public sealed partial class GameLoop
 
         float scale = GameplayUiScale();
         Vector2 origin = DurabilityFrameUiLaw.FrameOrigin(ImGui.GetIO().DisplaySize, scale, side,
-            _questTimerFrameHeight);
+            _questTimerFrameHeight + ExtraMapHeight);
         uint atlas = _gameplayArt.Handle(@"Interface\Durability\UI-Durability-Icons");
         if (atlas == 0) return;
         ImDrawListPtr draw = ImGui.GetBackgroundDrawList();

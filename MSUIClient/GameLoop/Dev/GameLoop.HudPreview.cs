@@ -1,4 +1,5 @@
 using System.Numerics;
+using MSUIClient.Engine;
 using MSUIClient.Net;
 
 namespace MSUIClient;
@@ -62,6 +63,10 @@ public sealed partial class GameLoop
         _hudPreviewEntityReady = true;
 
         var fields = new ObjectFields().AsCreated();
+        // Absent CREATE fields read as zero, which shrinks the preview body to 1%.
+        fields.SetU32(ObjectFields.OBJECT_SCALE_X, BitConverter.SingleToUInt32Bits(1f));
+        fields.SetU32(ObjectFields.PLAYER_XP, 12800);
+        fields.SetU32(ObjectFields.PLAYER_NEXT_LEVEL_XP, 47400);
         fields.SetU32(ObjectFields.UNIT_HEALTH, 2400);
         fields.SetU32(ObjectFields.UNIT_MAXHEALTH, 3100);
         fields.SetU32(ObjectFields.UNIT_POWER1, 1900);      // mana is power slot 0
@@ -129,7 +134,10 @@ public sealed partial class GameLoop
             return;
         }
         EnsureHudPreviewEntity();
+        if (StudyHidesHud) return;
+        if (StorybookStudy) DrawStudyPanels();
         DrawCombatHud();
+        if (StorybookStudy && CreatorInWorld) DrawBagBar();
     }
 
     private bool _hudPreviewWaitLogged;

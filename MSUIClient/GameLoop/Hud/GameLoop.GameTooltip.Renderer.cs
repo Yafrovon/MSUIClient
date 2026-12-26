@@ -36,6 +36,7 @@ public sealed partial class GameLoop
     /// </summary>
     private sealed record PreparedSharedGameTooltipRenderer(
         WowSkin Skin,
+        bool Storybook,
         Vector2 Position,
         Vector2 Size,
         float Scale,
@@ -227,6 +228,8 @@ public sealed partial class GameLoop
         Vector2 position = snapshot.Anchor == GameTooltipAnchorKind.OwnerRight
             ? ownerAnchor!.Value - size * (ownerPivot ?? Vector2.UnitY)
             : SharedGameTooltipDefaultAnchor(display, size, scale, managed);
+        if (StorybookHud && !_freeView && snapshot.Anchor == GameTooltipAnchorKind.DefaultBottomRight)
+            position.Y = MathF.Min(position.Y, display.Y - size.Y - StorybookBarClearance(left: false) * scale);
         position = SharedGameTooltipClampToScreen(position, size, display);
 
         var rows = new PreparedSharedGameTooltipRow[logicalRowCount];
@@ -286,7 +289,7 @@ public sealed partial class GameLoop
         (Vector4 fillTint, Vector4 edgeTint) = SharedGameTooltipBackdropTints(alpha);
         PreparedSharedGameTooltipThicken thicken =
             SharedGameTooltipThicken(position, size, scale, alpha);
-        return new(_skin, position, size, scale, Array.AsReadOnly(rows),
+        return new(_skin, StorybookHud, position, size, scale, Array.AsReadOnly(rows),
             Array.AsReadOnly(moneyCoins), moneyTexture, thicken, fillTint, edgeTint,
             healthVisible, healthMinimum, healthSize, healthFraction, healthTexture, alpha);
     }
@@ -323,7 +326,7 @@ public sealed partial class GameLoop
         {
             prepared.Skin.Scale = prepared.Scale;
             prepared.Skin.DrawBackdrop(draw, prepared.Position,
-                prepared.Position + prepared.Size, WowSkin.Tooltip,
+                prepared.Position + prepared.Size, prepared.Storybook ? WowSkin.Dialog : WowSkin.Tooltip,
                 prepared.BackdropFillTint, prepared.BackdropEdgeTint);
         }
         finally

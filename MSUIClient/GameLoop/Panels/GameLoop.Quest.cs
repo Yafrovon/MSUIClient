@@ -1879,16 +1879,41 @@ public sealed partial class GameLoop
         {
             AppendSingleQuestWatchLines(lines, player);
         }
-        if (lines.Count == 0) return;
+        DrawQuestWatchLines(lines);
+    }
 
+    private void DrawQuestWatchLines(List<QuestWatchLine> lines)
+    {
+        if (lines.Count == 0) return;
         float s = GameplayUiScale();
+        Vector2 topRight = QuestFrameUiLaw.QuestWatchTopRight(
+            ImGui.GetIO().DisplaySize, s, _questTimerFrameHeight, _durabilityFrameShown);
+        if (StorybookHud && !_freeView)
+        {
+            // Set a little larger than stock, hung under the square map and its buttons.
+            topRight.Y += (30 + ExtraMapHeight) * s;
+            s *= 1.15f;
+        }
         float em = GameText.EmPixels("GameFontHighlight", s) / s;
         float width = lines.Max(line => GameText.MeasureWidth("GameFontHighlight",
             QuestWatchDisplayText(line), s) / s) + 10f;
-        Vector2 topRight = QuestFrameUiLaw.QuestWatchTopRight(
-            ImGui.GetIO().DisplaySize, s, _questTimerFrameHeight, _durabilityFrameShown);
         Vector2 origin = new(topRight.X - width * s, topRight.Y);
         ImDrawListPtr dl = ImGui.GetBackgroundDrawList();
+        if (StorybookHud && !_freeView)
+        {
+            // Keep clear of any side bars.
+            float side = ExtraBarVisible((int)BottomMultiActionBar.SideLeft) ? 92 :
+                ExtraBarVisible((int)BottomMultiActionBar.SideRight) ? 50 : 0;
+            float bottom = 0;
+            for (int i = 0; i < lines.Count; i++)
+                bottom = QuestFrameUiLaw.QuestWatchLineTop(bottom, lines[i].Title, i == 0) + em;
+            origin.X -= (12 + side) * s;
+            DrawStorybookFrame(dl, origin - new Vector2(9, 20) * s,
+                origin + new Vector2(width, bottom + 9) * s, GameplayUiScale());
+            GameText.Draw(dl, "GameFontNormal", "Quests", origin - new Vector2(0, 12) * s, s, VanillaGold);
+            dl.AddLine(origin + new Vector2(-5, 6) * s, origin + new Vector2(width - 4, 6) * s,
+                Rgba(113, 103, 83), MathF.Max(1, s));
+        }
         float previousBottom = 0f;
         for (int i = 0; i < lines.Count; i++)
         {
@@ -1900,6 +1925,7 @@ public sealed partial class GameLoop
                 : ImGui.ColorConvertFloat4ToU32(line.Finished
                     ? Vector4.One : new Vector4(.8f, .8f, .8f, 1f));
             Vector2 lineMin = origin + new Vector2(0f, top * s);
+            if (StorybookHud && line.Title) color = VanillaGold;
             if (line.Title)
             {
                 string text = QuestWatchDisplayText(line);

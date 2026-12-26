@@ -33,6 +33,7 @@ internal static class GameplayImguiPolicyClinicalChecks
         "MSUIClient/GameLoop/Panels/GameLoop.Companions.cs",
         "MSUIClient/GameLoop/Hud/GameLoop.HudFrames.cs",
         "MSUIClient/GameLoop/Hud/GameLoop.HudLayoutEditor.cs",
+        "MSUIClient/GameLoop/Hud/GameLoop.StorybookPane.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.Macro.cs",
         "MSUIClient/GameLoop/Panels/GameLoop.EquipBinding.cs",
     ];

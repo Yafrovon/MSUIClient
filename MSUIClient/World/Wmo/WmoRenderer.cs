@@ -101,6 +101,7 @@ public sealed partial class WmoRenderer : IDisposable
         public uint IndexStart;
         public uint IndexCount;
         public Texture? Texture;
+        public bool Roof;
         public bool TwoSided;
         /// <summary>MOMT F_UNLIT: texture brightness, no scene light (lamp glass, glow panes).</summary>
         public bool Unlit;
@@ -2176,6 +2177,7 @@ public sealed partial class WmoRenderer : IDisposable
     /// etc). >1 lifts the too-dark interior seen through a portal; exterior
     /// (daylight/no-MOCV) geometry is on a different path and is untouched.</summary>
     public float InteriorBrightness { get; set; } = 1.0f;
+    public bool StorybookRoofHints { get; set; }
 
     /// <summary>Beyond-portal fill light, driven per frame by GameLoop from the
     /// nearest instance portal. Position is world-absolute (the renderer
@@ -4016,6 +4018,9 @@ public sealed partial class WmoRenderer : IDisposable
                 IndexStart = b.IndexStart,
                 IndexCount = b.IndexCount,
                 Texture = texture,
+                Roof = material?.Texture0Name is string diffuse &&
+                    (diffuse.Contains("roof", StringComparison.OrdinalIgnoreCase) ||
+                     diffuse.Contains("shingle", StringComparison.OrdinalIgnoreCase)),
                 TwoSided = material?.IsNoCull ?? false,
                 // The window/lamp law (reference glMaterialfv(GL_EMISSION)): UNLIT batches ignore
                 // the scene light, SIDN batches add their authored colour × the night fraction.
@@ -4748,6 +4753,7 @@ public sealed partial class WmoRenderer : IDisposable
         _shader.Set("uVertexColorScale", VertexColorScale);
         _shader.Set("uInteriorBrightness", InteriorBrightness);
         _shader.Set("uStyleWeight", 0.62f);
+        bool roofHint = false;
         CarriedLightFrame.Upload(_shader, camera.Position);
 
         var viewProjection = camera.RelativeViewProjection;
@@ -5069,6 +5075,13 @@ public sealed partial class WmoRenderer : IDisposable
                             cullingOn = true;
                         }
 
+                        // Only opaque surfaces carry the style hint. The fragment shader
+                        // keeps coverage alpha on transparent batches and fading groups.
+                        if (StorybookRoofHints && batch.Roof != roofHint)
+                        {
+                            roofHint = batch.Roof;
+                            _shader.Set("uStyleWeight", roofHint ? .72f : .62f);
+                        }
                         _shader.Set("uBatchType", UseVertexColors ? batch.Type : 3);
                         _shader.Set("uUseColor", UseVertexColors ? 1 : 0);
                         _shader.Set("uUnlit", batch.Unlit ? 1 : 0);

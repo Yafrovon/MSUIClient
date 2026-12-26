@@ -1428,8 +1428,40 @@ public sealed partial class GameLoop
             }
             EndBox();
 
-            BeginBox("painterly", "Painterly mode");
+            BeginBox("storybook", "Storybook");
             {
+                Check("Storybook mode", () => s.Display.Storybook, v => s.Display.Storybook = v,
+                    "The world as a crisp pixel painting: large hard pixels, inked outlines, painted skies.\n" +
+                    "Frames your character once with its own lens. Switch off to restore your usual lens and Painterly settings.");
+                Check("Storybook pane", () => s.Display.StorybookPane, v => s.Display.StorybookPane = v,
+                    "A small pane with these dials that stays up while you play. Drag it by its title.\n" +
+                    $"Shown and hidden with {BindingText(GameBinding.ToggleStorybookPane)}.");
+                if (s.Display.Storybook)
+                {
+                    Check("Storybook HUD", () => s.Display.StorybookHud, v => s.Display.StorybookHud = v,
+                        "Large spell slots, stone frames and painted icons. Text stays at screen resolution.");
+                    Slider("book-warp", "Depth", () => s.Display.StorybookWarp,
+                        v => s.Display.StorybookWarp = v, 0f, 1f, "{0:P0}",
+                        "Near ground looks nearer and the distance falls away faster, at any zoom. Uprights stay upright.");
+                    if (s.Display.StorybookWarp != _framedStorybookWarp && !ImGui.IsAnyItemActive()) FrameStorybookView();
+                    Slider("book-pixel", "Pixel size", () => s.Display.StorybookPixel,
+                        v => s.Display.StorybookPixel = (int)MathF.Round(v), 0f, 6f, "{0:0;-0;Auto}",
+                        "Screen pixels per painted pixel. Auto fits your window: 2 at 1080p and 1440p, 3 at 4K.");
+                    Slider("book-strength", "Illustration", () => s.Display.StorybookStrength,
+                        v => s.Display.StorybookStrength = v, 0f, 1f, "{0:P0}");
+                    Slider("book-grain", "Brush marks", () => s.Display.StorybookTexture,
+                        v => s.Display.StorybookTexture = v, 0f, 1.5f, "{0:P0}");
+                    if (Button("Frame character", new Vector2(ControlWidth(), WowSkin.ButtonArt.Y * S * 1.1f),
+                            !_freeView && !TabletopActive && !_ttOpen && !_scopedViewActive &&
+                            _window.Camera.AuthoredTarget is null && !_studioOpen))
+                        FrameStorybookView();
+                }
+            }
+            EndBox();
+
+            if (!s.Display.Storybook)
+            {
+                BeginBox("painterly", "Painterly mode");
                 // Neither of these invalidates art by hand: Check calls
                 // ApplySettings, which refreshes cached painterly art whenever
                 // the state it was baked from moved. Doing it here as well
@@ -1585,8 +1617,8 @@ public sealed partial class GameLoop
                         "image and is the crisp-flat baseline.");
                     ImGui.TreePop();
                 }
+                EndBox();
             }
-            EndBox();
 
             BeginBox("view", "View distance");
             {
@@ -3409,6 +3441,13 @@ public sealed partial class GameLoop
             // config render.painterly true is a hard-on (scripted/headless runs
             // seed it there); otherwise the menu setting owns the toggle.
             _painterly.Enabled = s.Display.Painterly || _config.Render.Painterly;
+            _painterly.Storybook = s.Display.Storybook;
+            if (_painterly.Book is { } book)
+            {
+                book.Strength = Math.Clamp(s.Display.StorybookStrength, 0f, 1f);
+                book.Texture = Math.Clamp(s.Display.StorybookTexture, 0f, 1.5f);
+                book.Pixel = Math.Clamp(s.Display.StorybookPixel, 0, 8);
+            }
             _painterly.Bands = s.Display.PainterlyBands;
             _painterly.BandStrength = s.Display.PainterlyBandStrength;
             _painterly.Detail = s.Display.PainterlyDetail;
@@ -3693,7 +3732,7 @@ public sealed partial class GameLoop
         }
 
         var cam = _window.Camera;
-        if (!_vanillaLensApplied) s.View.FieldOfView = cam.FieldOfViewDegrees;
+        if (!_vanillaLensApplied && !_storybookLensApplied) s.View.FieldOfView = cam.FieldOfViewDegrees;
         s.View.NearPlane = cam.NearPlane;
         s.View.FarPlane = cam.FarPlane;
         s.View.FogEnabled = _atmosphere.FogEnabled;
@@ -3735,7 +3774,7 @@ public sealed partial class GameLoop
         s.Controls.CameraCollision = _config.Camera.Collision;
         s.Controls.CameraClearance = _config.Camera.Clearance;
         s.Controls.CameraRestoreSpeed = _config.Camera.RestoreSpeed;
-        s.Controls.EyeHeight = cam.EyeHeight;
+        if (!_storybookLensApplied) s.Controls.EyeHeight = cam.EyeHeight;
         s.Controls.MaxCameraDistance = cam.MaxDistance;
         s.Controls.TurnSpeedDegrees = _turnSpeed * 180f / MathF.PI;
 

@@ -61,6 +61,7 @@ public sealed partial class GameLoop
         float scale = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize;
         Vector2 mainBar = GameplayBarMin(display, scale);
+        if (StorybookHud) mainBar.Y -= StorybookBarLaw.Rise * scale;
         bool bottomLeftShown = ExtraBarVisible((int)BottomMultiActionBar.Left);
         var managedState = new UiParentManagedState(bottomLeftShown,
             BottomRightShown: ExtraBarVisible((int)BottomMultiActionBar.Right),

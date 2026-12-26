@@ -16,6 +16,8 @@ public sealed class Texture : IDisposable
     private const int TextureMaxAnisotropyExt = 0x84FE;
     private const int MaxTextureMaxAnisotropyExt = 0x84FF;
     private static float _anisotropy = 1f;
+    private static float _detailBias;
+    private static readonly Dictionary<uint, TextureTarget> Mipmapped = [];
 
     private readonly GL _gl;
     public uint Handle { get; }
@@ -33,6 +35,26 @@ public sealed class Texture : IDisposable
         Height = h;
         Layers = layers;
     }
+
+    /// <summary>Read every mipmapped texture this many levels sharper (negative) than its size on
+    /// screen asks for. Only right for a frame that is averaged down afterwards: shown as it is, it
+    /// would shimmer. Live, and cheap while the value stays the same.</summary>
+    public static void SetDetailBias(GL gl, float bias)
+    {
+        if (bias == _detailBias) return;
+        lock (Mipmapped)
+        {
+            _detailBias = bias;
+            foreach (var (handle, target) in Mipmapped)
+            {
+                gl.BindTexture(target, handle);
+                gl.TexParameter(target, TextureParameterName.TextureLodBias, bias);
+            }
+        }
+        gl.BindTexture(TextureTarget.Texture2D, 0);
+        gl.BindTexture(TextureTarget.Texture2DArray, 0);
+    }
+
 
     /// <summary>
     /// Detect and select EXT_texture_filter_anisotropic without making it a
@@ -70,7 +92,7 @@ public sealed class Texture : IDisposable
                 (uint)width, (uint)height, 0, PixelFormat.Bgra, PixelType.UnsignedByte, p);
         }
 
-        ApplyParameters(gl, TextureTarget.Texture2D, mipmaps, repeat);
+        ApplyParameters(gl, handle, TextureTarget.Texture2D, mipmaps, repeat);
         if (mipmaps) gl.GenerateMipmap(TextureTarget.Texture2D);
 
         gl.BindTexture(TextureTarget.Texture2D, 0);
@@ -106,7 +128,7 @@ public sealed class Texture : IDisposable
             }
         }
 
-        ApplyParameters(gl, TextureTarget.Texture2DArray, mipmaps, repeat: true);
+        ApplyParameters(gl, handle, TextureTarget.Texture2DArray, mipmaps, repeat: true);
         if (mipmaps) gl.GenerateMipmap(TextureTarget.Texture2DArray);
 
         gl.BindTexture(TextureTarget.Texture2DArray, 0);
@@ -216,8 +238,14 @@ public sealed class Texture : IDisposable
         return new Texture(ownerGl ?? gl, handle, TextureTarget.Texture2D, width, height, 1);
     }
 
-    private static void ApplyParameters(GL gl, TextureTarget target, bool mipmaps, bool repeat)
+    private static void ApplyParameters(GL gl, uint handle, TextureTarget target, bool mipmaps, bool repeat)
     {
+        if (mipmaps)
+            lock (Mipmapped)
+            {
+                Mipmapped[handle] = target;
+                if (_detailBias != 0f) gl.TexParameter(target, TextureParameterName.TextureLodBias, _detailBias);
+            }
         gl.TexParameter(target, TextureParameterName.TextureMinFilter,
             (int)(mipmaps ? GLEnum.LinearMipmapLinear : GLEnum.Linear));
         gl.TexParameter(target, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear);
@@ -236,5 +264,9 @@ public sealed class Texture : IDisposable
         _gl.BindTexture(Target, Handle);
     }
 
-    public void Dispose() => _gl.DeleteTexture(Handle);
+    public void Dispose()
+    {
+        lock (Mipmapped) Mipmapped.Remove(Handle);
+        _gl.DeleteTexture(Handle);
+    }
 }
