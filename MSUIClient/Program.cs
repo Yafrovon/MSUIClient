@@ -2973,6 +2973,8 @@ public sealed partial class GameLoop : IDisposable
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Wmo);
 
         _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Doodads);
+        if (_doodads is not null)
+            _doodads.TreeSize = StorybookTreeLaw.Size(StorybookDraws ? Settings.Display.StorybookTrees : 0f);
         if (WarmStage(2)) _doodads?.Render(_window.Camera);
         else _doodads?.NoteNotRendered();
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Doodads);
@@ -3314,6 +3316,7 @@ public sealed partial class GameLoop : IDisposable
                 book.SkyMiddle = _atmosphere.SkyMiddle;
                 (book.Relight, book.Mood) = StorybookHour();
                 book.NightFraction = _atmosphere.NightFraction * _storybookOutdoors;
+                book.Outdoors = _storybookOutdoors;
             }
             _painterly?.Apply(_window.Camera);
             _gpuProfiler?.End(GpuFrameProfiler.Pass.Illustration);

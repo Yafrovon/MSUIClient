@@ -25,7 +25,7 @@ public sealed partial class GameLoop
         bool Hud = true, bool Storybook = true, float? Warp = null, int Pixel = 0, float? Texture = null,
         string? Option = null, float? Bias = null, bool Figures = false, float Wait = .5f,
         int Frames = 0, float Step = 0f, string? Keys = null, float[]? Drag = null,
-        bool Target = false, bool BookHud = true, string? Menu = null);
+        bool Target = false, bool BookHud = true, string? Menu = null, float? Trees = null);
     private sealed record StudyRequest(StudyView[] Views, bool Quit = false);
 
     private static readonly JsonSerializerOptions StudyJson = new() { PropertyNameCaseInsensitive = true };
@@ -162,6 +162,7 @@ public sealed partial class GameLoop
         Settings.Display.Storybook = view.Storybook;
         Settings.Display.StorybookHud = view.BookHud;
         Settings.Display.StorybookWarp = view.Warp ?? new GameSettings.DisplaySettings().StorybookWarp;
+        Settings.Display.StorybookTrees = view.Trees ?? new GameSettings.DisplaySettings().StorybookTrees;
         if (_painterly is not null) _painterly.Storybook = view.Storybook;
         if (_painterly?.Book is { } book)
         {

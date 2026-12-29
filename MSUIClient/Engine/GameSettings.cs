@@ -661,6 +661,7 @@ public sealed class GameSettings
         public float StorybookStrength { get; set; } = 1f;
         public float StorybookTexture { get; set; } = 1f;
         public float StorybookWarp { get; set; } = .75f;     // width of the lens, 0 is ordinary
+        public float StorybookTrees { get; set; } = 1f;      // 0 draws trees at their size, 1 as small as in the study
         public int StorybookPixel { get; set; }              // screen pixels per painted pixel, 0 fits the window
         public bool StorybookPane { get; set; }              // the small pane is up
         public float StorybookPaneX { get; set; }            // dragged from its home, unscaled UI units

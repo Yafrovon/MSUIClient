@@ -237,6 +237,8 @@ public sealed partial class DoodadRenderer : IDisposable
         public List<Batch> Batches = [];
         public Vector3 LocalMin, LocalMax;
         public int TriangleCount;
+        /// <summary>Asked once, see <see cref="Sized"/>.</summary>
+        public bool? IsTree;
 
         /// <summary>
         /// Any batch with blend mode 2+. Cached so the draw loops can skip the
@@ -606,7 +608,7 @@ public sealed partial class DoodadRenderer : IDisposable
                 {
                     string tex = e < model.EmitterTexturePaths.Length
                         ? model.EmitterTexturePaths[e] : "";
-                    yield return (inst.Path, inst.Transform, model.Emitters[e], e, tex, double.NaN, 0,
+                    yield return (inst.Path, Sized(model, inst), model.Emitters[e], e, tex, double.NaN, 0,
                         null, null, inst.DynamicGuid);
                 }
             }
@@ -753,6 +755,20 @@ public sealed partial class DoodadRenderer : IDisposable
     /// <summary>Quest Tabletop: extra height for a placement (its origin, owning WMO instance id) so models ride the
     /// exaggerated ground at true scale (World/TabletopViewTransform.cs). Null everywhere else.</summary>
     public Func<Vector3, int, float>? ModelLift { get; set; }
+
+    /// <summary>How large trees are drawn, across and up, from their foot. Storybook draws them small, so the
+    /// sky and what stands behind them can be seen. Collision and picking keep the real tree.</summary>
+    public Vector2 TreeSize { get; set; } = Vector2.One;
+
+    private Matrix4x4 Sized(Model model, Instance instance)
+    {
+        // A tree the server put there is a thing to click on and keeps its size.
+        if (TreeSize == Vector2.One || instance.DynamicGuid != 0) return instance.Transform;
+        model.IsTree ??= StorybookTreeLaw.IsTree(instance.Path);
+        return model.IsTree.Value
+            ? Matrix4x4.CreateScale(TreeSize.X, TreeSize.X, TreeSize.Y) * instance.Transform
+            : instance.Transform;
+    }
     public float VisibilityDistance { get; set; } = float.PositiveInfinity;
 
     /// <summary>
@@ -3414,7 +3430,7 @@ public sealed partial class DoodadRenderer : IDisposable
                     bound = true;
                 }
 
-                var modelTransform = instance.Transform;
+                var modelTransform = Sized(model, instance);
                 if (ModelLift is { } lift) modelTransform.M43 += lift(instance.Transform.Translation, instance.WmoInstanceId);
                 modelTransform.M41 -= eye.X;
                 modelTransform.M42 -= eye.Y;
@@ -3718,7 +3734,7 @@ public sealed partial class DoodadRenderer : IDisposable
                     if (instance.WmoInstanceId != 0 &&
                         PortalVisibility is not null &&
                         !PortalVisibility(instance.WmoInstanceId, instance.OwnerGroups)) continue;
-                    var transform = instance.Transform;
+                    var transform = Sized(model, instance);
                     if (ModelLift is { } lift) transform.M43 += lift(instance.Transform.Translation, instance.WmoInstanceId);
                     transform.M41 -= eye.X;
                     transform.M42 -= eye.Y;
@@ -3748,7 +3764,7 @@ public sealed partial class DoodadRenderer : IDisposable
                             instance.WorldMin - eye,
                             instance.WorldMax - eye)) { FrustumCulledLastFrame++; continue; }
 
-                    var transform = instance.Transform;
+                    var transform = Sized(model, instance);
                     if (ModelLift is { } lift) transform.M43 += lift(instance.Transform.Translation, instance.WmoInstanceId);
                     transform.M41 -= eye.X;
                     transform.M42 -= eye.Y;

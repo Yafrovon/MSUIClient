@@ -4,26 +4,30 @@ using Silk.NET.OpenGL;
 namespace MSUIClient.Engine;
 
 /// <summary>
-/// Redraws the finished scene as a small painting and shows every painted pixel as a hard square.
+/// Redraws the finished scene as a painting with the brushwork of the study it is modelled on.
 ///
 ///   gather   storybook-grid.frag   One painted pixel looks at the scene pixels under it, picks ONE
 ///                                  surface and averages only that, so an edge never turns to mush.
 ///                                  The curved lens (<see cref="StorybookLensLaw"/>) is bent here.
-///   paint    storybook.frag        Colour ramps, dabs, ink and sky, one decision per painted pixel.
-///   present  storybook-show.frag   Whole-number enlargement, no filtering.
+///   paint    storybook.frag        Light, colour and sky. Scraps of the study's own paint lie on every
+///                                  surface, held by seeds that never move in the world. People are
+///                                  graded, not painted over.
+///   present  storybook-show.frag   Enlarges without visible squares, sharper inside figures.
 ///
 /// The caller owns GL state: <see cref="PainterlyPass.Apply"/> saves and restores it.
 /// </summary>
 public sealed class StorybookPass : IDisposable
 {
-    /// <summary>Paint on roughly this many rows. The study has about 540, with finer strokes inside
-    /// its figures and masonry than one of those squares can hold.</summary>
-    public const float Rows = 660f;
+    /// <summary>Paint on roughly this many rows: every screen pixel up to 1440p. The dabs carry the painted
+    /// look and have their own size, so the picture does not have to be coarse for it.</summary>
+    public const float Rows = 1440f;
 
     private readonly GL _gl;
     private readonly Shader _gather, _paint, _show;
     private readonly long _started = System.Diagnostics.Stopwatch.GetTimestamp();
-    private readonly uint _roots;
+    private readonly uint _brushes;
+    /// <summary>The study's height. Its brushwork is shown this large.</summary>
+    private const float StudyRows = 1086f;
     private uint _gridFbo, _gridColor, _gridDepth, _paintFbo, _paintTex;
 
     public float Strength { get; set; } = 1f;
@@ -36,6 +40,8 @@ public sealed class StorybookPass : IDisposable
     public Vector3 SunDirection { get; set; }
     public Vector3 SkyMiddle { get; set; }
     public float NightFraction { get; set; }
+    /// <summary>0 in a building or cave, where no sun falls.</summary>
+    public float Outdoors { get; set; } = 1f;
     /// <summary>See <see cref="StorybookHourLaw"/>.</summary>
     public Vector3 Relight { get; set; } = Vector3.One;
     public Vector3 Mood { get; set; } = Vector3.One;
@@ -48,7 +54,7 @@ public sealed class StorybookPass : IDisposable
         _gather = Load("storybook-grid");
         _paint = Load("storybook");
         _show = Load("storybook-show");
-        _roots = Roots(gl);
+        _brushes = Brushes(gl, Path.Combine(shaderDir, "storybook-brushes.png"));
 
         Shader Load(string name) => Shader.FromSource(gl, name, vertex,
             File.ReadAllText(Path.Combine(shaderDir, name + ".frag")));
@@ -81,8 +87,12 @@ public sealed class StorybookPass : IDisposable
 
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, _paintFbo);
         _paint.Use();
-        Bind(0, _gridColor); Bind(1, _gridDepth); Bind(2, _roots);
-        _paint.Set("uRoots", 2);
+        Bind(0, _gridColor); Bind(1, _gridDepth);
+        _gl.ActiveTexture(TextureUnit.Texture2);
+        _gl.BindTexture(TextureTarget.Texture2DArray, _brushes);
+        _paint.Set("uBrushes", 2);
+        _paint.Set("uBrush", h / (pixel * StudyRows));
+        _paint.Set("uOutdoors", Outdoors);
         _paint.Set("uRelight", Relight);
         _paint.Set("uMood", Mood);
         _paint.Set("uGridColor", 0);
@@ -115,17 +125,28 @@ public sealed class StorybookPass : IDisposable
         _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
     }
 
-    private static unsafe uint Roots(GL gl)
+    /// <summary>The sheet from tools/storybook/brushes.py as one layer per tile, so each can repeat.</summary>
+    private static unsafe uint Brushes(GL gl, string path)
     {
-        const int size = StorybookRootsLaw.Size;
+        const int tile = 128;
+        using var sheet = SkiaSharp.SKBitmap.Decode(path, new SkiaSharp.SKImageInfo(tile * 8, tile * 2,
+            SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul))
+            ?? throw new FileNotFoundException("no brushwork for Storybook", path);
         uint texture = gl.GenTexture();
-        gl.BindTexture(TextureTarget.Texture2D, texture);
-        fixed (float* cells = StorybookRootsLaw.Build())
-            gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Rgba32f, size, size, 0,
-                PixelFormat.Rgba, PixelType.Float, cells);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Nearest);
-        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Nearest);
-        gl.BindTexture(TextureTarget.Texture2D, 0);
+        gl.BindTexture(TextureTarget.Texture2DArray, texture);
+        gl.TexImage3D(TextureTarget.Texture2DArray, 0, InternalFormat.Rgba8, tile, tile, 16, 0,
+            PixelFormat.Rgba, PixelType.UnsignedByte, (void*)null);
+        gl.PixelStore(PixelStoreParameter.UnpackRowLength, sheet.Width);
+        byte* pixels = (byte*)sheet.GetPixels();
+        for (int layer = 0; layer < 16; layer++)
+            gl.TexSubImage3D(TextureTarget.Texture2DArray, 0, 0, 0, layer, tile, tile, 1, PixelFormat.Rgba,
+                PixelType.UnsignedByte, pixels + 4 * (layer % 8 * tile + layer / 8 * tile * sheet.Width));
+        gl.PixelStore(PixelStoreParameter.UnpackRowLength, 0);
+        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)GLEnum.Linear);
+        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear);
+        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapS, (int)GLEnum.Repeat);
+        gl.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapT, (int)GLEnum.Repeat);
+        gl.BindTexture(TextureTarget.Texture2DArray, 0);
         return texture;
     }
 
@@ -193,7 +214,7 @@ public sealed class StorybookPass : IDisposable
     public void Dispose()
     {
         Release();
-        _gl.DeleteTexture(_roots);
+        _gl.DeleteTexture(_brushes);
         _gather.Dispose();
         _paint.Dispose();
         _show.Dispose();

@@ -92,7 +92,7 @@ def shot(a):
         base = dict(VIEWS[name], hud=a.hud, pixel=a.pixel)
         if a.figures or a.target: base.update(figures=True, wait=2, target=a.target)
         if a.plain_hud: base.update(bookHud=False)
-        for key in ("warp", "texture", "pitch", "distance", "orbit", "bias"):
+        for key in ("warp", "texture", "pitch", "distance", "orbit", "bias", "trees"):
             if getattr(a, key) is not None: base[key] = getattr(a, key)
         if a.frames: base.update(frames=a.frames, step=a.step)
         if a.option: base.update(option=a.option, wait=1)
@@ -179,7 +179,7 @@ q.add_argument("--step", type=float, default=.12)
 q.add_argument("--figures", action="store_true", help="townsfolk at 2 to 36 yards")
 q.add_argument("--target", action="store_true", help="select the nearest of them as a hostile target")
 q.add_argument("--plain-hud", action="store_true", help="the painted world with the ordinary HUD")
-for key in ("warp", "texture", "pitch", "distance", "orbit", "bias"): q.add_argument("--" + key, type=float)
+for key in ("warp", "texture", "pitch", "distance", "orbit", "bias", "trees"): q.add_argument("--" + key, type=float)
 q = s.add_parser("menu"); q.set_defaults(run=menu); q.add_argument("--tag", default="")
 q = s.add_parser("hands"); q.set_defaults(run=hands)
 q.add_argument("--keys"); q.add_argument("--drag", nargs=4, type=float); q.add_argument("--tag", default="")

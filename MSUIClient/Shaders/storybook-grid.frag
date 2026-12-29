@@ -83,7 +83,7 @@ void main()
     for (int i = 0; i < TAPS; ++i) if (mine[i]) widest = max(widest, distance(color[i].rgb, mean));
     vec4 vote = vec4(0.0);
     for (int i = 0; i < TAPS; ++i)
-        if (mine[i]) vote += vec4(color[i].rgb, 1.0) * mix(1.0, distance(color[i].rgb, mean) / widest, tag > .55 ? KEEP : KEEP_LOOSE);
+        if (mine[i]) vote += vec4(color[i].rgb, 1.0) * mix(1.0, distance(color[i].rgb, mean) / widest, tag > .76 ? .65 : tag > .55 ? KEEP : KEEP_LOOSE);
     oColor = vec4(mix(mean, vote.rgb / max(vote.a, 1e-4), step(1e-3, widest)), tag);
     oDepth = depth / count;
 }

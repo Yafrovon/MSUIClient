@@ -75,6 +75,8 @@ public sealed partial class GameLoop
             d.StorybookWarp = v;
             _framedStorybookWarp = v; // judged from where you stand: the options page would reframe
         });
+        PaneSlider(dl, "Small trees", d.StorybookTrees, StorybookDefault.StorybookTrees, 0f, 1f, .01f, "{0:0%}",
+            left, right, ref y, s, v => d.StorybookTrees = v);
         PaneSlider(dl, "Pixel size", d.StorybookPixel, StorybookDefault.StorybookPixel, 0f, 6f, 1f, "{0:0;-0;Auto}",
             left, right, ref y, s, v => d.StorybookPixel = (int)v);
         PaneSlider(dl, "Brush marks", d.StorybookTexture, StorybookDefault.StorybookTexture, 0f, 1.5f, .01f, "{0:0%}",
@@ -89,8 +91,8 @@ public sealed partial class GameLoop
         if (VanillaButton(dl, "##book-reset", "Default", new Vector2(right - button.X * s, y), button, s))
         {
             (d.Storybook, d.StorybookHud) = (true, StorybookDefault.StorybookHud);
-            (d.StorybookWarp, d.StorybookPixel, d.StorybookTexture, d.StorybookStrength) =
-                (StorybookDefault.StorybookWarp, StorybookDefault.StorybookPixel,
+            (d.StorybookWarp, d.StorybookTrees, d.StorybookPixel, d.StorybookTexture, d.StorybookStrength) =
+                (StorybookDefault.StorybookWarp, StorybookDefault.StorybookTrees, StorybookDefault.StorybookPixel,
                  StorybookDefault.StorybookTexture, StorybookDefault.StorybookStrength);
             _framedStorybookWarp = d.StorybookWarp;
             KeepStorybookDials();

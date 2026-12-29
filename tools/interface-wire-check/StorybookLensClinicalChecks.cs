@@ -21,32 +21,30 @@ internal static class StorybookLensClinicalChecks
         PixelSizes();
         PaneStaysReachable();
         TargetStepsAside();
-        RootsAreShared();
+        OnlyTreesAreSmall();
         HoursComeBackToNoon();
     }
 
-    /// <summary>Walking closer switches to a finer grid. Every root of the wider grid has to stand in
-    /// the finer one, at the same place, or the ground would change under the player.</summary>
-    private static void RootsAreShared()
+    /// <summary>Only trees are drawn small. Told by name, so held against what each model was seen to be.</summary>
+    private static void OnlyTreesAreSmall()
     {
-        float[] roots = StorybookRootsLaw.Build();
-        const int size = StorybookRootsLaw.Size;
-        float At(int x, int y, int part) => roots[((y & size - 1) * size + (x & size - 1)) * 4 + part];
-        for (int y = -40; y < 700; y += 3)
-            for (int x = -40; x < 700; x += 3)
-            {
-                int kept = 0;
-                for (int child = 0; child < 4; child++)
-                {
-                    int cx = 2 * x + (child & 1), cy = 2 * y + (child >> 1);
-                    if (At(cx, cy, 2) < .5f) continue;
-                    kept++;
-                    Check(MathF.Abs((cx + At(cx, cy, 0)) / 2 - (x + At(x, y, 0))) < 1e-3f &&
-                          MathF.Abs((cy + At(cx, cy, 1)) / 2 - (y + At(x, y, 1))) < 1e-3f,
-                        $"the root of cell {x},{y} moves when the grid gets finer");
-                }
-                Check(kept == 1, $"cell {x},{y} takes over {kept} roots, not one");
-            }
+        foreach (string no in new[] { "StormwindStreetlamp01", "SilverPineDocks01", "SnakeSpineGiant01", "InnBedCanopy", "ElwynnTreeStump01", "PineCone" })
+            Check(!StorybookTreeLaw.IsTree(@"World\Generic\" + no + ".m2"), $"{no} would be drawn as a small tree");
+        string index = Path.Combine("MSUIClient", "Data", "model-index", "agent-tags.json");
+        if (!File.Exists(index)) return;
+        using var models = System.Text.Json.JsonDocument.Parse(File.ReadAllText(index));
+        int trees = 0;
+        var wrong = new List<string>();
+        foreach (var model in models.RootElement.EnumerateObject())
+        {
+            if (!model.Name.EndsWith(".m2", StringComparison.OrdinalIgnoreCase) || !StorybookTreeLaw.IsTree(model.Name)) continue;
+            trees++;
+            if (!model.Value.GetProperty("function").EnumerateArray().Any(f => f.GetString() is { } what &&
+                    new[] { "tree", "conifer", "palm", "sapling" }.Any(what.Contains))) wrong.Add(model.Name);
+        }
+        Check(trees > 350, $"only {trees} models count as trees");
+        Check(wrong.Count <= 1, "not trees: " + string.Join(", ", wrong));     // DeadWindPassRockTree06 is an arch
+        Check(StorybookTreeLaw.Size(0f) == Vector2.One, "trees are small although they are switched off");
     }
 
     private static void HoursComeBackToNoon()
@@ -188,8 +186,8 @@ internal static class StorybookLensClinicalChecks
     }
 
     private static void PixelSizes() =>
-        Check(StorybookPass.PixelFor(1080, 0) == 2 && StorybookPass.PixelFor(1440, 0) == 2 &&
-              StorybookPass.PixelFor(2160, 0) == 3 && StorybookPass.PixelFor(600, 0) == 1 &&
+        Check(StorybookPass.PixelFor(1080, 0) == 1 && StorybookPass.PixelFor(1440, 0) == 1 &&
+              StorybookPass.PixelFor(2160, 0) == 2 && StorybookPass.PixelFor(600, 0) == 1 &&
               StorybookPass.PixelFor(1440, 5) == 5, "painted pixel sizes drifted");
 
     private static void Check(bool ok, string message)

@@ -1,11 +1,53 @@
 #version 330 core
 
+// Enlarge the painting without showing its squares. Two readings are blended:
+// a sharp curve through sixteen painted pixels keeps detail crisp, and a fold
+// along whichever diagonal agrees with itself turns stair steps into lines.
 uniform sampler2D uPainting;
 uniform vec2 uOrigin;
 uniform int uPixel;
 out vec4 frag;
 
+const float FOLD = 0.5;
+// Inside a figure buckles, seams and faces are one painted pixel wide. There the
+// curve is steepened and some of the square kept. Its outer edge stays smooth.
+const float BITE = 0.9, SQUARE = 0.2;
+const vec3 Y = vec3(.213, .715, .072);
+
+vec3 at(ivec2 p) { return texelFetch(uPainting, clamp(p, ivec2(0), textureSize(uPainting, 0) - 1), 0).rgb; }
+
+vec4 curve(float t)     // Catmull-Rom
+{
+    float a = t * t, b = a * t;
+    return .5 * vec4(-b + 2.0 * a - t, 3.0 * b - 5.0 * a + 2.0, -3.0 * b + 4.0 * a + t, b - a);
+}
+
 void main()
 {
-    frag = texelFetch(uPainting, ivec2(gl_FragCoord.xy - uOrigin) / uPixel, 0);
+    vec2 p = (gl_FragCoord.xy - uOrigin) / float(uPixel) - .5;
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - vec2(i);
+    if (uPixel == 1) { frag = vec4(at(i), 1.0); return; }
+
+    vec4 wx = curve(f.x), wy = curve(f.y);
+    vec3 sharp = vec3(0.0);
+    for (int v = 0; v < 4; ++v)
+        for (int u = 0; u < 4; ++u)
+            sharp += at(i + ivec2(u, v) - 1) * wx[u] * wy[v];
+    vec3 a = at(i), b = at(i + ivec2(1,0)), c = at(i + ivec2(0,1)), d = at(i + ivec2(1,1));
+    sharp = clamp(sharp, min(min(a, b), min(c, d)), max(max(a, b), max(c, d)));      // no bright rings
+
+    vec3 fold;
+    if (abs(dot(a - d, Y)) < abs(dot(b - c, Y)))
+        fold = f.x > f.y ? a + (b - a) * f.x + (d - b) * f.y : a + (d - c) * f.x + (c - a) * f.y;
+    else
+        fold = f.x + f.y < 1.0 ? a + (b - a) * f.x + (c - a) * f.y : d + (c - d) * (1.0 - f.x) + (b - d) * (1.0 - f.y);
+    vec3 soft = mix(sharp, fold, FOLD);
+    float inside = 1.0;
+    for (int k = 0; k < 4; ++k)
+        inside = min(inside, smoothstep(.76, .92, texelFetch(uPainting, clamp(i + ivec2(k & 1, k >> 1), ivec2(0), textureSize(uPainting, 0) - 1), 0).a));
+    vec3 low = min(min(a, b), min(c, d)), high = max(max(a, b), max(c, d));
+    vec3 keen = clamp(sharp + (sharp - (a + b + c + d) * .25) * BITE, low, high);
+    keen = mix(keen, at(ivec2(floor(p + .5))), SQUARE);
+    frag = vec4(mix(soft, keen, inside), 1.0);
 }

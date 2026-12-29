@@ -44,7 +44,7 @@ public static class OptionsSearchUiLaw
     private static readonly string[] VideoLabels =
     [
         "Quality", "Display", "Storybook mode", "Storybook pane", "Storybook HUD", "Illustration", "Brush marks",
-        "Depth", "Pixel size",
+        "Depth", "Small trees", "Pixel size",
         "Painterly mode", "View distance", "Environment detail",
         "Ground clutter", "Water", "Lighting and sky",
         "Foam strength", "Water foam", "Water depth cutoff",

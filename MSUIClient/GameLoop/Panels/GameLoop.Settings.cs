@@ -1431,7 +1431,7 @@ public sealed partial class GameLoop
             BeginBox("storybook", "Storybook");
             {
                 Check("Storybook mode", () => s.Display.Storybook, v => s.Display.Storybook = v,
-                    "The world as a crisp pixel painting: large hard pixels, inked outlines, painted skies.\n" +
+                    "The world as a painting: brushwork on every surface, small trees, wide painted skies.\n" +
                     "Frames your character once with its own lens. Switch off to restore your usual lens and Painterly settings.");
                 Check("Storybook pane", () => s.Display.StorybookPane, v => s.Display.StorybookPane = v,
                     "A small pane with these dials that stays up while you play. Drag it by its title.\n" +
@@ -1444,9 +1444,12 @@ public sealed partial class GameLoop
                         v => s.Display.StorybookWarp = v, 0f, 1f, "{0:P0}",
                         "Near ground looks nearer and the distance falls away faster, at any zoom. Uprights stay upright.");
                     if (s.Display.StorybookWarp != _framedStorybookWarp && !ImGui.IsAnyItemActive()) FrameStorybookView();
+                    Slider("book-trees", "Small trees", () => s.Display.StorybookTrees,
+                        v => s.Display.StorybookTrees = v, 0f, 1f, "{0:P0}",
+                        "Lets you see the sky and what stands behind the trees. You still bump into the real trunk.");
                     Slider("book-pixel", "Pixel size", () => s.Display.StorybookPixel,
                         v => s.Display.StorybookPixel = (int)MathF.Round(v), 0f, 6f, "{0:0;-0;Auto}",
-                        "Screen pixels per painted pixel. Auto fits your window: 2 at 1080p and 1440p, 3 at 4K.");
+                        "Screen pixels per painted pixel. Auto fits your window: 1 up to 1440p, 2 at 4K.");
                     Slider("book-strength", "Illustration", () => s.Display.StorybookStrength,
                         v => s.Display.StorybookStrength = v, 0f, 1f, "{0:P0}");
                     Slider("book-grain", "Brush marks", () => s.Display.StorybookTexture,

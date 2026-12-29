@@ -6,7 +6,7 @@ namespace MSUIClient.Engine.UI;
 public static class StorybookPaneLaw
 {
     public const float Width = 212f, Pad = 12f, Title = 24f, Checks = 24f, Slider = 32f, Buttons = 21f, Knob = 32f, Grip = 12f;
-    public const int Sliders = 4;
+    public const int Sliders = 5;
 
     public static Vector2 Size => new(Width, Title + Checks + Sliders * Slider + Buttons + Pad);
 
