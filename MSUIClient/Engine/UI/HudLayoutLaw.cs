@@ -179,6 +179,19 @@ public static class HudLayoutLaw
             Math.Clamp(y, MathF.Min(0f, hy), MathF.Max(0f, hy)));
     }
 
+    /// <summary>
+    /// How far to move <paramref name="box"/> sideways so it stands <paramref name="gap"/> clear of
+    /// <paramref name="wall"/>: to the nearer side, unless that side has no room left on screen.
+    /// </summary>
+    public static float SideStep(SnapBox box, SnapBox wall, float gap)
+    {
+        Vector2 end = box.Min + box.Size, wallEnd = wall.Min + wall.Size;
+        if (box.Min.X >= wallEnd.X + gap || end.X + gap <= wall.Min.X ||
+            box.Min.Y >= wallEnd.Y || end.Y <= wall.Min.Y) return 0f;
+        float right = wallEnd.X + gap - box.Min.X, left = wall.Min.X - gap - end.X;
+        return -left < right && box.Min.X + left >= 0f ? left : right;
+    }
+
     /// <summary>The screen third the box's centre sits in, as an anchor (ElvUI's rule).</summary>
     public static HudAnchor NearestAnchor(Vector2 origin, Vector2 size, Vector2 display)
     {

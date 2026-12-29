@@ -24,26 +24,34 @@ public sealed partial class GameLoop
         float? Yaw = null, float? Pitch = null, float? Distance = null, float? Hour = null, float Orbit = 0f,
         bool Hud = true, bool Storybook = true, float? Warp = null, int Pixel = 0, float? Texture = null,
         string? Option = null, float? Bias = null, bool Figures = false, float Wait = .5f,
-        int Frames = 0, float Step = 0f, string? Keys = null, float[]? Drag = null);
+        int Frames = 0, float Step = 0f, string? Keys = null, float[]? Drag = null,
+        bool Target = false, bool BookHud = true, string? Menu = null);
     private sealed record StudyRequest(StudyView[] Views, bool Quit = false);
 
     private static readonly JsonSerializerOptions StudyJson = new() { PropertyNameCaseInsensitive = true };
     private readonly Queue<StudyView> _studyViews = new();
     private StudyView? _studyView;
-    private bool _studyMoved, _studyQuit, _studyBusy;
+    private bool _studyMoved, _studyQuit, _studyBusy, _studyAtMenu;
     private double _studyReadyAt, _studyPollAt;
 
     // A run: the same view again and again, each a step further ahead, saved as name-00, name-01...
     private int _studyFrame;
     private Vector3 _studyRunFrom;
 
-    private bool StudyHidesHud => _studyView is { Hud: false };
+    private bool StudyHidesHud => _studyView is { Hud: false } or { Menu: not null };
 
     private void UpdateStorybookStudy()
     {
         if (!StorybookStudy || !CreatorLaunchActive || _gl is null) return;
-        if (!_worldLoadStarted) EnterOfflineWorld();
-        if (!CreatorInWorld || _worldLoading || !_hudPreviewEntityReady) return;
+        // Once a view has gone back to the menu screens it stays there until one asks for a place.
+        if (!_worldLoadStarted && !(_studyAtMenu && _studyView is null or { Menu: not null })) EnterOfflineWorld();
+        if (_worldLoading || CreatorInWorld && !_hudPreviewEntityReady) return;
+        if (CreatorInWorld && _studyAtMenu && _studyView is not { Menu: not null })
+        {
+            // Leaving took the stand-in player away with everything else.
+            _studyAtMenu = _hudPreviewEntityReady = false;
+            return;
+        }
 
         if (_studyView is null)
         {
@@ -52,6 +60,15 @@ public sealed partial class GameLoop
             _studyMoved = false;
         }
         StudyView view = _studyView;
+        if (view.Menu is not null)
+        {
+            if (CreatorInWorld) { _studyAtMenu = _leaveCreatorRequested = true; return; }
+            if (!_studyMoved) (_studyMoved, _studyReadyAt) = (true, NowSeconds() + view.Wait);
+            Settings.Display.Storybook = view.Storybook;
+            if (_painterly is not null) _painterly.Storybook = view.Storybook;
+            return;
+        }
+        if (!CreatorInWorld) return;
         if (!_studyMoved)
         {
             _studyMoved = true;
@@ -70,6 +87,7 @@ public sealed partial class GameLoop
                 (_optionsFoundUntil, _optionsFoundFrame) = (ImGuiNET.ImGui.GetTime() + 2.5, ImGuiNET.ImGui.GetFrameCount());
             }
             if (view.Figures) PlaceStudyFigures(view.Yaw ?? _window.Camera.Yaw);
+            if (view.Keys is null && view.Drag is null) _selectionGuid = view.Target ? StudyFigureGuid(0) : 0;
             // Scenery keeps arriving after the ground does.
             _studyReadyAt = NowSeconds() + (travels ? MathF.Max(view.Wait, 5f) : view.Wait);
         }
@@ -106,6 +124,8 @@ public sealed partial class GameLoop
         [(3167, 2.4f, 3.3f, .5f), (1985, 8f, -3.6f, 2.7f), (3167, 13f, -1.6f, .2f), (1643, 19f, 3f, -.4f),
          (3167, 27f, -1f, .3f), (1985, 36f, 2.4f, 0f)];
 
+    private static ulong StudyFigureGuid(int i) => 0xF1300000000A0000ul + (ulong)i;
+
     private void PlaceStudyFigures(float yaw)
     {
         if (_controller is null) return;
@@ -116,10 +136,23 @@ public sealed partial class GameLoop
             var figure = StudyFigures[i];
             Vector3 spot = _controller.Position + ahead * figure.Ahead + right * figure.Right;
             if (_terrain?.SampleHeight(spot.X, spot.Y) is float ground) spot.Z = ground;
+            // Hostile, wounded, cursed twice over and looking at you: everything its frame can carry.
+            ObjectFields fields = ObjectFields.ForSyntheticUnit(figure.Display, 1f);
+            fields.SetU32(ObjectFields.UNIT_FACTIONTEMPLATE, 14);
+            fields.SetU32(ObjectFields.UNIT_LEVEL, 32);
+            fields.SetU32(ObjectFields.UNIT_HEALTH, 900);
+            fields.SetU32(ObjectFields.UNIT_MAXHEALTH, 1300);
+            fields.SetU32(ObjectFields.UNIT_POWER1, 400);
+            fields.SetU32(ObjectFields.UNIT_MAXPOWER1, 500);
+            fields.SetU32(ObjectFields.UNIT_TARGET, (uint)LocalPlayerGuid);
+            fields.SetU32(ObjectFields.UNIT_TARGET + 1, (uint)(LocalPlayerGuid >> 32));
+            for (ushort slot = 32; slot < 34; slot++)
+                fields.SetU32((ushort)(ObjectFields.UNIT_AURA + slot), slot == 32 ? 116u : 133u);
+            fields.SetU32(ObjectFields.UNIT_AURAFLAGS + 4, 0x99);
             _entities.AddSynthetic(new WorldEntity
             {
-                Guid = 0xF1300000000A0000ul + (ulong)i, Type = ObjectTypeId.Unit, Position = spot,
-                Fields = ObjectFields.ForSyntheticUnit(figure.Display, 1f), Orientation = yaw + MathF.PI + figure.Turn,
+                Guid = StudyFigureGuid(i), Type = ObjectTypeId.Unit, Position = spot,
+                Fields = fields, Orientation = yaw + MathF.PI + figure.Turn,
             });
         }
     }
@@ -127,6 +160,7 @@ public sealed partial class GameLoop
     private void ComposeStudyView(StudyView view)
     {
         Settings.Display.Storybook = view.Storybook;
+        Settings.Display.StorybookHud = view.BookHud;
         Settings.Display.StorybookWarp = view.Warp ?? new GameSettings.DisplaySettings().StorybookWarp;
         if (_painterly is not null) _painterly.Storybook = view.Storybook;
         if (_painterly?.Book is { } book)
@@ -148,6 +182,14 @@ public sealed partial class GameLoop
         if (view.Pitch is float pitch) camera.Pitch = pitch;
         // Framing pulls the eye in. Undo that, or a wider zoom never gets out there.
         if (view.Distance is float distance) (camera.Distance, camera.EffectiveDistance) = (distance, boom);
+    }
+
+    /// <summary>The character screen's own scene with a stand-in: the real one needs a login.</summary>
+    private void DrawStudyCharacterScreen()
+    {
+        if (_studyView is not { Menu: "character" } || _booth is null || _worldLoadStarted) return;
+        _booth.SetCreateLook(1, 0, 1, 2, 1, 9, 2, 3, BuildStartOutfit());
+        _booth.Render((int)_window.FramebufferSize.X, (int)_window.FramebufferSize.Y);
     }
 
     private bool _studyChatSeeded;

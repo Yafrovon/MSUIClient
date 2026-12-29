@@ -9,10 +9,11 @@ namespace MSUIClient;
 /// <summary>
 /// A small pane with the Storybook dials that stays up while you play. Ctrl-Alt-Shift-P shows and
 /// hides it (rebindable, "Storybook Pane"); it remembers whether it was up and where it stood.
-/// Escape leaves it alone. Every dial works while it is dragged.
+/// Escape leaves it alone. Every dial works while it is dragged, and a gold notch marks its default.
 /// </summary>
 public sealed partial class GameLoop
 {
+    private static readonly GameSettings.DisplaySettings StorybookDefault = new();
     private Vector2 _storybookPaneGrip;
 
     private void UpdateStorybookPaneInput(bool typing)
@@ -69,26 +70,28 @@ public sealed partial class GameLoop
             PaneCheck(dl, "HUD", new Vector2(left + 126 * s, y), s, d.StorybookHud, v => d.StorybookHud = v);
         y += StorybookPaneLaw.Checks * s;
 
-        PaneSlider(dl, "Depth", d.StorybookWarp, 0f, 1f, .01f, "{0:0%}", left, right, ref y, s, v =>
+        PaneSlider(dl, "Depth", d.StorybookWarp, StorybookDefault.StorybookWarp, 0f, 1f, .01f, "{0:0%}", left, right, ref y, s, v =>
         {
             d.StorybookWarp = v;
             _framedStorybookWarp = v; // judged from where you stand: the options page would reframe
         });
-        PaneSlider(dl, "Pixel size", d.StorybookPixel, 0f, 6f, 1f, "{0:0;-0;Auto}", left, right, ref y, s,
-            v => d.StorybookPixel = (int)v);
-        PaneSlider(dl, "Brush marks", d.StorybookTexture, 0f, 1.5f, .01f, "{0:0%}", left, right, ref y, s,
-            v => d.StorybookTexture = v);
-        PaneSlider(dl, "Illustration", d.StorybookStrength, 0f, 1f, .01f, "{0:0%}", left, right, ref y, s,
-            v => d.StorybookStrength = v);
+        PaneSlider(dl, "Pixel size", d.StorybookPixel, StorybookDefault.StorybookPixel, 0f, 6f, 1f, "{0:0;-0;Auto}",
+            left, right, ref y, s, v => d.StorybookPixel = (int)v);
+        PaneSlider(dl, "Brush marks", d.StorybookTexture, StorybookDefault.StorybookTexture, 0f, 1.5f, .01f, "{0:0%}",
+            left, right, ref y, s, v => d.StorybookTexture = v);
+        PaneSlider(dl, "Illustration", d.StorybookStrength, StorybookDefault.StorybookStrength, 0f, 1f, .01f, "{0:0%}",
+            left, right, ref y, s, v => d.StorybookStrength = v);
 
         var button = new Vector2((StorybookPaneLaw.Width - StorybookPaneLaw.Pad * 2 - 6) / 2, 21);
         if (VanillaButton(dl, "##book-frame", "Reframe", new Vector2(left, y), button, s, d.Storybook))
             FrameStorybookView();
-        if (VanillaButton(dl, "##book-reset", "Defaults", new Vector2(right - button.X * s, y), button, s, d.Storybook))
+        // The whole look in one press, from any state. The camera stays: that is Reframe's.
+        if (VanillaButton(dl, "##book-reset", "Default", new Vector2(right - button.X * s, y), button, s))
         {
-            var fresh = new GameSettings.DisplaySettings();
+            (d.Storybook, d.StorybookHud) = (true, StorybookDefault.StorybookHud);
             (d.StorybookWarp, d.StorybookPixel, d.StorybookTexture, d.StorybookStrength) =
-                (fresh.StorybookWarp, fresh.StorybookPixel, fresh.StorybookTexture, fresh.StorybookStrength);
+                (StorybookDefault.StorybookWarp, StorybookDefault.StorybookPixel,
+                 StorybookDefault.StorybookTexture, StorybookDefault.StorybookStrength);
             _framedStorybookWarp = d.StorybookWarp;
             KeepStorybookDials();
         }
@@ -141,7 +144,7 @@ public sealed partial class GameLoop
         KeepStorybookDials();
     }
 
-    private void PaneSlider(ImDrawListPtr dl, string caption, float value, float low, float high, float step,
+    private void PaneSlider(ImDrawListPtr dl, string caption, float value, float usual, float low, float high, float step,
         string format, float left, float right, ref float y, float s, Action<float> set)
     {
         // The knob art is mostly empty border: its middle travels, half a grip short of either end.
@@ -169,6 +172,9 @@ public sealed partial class GameLoop
             string.Format(CultureInfo.InvariantCulture, format, value), new Vector2(right, y), s);
         var half = new Vector2(0, 8.5f * s);
         _skin?.DrawBackdrop(dl, new Vector2(left, middle) - half, new Vector2(right, middle) + half, WowSkin.SliderTrack);
+        float notch = MathF.Round(start + travel * StorybookPaneLaw.Along(usual, low, high)), wide = MathF.Max(1f, MathF.Round(s));
+        dl.AddRectFilled(new Vector2(notch - wide, middle - 7 * s), new Vector2(notch + wide, middle + 7 * s),
+            live ? UiGoldU32() : 0x60808080u);
         uint art = _gameplayArt!.Handle(@"Interface\Buttons\UI-SliderBar-Button-Horizontal");
         Vector2 at = new Vector2(start + travel * StorybookPaneLaw.Along(value, low, high), middle) - new Vector2(knob * .5f);
         if (art != 0)

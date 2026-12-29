@@ -3287,6 +3287,7 @@ public sealed partial class GameLoop : IDisposable
         // already-glowed world). The pass replaces the scene with its gamma-byte combine.
         DrawGlueScene(); // Phase 2 login glue scene (UI_MainMenu), networked + pre-world only
         DrawCharacterSelectScene(); // character-select per-race booth (UI_<Race>), CharacterSelect only
+        if (StorybookStudy) DrawStudyCharacterScreen();
         RenderCelestialGlare(dt);
         ApplyScreenPass();
 
@@ -3301,10 +3302,10 @@ public sealed partial class GameLoop : IDisposable
         // looking. Styling last means the bloom is banded, graded and calmed
         // with everything else, so casts belong to the picture.
         //
-        // Still gated on a live terrain, and the glue scenes above are pre-world
-        // only (terrain null), so they are never styled; the loading curtain and
-        // the whole HUD are drawn after this and stay untouched.
-        if (_terrain is not null)
+        // The loading curtain and the whole HUD are drawn after this and stay
+        // untouched. Storybook leaves the glue scenes above alone: it unbends a
+        // lens they were never drawn with, which blew the character up (2026-12-26).
+        if (_terrain is not null && !(Settings.Display.Storybook && MenuSceneShown))
         {
             _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Illustration);
             if (_painterly?.Book is { } book)

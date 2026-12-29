@@ -65,9 +65,12 @@ public sealed partial class GameLoop
     /// screen rects so the site can keep authoring in whichever it already used. A frame with
     /// <paramref name="hideable"/> false (a panel the player opens on purpose) never gets the
     /// editor's Hide button; every other site honours <see cref="HudFrameResult.Hidden"/>.
+    /// <paramref name="settle"/> has the last word on where the frame stands this frame; the saved
+    /// placement is left as it is.
     /// </summary>
     private HudFrameResult HudFrame(string id, string label, HudPlacement authored, Vector2 logicalSize,
-        HudPlacement? authoredCommand = null, string? parent = null, bool hideable = true)
+        HudPlacement? authoredCommand = null, string? parent = null, bool hideable = true,
+        Func<Vector2, Vector2>? settle = null)
     {
         float scale = GameplayUiScale();
         Vector2 display = ImGui.GetIO().DisplaySize;
@@ -90,6 +93,7 @@ public sealed partial class GameLoop
         Vector2 origin = HudLayoutLaw.Clamp(
             HudLayoutLaw.Resolve(placement, containerMin, containerSize, logicalSize),
             logicalSize, logicalDisplay);
+        if (settle is not null) origin = settle(origin);
 
         // A child follows its parent's visibility; a non-hideable frame is never hidden.
         bool hidden = hideable && (parent is null

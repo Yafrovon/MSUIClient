@@ -26,7 +26,12 @@ public sealed partial class GameLoop
     /// world-only and UI-only comparisons do not require editing code.
     /// </summary>
     /// <summary>The Storybook pass is on and working, so its lens and its pixels belong together.</summary>
-    private bool StorybookDraws => _painterly is { StorybookDraws: true };
+    private bool StorybookDraws => !MenuSceneShown && _painterly is { StorybookDraws: true };
+
+    /// <summary>Login, character select and creation: scenes with their own camera, which the Storybook
+    /// lens never framed. The terrain object says nothing here, it exists from start to exit.</summary>
+    private bool MenuSceneShown => !_worldLoadStarted && (GlueFrontDoorActive || _config.Server.Enabled);
+
     private bool StorybookHud => Settings.Display.Storybook && Settings.Display.StorybookHud;
     private bool PainterlyUi => Settings.Display.Storybook ? StorybookHud : Settings.Display.PainterlyUi;
 

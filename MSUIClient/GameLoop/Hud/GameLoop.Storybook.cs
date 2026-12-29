@@ -14,6 +14,21 @@ public sealed partial class GameLoop
 {
     private const float StorybookVitalsScale = 1.30f;
 
+    /// <summary>Your health panel, for a player frame standing at <paramref name="origin"/>.</summary>
+    private static HudLayoutLaw.SnapBox StorybookVitalsBox(Vector2 origin) =>
+        new(origin + new Vector2(33, 9) * StorybookVitalsScale - new Vector2(23, 0),
+            new Vector2(194, 71) * StorybookVitalsScale);
+
+    /// <summary>The target frame steps aside for the larger panel, from its stock place and from a saved
+    /// one alike. Its name plate starts 7 in; its auras hang to 110. The gap includes both frames' rails.</summary>
+    private Vector2 ClearOfStorybookVitals(Vector2 target)
+    {
+        if (!_hudFrameIndex.TryGetValue("player-frame", out int player) || _hudFrames[player].Hidden) return target;
+        target.X += HudLayoutLaw.SideStep(new(target + new Vector2(7, 4), new Vector2(218, 106)),
+            StorybookVitalsBox(_hudFrames[player].LogicalOrigin), gap: 16f);
+        return target;
+    }
+
     private float StorybookBarClearance(bool left)
     {
         var row = left ? BottomMultiActionBar.Left : BottomMultiActionBar.Right;

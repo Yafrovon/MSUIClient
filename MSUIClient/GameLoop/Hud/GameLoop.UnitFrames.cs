@@ -42,7 +42,8 @@ public sealed partial class GameLoop
         // below - art, hit host, parity rows - keys off the resolved origin.
         HudFrameResult unitFrame = HudFrame(playerFrame ? "player-frame" : "target-frame",
             playerFrame ? "Player frame" : "Target frame",
-            HudPlacement.At(HudAnchor.TopLeft, authoredOrigin.X, authoredOrigin.Y), windowSize);
+            HudPlacement.At(HudAnchor.TopLeft, authoredOrigin.X, authoredOrigin.Y), windowSize,
+            settle: !playerFrame && StorybookHud ? ClearOfStorybookVitals : null);
         authoredOrigin = unitFrame.LogicalOrigin;
         if (playerFrame) _playerFrameOrigin = authoredOrigin;
         if (unitFrame.Hidden) return;   // hidden in the active HUD layout (Edit Mode's Hide)
@@ -77,8 +78,7 @@ public sealed partial class GameLoop
             CollectUiParityDraw(root, "Button", p, size * s, "",
                 new("", 0, "IMGUI_HOST", "ANCHOR:ABSOLUTE", "", "", authoredOrigin.X, authoredOrigin.Y));
 
-        // A larger panel than stock. It fills the clear margins of the stock
-        // portrait and ends where the target frame begins.
+        // A larger panel than stock. The target frame makes room for it (ClearOfStorybookVitals).
         float hostScale = s;
         bool bookPlayer = playerFrame && StorybookHud;
         if (bookPlayer)
@@ -412,8 +412,8 @@ public sealed partial class GameLoop
         Vector2 hitSize = playerFrame ? new Vector2(226, 87) : new Vector2(130, 87);
         if (playerFrame && StorybookHud)
         {
-            hitOffset = new Vector2(33, 9) * StorybookVitalsScale - new Vector2(23, 0);
-            hitSize = new Vector2(194, 71) * StorybookVitalsScale;
+            HudLayoutLaw.SnapBox panel = StorybookVitalsBox(Vector2.Zero);
+            (hitOffset, hitSize) = (panel.Min, panel.Size);
         }
         Vector2 hitMin = (authoredOrigin + hitOffset) * s;
         ImGui.SetNextWindowPos(hitMin, ImGuiCond.Always);

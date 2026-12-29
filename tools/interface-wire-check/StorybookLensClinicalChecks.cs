@@ -20,6 +20,7 @@ internal static class StorybookLensClinicalChecks
         FramingPutsTheHorizonHigh();
         PixelSizes();
         PaneStaysReachable();
+        TargetStepsAside();
         RootsAreShared();
         HoursComeBackToNoon();
     }
@@ -168,6 +169,22 @@ internal static class StorybookLensClinicalChecks
                 Check(MathF.Abs(StorybookPaneLaw.Value(StorybookPaneLaw.Along(value, low, high), low, high, step) - value) < .001f,
                     $"a pane slider moves by itself at {value}");
         }
+    }
+
+    private static void TargetStepsAside()
+    {
+        HudLayoutLaw.SnapBox Box(float x, float y) => new(new Vector2(x, y), new Vector2(218, 106));
+        var panel = new HudLayoutLaw.SnapBox(new Vector2(20, 16), new Vector2(252, 92));
+        // Stock place, a place saved in a layout, and one just too close.
+        foreach (float x in new[] { 257f, 260f, 280f })
+            Check(MathF.Abs(x + HudLayoutLaw.SideStep(Box(x, 8), panel, 16) - 288) < .01f, $"a target at {x} still touches your panel");
+        foreach (var clear in new[] { Box(288, 8), Box(700, 8), Box(30, 108) })
+            Check(HudLayoutLaw.SideStep(clear, panel, 16) == 0f, $"a target at {clear.Min} was clear and still moved");
+        // Your panel moved to the middle: the target goes to the nearer side, never off the screen.
+        panel = panel with { Min = new Vector2(600, 16) };
+        Check(HudLayoutLaw.SideStep(Box(400, 8), panel, 16) == -34f && HudLayoutLaw.SideStep(Box(800, 8), panel, 16) == 68f,
+            "a target does not take the nearer side");
+        Check(HudLayoutLaw.SideStep(Box(60, 8), panel with { Min = new Vector2(100, 16) }, 16) == 308f, "a target left the screen");
     }
 
     private static void PixelSizes() =>

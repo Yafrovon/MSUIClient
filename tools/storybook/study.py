@@ -5,6 +5,7 @@
     python tools/storybook/study.py shot all --raw           also save each view without Storybook
     python tools/storybook/study.py align abbey              do clicks agree with the bent picture?
     python tools/storybook/study.py hands --keys ControlLeft+AltLeft+ShiftLeft+P    press keys, or --drag x y x y
+    python tools/storybook/study.py menu                     login and character screens, on against off
     python tools/storybook/study.py stop
 
 Pictures land in scratch/storybook/study/. Python 3.10+ and a Release build are all it needs,
@@ -89,7 +90,8 @@ def shot(a):
     views = []
     for name in (VIEWS if a.views == ["all"] else a.views):
         base = dict(VIEWS[name], hud=a.hud, pixel=a.pixel)
-        if a.figures: base.update(figures=True, wait=2)
+        if a.figures or a.target: base.update(figures=True, wait=2, target=a.target)
+        if a.plain_hud: base.update(bookHud=False)
         for key in ("warp", "texture", "pitch", "distance", "orbit", "bias"):
             if getattr(a, key) is not None: base[key] = getattr(a, key)
         if a.frames: base.update(frames=a.frames, step=a.step)
@@ -103,6 +105,23 @@ def hands(a):
     """Keys or a mouse drag through the real input path, then a picture of what they did."""
     d = folder(a.name)
     send(d, dict(views=[dict(keys=a.keys, drag=a.drag, wait=1.5, out=str(d / f"hands{a.tag}.png"))]), 30)
+
+
+def menu(a):
+    """Leave the world, then the login and character screens with Storybook on and off. They must match."""
+    import numpy as np
+    from PIL import Image
+    d = folder(a.name)
+    views = [dict(menu=m, storybook=on, wait=4 if on else 1, out=str(d / f"menu-{m}-{'on' if on else 'off'}{a.tag}.png"))
+             for m in ("login", "character") for on in (True, False)]
+    send(d, dict(views=views), 60)
+    bad = False
+    for on, off in zip(views[::2], views[1::2]):
+        one, two = (np.asarray(Image.open(v["out"]).convert("RGB").resize((480, 270), Image.BOX), float) for v in (on, off))
+        apart = abs(one - two).mean()
+        bad |= apart > 3
+        print(f"{on['menu']}: {apart:.2f} apart with Storybook on and off", "FAIL" if apart > 3 else "PASS")
+    sys.exit(bad)
 
 
 def align(a):
@@ -158,7 +177,10 @@ q.add_argument("--pixel", type=int, default=0); q.add_argument("--option", help=
 q.add_argument("--frames", type=int, default=0, help="a run: this many pictures, each --step yards further ahead")
 q.add_argument("--step", type=float, default=.12)
 q.add_argument("--figures", action="store_true", help="townsfolk at 2 to 36 yards")
+q.add_argument("--target", action="store_true", help="select the nearest of them as a hostile target")
+q.add_argument("--plain-hud", action="store_true", help="the painted world with the ordinary HUD")
 for key in ("warp", "texture", "pitch", "distance", "orbit", "bias"): q.add_argument("--" + key, type=float)
+q = s.add_parser("menu"); q.set_defaults(run=menu); q.add_argument("--tag", default="")
 q = s.add_parser("hands"); q.set_defaults(run=hands)
 q.add_argument("--keys"); q.add_argument("--drag", nargs=4, type=float); q.add_argument("--tag", default="")
 q = s.add_parser("align"); q.set_defaults(run=align)
