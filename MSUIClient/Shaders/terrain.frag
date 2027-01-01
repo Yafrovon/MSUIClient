@@ -72,6 +72,10 @@ uniform vec3  uAmbientColor;
 uniform float uAmbientIntensity;
 uniform float uAuthoredShadowStrength;
 uniform bool uShadeHint;
+uniform int uTreeCount;
+uniform vec4 uTrees[12];
+uniform float uBookSun, uBookScenery;
+uniform vec3 uBookGround; // material variation, road margins, ground shadow
 uniform float uFogStart;
 uniform float uFogEnd;
 uniform vec3  uFogColor;
@@ -139,6 +143,24 @@ vec3 layeredAlbedo(vec2 uv, vec2 ddx, vec2 ddy, vec3 splat)
     if (vLayers.w >= 0.0 && splat.b > 0.0)
         albedo = mix(albedo, sampleLayerGrad(vLayers.w, uv, ddx, ddy), splat.b);
     return albedo;
+}
+
+// Smooth patches in map yards. No fragment or time seed, no wrapping
+// texture coordinates. Derivatives of the tileset UV stay independent.
+float field(vec2 p)
+{
+    vec2 i = floor(p), t = fract(p);
+    t = t * t * (3.0 - 2.0 * t);
+    vec4 x = fract((i.x + vec4(0,1,0,1)) * .1031);
+    vec4 y = fract((i.y + vec4(0,0,1,1)) * .11369);
+    vec4 h = (x + y) * (x * y + 19.19);
+    vec4 v = fract((h + x) * (h + y));
+    return mix(mix(v.x,v.y,t.x), mix(v.z,v.w,t.x), t.y);
+}
+
+vec4 channels(int flags)
+{
+    return vec4(ivec4(flags) & ivec4(1,2,4,8)) / vec4(1,2,4,8);
 }
 
 void main()
@@ -209,7 +231,8 @@ void main()
     //     neighbour's texels are not addressable at any UV. CLAMP_TO_EDGE now
     //     means what it says, and no inset is needed.
     vec2 texUV = vChunkUV * uTextureScale;
-    vec3 splat = texture(uAlphaArray, vec3(vChunkUV, vAlphaLayer)).rgb;
+    vec4 layers = texture(uAlphaArray, vec3(vChunkUV, vAlphaLayer));
+    vec3 splat = layers.rgb;
 
     if (uDebugMode == 4) { FragColor = vec4(splat, 1.0); return; }
 
@@ -235,7 +258,78 @@ void main()
         // so the index test is per-primitive and free. The splat weight is a
         // texture read, so that test is divergent within a quad - which is why
         // the fetches use explicit gradients.
-        albedo = layeredAlbedo(texUV, dFdx(texUV), dFdy(texUV), splat);
+        vec2 dx = dFdx(texUV), dy = dFdy(texUV);
+        float fade = 1.0 - smoothstep(55.0, 145.0, length(vWorldPos));
+        float soften = 1.0 + uBookGround.x * mix(.24, .95, 1.0 - fade);
+        albedo = layeredAlbedo(texUV, dx * soften, dy * soften, splat);
+
+        if (uShadeHint && (uBookGround.x + uBookGround.y) > 0.0 && uReliefOn == 0)
+        {
+            // Compose MCAL in layer order. Some chunks have road as their base.
+            vec4 w = vec4(1.0 - splat.x, splat.x, 0, 0);
+            w.xy *= 1.0 - splat.y;
+            w.z = splat.y;
+            w.xyz *= 1.0 - splat.z;
+            w.w = splat.z;
+            int flags = int(round(layers.a * 255.0));
+            vec4 turf = channels(flags >> 4);
+            float grass = dot(w, turf), road = dot(w, channels(flags));
+            vec2 pos = vReliefPos.xy;
+            float large = field(pos * .068) - .5;
+            float patch = field(pos * .61 + large * .8) - .5;
+            float fleck = field(pos * 2.2) - .5;
+            float open = smoothstep(.63, .93, n.z);
+            float change = (.42 * large + (.30 * patch + .12 * fleck) * fade) * uBookGround.x;
+            albedo *= 1.0 + change * mix(vec3(.34), vec3(1.0,.75,.45), max(road, grass));
+            albedo.r += grass * uBookGround.x * (.055 * large + .037 * patch * fade);
+            // Break the repeating scale of bare rock faces with broad mineral
+            // stains. Coordinates include height so steep slopes stay varied.
+            float crag = 1.0 - smoothstep(.42,.81,n.z);
+            float seam = field((pos + vec2(.39,.71) * vReliefPos.z) * .045);
+            albedo *= 1.0 + (.36 * (seam - .5)) * crag * uBookGround.x;
+            if (road > .005 && uBookGround.y > 0.0 && open > .0)
+            {
+                float verge = smoothstep(.01,.35,road) * (1.0 - smoothstep(.66,1.0,road));
+                float clump = smoothstep(-.28,.28,patch + .48 * fleck + .7 * large);
+                float island = smoothstep(.29,.54,patch + .42 * fleck + .15 * large) * .85;
+                // Sample the authored shoulder a few yards to either side.
+                // Clamping inside this chunk avoids sampling unrelated layers.
+                if (uBookScenery > .0 && road > .5)
+                {
+                    float shoulder = 0.0;
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        vec2 reach = vec2(.060 + .030 * large, .026 + .025 * patch);
+                        if (i >= 2) reach = vec2(-reach.y, reach.x);
+                        vec2 uv = clamp(vChunkUV + (i % 2 == 0 ? reach : -reach), .0, 1.);
+                        vec3 a = textureLod(uAlphaArray, vec3(uv, vAlphaLayer), 0.0).rgb;
+                        vec4 edge = vec4((1.-a.x)*(1.-a.y),a.x*(1.-a.y),a.y,0.) * (1.-a.z);
+                        edge.w = a.z;
+                        shoulder = max(shoulder,dot(edge,turf));
+                    }
+                    vec2 seam = min(vChunkUV, 1.0 - vChunkUV);
+                    float fringe = smoothstep(.0,.046,min(seam.x,seam.y)) * smoothstep(.50,.8,road);
+                    verge = max(verge, shoulder * fringe * uBookScenery);
+                }
+                float cover = min(road, verge * (.32 + .73 * clump) + road * island);
+                // Pull the chunk's own grass into the shoulders. A fully paved
+                // chunk gets wear but never borrows a neighbouring biome.
+                if (cover > .005 && dot(turf,vec4(1)) > 0.0)
+                {
+                    float layer = turf.x > .5 ? vLayers.x : turf.y > .5 ? vLayers.y : turf.z > .5 ? vLayers.z : vLayers.w;
+                    vec3 blades = sampleLayerGrad(layer, texUV, dx * soften, dy * soften);
+                    albedo = mix(albedo, blades, cover * open * uBookGround.y * fade);
+                }
+                // Worn bands follow the painted width instead of a compass axis.
+                float tread = 1.0 - smoothstep(.02,.14,abs(road + .11 * patch - .83));
+                float grit = field(pos * vec2(7.5, 9.7) + patch);
+                float chips = smoothstep(.69,.86,grit) * smoothstep(-.14,.25,fleck);
+                float wearMask = smoothstep(-.07,.21,-.8 * patch + .55 * large + .45 * fleck);
+                vec3 compacted = vec3(.60,.485,.355) * (.97 + .30 * large + .14 * patch);
+                vec3 wear = mix(compacted, vec3(.81,.77,.67), chips);
+                albedo = mix(albedo, wear, road * (.06 + .19 * tread + .34 * chips + .27 * wearMask) * open * fade * uBookGround.y);
+            }
+        }
 
         // Quest Tabletop: exaggeration makes every slope steeper, and the top-down UV stretches a few yards of texture
         // over a tall face - smears that follow the slope (owner, 2026-10-21 "grey smearing", 2026-10-22 "totally bad
@@ -284,6 +378,47 @@ void main()
     float authoredLight = 1.0 - authoredShadow
         * clamp(uAuthoredShadowStrength, 0.0, 1.0);
 
+    if (uBookGround.z > 0.0 || uBookSun > 0.0)
+    {
+        // Widen broken tree shade from the ADT's actual canopy mask. Fade
+        // the wide footprint near the edge of its independent array layer.
+        vec2 uv = shadowUV;
+        vec2 d = vec2(.044, .023);
+        vec2 e = vec2(-d.y, d.x);
+        float surround = .25 * (texture(uShadowArray, vec3(uv + d, vAlphaLayer)).r
+            + texture(uShadowArray, vec3(uv - d, vAlphaLayer)).r
+            + texture(uShadowArray, vec3(uv + e, vAlphaLayer)).r
+            + texture(uShadowArray, vec3(uv - e, vAlphaLayer)).r);
+        vec2 border = min(uv, 1.0 - uv);
+        float fringe = surround * smoothstep(.016, .06, min(border.x,border.y));
+        float mottled = .58 + .42 * field(vReliefPos.xy * .82);
+        float cast = (authoredShadow * .32 + fringe * .68) * mottled * uBookGround.z;
+        // Trunks are rooted at the placement; the crown falls away from
+        // the light. Ease the last two candidates out of the bounded list.
+        float reach = uTreeCount == 12 ? length(uTrees[11].xyz) : 70.;
+        float canopy = 0.;
+        for (int i=0; i<uTreeCount; ++i)
+        {
+            vec3 to = vWorldPos - uTrees[i].xyz;
+            float r = uTrees[i].w;
+            float fadeTree = 1.0 - smoothstep(.78 * reach, max(.01,reach), length(uTrees[i].xyz));
+            // Project the crown down the daylight vector onto the actual
+            // terrain. The footprint stretches as the sun gets lower.
+            float height = max(.2, 1.42 - to.z / r);
+            float sunZ = max(.34,uSunDirection.z);
+            vec2 projected = to.xy / r + uSunDirection.xy * mix(1.32, height / sunZ, uBookSun);
+            vec2 axis = normalize(uSunDirection.xy + vec2(1e-5));
+            projected -= axis * dot(axis,projected) * (1.0 - sunZ) * .79 * uBookSun;
+            projected *= 1.0 - .21 * uBookSun;
+            float core = 1.0 - smoothstep(.05,.44,length(to.xy) / r);
+            float cover = 1.0 - smoothstep(.34,1.15,length(projected) + .36 - .51 * mottled);
+            canopy = max(canopy, fadeTree * (1.0 - smoothstep(r*.56,r*1.6,abs(to.z))) *
+                         max(core, cover * mottled));
+        }
+        cast = max(cast, canopy * max(uBookGround.z, uBookSun));
+        sun *= 1.0 - cast * .55;
+        ambient *= 1.0 - cast * vec3(.15,.11,.05);
+    }
     vec3 color = albedo * (sun + ambient + carriedPointLight(n, vWorldPos)) * authoredLight;
 
     // Aerial perspective. Cheap here, and the hook the painterly mode extends.

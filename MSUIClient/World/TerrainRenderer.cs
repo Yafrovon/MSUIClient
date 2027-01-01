@@ -210,6 +210,11 @@ public sealed class TerrainRenderer : IDisposable
     /// reduction in authored shadow with no colour tint.
     /// </summary>
     public float AuthoredShadowStrength { get; set; } = 0.3f;
+    public float[] StorybookTrees { get; } = new float[12 * 4];
+    public int StorybookTreeCount { get; set; }
+    public float StorybookSun { get; set; }
+    public float StorybookScenery { get; set; }
+    public Vector3 StorybookGround { get; set; }
     public bool StorybookShadeHint { get; set; }
     public Vector3 FogColor { get; set; } = new(0.56f, 0.71f, 0.85f);
     public float FogStart { get; set; } = 350f;
@@ -1006,6 +1011,11 @@ public sealed class TerrainRenderer : IDisposable
         _shader.Set("uAmbientColor", AmbientColor);
         _shader.Set("uAmbientIntensity", AmbientIntensity);
         _shader.Set("uAuthoredShadowStrength", AuthoredShadowStrength);
+        _shader.Set("uBookGround", StorybookGround);
+        _shader.Set("uBookSun", StorybookSun);
+        _shader.Set("uBookScenery", StorybookScenery);
+        _shader.Set("uTreeCount", StorybookTreeCount);
+        _shader.SetVec4Array("uTrees[0]", StorybookTrees, StorybookTreeCount);
         _shader.Set("uShadeHint", StorybookShadeHint ? 1 : 0);
         _shader.Set("uFogStart", FogStart);
         _shader.Set("uFogEnd", FogEnd);

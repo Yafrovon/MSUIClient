@@ -32,6 +32,7 @@ public sealed class UnitShadowRenderer : IDisposable
 
     public float FogStart { get; set; } = 350f;
     public float FogEnd { get; set; } = 900f;
+    public float Contact { get; set; }
     public float Opacity { get; set; } = 0.42f;
     public int DrawnLastFrame { get; private set; }
     public string TextureSource { get; } = "unresolved";
@@ -123,7 +124,7 @@ public sealed class UnitShadowRenderer : IDisposable
 
         void Append(in UnitShadowCaster caster)
         {
-            float radius = caster.Radius;
+            float radius = caster.Radius * (1f + .24f * Contact);
             float alpha = caster.Opacity;
             if (!float.IsFinite(radius) || !float.IsFinite(alpha) || radius <= 0f || alpha <= 0f)
                 return;
@@ -172,6 +173,7 @@ public sealed class UnitShadowRenderer : IDisposable
         _shader.Set("uFogStart", FogStart);
         _shader.Set("uFogEnd", FogEnd);
         _shader.Set("uOpacity", Opacity);
+        _shader.Set("uContact", Contact);
         _shader.Set("uTexture", 0);
         _texture.Bind(0);
         _gl.BindVertexArray(_vao);
@@ -252,10 +254,12 @@ in float vDistance;
 uniform sampler2D uTexture;
 uniform float uFogStart;
 uniform float uFogEnd;
-uniform float uOpacity;
+uniform float uOpacity, uContact;
 out vec4 frag;
 void main(){
     float mask = texture(uTexture, vUv).a;
+    float core = 1.0 - smoothstep(.12, .49, length(vUv - .5));
+    mask += uContact * core * (1.0 - .7 * mask) * .56;
     if (mask < 0.004) discard;
     float fog = clamp((vDistance - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
     float alpha = mask * vOpacity * uOpacity * (1.0 - fog);

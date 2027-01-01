@@ -68,7 +68,7 @@ public sealed partial class GameLoop
         float reach = StepCameraZoomGlide(camera, dt);
         if (_storybookLensApplied)
         {
-            (reach, camera.FieldOfViewDegrees) = StorybookLensLaw.At(Settings.Display.StorybookWarp, reach);
+            (reach, camera.FieldOfViewDegrees) = StorybookLensLaw.Profile(Settings.Display.StorybookStyle.Fov, Settings.Display.StorybookWarp, reach);
         }
         StepCameraWaterPivot(camera, ownEye, dt);
         StepCameraSlope(camera, ownEye, looking, translating, dt);
@@ -98,7 +98,7 @@ public sealed partial class GameLoop
     {
         // A wide lens held level, close behind the body. Borrow it only for body
         // play and compose once, leaving orbit and zoom live.
-        if (onBody && StorybookDraws && _controller is not null &&
+        if (onBody && Settings.Display.Storybook && StorybookDraws && _controller is not null &&
             !_scopedViewActive && !_studioOpen && camera.AuthoredTarget is null)
         {
             float warp = Math.Clamp(Settings.Display.StorybookWarp, 0f, 1f);
@@ -238,12 +238,14 @@ public sealed partial class GameLoop
             camera.AuthoredTarget is not null || _controller is null || _studioOpen) return;
         _cameraViewFlight = null;
         _zoomGlide = null;
-        camera.Distance = Math.Clamp(StorybookLensLaw.FramedZoom, camera.MinDistance, camera.MaxDistance);
+        int fov = Settings.Display.StorybookStyle.Fov;
+        camera.Distance = Math.Clamp(StorybookLensLaw.Framing(fov), camera.MinDistance, camera.MaxDistance);
         if (StorybookDraws)
-            camera.FieldOfViewDegrees = StorybookLensLaw.At(_framedStorybookWarp, camera.Distance).Degrees;
+            camera.FieldOfViewDegrees = StorybookLensLaw.Profile(fov, _framedStorybookWarp, camera.Distance).Degrees;
         float halfHeight = MathF.Tan(camera.FieldOfViewDegrees * MathF.PI / 360f);
         camera.Pitch = MathF.Atan(StorybookLensLaw.HorizonRise * halfHeight);
-        camera.EffectiveDistance = MathF.Min(camera.EffectiveDistance, camera.Distance);
+        float boom = StorybookLensLaw.Profile(fov, _framedStorybookWarp, camera.Distance).Boom;
+        camera.EffectiveDistance = MathF.Min(camera.EffectiveDistance, boom);
         if (_beforeStorybook is { } before)
             _beforeStorybook = before with { FramedDistance = camera.Distance, FramedPitch = camera.Pitch };
     }

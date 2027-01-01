@@ -249,6 +249,15 @@ public sealed class FoliageRenderer : IDisposable
     public int EffectCount => _recipes?.Count ?? 0;
 
     /// <summary>Force the next frame to re-scatter (after a coverage knob changes).</summary>
+    public float StorybookLeaves { get; set; }
+    public bool FixedSeed { get; set; }
+    private bool _understory;
+    public bool Understory
+    {
+        get => _understory;
+        set { if (_understory != value) { _understory = value; ForceRescatter(); } }
+    }
+
     public void ForceRescatter() => _hasScattered = false;
 
     // ---------------- live tuning knobs ----------------
@@ -580,14 +589,29 @@ public sealed class FoliageRenderer : IDisposable
                     int perCell = Math.Clamp((int)MathF.Round(recipe.Density * DensityScale), 0, MaxPerCell);
                     if (perCell <= 0) continue;
 
+                    // Extra clumps use their own stable random stream. Don't move a single
+                    // authored tuft when the option changes. Respect holes, DBC density,
+                    // the no-doodad mask, category controls and the instance budget.
+                    int texture = chunk.Layers[dom].TextureIndex;
+                    bool meadow = Understory && (uint)texture < (uint)adt.Textures.Count &&
+                        adt.Textures[texture].Contains("ElwynnGrass", StringComparison.OrdinalIgnoreCase);
+                    int seed = unchecked(((col * 64 + row) * 128 + chunk.IndexX * 8 + cx) * 128 + chunk.IndexY * 8 + cy);
+                    var clump = meadow ? new Random(unchecked(seed * 16777619)) : null;
+                    int centre = (cy * 8 + 4) * 64 + cx * 8 + 4;
+                    bool sheltered = chunk.ShadowMap is { Length: >= 4096 } mask && mask[centre] > 0;
+                    int extra = clump != null && clump.Next(100) < (sheltered ? 75 : 34)
+                        ? Math.Min(Math.Min(6, perCell + 2), MaxPerCell - perCell) : 0;
+                    float ox = extra > 0 ? .2f + .6f * clump!.NextSingle() : 0f;
+                    float oy = extra > 0 ? .2f + .6f * clump!.NextSingle() : 0f;
+                    int species = extra > 0 ? clump!.Next(3) : 0;
                     ScatterCells++;
-                    ScatterCandidates += perCell;
+                    ScatterCandidates += perCell + extra;
 
-                    var rng = new Random(HashCode.Combine(col, row, chunk.IndexX, chunk.IndexY, cx, cy));
+                    var rng = new Random(FixedSeed ? seed : HashCode.Combine(col, row, chunk.IndexX, chunk.IndexY, cx, cy));
                     double cellX = chunkX - cy * cell;
                     double cellY = chunkY - cx * cell;
 
-                    for (int i = 0; i < perCell; i++)
+                    for (int i = 0; i < perCell + extra; i++)
                     {
                         // ── Draw EVERY random value for this tuft FIRST ──────
                         //
@@ -622,6 +646,28 @@ public sealed class FoliageRenderer : IDisposable
                         float yaw = (float)(rng.NextDouble() * Math.PI * 2.0);
                         float jitter = (float)rng.NextDouble();
 
+                        bool added = i >= perCell;
+                        if (added)
+                        {
+                            float u = ox + .34f * (clump!.NextSingle() - .5f);
+                            float v = oy + .34f * (clump.NextSingle() - .5f);
+                            px = (float)(cellX - v * cell);
+                            py = (float)(cellY - u * cell);
+                            modelPath = (i - perCell) % 3 == 2 ? DetailGrass : species switch
+                            {
+                                0 => DetailFlowers, 1 => DetailShrub, _ => DetailGrass
+                            };
+                            keepRoll = clump.NextDouble();
+                            yaw = clump.NextSingle() * MathF.Tau;
+                            jitter = clump.NextSingle();
+                            int at = (cy * 8 + (int)(v * 8)) * 64 + cx * 8 + (int)(u * 8);
+                            float cover = dom == 0 ? 1f : 0f;
+                            for (int layer = 1; layer < chunk.Layers.Length; layer++)
+                                if (chunk.Layers[layer].AlphaMap is { Length: >= 4096 } alpha)
+                                    cover += ((layer == dom ? 1f : 0f) - cover) * (alpha[at] / 255f);
+                            if (cover < .68f) continue;
+                        }
+
                         // ── Rejections below consume nothing ─────────────────
                         //
                         // Ordered cheapest-first, which is also a real saving:
@@ -636,7 +682,9 @@ public sealed class FoliageRenderer : IDisposable
                         // and thin the rest by the kind's keep-probability. This
                         // is how a rock-only road recipe ends up placing nothing
                         // when Rock is switched off.
-                        var kind = Classify(modelPath);
+                        var kind = !added ? Classify(modelPath) :
+                            modelPath == DetailFlowers ? FoliageKind.Flower :
+                            modelPath == DetailShrub ? FoliageKind.Bush : FoliageKind.Grass;
                         if (!_kindEnabled[(int)kind]) continue;
                         float keep = _kindDensity[(int)kind];
                         if (keep <= 0f || (keep < 1f && keepRoll > keep)) continue;
@@ -685,6 +733,11 @@ public sealed class FoliageRenderer : IDisposable
                 ? $"  ({DeferredTiles} tile(s), {DeferredModels} model reference(s) deferred)"
                 : ""));
     }
+
+    private const string ElwynnDetail = @"World\Azeroth\Elwynn\PassiveDoodads\Detail\";
+    private const string DetailFlowers = ElwynnDetail + @"ElwynnDetailFlowers\ElwynnDetailFlowers01.m2";
+    private const string DetailGrass = ElwynnDetail + @"ElwynnDetailGrass\ElwynnDetailGrass03.m2";
+    private const string DetailShrub = ElwynnDetail + @"ElwynnShrub1\ElwynnShrub1.m2";
 
     private static int DominantLayer(AdtTerrainReader.McnkChunk chunk, int cx, int cy)
     {
@@ -989,6 +1042,7 @@ public sealed class FoliageRenderer : IDisposable
         _shader.Set("uFogEnd", FogEnd);
         _shader.Set("uFogColor", FogColor);
         _shader.Set("uBrightness", Brightness);
+        _shader.Set("uLeaves", StorybookLeaves);
         _shader.Set("uFadeStart", EffectiveFadeStart);
         _shader.Set("uFadeEnd", EffectiveFadeEnd);
         _shader.Set("uAlphaCutoff", AlphaCutoff);

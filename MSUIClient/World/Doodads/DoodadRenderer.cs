@@ -760,6 +760,43 @@ public sealed partial class DoodadRenderer : IDisposable
     /// sky and what stands behind them can be seen. Collision and picking keep the real tree.</summary>
     public Vector2 TreeSize { get; set; } = Vector2.One;
 
+    // The nearest static canopies, rooted at their real map positions. Store
+    // camera-relative feet and the illustrated radius, never the collision hull.
+    public int CollectTreeShadows(Vector3 eye, float[] trees)
+    {
+        int count = 0, capacity = trees.Length / 4;
+        if (capacity == 0 || capacity > 12) return 0;
+        Span<float> distances = stackalloc float[capacity];
+        foreach (var (model, instances) in _byModel)
+        {
+            if (instances.Count == 0) continue;
+            model.IsTree ??= StorybookTreeLaw.IsTree(instances[0].Path);
+            if (!model.IsTree.Value) continue;
+            foreach (var instance in instances)
+            {
+                if (instance.DynamicGuid != 0 || instance.Light.W < .5f) continue;
+                Vector3 foot = instance.Transform.Translation - eye;
+                float d = foot.LengthSquared();
+                if (d > 70f * 70f || count == capacity && d >= distances[count - 1]) continue;
+                Vector3 size = instance.WorldMax - instance.WorldMin;
+                float radius = Math.Clamp(.39f * MathF.Max(size.X, size.Y) * TreeSize.X, 1f, 8f);
+                int i = Math.Min(count, capacity - 1);
+                for (; i > 0 && d < distances[i - 1]; i--)
+                {
+                    distances[i] = distances[i - 1];
+                    Array.Copy(trees, 4 * (i - 1), trees, 4 * i, 4);
+                }
+                distances[i] = d;
+                trees[4 * i] = foot.X;
+                trees[4 * i + 1] = foot.Y;
+                trees[4 * i + 2] = foot.Z;
+                trees[4 * i + 3] = radius;
+                count = Math.Min(capacity, count + 1);
+            }
+        }
+        return count;
+    }
+
     private Matrix4x4 Sized(Model model, Instance instance)
     {
         // A tree the server put there is a thing to click on and keeps its size.

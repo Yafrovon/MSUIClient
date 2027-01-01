@@ -33,6 +33,7 @@ uniform float uWindSpeed;
 
 out vec3  vNormal;
 out vec2  vUV;
+out float vHeight;
 out float vDist;
 out float vEyeDepth;           // depth along the view: the fade is a plane, the fog a sphere
 
@@ -51,6 +52,7 @@ void main()
     world.xy += sway;
 
     vNormal = normalize(mat3(model) * aNormal);
+    vHeight = h;
     vUV     = aUV;
     vDist   = length(world.xyz);   // camera-relative -> distance from camera
 

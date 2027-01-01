@@ -138,9 +138,10 @@ public sealed partial class GameLoop
         CreateStorybookMaterials();
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         max = new Vector2(MathF.Round(max.X), MathF.Round(max.Y));
+        bool aged = Settings.Display.StorybookStyle.Patina;
         if (fill)
         {
-            dl.AddRectFilled(min, max, Rgba(7, 7, 4, 206));
+            dl.AddRectFilled(min, max, aged ? Rgba(7, 9, 12, 226) : Rgba(7, 7, 4, 206));
             StorybookPaper(dl, min, max, s, Rgba(150, 146, 118, 22));
         }
         if (_storybookIron == null) return;
@@ -159,6 +160,22 @@ public sealed partial class GameLoop
         Rail(b, c, Vector2.UnitY, -Vector2.UnitX, .37f, dim);
         Rail(c, d, -Vector2.UnitX, -Vector2.UnitY, .61f, dim);
         Rail(d, a, -Vector2.UnitY, Vector2.UnitX, .83f, tint);
+        if (aged && max.X - min.X > 4 * width && max.Y - min.Y > 2 * width)
+        {
+            // A narrow inner lip catches light only below the recess. Break the
+            // top rail into short stretches of rubbed brass near the rivets.
+            Vector2 inset = new(width * .5f);
+            dl.AddRect(min + inset, max - inset, Rgba(8, 7, 6, 195), 0, 0, grain);
+            dl.AddLine(new(min.X + inset.X, max.Y - inset.Y), max - inset, Rgba(191, 168, 121, 147), grain);
+            if (!small)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var start = new Vector2(sign > 0 ? min.X : max.X, min.Y) + new Vector2(sign * width, 0);
+                    dl.AddLine(start, start + new Vector2(sign * width, 0), Rgba(198, 173, 132, 160), grain);
+                }
+            }
+        }
         if (small) return;
         Bolt(a, new Vector2(1, 1)); Bolt(b, new Vector2(-1, 1)); Bolt(c, new Vector2(-1, -1)); Bolt(d, new Vector2(1, -1));
 
@@ -222,11 +239,12 @@ public sealed partial class GameLoop
             DrawStorybookFrame(dl, min, min + size, host, fill: false, small: true);
             string value = $"{current}/{max}";
             const float em = 10;
+            uint ivory = Settings.Display.StorybookStyle.Patina ? Rgba(249, 240, 213) : 0xffffffff;
             float width = GameText.MeasurePlain(value, em, s);
             var text = new Vector2(4, (17 - em) * .5f - .5f) * s;
             if (width + GameText.MeasurePlain(label, em, s) < 101 * s)
-                GameText.DrawPlain(dl, label, min + text, em, s, 0xffffffff, 0xff000000);
-            GameText.DrawPlain(dl, value, min + new Vector2(size.X - text.X - width, text.Y), em, s, 0xffffffff, 0xff000000);
+                GameText.DrawPlain(dl, label, min + text, em, s, ivory, 0xff000000);
+            GameText.DrawPlain(dl, value, min + new Vector2(size.X - text.X - width, text.Y), em, s, ivory, 0xff000000);
         }
     }
 

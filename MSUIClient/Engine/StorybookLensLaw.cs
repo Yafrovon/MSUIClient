@@ -46,6 +46,17 @@ public static class StorybookLensLaw
         return (boom, MathF.Atan(half) * 360f / MathF.PI);
     }
 
+    // A fixed lens compensates at framing time, then lets the wheel, saved
+    // views and collision all work in actual yards, including first person.
+    public static (float Boom, float Degrees) Profile(int fov, float warp, float zoom)
+    {
+        return Fixed(fov) ? (zoom, fov) : At(warp, zoom);
+    }
+
+    private static bool Fixed(int fov) => fov is 32 or 38 or 44 or 50 or 82;
+
+    public static float Framing(int fov) => Fixed(fov) ? 5.27f / MathF.Tan(fov * MathF.PI / 360f) : FramedZoom;
+
     /// <summary>The zoom that gives the body its share of the study's picture.</summary>
     public static float FramedZoom => BodyFraming / NarrowHalf;
 

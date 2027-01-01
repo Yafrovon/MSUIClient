@@ -4085,6 +4085,7 @@ public sealed partial class CharacterRenderer : IDisposable
         _shader.Set("uModelViewProjection", modelTransform * camera.RelativeViewProjection);
         _shader.Set("uCameraPos", Vector3.Zero);
         _shader.Set("uSunDirection", SunDirection);
+        _shader.Set("uBookPigment", StorybookPigment);
         _shader.Set("uSunColor", SunColor);
         _shader.Set("uSunIntensity", SunIntensity);
         _shader.Set("uAmbientColor", AmbientColor);
@@ -4292,6 +4293,7 @@ public sealed partial class CharacterRenderer : IDisposable
     /// The atmosphere supplies these colours and intensities. The character
     /// shader then applies the legacy Model2 response instead of WMO Lambert.
     /// </summary>
+    public float StorybookPigment { get; set; }
     public Vector3 SunDirection { get; set; } = Vector3.Normalize(new Vector3(0.45f, 0.35f, 0.82f));
     public Vector3 SunColor { get; set; } = new(1.00f, 0.95f, 0.85f);
     public float SunIntensity { get; set; } = 1.15f;

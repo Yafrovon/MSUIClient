@@ -58,6 +58,7 @@ uniform int   uHasTexture;
 uniform float uAlphaCutoff;
 
 uniform vec3  uCameraPos;
+uniform float uBookMasonry;
 uniform vec3  uSunDirection;   // points TOWARD the sun, normalised
 uniform vec3  uSunColor;
 uniform float uSunIntensity;
@@ -262,6 +263,20 @@ void main()
     else lighting = min(lighting, vec3(1.0));
     if (uUnlit == 1) lighting = vec3(1.0);
 
+    // Use the artist's own courses, window recesses and mortar. This texture-
+    // space comparison follows the building even when the camera turns.
+    if (uBookMasonry > 0.0 && uBatchType == 3 && uHasTexture == 1 && uUnlit == 0 && uPreserveAlpha == 0)
+    {
+        vec3 base = texture(uTexture, vUV, 1.8).rgb;
+        float value = dot(base, vec3(.25, .65, .10));
+        float chip = dot(albedo.rgb - base, vec3(.25, .65, .10));
+        float mineral = 1.0 - smoothstep(.075, .19, max(abs(base.r-base.g), abs(base.b-base.g)));
+        float glass = smoothstep(.025, .12, base.b - base.r) * (1.0 - smoothstep(.20, .45, value));
+        float wall = (1.0 - abs(normal.z)) * mineral;
+        float streak = texture(uTexture, vUV + vec2(0, -.018), 2.5).g - value;
+        float age = clamp(chip * 1.45, -.18, .085) + clamp(streak * .28, -.065, .035);
+        albedo.rgb *= 1.0 + uBookMasonry * (wall * age - glass * .18 - .10 * max(-normal.z, 0.0));
+    }
     vec3 lit = albedo.rgb * lighting;
 
     lit *= stageFade;

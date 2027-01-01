@@ -212,6 +212,26 @@ public sealed class TerrainTextures : IDisposable
                     layers[chunkIndex][li] = remap.TryGetValue(mtex, out int mapped) ? mapped : -1;
                 }
 
+                // The unused fourth channel describes the four source layers, not
+                // coverage. Let the shader composite in exactly the same order as RGB.
+                // Low nibble = path, high nibble = grass. Constant across this chunk.
+                int flags = 0;
+                for (int li = 0; li < 4; li++)
+                {
+                    int index = layers[chunkIndex][li];
+                    if (index < 0) continue;
+                    string name = Path.GetFileNameWithoutExtension(kept[index]);
+                    if (name.Contains("road", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("cobblestone", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("ElwynnDirtBase2", StringComparison.OrdinalIgnoreCase))
+                        flags |= 1 << li;
+                    else if (name.Contains("grass", StringComparison.OrdinalIgnoreCase))
+                        flags |= 16 << li;
+                }
+                if (flags != 0)
+                    for (int at = chunkIndex * AlphaLayerBytes + 3; at < (chunkIndex + 1) * AlphaLayerBytes; at += 4)
+                        alphaLayers[at] = (byte)flags;
+
                 // Layers 1..3 carry alpha; layer 0 is the implicit base.
                 for (int li = 1; li < chunk.Layers.Length && li < 4; li++)
                 {

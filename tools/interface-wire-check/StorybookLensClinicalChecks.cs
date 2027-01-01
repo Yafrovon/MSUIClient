@@ -16,6 +16,8 @@ internal static class StorybookLensClinicalChecks
                     foreach (float zoom in new[] { 2f, StorybookLensLaw.FramedZoom, 16f, 40f })
                         Lens(Camera(warp, aspect, pitch, zoom), new Vector2(size.Y * aspect, size.Y),
                             $"warp {warp} aspect {aspect:F2} pitch {pitch} zoom {zoom:F0}");
+        FixedProfiles();
+        RenderingTrials();
         DepthSurvivesTheWheel();
         FramingPutsTheHorizonHigh();
         PixelSizes();
@@ -23,6 +25,32 @@ internal static class StorybookLensClinicalChecks
         TargetStepsAside();
         OnlyTreesAreSmall();
         HoursComeBackToNoon();
+        EveryPixelIsLookedAtAllOver();
+    }
+
+    /// <summary>Smooth edges come from looking at each pixel from places spread evenly inside it. A lens
+    /// that moves further than that shakes the picture. One that is not put back moves clicks and names.</summary>
+    private static void EveryPixelIsLookedAtAllOver()
+    {
+        var size = new Vector2(2560, 1369);
+        var quarters = new int[4];
+        Vector2 mean = Vector2.Zero;
+        for (int frame = 0; frame < StorybookSettleLaw.Round; frame++)
+        {
+            Vector2 at = StorybookSettleLaw.Within(frame);
+            Check(MathF.Abs(at.X) <= .5f && MathF.Abs(at.Y) <= .5f, $"frame {frame} looks outside its pixel: {at}");
+            quarters[(at.X < 0f ? 0 : 1) + (at.Y < 0f ? 0 : 2)]++;
+            mean += at / StorybookSettleLaw.Round;
+
+            Camera camera = Camera(0f, size.X / size.Y, .27f, 9f);
+            Vector3 world = camera.EyeTarget + new Vector3(3f, -2f, 1f);
+            camera.TryProjectToScreen(world, size, out Vector2 still, out _);
+            camera.Jitter = at * 2f / size;
+            camera.TryProjectToScreen(world, size, out Vector2 moved, out _);
+            Check(Vector2.Distance(moved - still, new Vector2(at.X, -at.Y)) < .02f, $"frame {frame} moves the lens by {moved - still}, not {at}");
+        }
+        Check(quarters.All(n => n >= 1) && mean.Length() < .1f, $"the pixel is looked at unevenly: {string.Join(' ', quarters)}, middle {mean}");
+        Check(StorybookSettleLaw.Within(-1) == StorybookSettleLaw.Within(StorybookSettleLaw.Round - 1), "the round does not repeat");
     }
 
     /// <summary>Only trees are drawn small. Told by name, so held against what each model was seen to be.</summary>
@@ -97,6 +125,35 @@ internal static class StorybookLensClinicalChecks
             camera.TryProjectToScreen(foot + Vector3.UnitZ * 4f, size, out Vector2 high, out _);
             Check(MathF.Abs(low.X - high.X) < .75f, $"{what}: an upright leans by {high.X - low.X} pixels");
         }
+    }
+
+    private static void FixedProfiles()
+    {
+        var size = new Vector2(1448, 1086);
+        foreach (int fov in new[] {32, 38, 44, 50, 82})
+        {
+            float distance = StorybookLensLaw.Framing(fov);
+            var view = StorybookLensLaw.Profile(fov, .75f, distance);
+            float half = MathF.Tan(view.Degrees * MathF.PI / 360f);
+            Check(view.Degrees == fov && view.Boom == distance, $"wrong physical boom at {fov}");
+            Check(StorybookLensLaw.Profile(fov, .75f, 0f).Boom == 0f, $"lost first person at {fov}");
+            Camera camera = Camera(.75f, size.X / size.Y, MathF.Atan(.37f * half), distance);
+            camera.EffectiveDistance = view.Boom;
+            camera.FieldOfViewDegrees = view.Degrees;
+            Lens(camera, size, $"fixed {fov}");
+            camera.TryProjectToScreen(camera.Target, size, out Vector2 feet, out _);
+            camera.TryProjectToScreen(camera.Target + 2.04f * Vector3.UnitZ, size, out Vector2 crown, out _);
+            float share = (feet.Y - crown.Y) / size.Y;
+            Check(share is >= .16f and <= .22f && feet.Y / size.Y is >= .745f and <= .80f,
+                $"fixed {fov}: figure {share:P1}, feet {feet.Y / size.Y:P1}");
+        }
+        var original = StorybookStyle.Original();
+        Check(original.SoftPixels == 0 && original.Scenery == 0 && original.SunShadows == 0, "original finish or cast shadows changed");
+        Vector3 tint = new(.7f, .6f, .5f);
+        Check(original.Lighting(tint,tint,1f) == (tint,tint), "original light changed");
+        Check(new StorybookStyle().Lighting(tint,tint,0f) == (tint,tint), "sunlight applied inside");
+        var (sun, sky) = new StorybookStyle().Lighting(Vector3.One,Vector3.One,1f);
+        Check(sun.X > sun.Z && sky.Z > sky.X && sky.Y < .86f && sun.Y > 1.14f, "daylight split missing");
     }
 
     private static void PlainCameraIsUntouched()
@@ -189,6 +246,29 @@ internal static class StorybookLensClinicalChecks
         Check(StorybookPass.PixelFor(1080, 0) == 1 && StorybookPass.PixelFor(1440, 0) == 1 &&
               StorybookPass.PixelFor(2160, 0) == 2 && StorybookPass.PixelFor(600, 0) == 1 &&
               StorybookPass.PixelFor(1440, 5) == 5, "painted pixel sizes drifted");
+
+    private static void RenderingTrials()
+    {
+        var display = new GameSettings.DisplaySettings { Storybook = false, Painterly = true };
+        var saved = display.StorybookStyle;
+        saved.Fov = 44;
+        Check(RenderingTrial.Active(display) == null, "trials should start off");
+        int count = RenderingTrial.Titles.Length;
+        Check(count >= 3 && RenderingTrial.At(-1) == RenderingTrial.At(count - 1) &&
+            RenderingTrial.At(count) == RenderingTrial.At(0), "trial cycle does not wrap");
+        display.RenderingTrials = true;
+        for (int i = 0; i < count; i++)
+        {
+            display.RenderingTrialId = RenderingTrial.At(i).Id;
+            var trial = RenderingTrial.Active(display);
+            Check(trial?.Style is { SoftPixels: 0, Scenery: 0, SunShadows: 0 }, "a saved trial inherited the new treatment");
+            Check(trial != null && RenderingTrial.Index(trial.Id) == i && trial.Style != saved, "trial selection");
+        }
+        display.RenderingTrials = false;
+        Check(RenderingTrial.Active(display) == null && display.RenderingTrialId == RenderingTrial.At(-1).Id &&
+            !display.Storybook && display.Painterly && display.StorybookStyle == saved && saved.Fov == 44,
+            "turning off trials should preserve the last choice and the usual display");
+    }
 
     private static void Check(bool ok, string message)
     {

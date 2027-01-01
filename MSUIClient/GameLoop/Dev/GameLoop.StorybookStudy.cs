@@ -25,7 +25,8 @@ public sealed partial class GameLoop
         bool Hud = true, bool Storybook = true, float? Warp = null, int Pixel = 0, float? Texture = null,
         string? Option = null, float? Bias = null, bool Figures = false, float Wait = .5f,
         int Frames = 0, float Step = 0f, string? Keys = null, float[]? Drag = null,
-        bool Target = false, bool BookHud = true, string? Menu = null, float? Trees = null);
+        bool Target = false, bool BookHud = true, string? Menu = null, float? Trees = null, bool Smooth = true,
+        StorybookStyle? Style = null, float Rain = 0, int GroundPatch = 0, bool HeightGrid = false, string? Trial = null);
     private sealed record StudyRequest(StudyView[] Views, bool Quit = false);
 
     private static readonly JsonSerializerOptions StudyJson = new() { PropertyNameCaseInsensitive = true };
@@ -73,6 +74,13 @@ public sealed partial class GameLoop
         {
             _studyMoved = true;
             _studyFrame = 0;
+            if (view.Keys is null && view.Drag is null)
+            {
+                _weatherVisual.Apply(view.Rain > 0 ? 1u : 0u, view.Rain, true, NowSeconds());
+                Settings.Display.StorybookStyle = view.Style ?? new StorybookStyle();
+                Settings.Display.RenderingTrials = view.Trial != null;
+                if (view.Trial != null) Settings.Display.RenderingTrialId = view.Trial;
+            }
             bool travels = view.X is not null && view.Y is not null && _controller is not null &&
                 Vector2.Distance(new Vector2(_controller.Position.X, _controller.Position.Y),
                     new Vector2(view.X.Value, view.Y.Value)) > .5f;
@@ -166,8 +174,11 @@ public sealed partial class GameLoop
         if (_painterly is not null) _painterly.Storybook = view.Storybook;
         if (_painterly?.Book is { } book)
         {
+            book.FixedClock = true;
             book.Pixel = view.Pixel;
+            book.Smooth = view.Smooth;
             if (view.Bias is float bias) book.DetailBias = bias;
+            else book.DetailBias = -.5f;
             book.Texture = view.Texture ?? Settings.Display.StorybookTexture;
         }
         if (view.Hour is float hour) PinWorldClockAt(hour);
@@ -254,7 +265,10 @@ public sealed partial class GameLoop
             if (++_studyFrame < view.Frames) return;
         }
         bool saved = TrySaveGameplayScreenshot(view.Out);
-        Console.WriteLine($"[study] saved={saved} depth={_painterly?.DepthAvailable} painting={_painterly?.Book?.Size} " +
+        Console.WriteLine($"[study-scene] weather={_weatherVisual.WeatherKind} storm={_weatherVisual.StormBlend:F2} " +
+                          $"sun={_atmosphere.SunDirection:F3} trees={_terrain?.StorybookTreeCount} height={_controller?.Position.Z} " +
+                          $"shadowCasters={_unitShadows?.DrawnLastFrame} ground={_foliage?.InstanceCount}");
+        Console.WriteLine($"[study] saved={saved} trial={_painterly?.Book?.Trial?.Id ?? "off"} depth={_painterly?.DepthAvailable} painting={_painterly?.Book?.Size} " +
                           $"window={_window.FramebufferSize} gpu={_gpuProfiler?[GpuFrameProfiler.Pass.Illustration]:F2}ms " +
                           $"feet={_controller?.Position} eye={_window.Camera.Position} boom={_window.Camera.EffectiveDistance:F1} fov={_window.Camera.FieldOfViewDegrees:F0} pitch={_window.Camera.Pitch:F2} relight={_painterly?.Book?.Relight:F2} mood={_painterly?.Book?.Mood:F2} {view.Out}");
         ReportStudyMarks();
@@ -271,20 +285,45 @@ public sealed partial class GameLoop
         Vector2 size = _window.FramebufferSize;
         Camera camera = _window.Camera;
         static string P(Vector2 p) => FormattableString.Invariant($"{p.X:F2},{p.Y:F2}");
+        int radius = _studyView?.GroundPatch ?? 0;
+        var book = _painterly?.Book;
+        bool Visible(Vector2 pixel, Vector3 at)
+        {
+            if (radius == 0) return true;
+            float expected = -Vector3.Transform(at - camera.Position, camera.RelativeView).Z;
+            return book != null && book.TryStudyGround(pixel, radius, out float z) &&
+                MathF.Abs(expected - z) <= .04f * expected + .025f;
+        }
         var landed = _studyMarks.Select(mark =>
-            camera.TryWorldToScreen(mark, size, out Vector2 pixel) ? P(pixel) : "-");
+            camera.TryWorldToScreen(mark, size, out Vector2 pixel) && Visible(pixel, mark) ? P(pixel) : "-");
         Console.WriteLine($"[study-marks] landed {string.Join(' ', landed)}");
         _studyMarks.Clear();
         var taken = new List<string>();
-        for (int row = 0; row < 3; row++)
-            for (int column = 0; column < 7; column++)
+        // Keep the original sites and sample between them when testing visibility.
+        int subdivisions = radius > 0 ? 2 : 1;
+        float step = .15f / subdivisions;
+        for (int row = 0; row <= 2 * subdivisions; row++)
+            for (int column = 0; column <= 6 * subdivisions; column++)
             {
-                Vector2 pixel = size * new Vector2(.05f + .15f * column, .55f + .15f * row);
+                Vector2 pixel = size * new Vector2(.05f + step * column, .55f + step * row);
                 if (camera.ScreenPointToRay(pixel, size) is not { } ray || _terrain is null) continue;
+                // A billboard or an approximate bilinear height can be several pixels
+                // off the rendered triangles after an orbit. Test the actual surface
+                // for lens alignment and keep --height-grid for the independent CPU check.
+                if (radius > 0 && _studyView?.HeightGrid != true)
+                {
+                    if (book == null || !book.TryStudyGround(pixel, radius, out float z)) continue;
+                    float forward = -Vector3.TransformNormal(ray.Direction, camera.RelativeView).Z;
+                    if (forward <= 0 || z / forward > 60f) continue;
+                    _studyMarks.Add(ray.Origin + ray.Direction * (z / forward));
+                    taken.Add(P(pixel));
+                    continue;
+                }
                 for (float t = 1f; t < 60f; t += .02f)
                 {
                     Vector3 at = ray.Origin + ray.Direction * t;
                     if (_terrain.SampleHeight(at.X, at.Y) is not float ground || at.Z > ground) continue;
+                    if (!Visible(pixel, at)) break;
                     _studyMarks.Add(at);
                     taken.Add(P(pixel));
                     break;

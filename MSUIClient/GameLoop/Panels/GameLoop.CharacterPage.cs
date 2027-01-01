@@ -869,6 +869,8 @@ public sealed partial class GameLoop
             dl.AddImage((nint)ring, center - half, center + half, Vector2.Zero, Vector2.One,
                 PaperDollUiLaw.RingTint(fits, broken));
         }
+        if (StorybookHud && Settings.Display.StorybookStyle.Patina && !fits && !broken)
+            DrawStorybookFrame(dl, min, max, s, fill: false, small: true, tint: 0xaaffffff);
         if (ImGui.IsItemActive())
         {
             uint depress = _gameplayArt?.Handle(@"Interface\Buttons\UI-Quickslot-Depress") ?? 0;

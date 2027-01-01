@@ -655,8 +655,12 @@ public sealed class GameSettings
         public float FontScale { get; set; } = 1f;
         public bool TexturedFrame { get; set; } = true;           // live - WowSkin.Textured
 
+        public bool RenderingTrials { get; set; }
+        public string RenderingTrialId { get; set; } = "blue-hills";
+
         // A separate illustration profile. Switching back preserves all custom Painterly dials.
         public bool Storybook { get; set; }
+        public StorybookStyle StorybookStyle { get; set; } = new();
         public bool StorybookHud { get; set; } = true;
         public float StorybookStrength { get; set; } = 1f;
         public float StorybookTexture { get; set; } = 1f;

@@ -2177,6 +2177,7 @@ public sealed partial class WmoRenderer : IDisposable
     /// etc). >1 lifts the too-dark interior seen through a portal; exterior
     /// (daylight/no-MOCV) geometry is on a different path and is untouched.</summary>
     public float InteriorBrightness { get; set; } = 1.0f;
+    public float StorybookMasonry { get; set; }
     public bool StorybookRoofHints { get; set; }
 
     /// <summary>Beyond-portal fill light, driven per frame by GameLoop from the
@@ -4752,6 +4753,7 @@ public sealed partial class WmoRenderer : IDisposable
         _shader.Set("uTexture", 0);
         _shader.Set("uVertexColorScale", VertexColorScale);
         _shader.Set("uInteriorBrightness", InteriorBrightness);
+        _shader.Set("uBookMasonry", StorybookMasonry);
         _shader.Set("uStyleWeight", 0.62f);
         bool roofHint = false;
         CarriedLightFrame.Upload(_shader, camera.Position);

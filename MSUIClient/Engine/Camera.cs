@@ -138,6 +138,10 @@ public sealed class Camera
     public float LensLevel { get; set; }
     public float LensCurve { get; set; }
 
+    /// <summary>The lens moved by a part of a pixel, in the rendered frame's -1..1. Only while the scene is
+    /// drawn (<see cref="StorybookSettleLaw"/>): clicks and labels want the steady one.</summary>
+    public Vector2 Jitter { get; set; }
+
     private float LensHalfHeight => MathF.Tan(
         (AuthoredVerticalFieldOfViewRadians ?? FieldOfViewDegrees * MathF.PI / 180f) * .5f);
     /// <summary>Half the picture's width, as a tangent.</summary>
@@ -360,6 +364,8 @@ public sealed class Camera
             if (LensCurve > 0f) fov = 2f * MathF.Atan(LensHalfHeight * LensMargin);
             Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, AspectRatio, NearPlane, FarPlane);
             if (LensLevel > 0f) projection.M32 = LensSlide;
+            projection.M31 -= Jitter.X;
+            projection.M32 -= Jitter.Y;
             return projection;
         }
     }

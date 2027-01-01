@@ -94,7 +94,7 @@ public sealed class PainterlyPass : IDisposable
     /// <summary>Draw <see cref="Book"/> instead of this pass. Without its shaders Painterly stands in.</summary>
     public bool Storybook { get; set; }
     public StorybookPass? Book { get; private set; }
-    public bool StorybookDraws => Storybook && Book is { Strength: > 0f };
+    public bool StorybookDraws => Book?.Trial != null || (Storybook && Book is { Strength: > 0f });
     /// <summary>The scene's depth as resolved this frame, for what is drawn over the finished picture.</summary>
     public uint DepthTexture => _depthLive ? _depthTex : 0;
 
@@ -251,8 +251,8 @@ public sealed class PainterlyPass : IDisposable
             var book = new StorybookPass(_gl, shaderDir, FullscreenVert);
             if (Book is { } old)
             {
-                (book.Strength, book.Texture, book.Pixel, book.DetailBias) =
-                    (old.Strength, old.Texture, old.Pixel, old.DetailBias);
+                (book.Strength, book.Texture, book.Pixel, book.DetailBias, book.Smooth) =
+                    (old.Strength, old.Texture, old.Pixel, old.DetailBias, old.Smooth);
                 old.Dispose();
             }
             _storybookArt?.Dispose();
@@ -318,7 +318,7 @@ public sealed class PainterlyPass : IDisposable
     /// </summary>
     public unsafe void Apply(Camera camera)
     {
-        bool book = Storybook && Book is not null;
+        bool book = (Storybook || Book?.Trial != null) && Book is not null;
         if (!book) Book?.Release();
         if (book ? !StorybookDraws : !Enabled)
         {

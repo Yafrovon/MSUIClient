@@ -90,6 +90,7 @@ public sealed partial class GameLoop
         // The whole look in one press, from any state. The camera stays: that is Reframe's.
         if (VanillaButton(dl, "##book-reset", "Default", new Vector2(right - button.X * s, y), button, s))
         {
+            d.StorybookStyle = new();
             (d.Storybook, d.StorybookHud) = (true, StorybookDefault.StorybookHud);
             (d.StorybookWarp, d.StorybookTrees, d.StorybookPixel, d.StorybookTexture, d.StorybookStrength) =
                 (StorybookDefault.StorybookWarp, StorybookDefault.StorybookTrees, StorybookDefault.StorybookPixel,

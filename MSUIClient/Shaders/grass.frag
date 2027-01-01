@@ -11,6 +11,8 @@
 
 in vec3  vNormal;
 in vec2  vUV;
+in float vHeight;
+uniform float uLeaves;
 in float vDist;
 in float vEyeDepth;
 
@@ -48,6 +50,11 @@ void main()
 
     float lambert = max(dot(normal, uSunDirection), 0.0);
     vec3  light = uAmbientColor * uAmbientIntensity + uSunColor * lambert * uSunIntensity;
+    // A thin two-sided leaf transmits skylight, even on a back-facing card.
+    float tip = smoothstep(.02,.46,vHeight);
+    vec3 leafLight = uAmbientColor * uAmbientIntensity * (.87 + tip * .35)
+        + uSunColor * uSunIntensity * (.19 + .52 * abs(dot(normal,uSunDirection)) + .24 * tip);
+    light = mix(light,leafLight,uLeaves);
     vec3  lit = albedo.rgb * light * uBrightness;
 
     float fog = clamp((vDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);

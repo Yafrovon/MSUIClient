@@ -232,6 +232,15 @@ treating the raid whitelist below as a limit:
 - Still off-limits: commits/pushes/branches (the owner does git), direct SQL writes, worldstate restores, the
   unrelated CMaNGOS server. Everything else on this box is a sandbox - use your judgement, don't ask permission.
 
+## Full authority to release: vanilla leveling campaign (Nico, 2026-12-31)
+
+Nico: "you have full authority, and every lead should know that for this, to continuously update the client, the web app, and the core."
+The lead on record of the vanilla leveling campaign (operator line in
+`MangosSuperUI/docs/vanilla-leveling/HANDOFF.md`) builds, installs and restarts the client, the web app and the
+Core for that campaign as often as the work needs it, without asking first. The campaign's own release checks
+stay in force. Commits and pushes, direct SQL writes on the main world, the raid roster and the TBC side are not
+part of this grant.
+
 ## Persistent owner authorization: Testwar +39 live raid QA
 
 Nico explicitly authorized this exception on 2026-09-06 and requested these docs

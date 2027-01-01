@@ -21,6 +21,7 @@ in vec2 vUV;
 in vec2 vUV2;
 
 uniform sampler2D uTexture;
+uniform float uBookPigment;
 uniform sampler2D uTexture2;
 uniform int   uHasTexture;
 uniform int   uHasTexture2;
@@ -109,8 +110,24 @@ uniform vec4 uShell;
 uniform vec2 uArmour;
 uniform float uShellWidth;
 
+// Pigment follows the skinned mesh through its texture coordinates.
+// Filter each scale out once its marks would be smaller than a pixel.
+float pigment(vec2 uv, float footprint, float frequency)
+{
+    vec2 p = uv * frequency;
+    vec2 i = floor(p);
+    vec4 x = i.x + vec4(0,1,0,1);
+    vec4 y = i.y + vec4(0,0,1,1);
+    vec4 h = fract(x * .1031 + y * .11369);
+    h = fract((h * (h + 31.32)) * (h + 13.13));
+    vec2 f = smoothstep(.08,.92,fract(p));
+    vec2 row = mix(h.xz,h.yw,f.x);
+    return (mix(row.x,row.y,f.y) - .5) * (1.0 - smoothstep(.45,1.12,frequency * footprint));
+}
+
 void main()
 {
+    float footprint = max(length(dFdx(vUV)), length(dFdy(vUV)));
     vec4 albedo = uHasTexture == 1
         ? texture(uTexture, vUV)
         : vec4(0.62, 0.60, 0.56, 1.0);
@@ -192,6 +209,18 @@ void main()
     light *= uBodyTint;
     light = max(light, min(light + uHighlight, vec3(1.0)));
     vec3 lit = albedo.rgb * light;
+    if (uBookPigment > 0.0 && uUnlit == 0 && uOpaque == 1 && uHasTexture != 0 && uHasTexture2 == 0)
+    {
+        float coarse = pigment(vUV, footprint, 75.0);
+        float fine = pigment(vUV, footprint, 208.0);
+        float luma = dot(lit, vec3(.213,.715,.072));
+        float dye = smoothstep(.08,.30,length(lit - luma));
+        float fold = smoothstep(.13,.68,mu + coarse * .18);
+        vec3 cloth = mix(lit, vec3(luma), .18 * dye);
+        cloth *= mix(vec3(.84,.84,.94),vec3(1.13,1.07,.96),fold);
+        cloth += (.20 * coarse + .26 * fine) * min(luma + .025, .29) * vec3(1.07,1.,.91);
+        lit = mix(lit, max(cloth,0.0), uBookPigment * (.36 + .64 * dye));
+    }
 
     float dist = distance(uCameraPos, vWorldPos);
     float fog = uFogPolicy == 4 ? 0.0

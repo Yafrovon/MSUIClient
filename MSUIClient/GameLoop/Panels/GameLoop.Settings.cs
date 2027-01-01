@@ -1428,6 +1428,25 @@ public sealed partial class GameLoop
             }
             EndBox();
 
+            BeginBox("render-trials", "Rendering trials");
+            {
+                Check("Preview trial", () => s.Display.RenderingTrials, v => s.Display.RenderingTrials = v,
+                    "Switch off to return to your usual rendering. Your camera, HUD and saved settings stay in place.");
+                int choice = RenderingTrial.Index(s.Display.RenderingTrialId);
+                bool preview = ComboWithCaption("render-trial", "Look", ref choice, RenderingTrial.Titles);
+                float width = (ControlWidth() - ImGui.GetStyle().ItemSpacing.X) * .5f;
+                var step = new Vector2(width, WowSkin.ButtonArt.Y * S * 1.1f);
+                if (Button("Previous", step)) { choice--; preview = true; }
+                ImGui.SameLine();
+                if (Button("Next", step)) { choice++; preview = true; }
+                if (preview)
+                {
+                    s.Display.RenderingTrialId = RenderingTrial.At(choice).Id;
+                    s.Display.RenderingTrials = true;
+                }
+            }
+            EndBox();
+
             BeginBox("storybook", "Storybook");
             {
                 Check("Storybook mode", () => s.Display.Storybook, v => s.Display.Storybook = v,
@@ -1440,9 +1459,22 @@ public sealed partial class GameLoop
                 {
                     Check("Storybook HUD", () => s.Display.StorybookHud, v => s.Display.StorybookHud = v,
                         "Large spell slots, stone frames and painted icons. Text stays at screen resolution.");
+                    var style = s.Display.StorybookStyle;
+                    int[] lenses = [0, 32, 38, 44, 50, 82];
+                    int lens = Math.Max(0, Array.IndexOf(lenses, style.Fov));
+                    if (ComboWithCaption("book-lens", "Camera", ref lens,
+                        ["Original zoom", "32 degrees", "38 degrees", "44 degrees", "50 degrees", "82 degrees (wide)"]))
+                    {
+                        style.Fov = lenses[lens];
+                        FrameStorybookView();
+                    }
+                    int quality = Math.Clamp(style.Quality, 0, 2);
+                    if (ComboWithCaption("book-quality", "Painting quality", ref quality,
+                        ["Economy", "Balanced", "Full"])) style.Quality = quality;
+                    Tip("Economy paints at half resolution on Auto. Balanced shortens the smoothing filter.");
                     Slider("book-warp", "Depth", () => s.Display.StorybookWarp,
                         v => s.Display.StorybookWarp = v, 0f, 1f, "{0:P0}",
-                        "Near ground looks nearer and the distance falls away faster, at any zoom. Uprights stay upright.");
+                        "Controls the curvature at the sides. Original zoom also changes perspective with depth.");
                     if (s.Display.StorybookWarp != _framedStorybookWarp && !ImGui.IsAnyItemActive()) FrameStorybookView();
                     Slider("book-trees", "Small trees", () => s.Display.StorybookTrees,
                         v => s.Display.StorybookTrees = v, 0f, 1f, "{0:P0}",
@@ -1454,6 +1486,36 @@ public sealed partial class GameLoop
                         v => s.Display.StorybookStrength = v, 0f, 1f, "{0:P0}");
                     Slider("book-grain", "Brush marks", () => s.Display.StorybookTexture,
                         v => s.Display.StorybookTexture = v, 0f, 1.5f, "{0:P0}");
+                    Slider("book-air", "Atmospheric depth", () => style.Air, v => style.Air = v, 0f, 1f, "{0:P0}");
+                    Slider("book-light", "Sun and skylight", () => style.Light, v => style.Light = v, 0f, 1f, "{0:P0}");
+                    Slider("book-contact", "Contact shadows", () => style.Contact, v => style.Contact = v, 0f, 1f, "{0:P0}");
+                    Slider("book-sun-shadows", "Cast shadows", () => style.SunShadows, v => style.SunShadows = v, 0f, 1f, "{0:P0}",
+                        "Trace from visible surfaces toward the sun. Shade fades at dusk and in storms.");
+                    Slider("book-terrain", "Ground variation", () => style.Terrain, v => style.Terrain = v, 0f, 1f, "{0:P0}");
+                    Slider("book-roads", "Worn paths", () => style.Roads, v => style.Roads = v, 0f, 1f, "{0:P0}");
+                    Slider("book-foliage", "Leaf clusters", () => style.Foliage, v => style.Foliage = v, 0f, 1f, "{0:P0}");
+                    Slider("book-masonry", "Stone and slate", () => style.Masonry, v => style.Masonry = v, 0f, 1f, "{0:P0}");
+                    Slider("book-figures", "Figure shading", () => style.Figures, v => style.Figures = v, 0f, 1f, "{0:P0}");
+                    Slider("book-palette", "Color grading", () => style.Palette, v => style.Palette = v, 0f, 1f, "{0:P0}");
+                    Slider("book-finish", "Surface smoothing", () => style.Finish, v => style.Finish = v, 0f, 1f, "{0:P0}");
+                    Slider("book-scenery", "Painted scenery", () => style.Scenery, v => style.Scenery = v, 0f, 1f, "{0:P0}",
+                        "Unify the landscape with pools of light, picked-out leaves, shaded stone and cloud over distant ridges.");
+                    Slider("book-soft-pixels", "Soft pixels", () => style.SoftPixels, v => style.SoftPixels = v, 0f, 1f, "{0:P0}",
+                        "Blend small painted marks on each surface while keeping seams and silhouettes clear.");
+                    Check("Ground clusters", () => style.Understory, v => style.Understory = v,
+                        "Extra grass, flowers and shrubs on Elwynn grass. Requires ground clutter.");
+                    Check("Weathered metal", () => style.Patina, v => style.Patina = v,
+                        "Charcoal panels and worn metal trim on the Storybook HUD.");
+                    if (Button("New illustration", new Vector2(ControlWidth(), WowSkin.ButtonArt.Y * S * 1.1f)))
+                    {
+                        s.Display.StorybookStyle = new();
+                        FrameStorybookView();
+                    }
+                    if (Button("Original illustration", new Vector2(ControlWidth(), WowSkin.ButtonArt.Y * S * 1.1f)))
+                    {
+                        s.Display.StorybookStyle = StorybookStyle.Original();
+                        FrameStorybookView();
+                    }
                     if (Button("Frame character", new Vector2(ControlWidth(), WowSkin.ButtonArt.Y * S * 1.1f),
                             !_freeView && !TabletopActive && !_ttOpen && !_scopedViewActive &&
                             _window.Camera.AuthoredTarget is null && !_studioOpen))

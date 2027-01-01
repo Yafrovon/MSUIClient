@@ -2909,6 +2909,11 @@ public sealed partial class GameLoop : IDisposable
                                 _loadFadeWarmStage < LoadLayerWarmStageCount;
         bool WarmStage(int stage) => !stagedLoadWarmup || _loadFadeWarmStage == stage;
 
+        if (_painterly?.Book is { } illustration)
+        {
+            illustration.Trial = MenuSceneShown ? null : RenderingTrial.Active(Settings.Display);
+            illustration.Style = illustration.Trial?.Style ?? Settings.Display.StorybookStyle;
+        }
         ApplyAtmosphere();
         RefreshRoomFog(dt);
         // Creator X-ray owns the layer switches while active: renderer enables,
@@ -2933,6 +2938,7 @@ public sealed partial class GameLoop : IDisposable
         // left (PLAN_09 §1.1: do not remove the clear-colour trick before the
         // replacement is proven, or the far clip becomes a visible edge).
         // From inside a liquid there is no sky, only the clear colour, which is the liquid's fog.
+        if (StorybookDraws) _window.Camera.Jitter = _painterly!.Book!.NextJitter(_window.FramebufferSize);
         if (WarmStage(0) && _eyeLiquid == EyeLiquid.None)
             _sky?.Render(_window.Camera, _atmosphere, _weatherVisual.StormBlend);
 
@@ -2952,8 +2958,28 @@ public sealed partial class GameLoop : IDisposable
 
         _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Terrain);
         bool storybookHints = StorybookDraws;
-        if (_gl is not null) MSUIClient.Engine.Texture.SetDetailBias(_gl, storybookHints ? _painterly!.Book!.DetailBias : 0f);
-        if (_terrain is not null) _terrain.StorybookShadeHint = storybookHints;
+        var style = storybookHints ? _painterly!.Book!.Style : null;
+        if (_gl is not null) MSUIClient.Engine.Texture.SetDetailBias(_gl, storybookHints ? _painterly!.Book!.EffectiveBias : 0f);
+        if (_doodads is not null)
+            _doodads.TreeSize = StorybookTreeLaw.Size(storybookHints && Settings.Display.Storybook ? Settings.Display.StorybookTrees : 0f);
+        if (_terrain is not null)
+        {
+            _terrain.StorybookShadeHint = storybookHints;
+            _terrain.StorybookGround = new Vector3(StorybookStyle.Amount(style?.Terrain ?? 0f),
+                StorybookStyle.Amount(style?.Roads ?? 0f), StorybookStyle.Amount(style?.Contact ?? 0f));
+            _terrain.StorybookSun = StorybookStyle.Amount(style?.SunShadows ?? 0f) * _storybookOutdoors *
+                (1f - _atmosphere.NightFraction) * (1f - .75f * _weatherVisual.StormBlend);
+            _terrain.StorybookScenery = StorybookStyle.Amount(style?.Scenery ?? 0f);
+            _terrain.StorybookTreeCount = style is { Quality: > 0 } && (style.Contact > 0f || _terrain.StorybookSun > 0f)
+                && _doodads is { Enabled: true }
+                ? _doodads.CollectTreeShadows(_window.Camera.Position, _terrain.StorybookTrees) : 0;
+        }
+        if (_foliage is not null)
+        {
+            _foliage.FixedSeed = StorybookStudy;
+            _foliage.StorybookLeaves = StorybookStyle.Amount(style?.Foliage ?? 0f);
+            _foliage.Understory = style?.Understory == true;
+        }
         BeginXrayTerrainWireframe();
         if (WarmStage(0)) _terrain?.Render(_window.Camera);
         else _terrain?.NoteNotRendered();
@@ -2967,14 +2993,13 @@ public sealed partial class GameLoop : IDisposable
         {
             _wmo.OcclusionWorld = _collision;
             _wmo.StorybookRoofHints = storybookHints;
+            _wmo.StorybookMasonry = StorybookStyle.Amount(style?.Masonry ?? 0f);
         }
         if (WarmStage(1)) _wmo?.Render(_window.Camera);
         else _wmo?.NoteNotRendered();
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Wmo);
 
         _gpuProfiler?.Begin(GpuFrameProfiler.Pass.Doodads);
-        if (_doodads is not null)
-            _doodads.TreeSize = StorybookTreeLaw.Size(StorybookDraws ? Settings.Display.StorybookTrees : 0f);
         if (WarmStage(2)) _doodads?.Render(_window.Camera);
         else _doodads?.NoteNotRendered();
         _gpuProfiler?.End(GpuFrameProfiler.Pass.Doodads);
@@ -2990,7 +3015,7 @@ public sealed partial class GameLoop : IDisposable
         long foliageStarted = Stopwatch.GetTimestamp();
         if (WarmStage(0) && _foliage is not null && _adts is not null && _terrain is not null)
         {
-            _foliage.Time += dt;
+            if (!StorybookStudy) _foliage.Time += dt;
             _foliage.Scatter(_window.Camera, _adts, _terrain.LoadedTiles, _terrain);
             _foliage.Render(_window.Camera);
         }
@@ -3314,6 +3339,8 @@ public sealed partial class GameLoop : IDisposable
             {
                 book.SunDirection = _atmosphere.SunDirection;
                 book.SkyMiddle = _atmosphere.SkyMiddle;
+                book.Ambient = _atmosphere.AmbientColor * _atmosphere.AmbientIntensity;
+                book.Storm = _weatherVisual.StormBlend;
                 (book.Relight, book.Mood) = StorybookHour();
                 book.NightFraction = _atmosphere.NightFraction * _storybookOutdoors;
                 book.Outdoors = _storybookOutdoors;
@@ -3321,6 +3348,7 @@ public sealed partial class GameLoop : IDisposable
             _painterly?.Apply(_window.Camera);
             _gpuProfiler?.End(GpuFrameProfiler.Pass.Illustration);
         }
+        _window.Camera.Jitter = Vector2.Zero;
         if (WarmStage(5) && namesAfterPass) RenderWorldUnitNames();
         _gpuProfiler?.EndFrame();
 
@@ -3405,6 +3433,7 @@ public sealed partial class GameLoop : IDisposable
             local = new UnitShadowCaster(controller.Position, radius);
         }
 
+        _unitShadows.Contact = StorybookDraws ? StorybookStyle.Amount(_painterly!.Book!.Style.Contact) : 0f;
         _unitShadows.Render(_window.Camera, local, _creatures?.ShadowCasters);
     }
 
@@ -3416,12 +3445,21 @@ public sealed partial class GameLoop : IDisposable
             ? MathF.Min(_config.Render.FarPlane, _atmosphere.FogEnd + 50f)
             : _config.Render.FarPlane;
 
+        var sun = _atmosphere.SunColor;
+        var ambient = _atmosphere.AmbientColor;
+        if (StorybookDraws)
+        {
+            float daylight = _storybookOutdoors * (1f - _atmosphere.NightFraction) *
+                (1f - .75f * _weatherVisual.StormBlend);
+            (sun, ambient) = _painterly!.Book!.Style.Lighting(sun, ambient, daylight);
+        }
+
         void ApplyTerrain(TerrainRenderer renderer)
         {
             renderer.SunDirection = _atmosphere.SunDirection;
-            renderer.SunColor = _atmosphere.SunColor;
+            renderer.SunColor = sun;
             renderer.SunIntensity = _atmosphere.SunIntensity;
-            renderer.AmbientColor = _atmosphere.AmbientColor;
+            renderer.AmbientColor = ambient;
             renderer.AmbientIntensity = _atmosphere.AmbientIntensity;
             renderer.FogColor = _atmosphere.FogColor;
             renderer.FogStart = _atmosphere.ShaderFogStart;
@@ -3434,9 +3472,9 @@ public sealed partial class GameLoop : IDisposable
             renderer.SunDirection = _atmosphere.SunDirection;
             renderer.NightFraction = _atmosphere.NightFraction;
             renderer.VertexLighting = _atmosphere.VertexLighting;
-            renderer.SunColor = _atmosphere.SunColor;
+            renderer.SunColor = sun;
             renderer.SunIntensity = _atmosphere.SunIntensity;
-            renderer.AmbientColor = _atmosphere.AmbientColor;
+            renderer.AmbientColor = ambient;
             renderer.AmbientIntensity = _atmosphere.AmbientIntensity;
             renderer.FogColor = _atmosphere.FogColor;
             renderer.FogStart = _atmosphere.ShaderFogStart;
@@ -3448,9 +3486,9 @@ public sealed partial class GameLoop : IDisposable
         {
             renderer.VertexLighting = _atmosphere.VertexLighting;
             renderer.SunDirection = _atmosphere.SunDirection;
-            renderer.SunColor = _atmosphere.SunColor;
+            renderer.SunColor = sun;
             renderer.SunIntensity = _atmosphere.SunIntensity;
-            renderer.AmbientColor = _atmosphere.AmbientColor;
+            renderer.AmbientColor = ambient;
             renderer.AmbientIntensity = _atmosphere.AmbientIntensity;
             renderer.FogColor = _atmosphere.FogColor;
             renderer.FogStart = _atmosphere.ShaderFogStart;
@@ -3460,10 +3498,14 @@ public sealed partial class GameLoop : IDisposable
 
         void ApplyCharacter(CharacterRenderer renderer)
         {
+            var picture = StorybookDraws ? _painterly?.Book : null;
+            renderer.StorybookPigment = picture is null ? 0f :
+                StorybookStyle.Amount(picture.Style.Figures) * StorybookStyle.Amount(picture.Style.Scenery)
+                * StorybookStyle.Amount(picture.Strength) * StorybookStyle.Amount(picture.Texture);
             renderer.SunDirection = _atmosphere.SunDirection;
-            renderer.SunColor = _atmosphere.SunColor;
+            renderer.SunColor = sun;
             renderer.SunIntensity = _atmosphere.SunIntensity;
-            renderer.AmbientColor = _atmosphere.AmbientColor;
+            renderer.AmbientColor = ambient;
             renderer.AmbientIntensity = _atmosphere.AmbientIntensity;
             renderer.BakedLightScale = _doodads?.VertexColorScale ?? 2f;
             renderer.FogColor = _atmosphere.FogColor;
@@ -3474,9 +3516,9 @@ public sealed partial class GameLoop : IDisposable
         void ApplyCreature(CreatureRenderer renderer)
         {
             renderer.SunDirection = _atmosphere.SunDirection;
-            renderer.SunColor = _atmosphere.SunColor;
+            renderer.SunColor = sun;
             renderer.SunIntensity = _atmosphere.SunIntensity;
-            renderer.AmbientColor = _atmosphere.AmbientColor;
+            renderer.AmbientColor = ambient;
             renderer.AmbientIntensity = _atmosphere.AmbientIntensity;
             renderer.BakedLightScale = _doodads?.VertexColorScale ?? 2f;
             renderer.FogColor = _atmosphere.FogColor;
@@ -3557,9 +3599,9 @@ public sealed partial class GameLoop : IDisposable
         if (_foliage is not null)
         {
             _foliage.SunDirection = _atmosphere.SunDirection;
-            _foliage.SunColor = _atmosphere.SunColor;
+            _foliage.SunColor = sun;
             _foliage.SunIntensity = _atmosphere.SunIntensity;
-            _foliage.AmbientColor = _atmosphere.AmbientColor;
+            _foliage.AmbientColor = ambient;
             _foliage.AmbientIntensity = _atmosphere.AmbientIntensity;
             _foliage.FogColor = _atmosphere.FogColor;
             _foliage.FogStart = _atmosphere.ShaderFogStart;
